@@ -3,7 +3,7 @@ import {
     User, Bell, Shield, Lock, Save, CheckCircle, CheckCircle2, Mail, Smartphone,
     AlertTriangle, Edit2, Key, CreditCard, Activity, Zap, ExternalLink,
     ChevronRight, ZapOff, Info, Settings as SettingsIcon, X, Upload, Trash2, Camera,
-    Globe, Monitor, Tablet, Wifi, Ban, RefreshCw, Plus
+    Globe, Monitor, Tablet, Wifi, Ban, RefreshCw, Plus, Palette
 } from 'lucide-react';
 import useAuthStore from '../store/authStore';
 import api from '../services/api';
@@ -67,6 +67,20 @@ const Settings = () => {
         }
     }, [user]);
 
+    // Enterprise Branding State
+    const [enterpriseData, setEnterpriseData] = useState(null);
+    const [brandingLoading, setBrandingLoading] = useState(false);
+    const [brandingError, setBrandingError] = useState('');
+    const [brandingForm, setBrandingForm] = useState({
+        name: '',
+        primary_color: '#0052CC',
+        secondary_color: '#091E42',
+        custom_domain: '',
+        sso_enabled: false,
+        sso_provider: '',
+    });
+    const [logoFile, setLogoFile] = useState(null);
+
     useEffect(() => {
         if (activeTab === 'activity') {
             fetchActivity();
@@ -75,7 +89,62 @@ const Settings = () => {
             fetchSecurityInfo();
             fetchSessions();
         }
+        if (activeTab === 'branding') {
+            fetchEnterprise();
+        }
     }, [activeTab]);
+
+    const fetchEnterprise = async () => {
+        setBrandingLoading(true);
+        setBrandingError('');
+        try {
+            const res = await api.get('/users/enterprise/');
+            setEnterpriseData(res.data);
+            setBrandingForm({
+                name: res.data.name || '',
+                primary_color: res.data.primary_color || '#0052CC',
+                secondary_color: res.data.secondary_color || '#091E42',
+                custom_domain: res.data.custom_domain || '',
+                sso_enabled: !!res.data.sso_enabled,
+                sso_provider: res.data.sso_provider || '',
+            });
+        } catch (e) {
+            if (e.response?.status === 404) {
+                setBrandingError('No enterprise is linked to your account.');
+            } else {
+                setBrandingError('Failed to load enterprise branding.');
+            }
+        } finally {
+            setBrandingLoading(false);
+        }
+    };
+
+    const handleSaveBranding = async (e) => {
+        e.preventDefault();
+        setBrandingLoading(true);
+        try {
+            const fd = new FormData();
+            fd.append('name', brandingForm.name);
+            fd.append('primary_color', brandingForm.primary_color);
+            fd.append('secondary_color', brandingForm.secondary_color);
+            fd.append('custom_domain', brandingForm.custom_domain);
+            fd.append('sso_enabled', brandingForm.sso_enabled ? 'true' : 'false');
+            fd.append('sso_provider', brandingForm.sso_provider);
+            if (logoFile) {
+                fd.append('logo', logoFile);
+            }
+            const res = await api.patch('/users/enterprise/', fd, {
+                headers: { 'Content-Type': 'multipart/form-data' }
+            });
+            setEnterpriseData(res.data);
+            setLogoFile(null);
+            showToast('Enterprise branding saved!', 'success');
+        } catch (err) {
+            showToast(err.response?.data?.detail || 'Failed to save branding', 'error');
+        } finally {
+            setBrandingLoading(false);
+        }
+    };
 
     const fetchActivity = async () => {
         try {
@@ -334,6 +403,7 @@ const Settings = () => {
         { id: 'powerups', label: 'Power-Ups', icon: Zap },
         { id: 'billing', label: 'Billing', icon: CreditCard },
         { id: 'security', label: 'Security & Privacy', icon: Shield },
+        { id: 'branding', label: 'Branding', icon: Palette },
     ];
 
     return (
@@ -641,6 +711,7 @@ const Settings = () => {
                                                     );
                                                 })}
                                             </tbody>
+
                                         </table>
                                     ) : (
                                         <div className="p-8 text-center text-[#5E6C84]">
@@ -1037,6 +1108,138 @@ const Settings = () => {
                                         </div>
                                     </div>
                                 </div>
+                            </div>
+                        )}
+
+                        {activeTab === 'branding' && (
+                            <div className="animate-in fade-in duration-300">
+                                <h2 className="text-lg font-bold text-[#172B4D] mb-2">Branding & White-labeling</h2>
+                                <p className="text-xs text-[#5E6C84] mb-6">Customize your organization&apos;s logo, brand colors, custom domain, and SSO configuration.</p>
+
+                                {brandingLoading && !enterpriseData ? (
+                                    <p className="text-sm text-[#5E6C84]">Loading enterprise branding...</p>
+                                ) : brandingError ? (
+                                    <div className="p-4 bg-[#F4F5F7] border border-[#DFE1E6] rounded text-sm text-[#5E6C84]">
+                                        {brandingError}
+                                    </div>
+                                ) : (
+                                    <form onSubmit={handleSaveBranding} className="space-y-6 max-w-2xl">
+                                        <div className="bg-white border border-[#DFE1E6] rounded p-6 space-y-4">
+                                            <div>
+                                                <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1">Organization Name</label>
+                                                <input
+                                                    type="text"
+                                                    value={brandingForm.name}
+                                                    onChange={e => setBrandingForm({ ...brandingForm, name: e.target.value })}
+                                                    className="w-full px-3 py-2 border border-[#DFE1E6] rounded text-sm focus:border-[#0052CC] outline-none"
+                                                    required
+                                                />
+                                            </div>
+
+                                            <div>
+                                                <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-2">Brand Logo</label>
+                                                <div className="flex items-center gap-4">
+                                                    {enterpriseData?.logo && (
+                                                        <img src={enterpriseData.logo} alt="Enterprise Logo" className="h-12 w-12 object-contain rounded border border-[#DFE1E6] bg-[#FAFBFC] p-1" />
+                                                    )}
+                                                    <input
+                                                        type="file"
+                                                        accept="image/*"
+                                                        onChange={e => setLogoFile(e.target.files?.[0] || null)}
+                                                        className="text-xs text-[#5E6C84] file:mr-3 file:py-1.5 file:px-3 file:rounded file:border-0 file:text-xs file:font-bold file:bg-[#EBECF0] file:text-[#172B4D] hover:file:bg-[#DFE1E6]"
+                                                    />
+                                                </div>
+                                            </div>
+
+                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                                <div>
+                                                    <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1">Primary Color</label>
+                                                    <div className="flex items-center gap-2">
+                                                        <input
+                                                            type="color"
+                                                            value={brandingForm.primary_color}
+                                                            onChange={e => setBrandingForm({ ...brandingForm, primary_color: e.target.value })}
+                                                            className="w-10 h-9 rounded border border-[#DFE1E6] cursor-pointer"
+                                                        />
+                                                        <input
+                                                            type="text"
+                                                            value={brandingForm.primary_color}
+                                                            onChange={e => setBrandingForm({ ...brandingForm, primary_color: e.target.value })}
+                                                            className="flex-1 px-3 py-2 border border-[#DFE1E6] rounded text-sm font-mono focus:border-[#0052CC] outline-none"
+                                                        />
+                                                    </div>
+                                                </div>
+                                                <div>
+                                                    <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1">Secondary Color</label>
+                                                    <div className="flex items-center gap-2">
+                                                        <input
+                                                            type="color"
+                                                            value={brandingForm.secondary_color}
+                                                            onChange={e => setBrandingForm({ ...brandingForm, secondary_color: e.target.value })}
+                                                            className="w-10 h-9 rounded border border-[#DFE1E6] cursor-pointer"
+                                                        />
+                                                        <input
+                                                            type="text"
+                                                            value={brandingForm.secondary_color}
+                                                            onChange={e => setBrandingForm({ ...brandingForm, secondary_color: e.target.value })}
+                                                            className="flex-1 px-3 py-2 border border-[#DFE1E6] rounded text-sm font-mono focus:border-[#0052CC] outline-none"
+                                                        />
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <div>
+                                                <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1">Custom Domain</label>
+                                                <input
+                                                    type="text"
+                                                    placeholder="projects.yourcompany.com"
+                                                    value={brandingForm.custom_domain}
+                                                    onChange={e => setBrandingForm({ ...brandingForm, custom_domain: e.target.value })}
+                                                    className="w-full px-3 py-2 border border-[#DFE1E6] rounded text-sm focus:border-[#0052CC] outline-none"
+                                                />
+                                            </div>
+
+                                            <div className="pt-2 border-t border-[#DFE1E6] space-y-3">
+                                                <label className="flex items-center gap-2 cursor-pointer">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={brandingForm.sso_enabled}
+                                                        onChange={e => setBrandingForm({ ...brandingForm, sso_enabled: e.target.checked })}
+                                                        className="rounded border-[#DFE1E6] text-[#0052CC]"
+                                                    />
+                                                    <span className="text-sm font-bold text-[#172B4D]">Enable Single Sign-On (SSO)</span>
+                                                </label>
+                                                {brandingForm.sso_enabled && (
+                                                    <div>
+                                                        <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1">SSO Provider</label>
+                                                        <select
+                                                            value={brandingForm.sso_provider}
+                                                            onChange={e => setBrandingForm({ ...brandingForm, sso_provider: e.target.value })}
+                                                            className="w-full px-3 py-2 border border-[#DFE1E6] rounded text-sm focus:border-[#0052CC] outline-none bg-white"
+                                                        >
+                                                            <option value="">Select Provider</option>
+                                                            <option value="SAML">SAML 2.0</option>
+                                                            <option value="OIDC">OpenID Connect (OIDC)</option>
+                                                            <option value="OKTA">Okta</option>
+                                                            <option value="AZURE_AD">Microsoft Entra ID (Azure AD)</option>
+                                                            <option value="GOOGLE_WORKSPACE">Google Workspace</option>
+                                                        </select>
+                                                    </div>
+                                                )}
+                                            </div>
+
+                                            <div className="pt-2 flex justify-end">
+                                                <button
+                                                    type="submit"
+                                                    disabled={brandingLoading}
+                                                    className="px-5 py-2 bg-[#0052CC] text-white text-sm font-bold rounded hover:bg-[#0065FF] transition-colors disabled:opacity-50 flex items-center gap-2"
+                                                >
+                                                    <Save size={15} /> {brandingLoading ? 'Saving...' : 'Save Branding'}
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </form>
+                                )}
                             </div>
                         )}
                     </div>

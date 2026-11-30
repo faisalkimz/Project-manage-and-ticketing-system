@@ -1,29 +1,51 @@
 import { useState } from 'react';
 import useAuthStore from '../store/authStore';
 import { useNavigate } from 'react-router-dom';
+import api from '../services/api';
 
 const SocialLoginButtons = () => {
-    const { login } = useAuthStore();
+    const { checkAuth } = useAuthStore();
     const navigate = useNavigate();
     const [loadingProvider, setLoadingProvider] = useState(null);
+    const [tokenModal, setTokenModal] = useState(null); // { provider }
+    const [accessToken, setAccessToken] = useState('');
+    const [errorMsg, setErrorMsg] = useState('');
 
-    const handleSocialLogin = async (provider) => {
-        setLoadingProvider(provider);
-        // Simulate social OAuth flow
-        setTimeout(async () => {
-            try {
-                // For demonstration, we'll log in with a demo account
-                // In production, this would redirect to provider's OAuth URL
-                const success = await login('admin', 'admin123');
-                if (success) {
-                    navigate('/');
+    const handleSocialLogin = (provider) => {
+        setErrorMsg('');
+        setAccessToken('');
+        setTokenModal({ provider });
+    };
+
+    const submitSocialToken = async (e) => {
+        e.preventDefault();
+        if (!accessToken.trim() || !tokenModal) return;
+        const provider = tokenModal.provider.toLowerCase();
+        setLoadingProvider(tokenModal.provider);
+        setErrorMsg('');
+        try {
+            const res = await api.post('/users/social-login/', {
+                provider,
+                access_token: accessToken.trim()
+            }, { skipAuth: true });
+            if (res.data?.access) {
+                localStorage.setItem('token', res.data.access);
+                if (res.data.refresh) {
+                    localStorage.setItem('refresh', res.data.refresh);
                 }
-            } catch (error) {
-                console.error('Social login failed', error);
-            } finally {
-                setLoadingProvider(null);
+                await checkAuth();
+                setTokenModal(null);
+                navigate('/');
             }
-        }, 1200);
+        } catch (error) {
+            setErrorMsg(
+                error.response?.data?.error ||
+                error.response?.data?.detail ||
+                `Failed to authenticate with ${tokenModal.provider}.`
+            );
+        } finally {
+            setLoadingProvider(null);
+        }
     };
 
     const providers = [
@@ -37,28 +59,23 @@ const SocialLoginButtons = () => {
                     <path fill="#FBBC05" d="M5.496 13.977A7.081 7.081 0 0 1 5.496 10.023L1.47 6.908a11.996 11.996 0 0 0 0 10.184l4.026-3.115z" />
                 </svg>
             ),
-            color: '#FFFFFF'
         },
         {
-            name: 'Microsoft',
+            name: 'GitHub',
+            icon: (
+                <svg viewBox="0 0 24 24" className="w-5 h-5" fill="#181717">
+                    <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" />
+                </svg>
+            ),
+        },
+        {
+            name: 'GitLab',
             icon: (
                 <svg viewBox="0 0 24 24" className="w-5 h-5">
-                    <path fill="#F25022" d="M1 1h10v10H1z" />
-                    <path fill="#7FBA00" d="M13 1h10v10H13z" />
-                    <path fill="#00A4EF" d="M1 13h10v10H1z" />
-                    <path fill="#FFB900" d="M13 13h10v10H13z" />
+                    <path fill="#E24329" d="M23.546 10.93L13.067.452c-.604-.603-1.582-.603-2.188 0L.401 10.93c-.537.536-.537 1.404 0 1.94l10.478 10.479c.606.605 1.584.605 2.188 0l10.479-10.479c.536-.536.536-1.404 0-1.94z" />
+                    <path fill="#FC6D26" d="M12 20.5l4.4-13.5H7.6L12 20.5z" />
                 </svg>
             ),
-            color: '#FFFFFF'
-        },
-        {
-            name: 'Apple',
-            icon: (
-                <svg viewBox="0 0 24 24" className="w-5 h-5" fill="#000000">
-                    <path d="M17.057 12.783c.026 2.704 2.221 3.606 2.248 3.621-.02.05-.353 1.201-1.162 2.381-.7.986-1.428 1.97-2.528 1.989-1.08.02-1.428-.638-2.67-.638-1.24 0-1.628.62-2.651.658-1.062.038-1.92-.1-2.731-1.26-1.666-2.382-2.935-6.726-1.212-9.713.855-1.485 2.38-2.428 4.053-2.453 1.278-.02 2.482.862 3.26.862.778 0 2.222-1.053 3.738-.898 1.26.05 3.391.476 4.391 2.344-.08.05-1.87 1.053-1.85 3.107zM14.515 5.253c.666-.807 1.112-1.931.986-3.053-1.01.04-2.228.67-2.956 1.517-.654.743-1.231 1.884-1.076 2.981 1.121.087 2.26-.543 3.046-1.445z" />
-                </svg>
-            ),
-            color: '#FFFFFF'
         },
         {
             name: 'Slack',
@@ -67,32 +84,79 @@ const SocialLoginButtons = () => {
                     <path d="M5.042 15.165a2.528 2.528 0 0 1-2.52 2.52 2.528 2.528 0 0 1-2.522-2.52 2.528 2.528 0 0 1 2.522-2.52h2.52v2.52zm1.26 0a2.528 2.528 0 0 1 2.52-2.52 2.528 2.528 0 0 1 2.522 2.52v6.31a2.528 2.528 0 0 1-2.522 2.52 2.528 2.528 0 0 1-2.52-2.52v-6.31zM8.835 5.042a2.528 2.528 0 0 1-2.52-2.52A2.528 2.528 0 0 1 8.835 0a2.528 2.528 0 0 1 2.52 2.522v2.52h-2.52zm0 1.26a2.528 2.528 0 0 1 2.52 2.52 2.528 2.528 0 0 1-2.52 2.522H2.522A2.528 2.528 0 0 1 0 8.822a2.528 2.528 0 0 1 2.522-2.52h6.313zm10.123 3.793a2.528 2.528 0 0 1 2.52-2.52 2.528 2.528 0 0 1 2.522 2.52 2.528 2.528 0 0 1-2.522 2.52h-2.52V10.095zm-1.26 0a2.528 2.528 0 0 1-2.522 2.52 2.528 2.528 0 0 1-2.52-2.52V3.785a2.528 2.528 0 0 1 2.52-2.52 2.528 2.528 0 0 1 2.522 2.52v6.31zM15.165 18.958a2.528 2.528 0 0 1 2.52 2.52 2.528 2.528 0 0 1-2.52 2.522 2.528 2.528 0 0 1-2.522-2.522v-2.52h2.522zm0-1.26a2.528 2.528 0 0 1-2.522-2.52 2.528 2.528 0 0 1 2.522-2.52h6.31a2.528 2.528 0 0 1 2.52 2.522 2.528 2.528 0 0 1-2.52 2.52h-6.31z" fill="#000000" />
                 </svg>
             ),
-            color: '#FFFFFF'
         }
     ];
 
     return (
-        <div className="space-y-3">
-            {providers.map((provider) => (
-                <button
-                    key={provider.name}
-                    onClick={() => handleSocialLogin(provider.name)}
-                    disabled={loadingProvider !== null}
-                    className="w-full flex items-center justify-center gap-3 px-4 py-2 border-2 border-[#DFE1E6] rounded-[3px] bg-white hover:bg-[#F4F5F7] transition-all group shadow-sm hover:shadow-md disabled:opacity-50"
-                >
-                    {loadingProvider === provider.name ? (
-                        <div className="w-5 h-5 border-2 border-[var(--trello-primary)] border-t-transparent rounded-full animate-spin" />
-                    ) : (
-                        <div className="w-5 h-5 group-hover:scale-110 transition-transform flex items-center justify-center">
-                            {provider.icon}
-                        </div>
-                    )}
-                    <span className="text-[#172B4D] font-bold text-sm">
-                        {loadingProvider === provider.name ? `Connecting to ${provider.name}...` : `Continue with ${provider.name}`}
-                    </span>
-                </button>
-            ))}
-        </div>
+        <>
+            <div className="space-y-3">
+                {providers.map((provider) => (
+                    <button
+                        key={provider.name}
+                        type="button"
+                        onClick={() => handleSocialLogin(provider.name)}
+                        disabled={loadingProvider !== null}
+                        className="w-full flex items-center justify-center gap-3 px-4 py-2 border-2 border-[#DFE1E6] rounded-[3px] bg-white hover:bg-[#F4F5F7] transition-all group shadow-sm hover:shadow-md disabled:opacity-50"
+                    >
+                        {loadingProvider === provider.name ? (
+                            <div className="w-5 h-5 border-2 border-[var(--trello-primary)] border-t-transparent rounded-full animate-spin" />
+                        ) : (
+                            <div className="w-5 h-5 group-hover:scale-110 transition-transform flex items-center justify-center">
+                                {provider.icon}
+                            </div>
+                        )}
+                        <span className="text-[#172B4D] font-bold text-sm">
+                            {loadingProvider === provider.name ? `Connecting to ${provider.name}...` : `Continue with ${provider.name}`}
+                        </span>
+                    </button>
+                ))}
+            </div>
+
+            {tokenModal && (
+                <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={() => setTokenModal(null)}>
+                    <div className="bg-white rounded-lg shadow-xl w-full max-w-md p-6" onClick={(e) => e.stopPropagation()}>
+                        <h3 className="text-base font-bold text-[#172B4D] mb-1">
+                            Sign in with {tokenModal.provider}
+                        </h3>
+                        <p className="text-xs text-[#5E6C84] mb-4">
+                            Paste your {tokenModal.provider} OAuth access token to verify and sign in.
+                        </p>
+                        {errorMsg && (
+                            <div className="mb-3 p-2.5 bg-red-50 border border-red-200 text-red-700 text-xs rounded">
+                                {errorMsg}
+                            </div>
+                        )}
+                        <form onSubmit={submitSocialToken} className="space-y-4">
+                            <input
+                                type="password"
+                                value={accessToken}
+                                onChange={(e) => setAccessToken(e.target.value)}
+                                placeholder={`Enter ${tokenModal.provider} OAuth access token`}
+                                className="w-full px-3 py-2 border border-[#DFE1E6] rounded text-sm focus:border-[#0052CC] outline-none"
+                                required
+                                autoFocus
+                            />
+                            <div className="flex justify-end gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setTokenModal(null)}
+                                    className="px-4 py-2 border border-[#DFE1E6] rounded text-xs font-bold text-[#42526E] hover:bg-[#F4F5F7]"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={loadingProvider !== null}
+                                    className="px-4 py-2 bg-[#0052CC] text-white rounded text-xs font-bold hover:bg-[#0065FF] disabled:opacity-50"
+                                >
+                                    {loadingProvider ? 'Verifying...' : 'Sign In'}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+        </>
     );
 };
 

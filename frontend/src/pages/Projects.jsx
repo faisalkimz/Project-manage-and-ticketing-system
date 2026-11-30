@@ -2,25 +2,36 @@ import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
     Plus, Search, Star, Users, X, Briefcase, CheckCircle2,
-    Clock, Tag, Copy, Archive, Layers, Shield, RotateCcw
+    Clock, Tag, Copy, Archive, Layers, Shield, RotateCcw,
+    Eye, EyeOff, Bell, BellOff, ChevronDown, ChevronRight, GitBranch, Globe
 } from 'lucide-react';
 import api from '../services/api';
 import useAuthStore from '../store/authStore';
 import { useToast } from '../components/Toast';
 
+const VISIBILITY_CONFIG = {
+    PRIVATE:   { icon: <Shield size={11} />,  label: 'Private',   color: 'text-red-400',   bg: 'bg-red-900/30'    },
+    TEAM_ONLY: { icon: <Users size={11} />,   label: 'Team Only', color: 'text-blue-200',  bg: 'bg-blue-900/30'   },
+    PUBLIC:    { icon: <Globe size={11} />,   label: 'Public',    color: 'text-green-300', bg: 'bg-green-900/30'  },
+};
+
 const Projects = () => {
     const navigate = useNavigate();
     const { showToast } = useToast();
-    const [projects, setProjects] = useState([]);
-    const [categories, setCategories] = useState([]);
-    const [search, setSearch] = useState('');
+    const { user } = useAuthStore();
+
+    const [projects, setProjects]           = useState([]);
+    const [categories, setCategories]       = useState([]);
+    const [search, setSearch]               = useState('');
+    const [filterCategory, setFilterCategory] = useState('');
+    const [filterVisibility, setFilterVisibility] = useState('');
+    const [watchedOnly, setWatchedOnly]     = useState(false);
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-    const [newProject, setNewProject] = useState({
+    const [newProject, setNewProject]       = useState({
         name: '', description: '', start_date: '', end_date: '',
         category: '', visibility: 'TEAM_ONLY', is_template: false, parent_project: ''
     });
     const [selectedTemplateId, setSelectedTemplateId] = useState('');
-    const { user } = useAuthStore();
 
     const fetchData = async () => {
         try {
@@ -33,9 +44,7 @@ const Projects = () => {
         } catch (err) { console.error(err); }
     };
 
-    useEffect(() => {
-        fetchData();
-    }, []);
+    useEffect(() => { fetchData(); }, []);
 
     const handleCreateProject = async (e) => {
         e.preventDefault();
@@ -71,17 +80,27 @@ const Projects = () => {
     };
 
     const handleToggleStar = async (e, projectId) => {
-        e.preventDefault(); // Prevent navigation
+        e.preventDefault();
         e.stopPropagation();
         try {
             const res = await api.post(`/projects/projects/${projectId}/toggle_star/`);
-            // Update local state
             setProjects(projects.map(p =>
                 p.id === projectId ? { ...p, is_starred: res.data.is_starred } : p
             ));
-            // Dispatch event for Sidebar
             window.dispatchEvent(new Event('projectStarred'));
         } catch (err) { console.error('Failed to toggle star', err); }
+    };
+
+    const handleToggleWatch = async (e, projectId) => {
+        e.preventDefault();
+        e.stopPropagation();
+        try {
+            const res = await api.post(`/projects/projects/${projectId}/toggle_watch/`);
+            setProjects(projects.map(p =>
+                p.id === projectId ? { ...p, is_watching: res.data.is_watching } : p
+            ));
+            showToast(res.data.is_watching ? 'Watching project' : 'Unwatched project', 'info');
+        } catch (err) { console.error('Failed to toggle watch', err); }
     };
 
     const handleUnarchiveProject = async (e, projectId) => {
@@ -97,13 +116,17 @@ const Projects = () => {
         }
     };
 
-    const filteredProjects = projects.filter(p =>
-        (p.name.toLowerCase().includes(search.toLowerCase()) ||
-            (p.key && p.key.toLowerCase().includes(search.toLowerCase()))) && !p.is_template && !p.is_archived && p.status !== 'COMPLETED'
-    );
+    const filteredProjects = projects.filter(p => {
+        if (p.is_template || p.is_archived || p.status === 'COMPLETED') return false;
+        const matchSearch = !search || p.name.toLowerCase().includes(search.toLowerCase()) || (p.key && p.key.toLowerCase().includes(search.toLowerCase()));
+        const matchCategory = !filterCategory || String(p.category) === filterCategory;
+        const matchVisibility = !filterVisibility || p.visibility === filterVisibility;
+        const matchWatched = !watchedOnly || p.is_watching;
+        return matchSearch && matchCategory && matchVisibility && matchWatched;
+    });
 
     const templates = projects.filter(p => p.is_template);
-    const archived = projects.filter(p => p.is_archived || p.status === 'COMPLETED');
+    const archived  = projects.filter(p => p.is_archived || p.status === 'COMPLETED');
 
     const boardColors = [
         { from: '#0079BF', to: '#026AA7' },
@@ -115,6 +138,8 @@ const Projects = () => {
 
     const ProjectCard = ({ project, index }) => {
         const color = boardColors[index % boardColors.length];
+        const vis = VISIBILITY_CONFIG[project.visibility] || VISIBILITY_CONFIG.TEAM_ONLY;
+        const subCount = projects.filter(p => p.parent_project === project.id).length;
         return (
             <Link
                 key={project.id}
@@ -128,7 +153,22 @@ const Projects = () => {
                     <div className="flex items-center justify-between mb-1">
                         <h3 className="text-white font-semibold text-base truncate pr-6">{project.name}</h3>
                         <div className="flex items-center gap-1">
-                            {project.visibility === 'PRIVATE' && <Shield size={12} className="text-white/80" />}
+                            {/* Visibility badge */}
+                            <span className={`flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold ${vis.color} ${vis.bg}`} title={vis.label}>
+                                {vis.icon}
+                            </span>
+                            {/* Watch button */}
+                            <button
+                                onClick={(e) => handleToggleWatch(e, project.id)}
+                                className="p-1 hover:bg-white/20 rounded transition-all"
+                                title={project.is_watching ? 'Stop watching' : 'Watch project'}
+                            >
+                                {project.is_watching
+                                    ? <Bell size={12} className="text-amber-300 fill-amber-300" />
+                                    : <Bell size={12} className="text-white/50 hover:text-white" />
+                                }
+                            </button>
+                            {/* Star button */}
                             <button
                                 onClick={(e) => handleToggleStar(e, project.id)}
                                 className="p-1 hover:bg-white/20 rounded transition-all"
@@ -142,7 +182,17 @@ const Projects = () => {
                         </div>
                     </div>
                     <div className="flex items-center justify-between">
-                        <span className="text-xs text-white/80">{project.key}</span>
+                        <div className="flex items-center gap-1.5">
+                            <span className="text-xs text-white/80">{project.key}</span>
+                            {project.parent_project_details && (
+                                <span className="flex items-center gap-0.5 text-[10px] text-white/60 bg-black/20 px-1 rounded">
+                                    <GitBranch size={9} /> Sub
+                                </span>
+                            )}
+                            {subCount > 0 && (
+                                <span className="text-[10px] text-white/60 bg-black/20 px-1 rounded">{subCount} sub</span>
+                            )}
+                        </div>
                         <div className="flex -space-x-1">
                             {project.members_details?.slice(0, 3).map((m, i) => (
                                 <div
@@ -211,7 +261,7 @@ const Projects = () => {
             </header>
 
             {/* Search Bar */}
-            <div className="mb-8 max-w-md">
+            <div className="mb-4 max-w-md">
                 <div className="relative">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[#5E6C84]" size={16} />
                     <input
@@ -222,6 +272,37 @@ const Projects = () => {
                         onChange={(e) => setSearch(e.target.value)}
                     />
                 </div>
+            </div>
+
+            {/* Category + Visibility + Watched filter bar */}
+            <div className="flex flex-wrap gap-2 mb-8 items-center">
+                <button
+                    onClick={() => setFilterCategory('')}
+                    className={`px-3 py-1 rounded-full text-xs font-bold border transition-colors ${!filterCategory ? 'bg-[#0052CC] text-white border-[#0052CC]' : 'bg-white text-[#42526E] border-[#DFE1E6] hover:bg-[#EBECF0]'}`}
+                >All</button>
+                {categories.map(c => (
+                    <button
+                        key={c.id}
+                        onClick={() => setFilterCategory(filterCategory === String(c.id) ? '' : String(c.id))}
+                        className={`px-3 py-1 rounded-full text-xs font-bold border transition-colors ${filterCategory === String(c.id) ? 'bg-[#0052CC] text-white border-[#0052CC]' : 'bg-white text-[#42526E] border-[#DFE1E6] hover:bg-[#EBECF0]'}`}
+                    >{c.name}</button>
+                ))}
+                <select
+                    value={filterVisibility}
+                    onChange={e => setFilterVisibility(e.target.value)}
+                    className="border border-[#DFE1E6] rounded-full text-xs px-3 py-1 bg-white text-[#42526E] focus:outline-none focus:border-[#0052CC]"
+                >
+                    <option value="">All Visibility</option>
+                    <option value="PRIVATE">Private</option>
+                    <option value="TEAM_ONLY">Team Only</option>
+                    <option value="PUBLIC">Public</option>
+                </select>
+                <button
+                    onClick={() => setWatchedOnly(w => !w)}
+                    className={`px-3 py-1 rounded-full text-xs font-bold border flex items-center gap-1 transition-colors ${watchedOnly ? 'bg-amber-500 text-white border-amber-500' : 'bg-white text-[#42526E] border-[#DFE1E6] hover:bg-[#EBECF0]'}`}
+                >
+                    <Bell size={11} /> Watched
+                </button>
             </div>
 
             {/* Active Boards Section */}

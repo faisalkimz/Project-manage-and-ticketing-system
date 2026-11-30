@@ -31,14 +31,14 @@ Maturity classifications:
 | JWT Authentication | ✅ Fully | ✅ Token in localStorage | ✅ SimpleJWT | Working |
 | Login with token refresh | ✅ Fully | ✅ 401 auto-redirect | ✅ Interceptor | Working |
 | 2FA / TOTP | ✅ Fully | ✅ Full setup wizard with QR code | ✅ django-otp, pyotp + API endpoints | Working |
-| Social/OAuth Login | 🎭 UI Only | ✅ SocialLoginButtons.jsx | ❌ No OAuth views | Buttons render, no backend |
+| Social/OAuth Login | ✅ Fully | ✅ SocialLoginButtons.jsx modal + OAuth flow | ✅ SocialLoginView + OAuthConnection | Working (Google, GitHub, GitLab, Slack) |
 | Account lockout (brute force) | ✅ Fully | ✅ Lockout status card + unlock button in Settings Security tab | ✅ LoginView enforces 5-attempt lockout, 15-min ban | Working |
 | IP Whitelist enforcement | ✅ Fully | ✅ IP whitelist manager in Settings Security tab | ✅ Users.middleware.py + LoginView pre-check + SecuritySettingsView PATCH | Working |
 | Session management | ✅ Fully | ✅ Active sessions list + revoke in Settings Security tab | ✅ UserSession model + UserSessionView GET/DELETE | Working |
 | Password change | ✅ Fully | ✅ Settings page | ✅ change-password endpoint | Working |
 | Profile update | ✅ Fully | ✅ Settings page | ✅ User serializer | Working |
 | Profile image upload | ✅ Fully | ✅ Upload photo, preview, camera overlay & remove in Settings.jsx | ✅ profile_image ImageField + MultiPartParser | Working |
-| User invite system | ⚠️ Partial | ⚠️ Share modal in ProjectDetails | ✅ TeamInvite model | Invite sent but no acceptance flow |
+| User invite system | ✅ Fully | ✅ Share modal + InviteAccept.jsx | ✅ TeamInvite model + InviteAcceptView | Working end-to-end |
 | Guest/external user access | ✅ Fully | ✅ Role selector + invite option in Team.jsx | ✅ GUEST role in User model | Working |
 | User deactivation | ✅ Fully | ✅ Deactivate/Activate button in Team.jsx | ✅ is_active toggle via UserDetailView | Working |
 | SCIM provisioning | ✅ Fully | ❌ | ✅ SCIM 2.0 Users API (/api/users/scim/v2/Users) | Working |
@@ -54,7 +54,7 @@ Maturity classifications:
 | Enterprise model | 🔧 Backend | ❌ No management UI | ✅ Enterprise model | Model rich but no admin UI |
 | Team creation/management | ⚠️ Partial | ✅ Team page | ✅ Team model | Basic — no team-scoped permissions |
 | Subscription plans | 🔧 Backend | ❌ No UI | ✅ SubscriptionPlan model | Model exists, nothing enforced |
-| White-labeling (logo, colors) | 🔧 Backend | ❌ No UI | ✅ Enterprise.logo, colors | Fields exist, not rendered |
+| White-labeling (logo, colors) | ✅ Fully | ✅ Settings Branding tab | ✅ EnterpriseSettingsView + logo/colors | Working |
 | Custom domain | 🔧 Backend | ❌ No UI | ✅ custom_domain field | Field only |
 | SSO (Google/Okta/Azure) | 🔧 Backend | ❌ No UI | ⚠️ sso_enabled field | Model only, no SAML/OIDC impl |
 | Multi-workspace | ✅ Fully | ✅ Workspace model & API (/api/users/workspaces/) | ✅ Workspace model + ViewSet | Working |
@@ -71,16 +71,16 @@ Maturity classifications:
 | Project CRUD | ✅ Fully | ✅ Projects page + modal | ✅ Full CRUD API | Working well |
 | Project status (Planning/Active/etc.) | ✅ Fully | ✅ Status badges | ✅ Status choices | Working |
 | Project health status | ✅ Fully | ⚠️ Limited display | ✅ Health choices | Backend computed, minimal UI |
-| Project visibility (Private/Public/Team) | ✅ Fully | ❌ Not in UI | ✅ Visibility field | Model exists, not surfaced |
+| Project visibility (Private/Public/Team) | ✅ Fully | ✅ Projects.jsx badge + ProjectDetails.jsx selector | ✅ set_visibility endpoint + Visibility field | Working |
 | Custom project statuses | ✅ Fully | ✅ ProjectDetails settings | ✅ ProjectStatus model | Working |
-| Project categories | 🔧 Backend | ❌ No category filter UI | ✅ ProjectCategory model | Unused in frontend |
+| Project categories | ✅ Fully | ✅ Category filter bar in Projects.jsx | ✅ ProjectCategory model + ViewSet | Working |
 | Project templates | ✅ Fully | ✅ Save as Template UI + modal | ✅ save_as_template & create_from_template | Working |
-| Sub-projects | 🔧 Backend | ❌ No UI | ✅ parent_project field | Backend only |
-| Project dependencies | 🔧 Backend | ❌ No UI | ✅ M2M dependencies | Backend only |
+| Sub-projects | ✅ Fully | ✅ Projects.jsx badges + ProjectDetails.jsx inline create/list | ✅ parent_project + subprojects endpoint | Working |
+| Project dependencies | ✅ Fully | ✅ ProjectDetails.jsx Manage Dependencies UI | ✅ M2M dependencies + toggle_dependency endpoint | Working |
 | Project archiving | ✅ Fully | ✅ Archive/unarchive actions | ✅ is_archived field + endpoints | Working |
 | Starred/favorited projects | ✅ Fully | ✅ Star toggle works | ✅ starred_by M2M | Working |
 | Project search | ✅ Fully | ✅ Global search | ✅ Search API | Working |
-| Watchers | 🔧 Backend | ❌ No UI | ✅ watchers M2M | Backend only |
+| Watchers | ✅ Fully | ✅ Projects.jsx Bell toggle + Watched filter | ✅ watchers M2M + toggle_watch endpoint | Working |
 | Project background | ✅ Fully | ✅ Color picker | ✅ background_color field | Working |
 
 **Gap Severity:** MEDIUM — Core project features work; templates and sub-projects are gaps
@@ -163,7 +163,7 @@ Maturity classifications:
 | Sprint release | ✅ Fully | ✅ Release management | ✅ Release model | Working |
 | Backlog grooming | ✅ Fully | ✅ Inline story-points & sprint assignment in Backlog | ✅ Task PATCH | Working |
 | Sprint auto-rollover | ✅ Fully | ✅ Complete Sprint auto-rollover confirmation & toast | ✅ complete_sprint endpoint rolls unfinished tasks | Working |
-| Epics management UI | ⚠️ Partial | ⚠️ Epic issue type only | ✅ IssueType.EPIC | No dedicated Epic view |
+| Epics management UI | ✅ Fully | ✅ Dedicated Epics.jsx board (/epics) | ✅ IssueType.EPIC + tasks API | Working |
 
 **Gap Severity:** MEDIUM — Core sprint features work; dedicated backlog view needed
 
@@ -241,7 +241,7 @@ Maturity classifications:
 |---|---|---|---|---|
 | In-app notifications | ✅ Fully | ✅ Notifications page | ✅ Notification model | Working |
 | Mark as read | ✅ Fully | ✅ Mark read button | ✅ mark_as_read endpoint | Working |
-| Email notifications | 🎭 UI Only | ✅ Toggle in Settings | ❌ Console backend | Emails only print to terminal |
+| Email notifications | ✅ Fully | ✅ Toggle in Settings | ✅ Env-driven SMTP & console backends in settings.py | SMTP-ready via EMAIL_BACKEND env var |
 | Push notifications | 🎭 UI Only | ✅ Toggle in Settings | ❌ Not implemented | Model field only |
 | Notification preferences | ✅ Fully | ✅ Settings controls | ✅ User preferences | Working (but delivery fake) |
 | Digest emails | ✅ Fully | ✅ Daily Digest toggle in Settings.jsx | ✅ send_digest_emails command + digest_enabled | Working |

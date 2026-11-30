@@ -26,6 +26,8 @@ import PublicPortal from './pages/PublicPortal';
 import Messages from './pages/Messages';
 import CustomDashboard from './pages/CustomDashboard';
 import Approvals from './pages/Approvals';
+import Epics from './pages/Epics';
+import InviteAccept from './pages/InviteAccept';
 import GlobalSearch from './components/GlobalSearch';
 import ProtectedRoute from './components/ProtectedRoute';
 import useAuthStore from './store/authStore';
@@ -131,6 +133,7 @@ function App() {
           {/* Public Routes */}
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<Signup />} />
+          <Route path="/invite/accept" element={<InviteAccept />} />
           <Route path="/portal" element={<PublicPortal />} />
           <Route path="/onboarding" element={<ProtectedRoute><Onboarding /></ProtectedRoute>} />
 
@@ -157,6 +160,7 @@ function App() {
             <Route path="messages" element={<ProtectedRoute><Messages /></ProtectedRoute>} />
             <Route path="dashboard/custom" element={<ProtectedRoute><CustomDashboard /></ProtectedRoute>} />
             <Route path="approvals" element={<ProtectedRoute><Approvals /></ProtectedRoute>} />
+            <Route path="epics" element={<ProtectedRoute><Epics /></ProtectedRoute>} />
           </Route>
         </Routes>
         </ConfirmProvider>

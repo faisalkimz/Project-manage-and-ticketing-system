@@ -415,6 +415,48 @@ class ProjectViewSet(viewsets.ModelViewSet):
         serializer = AuditLogSerializer(logs, many=True)
         return Response(serializer.data)
 
+    @action(detail=True, methods=['post'])
+    def toggle_dependency(self, request, pk=None):
+        """Add or remove a project dependency. POST {target_id: int, action: 'add'|'remove'}"""
+        project = self.get_object()
+        target_id = request.data.get('target_id')
+        act = request.data.get('action', 'add')
+        if not target_id:
+            return Response({'error': 'target_id required'}, status=400)
+        try:
+            target = Project.objects.get(id=target_id)
+        except Project.DoesNotExist:
+            return Response({'error': 'Target project not found'}, status=404)
+        if target == project:
+            return Response({'error': 'A project cannot depend on itself'}, status=400)
+        if act == 'remove':
+            project.dependencies.remove(target)
+            return Response({'status': 'removed', 'target_id': target_id})
+        else:
+            project.dependencies.add(target)
+            return Response({'status': 'added', 'target_id': target_id,
+                             'target_name': target.name, 'target_key': target.key})
+
+    @action(detail=True, methods=['get'])
+    def subprojects(self, request, pk=None):
+        """Return direct child (sub) projects of this project."""
+        project = self.get_object()
+        children = Project.objects.filter(parent_project=project).order_by('name')
+        serializer = self.get_serializer(children, many=True)
+        return Response(serializer.data)
+
+    @action(detail=True, methods=['patch'])
+    def set_visibility(self, request, pk=None):
+        """Set the project visibility: PRIVATE | TEAM_ONLY | PUBLIC"""
+        project = self.get_object()
+        visibility = request.data.get('visibility')
+        allowed = ['PRIVATE', 'TEAM_ONLY', 'PUBLIC']
+        if visibility not in allowed:
+            return Response({'error': f'visibility must be one of {allowed}'}, status=400)
+        project.visibility = visibility
+        project.save(update_fields=['visibility'])
+        return Response({'status': 'updated', 'visibility': project.visibility})
+
 class MilestoneViewSet(viewsets.ModelViewSet):
     queryset = Milestone.objects.all()
     serializer_class = MilestoneSerializer

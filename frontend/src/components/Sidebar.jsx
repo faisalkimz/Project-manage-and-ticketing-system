@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Layout, Briefcase, Users, Settings, LogOut, MessageSquare, Menu, X, Star, PieChart, Bell, Kanban, ClipboardList, Package, BarChart, Activity, Flag, Calendar, Clock, Cpu, Zap, BookOpen } from 'lucide-react';
+import { Layout, Briefcase, Users, Settings, LogOut, MessageSquare, Menu, X, Star, PieChart, Bell, Kanban, ClipboardList, Package, BarChart, Activity, Flag, Calendar, Clock, Cpu, Zap, BookOpen, Layers } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import useAuthStore from '../store/authStore';
 import api from '../services/api';
@@ -14,6 +14,7 @@ const Sidebar = ({ isOpen, onClose, isMobile }) => {
     const links = [
         { name: 'Boards', path: '/', icon: Layout },
         { name: 'Projects', path: '/projects', icon: Briefcase },
+        { name: 'Epics', path: '/epics', icon: Layers },
         { name: 'Portfolios', path: '/portfolios', icon: PieChart, roles: ['ADMIN', 'DEVELOPER', 'PROJECT_MANAGER'] },
         { name: 'Jira Software', path: '/jira', icon: Layout },
         { name: 'Tickets', path: '/tickets', icon: MessageSquare },

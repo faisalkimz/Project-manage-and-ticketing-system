@@ -160,6 +160,11 @@ const ProjectDetails = () => {
     const [showAiRiskModal, setShowAiRiskModal] = useState(false);
     const [isLoadingRisk, setIsLoadingRisk] = useState(false);
     const [projectRiskData, setProjectRiskData] = useState(null);
+    const [allProjectsList, setAllProjectsList] = useState([]);
+    const [showManageDeps, setShowManageDeps] = useState(false);
+    const [selectedDepId, setSelectedDepId] = useState('');
+    const [showNewSubForm, setShowNewSubForm] = useState(false);
+    const [newSubName, setNewSubName] = useState('');
 
     const fetchProjectDetails = async () => {
         try {
@@ -196,6 +201,12 @@ const ProjectDetails = () => {
             try {
                 const cfRes = await api.get(`/projects/custom-fields/?project_id=${id}`);
                 setCustomFieldDefs(Array.isArray(cfRes.data) ? cfRes.data : (cfRes.data?.results || []));
+            } catch (_) {}
+
+            // Fetch all projects for dependency selection
+            try {
+                const allProjRes = await api.get('/projects/projects/');
+                setAllProjectsList(Array.isArray(allProjRes.data) ? allProjRes.data : (allProjRes.data?.results || []));
             } catch (_) {}
 
             // Fetch time tracking data
@@ -3389,12 +3400,47 @@ const ProjectDetails = () => {
                                         </section>
 
                                         <section className="bg-white border border-[#DFE1E6] p-6 rounded-sm">
-                                            <div className="flex items-center justify-between mb-6">
+                                            <div className="flex items-center justify-between mb-4">
                                                 <h3 className="text-xs font-bold text-[#172B4D] uppercase tracking-widest">Sub-projects</h3>
-                                                <button onClick={() => navigate('/projects')} className="text-[#0052CC] hover:underline text-xs font-bold flex items-center gap-1">
-                                                    <Plus size={14} /> Create
+                                                <button onClick={() => setShowNewSubForm(s => !s)} className="text-[#0052CC] hover:underline text-xs font-bold flex items-center gap-1">
+                                                    <Plus size={14} /> {showNewSubForm ? 'Cancel' : 'Create'}
                                                 </button>
                                             </div>
+                                            {showNewSubForm && (
+                                                <form
+                                                    onSubmit={async (e) => {
+                                                        e.preventDefault();
+                                                        if (!newSubName.trim()) return;
+                                                        try {
+                                                            await api.post('/projects/projects/', {
+                                                                name: newSubName.trim(),
+                                                                parent_project: project.id,
+                                                                team: project.team,
+                                                                visibility: project.visibility || 'TEAM_ONLY'
+                                                            });
+                                                            setNewSubName('');
+                                                            setShowNewSubForm(false);
+                                                            showToast('Sub-project created!', 'success');
+                                                            fetchProjectDetails();
+                                                        } catch (err) {
+                                                            showToast(err.response?.data?.detail || 'Failed to create sub-project', 'error');
+                                                        }
+                                                    }}
+                                                    className="flex gap-2 mb-4"
+                                                >
+                                                    <input
+                                                        type="text"
+                                                        value={newSubName}
+                                                        onChange={e => setNewSubName(e.target.value)}
+                                                        placeholder="Sub-project name..."
+                                                        className="flex-1 px-3 py-1.5 border border-[#DFE1E6] rounded text-xs focus:border-[#0052CC] outline-none"
+                                                        required
+                                                    />
+                                                    <button type="submit" className="px-3 py-1.5 bg-[#0052CC] text-white text-xs font-bold rounded hover:bg-[#0065FF]">
+                                                        Add
+                                                    </button>
+                                                </form>
+                                            )}
                                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                                 {project.child_projects_details?.map(sub => (
                                                     <div key={sub.id} onClick={() => navigate(`/projects/${sub.id}`)} className="p-3 border border-[#DFE1E6] rounded-sm hover:border-[#0052CC] cursor-pointer group transition-all">
@@ -3487,9 +3533,24 @@ const ProjectDetails = () => {
                                                 </div>
                                                 <div className="flex justify-between items-center">
                                                     <span className="text-[#59667E] font-medium">Visibility</span>
-                                                    <span className="flex items-center gap-1 text-[10px] font-bold text-[#403294] uppercase bg-[#EAE6FF] px-2 py-0.5 rounded-sm">
-                                                        <Shield size={10} /> {project.visibility}
-                                                    </span>
+                                                    <select
+                                                        value={project.visibility || 'TEAM_ONLY'}
+                                                        onChange={async (e) => {
+                                                            const visibility = e.target.value;
+                                                            try {
+                                                                await api.patch(`/projects/projects/${id}/set_visibility/`, { visibility });
+                                                                setProject(prev => ({ ...prev, visibility }));
+                                                                showToast(`Visibility updated to ${visibility}`, 'success');
+                                                            } catch (err) {
+                                                                showToast('Failed to update visibility', 'error');
+                                                            }
+                                                        }}
+                                                        className="text-[10px] font-bold text-[#403294] uppercase bg-[#EAE6FF] px-2 py-1 rounded-sm border border-[#C0B6F2] outline-none cursor-pointer"
+                                                    >
+                                                        <option value="PRIVATE">PRIVATE</option>
+                                                        <option value="TEAM_ONLY">TEAM ONLY</option>
+                                                        <option value="PUBLIC">PUBLIC</option>
+                                                    </select>
                                                 </div>
                                             </div>
                                         </section>
@@ -3497,13 +3558,68 @@ const ProjectDetails = () => {
                                         <section>
                                             <div className="flex items-center justify-between mb-4">
                                                 <h3 className="text-xs font-bold text-[#5E6C84] uppercase tracking-widest">Dependencies</h3>
-                                                <button onClick={() => showToast('Dependency Management coming soon', 'info')} className="text-[#0052CC] hover:underline text-[11px] font-bold">Manage</button>
+                                                <button onClick={() => setShowManageDeps(m => !m)} className="text-[#0052CC] hover:underline text-[11px] font-bold">
+                                                    {showManageDeps ? 'Done' : 'Manage'}
+                                                </button>
                                             </div>
                                             <div className="bg-white border border-[#DFE1E6] p-4 rounded-sm shadow-sm space-y-3">
+                                                {showManageDeps && (
+                                                    <div className="flex gap-2 pb-2 border-b border-[#DFE1E6]">
+                                                        <select
+                                                            value={selectedDepId}
+                                                            onChange={e => setSelectedDepId(e.target.value)}
+                                                            className="flex-1 text-xs border border-[#DFE1E6] rounded px-2 py-1.5 bg-white outline-none focus:border-[#0052CC]"
+                                                        >
+                                                            <option value="">Select project dependency...</option>
+                                                            {allProjectsList
+                                                                .filter(p => String(p.id) !== String(id) && !(project.dependencies_details || []).some(d => d.id === p.id))
+                                                                .map(p => (
+                                                                    <option key={p.id} value={p.id}>{p.name} ({p.key})</option>
+                                                                ))}
+                                                        </select>
+                                                        <button
+                                                            type="button"
+                                                            disabled={!selectedDepId}
+                                                            onClick={async () => {
+                                                                if (!selectedDepId) return;
+                                                                try {
+                                                                    await api.post(`/projects/projects/${id}/toggle_dependency/`, { target_id: Number(selectedDepId), action: 'add' });
+                                                                    setSelectedDepId('');
+                                                                    showToast('Dependency added', 'success');
+                                                                    fetchProjectDetails();
+                                                                } catch (err) {
+                                                                    showToast(err.response?.data?.error || 'Failed to add dependency', 'error');
+                                                                }
+                                                            }}
+                                                            className="px-2.5 py-1 bg-[#0052CC] text-white text-xs font-bold rounded hover:bg-[#0065FF] disabled:opacity-40"
+                                                        >
+                                                            Add
+                                                        </button>
+                                                    </div>
+                                                )}
                                                 {project.dependencies_details?.length > 0 ? project.dependencies_details.map(dep => (
-                                                    <div key={dep.id} className="flex items-center gap-3 text-sm group cursor-pointer" onClick={() => navigate(`/projects/${dep.id}`)}>
-                                                        <div className="w-1.5 h-1.5 bg-amber-500 rounded-full" />
-                                                        <span className="font-medium text-[#172B4D] group-hover:text-[#0052CC] group-hover:underline truncate">{dep.name}</span>
+                                                    <div key={dep.id} className="flex items-center justify-between gap-2 text-sm group">
+                                                        <div className="flex items-center gap-3 min-w-0 cursor-pointer" onClick={() => navigate(`/projects/${dep.id}`)}>
+                                                            <div className="w-1.5 h-1.5 bg-amber-500 rounded-full shrink-0" />
+                                                            <span className="font-medium text-[#172B4D] group-hover:text-[#0052CC] group-hover:underline truncate">{dep.name}</span>
+                                                        </div>
+                                                        {showManageDeps && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={async () => {
+                                                                    try {
+                                                                        await api.post(`/projects/projects/${id}/toggle_dependency/`, { target_id: dep.id, action: 'remove' });
+                                                                        showToast('Dependency removed', 'success');
+                                                                        fetchProjectDetails();
+                                                                    } catch (err) {
+                                                                        showToast('Failed to remove dependency', 'error');
+                                                                    }
+                                                                }}
+                                                                className="text-[11px] font-bold text-[#DE350B] hover:underline shrink-0"
+                                                            >
+                                                                Remove
+                                                            </button>
+                                                        )}
                                                     </div>
                                                 )) : (
                                                     <div className="text-center py-4">

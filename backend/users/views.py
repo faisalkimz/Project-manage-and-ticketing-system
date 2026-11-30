@@ -408,3 +408,194 @@ class SecuritySettingsView(generics.GenericAPIView):
             return Response({'message': 'Account unlocked.'})
         return Response({'error': 'Unknown action.'}, status=status.HTTP_400_BAD_REQUEST)
 
+
+class InviteAcceptView(generics.GenericAPIView):
+    """Public: validate an invite token and return invite details so the register form can pre-fill."""
+    permission_classes = (permissions.AllowAny,)
+    authentication_classes = ()
+
+    def get(self, request):
+        token = request.query_params.get('token')
+        if not token:
+            return Response({'error': 'Token required.'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            invite = TeamInvite.objects.get(token=token, status='PENDING')
+        except TeamInvite.DoesNotExist:
+            return Response({'error': 'Invalid or expired invite token.'}, status=status.HTTP_404_NOT_FOUND)
+        return Response({
+            'email': invite.email,
+            'role': invite.role,
+            'invited_by': invite.invited_by.username if invite.invited_by else '',
+            'token': str(invite.token),
+        })
+
+    def post(self, request):
+        """Mark invite as accepted (called after successful registration)."""
+        token = request.data.get('token')
+        if not token:
+            return Response({'error': 'Token required.'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            invite = TeamInvite.objects.get(token=token, status='PENDING')
+            invite.status = 'ACCEPTED'
+            invite.save(update_fields=['status'])
+            return Response({'message': 'Invite accepted.'})
+        except TeamInvite.DoesNotExist:
+            return Response({'error': 'Invalid or already used token.'}, status=status.HTTP_404_NOT_FOUND)
+
+
+class EnterpriseSettingsView(generics.GenericAPIView):
+    """Get/update the Enterprise branding & settings for the authenticated user's org."""
+    permission_classes = (permissions.IsAuthenticated,)
+
+    def get(self, request):
+        from .models import Enterprise
+        user = request.user
+        if not user.enterprise:
+            return Response({'detail': 'No enterprise linked to your account.'}, status=status.HTTP_404_NOT_FOUND)
+        e = user.enterprise
+        logo_url = request.build_absolute_uri(e.logo.url) if e.logo else None
+        return Response({
+            'id': e.id,
+            'name': e.name,
+            'domain': e.domain,
+            'logo': logo_url,
+            'primary_color': e.primary_color,
+            'secondary_color': e.secondary_color,
+            'custom_domain': e.custom_domain,
+            'sso_enabled': e.sso_enabled,
+            'sso_provider': e.sso_provider,
+        })
+
+    def patch(self, request):
+        from .models import Enterprise
+        from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
+        user = request.user
+        if not user.enterprise:
+            return Response({'detail': 'No enterprise linked.'}, status=status.HTTP_404_NOT_FOUND)
+        e = user.enterprise
+        for field in ['name', 'primary_color', 'secondary_color', 'custom_domain', 'sso_enabled', 'sso_provider']:
+            if field in request.data:
+                setattr(e, field, request.data[field])
+        if 'logo' in request.FILES:
+            e.logo = request.FILES['logo']
+        e.save()
+        logo_url = request.build_absolute_uri(e.logo.url) if e.logo else None
+        return Response({'message': 'Enterprise settings updated.', 'logo': logo_url, 'primary_color': e.primary_color, 'secondary_color': e.secondary_color})
+
+
+class SocialLoginView(generics.GenericAPIView):
+    """
+    Accepts a provider + access_token (from a client-side OAuth flow like Google One-Tap),
+    validates the token, and returns JWT credentials for the matched or newly-created user.
+    Supported providers: google, github, gitlab, slack.
+    """
+    permission_classes = (permissions.AllowAny,)
+    authentication_classes = ()
+
+    def post(self, request):
+        from rest_framework_simplejwt.tokens import RefreshToken
+        import requests as http_req
+
+        provider = request.data.get('provider', '').lower()
+        access_token = request.data.get('access_token', '')
+
+        if not provider or not access_token:
+            return Response({'error': 'provider and access_token are required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        # --- Fetch user info from provider ---
+        email, provider_user_id, username_hint = None, None, ''
+
+        try:
+            if provider == 'google':
+                r = http_req.get(
+                    'https://www.googleapis.com/oauth2/v3/userinfo',
+                    headers={'Authorization': f'Bearer {access_token}'}, timeout=10
+                )
+                r.raise_for_status()
+                data = r.json()
+                email = data.get('email')
+                provider_user_id = data.get('sub')
+                username_hint = (data.get('name') or email or '').replace(' ', '_')[:30]
+
+            elif provider == 'github':
+                r = http_req.get(
+                    'https://api.github.com/user',
+                    headers={'Authorization': f'token {access_token}', 'Accept': 'application/vnd.github+json'}, timeout=10
+                )
+                r.raise_for_status()
+                data = r.json()
+                provider_user_id = str(data.get('id'))
+                username_hint = data.get('login', '')
+                # Fetch email separately if not public
+                if not data.get('email'):
+                    re = http_req.get('https://api.github.com/user/emails', headers={'Authorization': f'token {access_token}'}, timeout=10)
+                    emails = re.json() if re.ok else []
+                    primary = next((e['email'] for e in emails if e.get('primary') and e.get('verified')), None)
+                    email = primary or data.get('email')
+                else:
+                    email = data.get('email')
+
+            elif provider == 'gitlab':
+                r = http_req.get(
+                    'https://gitlab.com/api/v4/user',
+                    headers={'Authorization': f'Bearer {access_token}'}, timeout=10
+                )
+                r.raise_for_status()
+                data = r.json()
+                email = data.get('email')
+                provider_user_id = str(data.get('id'))
+                username_hint = data.get('username', '')
+
+            elif provider == 'slack':
+                r = http_req.get(
+                    'https://slack.com/api/openid.connect.userInfo',
+                    headers={'Authorization': f'Bearer {access_token}'}, timeout=10
+                )
+                r.raise_for_status()
+                data = r.json()
+                email = data.get('email')
+                provider_user_id = data.get('sub')
+                username_hint = (data.get('name') or '').replace(' ', '_')[:30]
+
+            else:
+                return Response({'error': f'Unsupported provider: {provider}'}, status=status.HTTP_400_BAD_REQUEST)
+
+        except Exception as exc:
+            return Response({'error': f'Failed to verify token with {provider}: {str(exc)}'}, status=status.HTTP_401_UNAUTHORIZED)
+
+        if not email or not provider_user_id:
+            return Response({'error': 'Could not retrieve email from provider.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        # --- Find or create user ---
+        user = User.objects.filter(email=email).first()
+        created = False
+        if not user:
+            base_username = username_hint or email.split('@')[0]
+            username = base_username
+            suffix = 1
+            while User.objects.filter(username=username).exists():
+                username = f'{base_username}{suffix}'
+                suffix += 1
+            import secrets
+            user = User.objects.create_user(
+                username=username,
+                email=email,
+                password=secrets.token_urlsafe(32)
+            )
+            created = True
+
+        # Save/update OAuth connection
+        OAuthConnection.objects.update_or_create(
+            user=user, provider=provider,
+            defaults={'provider_user_id': provider_user_id, 'access_token': access_token, 'scopes': 'openid email profile'}
+        )
+
+        # Issue JWT
+        refresh = RefreshToken.for_user(user)
+        return Response({
+            'access': str(refresh.access_token),
+            'refresh': str(refresh),
+            'created': created,
+            'user': {'id': user.id, 'username': user.username, 'email': user.email},
+        }, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
+
