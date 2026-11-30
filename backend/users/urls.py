@@ -6,7 +6,7 @@ from .views import (
     TeamInviteViewSet, TeamViewSet, UserDetailView, ChangePasswordView,
     OAuthConnectionsView, TwoFactorSetupView, TwoFactorVerifyView, TwoFactorDisableView,
     WorkspaceViewSet, UserSessionView, SecuritySettingsView,
-    InviteAcceptView, EnterpriseSettingsView, SocialLoginView
+    InviteAcceptView, EnterpriseSettingsView, SocialLoginView, SubscriptionPlanView
 )
 from .scim import SCIMUsersView, SCIMUserDetailView
 
@@ -32,6 +32,7 @@ urlpatterns = [
     path('security/', SecuritySettingsView.as_view(), name='security-settings'),
     path('invite/accept/', InviteAcceptView.as_view(), name='invite-accept'),
     path('enterprise/', EnterpriseSettingsView.as_view(), name='enterprise-settings'),
+    path('billing/', SubscriptionPlanView.as_view(), name='billing-plans'),
     path('social-login/', SocialLoginView.as_view(), name='social-login'),
     path('scim/v2/Users', SCIMUsersView.as_view(), name='scim-users'),
     path('scim/v2/Users/<int:pk>', SCIMUserDetailView.as_view(), name='scim-user-detail'),

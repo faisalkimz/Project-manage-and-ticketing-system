@@ -37,12 +37,28 @@ const Reports = () => {
     const [velocityData, setVelocityData] = useState([]);
     const [burndownData, setBurndownData] = useState(null);
     const [burnupData, setBurnupData] = useState([]);
+    const [timeEntries, setTimeEntries] = useState([]);
+    const [timeStats, setTimeStats] = useState(null);
     const [isExporting, setIsExporting] = useState(false);
 
     // Initial load: projects & overall stats
     useEffect(() => {
         fetchInitialData();
+        fetchTimeReports();
     }, []);
+
+    const fetchTimeReports = async () => {
+        try {
+            const [entriesRes, statsRes] = await Promise.all([
+                api.get('/timetracking/entries/'),
+                api.get('/timetracking/entries/stats/')
+            ]);
+            setTimeEntries(Array.isArray(entriesRes.data) ? entriesRes.data : (entriesRes.data?.results || []));
+            setTimeStats(statsRes.data);
+        } catch (err) {
+            console.error('Failed to fetch time reports', err);
+        }
+    };
 
     // When project changes, fetch project-specific sprints & velocity
     useEffect(() => {
@@ -525,6 +541,17 @@ const Reports = () => {
                     Team Workload
                 </button>
                 <button
+                    onClick={() => setActiveTab('time')}
+                    className={`px-4 py-2.5 text-sm font-semibold transition border-b-2 -mb-px flex items-center gap-2 ${
+                        activeTab === 'time'
+                            ? 'border-indigo-600 text-indigo-600'
+                            : 'border-transparent text-slate-500 hover:text-slate-800'
+                    }`}
+                >
+                    <Clock className="w-4 h-4" />
+                    Time & Productivity
+                </button>
+                <button
                     onClick={() => setActiveTab('custom')}
                     className={`px-4 py-2.5 text-sm font-semibold transition border-b-2 -mb-px flex items-center gap-2 ${
                         activeTab === 'custom'
@@ -845,6 +872,69 @@ const Reports = () => {
                         >
                             Generate AI Report
                         </button>
+                    </div>
+                </div>
+            )}
+
+            {/* Tab 6: Time & Productivity Reports */}
+            {activeTab === 'time' && (
+                <div className="space-y-6">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div className="bg-white p-5 rounded-xl border border-slate-200">
+                            <p className="text-xs font-semibold text-slate-500 uppercase">Total Logged Hours</p>
+                            <p className="text-2xl font-bold text-slate-900 mt-1">
+                                {Number(timeStats?.total_hours || timeEntries.reduce((s, e) => s + Number(e.hours || 0), 0)).toFixed(1)} hrs
+                            </p>
+                        </div>
+                        <div className="bg-white p-5 rounded-xl border border-slate-200">
+                            <p className="text-xs font-semibold text-slate-500 uppercase">Billable Hours</p>
+                            <p className="text-2xl font-bold text-emerald-600 mt-1">
+                                {Number(timeStats?.billable_hours || timeEntries.filter(e => e.is_billable).reduce((s, e) => s + Number(e.hours || 0), 0)).toFixed(1)} hrs
+                            </p>
+                        </div>
+                        <div className="bg-white p-5 rounded-xl border border-slate-200">
+                            <p className="text-xs font-semibold text-slate-500 uppercase">Time Entries</p>
+                            <p className="text-2xl font-bold text-indigo-600 mt-1">{timeEntries.length}</p>
+                        </div>
+                    </div>
+
+                    <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+                        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+                            <h3 className="font-bold text-slate-900 text-sm">Logged Time Breakdown</h3>
+                            <span className="text-xs text-slate-500">Showing latest {Math.min(timeEntries.length, 30)} entries</span>
+                        </div>
+                        {timeEntries.length === 0 ? (
+                            <div className="p-10 text-center text-sm text-slate-500">No time entries logged yet.</div>
+                        ) : (
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-sm text-left">
+                                    <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+                                        <tr>
+                                            <th className="px-4 py-3">User</th>
+                                            <th className="px-4 py-3">Task / Description</th>
+                                            <th className="px-4 py-3">Date</th>
+                                            <th className="px-4 py-3">Hours</th>
+                                            <th className="px-4 py-3">Billable</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-slate-100">
+                                        {timeEntries.slice(0, 30).map(entry => (
+                                            <tr key={entry.id} className="hover:bg-slate-50">
+                                                <td className="px-4 py-3 font-medium text-slate-800">{entry.user_details?.username || `User #${entry.user}`}</td>
+                                                <td className="px-4 py-3 text-slate-600">{entry.description || entry.task_title || 'Time log'}</td>
+                                                <td className="px-4 py-3 text-slate-500">{entry.date}</td>
+                                                <td className="px-4 py-3 font-mono font-bold text-slate-900">{Number(entry.hours || 0).toFixed(2)}h</td>
+                                                <td className="px-4 py-3">
+                                                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${entry.is_billable ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>
+                                                        {entry.is_billable ? 'Billable' : 'Internal'}
+                                                    </span>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
                     </div>
                 </div>
             )}

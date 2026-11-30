@@ -3,7 +3,7 @@ import {
     User, Bell, Shield, Lock, Save, CheckCircle, CheckCircle2, Mail, Smartphone,
     AlertTriangle, Edit2, Key, CreditCard, Activity, Zap, ExternalLink,
     ChevronRight, ZapOff, Info, Settings as SettingsIcon, X, Upload, Trash2, Camera,
-    Globe, Monitor, Tablet, Wifi, Ban, RefreshCw, Plus, Palette
+    Globe, Monitor, Tablet, Wifi, Ban, RefreshCw, Plus, Palette, Calendar, Sparkles
 } from 'lucide-react';
 import useAuthStore from '../store/authStore';
 import api from '../services/api';
@@ -81,6 +81,24 @@ const Settings = () => {
     });
     const [logoFile, setLogoFile] = useState(null);
 
+    // Billing / Subscription Plans State
+    const [plans, setPlans] = useState([]);
+    const [currentSub, setCurrentSub] = useState(null);
+    const [billingLoading, setBillingLoading] = useState(false);
+
+    // Work Schedule & Resource Holidays State
+    const [workSchedule, setWorkSchedule] = useState(null);
+    const [scheduleForm, setScheduleForm] = useState({ daily_capacity_hours: '8.0', work_days: '1,2,3,4,5' });
+    const [holidays, setHolidays] = useState([]);
+    const [newHoliday, setNewHoliday] = useState({ name: '', start_date: '', end_date: '' });
+    const [scheduleLoading, setScheduleLoading] = useState(false);
+
+    // AI Prompt Templates & Token Usage State
+    const [aiTemplates, setAiTemplates] = useState([]);
+    const [aiLogs, setAiLogs] = useState([]);
+    const [newAiTemplate, setNewAiTemplate] = useState({ name: '', description: '', template_text: '' });
+    const [aiLoading, setAiLoading] = useState(false);
+
     useEffect(() => {
         if (activeTab === 'activity') {
             fetchActivity();
@@ -92,7 +110,147 @@ const Settings = () => {
         if (activeTab === 'branding') {
             fetchEnterprise();
         }
+        if (activeTab === 'billing') {
+            fetchBilling();
+        }
+        if (activeTab === 'schedule') {
+            fetchScheduleAndHolidays();
+        }
+        if (activeTab === 'ai') {
+            fetchAiData();
+        }
     }, [activeTab]);
+
+    const fetchBilling = async () => {
+        setBillingLoading(true);
+        try {
+            const res = await api.get('/users/billing/');
+            setPlans(res.data.plans || []);
+            setCurrentSub(res.data.current_subscription || null);
+        } catch (e) {
+            console.error('Failed to fetch billing plans', e);
+        } finally {
+            setBillingLoading(false);
+        }
+    };
+
+    const handleSelectPlan = async (planId) => {
+        setBillingLoading(true);
+        try {
+            const res = await api.post('/users/billing/', { plan_id: planId });
+            setCurrentSub(res.data);
+            showToast(`Switched to ${res.data.plan_name} plan!`, 'success');
+        } catch (e) {
+            showToast(e.response?.data?.detail || 'Failed to switch plan', 'error');
+        } finally {
+            setBillingLoading(false);
+        }
+    };
+
+    const fetchScheduleAndHolidays = async () => {
+        setScheduleLoading(true);
+        try {
+            const [schedRes, holRes] = await Promise.all([
+                api.get('/timetracking/schedules/'),
+                api.get('/timetracking/holidays/')
+            ]);
+            const schedList = Array.isArray(schedRes.data) ? schedRes.data : (schedRes.data?.results || []);
+            const mySched = schedList.find(s => s.user === user?.id) || schedList[0] || null;
+            setWorkSchedule(mySched);
+            if (mySched) {
+                setScheduleForm({
+                    daily_capacity_hours: String(mySched.daily_capacity_hours || '8.0'),
+                    work_days: mySched.work_days || '1,2,3,4,5'
+                });
+            }
+            setHolidays(Array.isArray(holRes.data) ? holRes.data : (holRes.data?.results || []));
+        } catch (e) {
+            console.error('Failed to fetch schedule/holidays', e);
+        } finally {
+            setScheduleLoading(false);
+        }
+    };
+
+    const handleSaveSchedule = async (e) => {
+        e.preventDefault();
+        setScheduleLoading(true);
+        try {
+            if (workSchedule?.id) {
+                const res = await api.patch(`/timetracking/schedules/${workSchedule.id}/`, scheduleForm);
+                setWorkSchedule(res.data);
+            } else {
+                const res = await api.post('/timetracking/schedules/', { ...scheduleForm, user: user?.id });
+                setWorkSchedule(res.data);
+            }
+            showToast('Work schedule saved!', 'success');
+        } catch (e) {
+            showToast('Failed to save work schedule', 'error');
+        } finally {
+            setScheduleLoading(false);
+        }
+    };
+
+    const handleAddHoliday = async (e) => {
+        e.preventDefault();
+        if (!newHoliday.name || !newHoliday.start_date || !newHoliday.end_date) return;
+        try {
+            await api.post('/timetracking/holidays/', { ...newHoliday, user: user?.id });
+            setNewHoliday({ name: '', start_date: '', end_date: '' });
+            showToast('Holiday added!', 'success');
+            fetchScheduleAndHolidays();
+        } catch (e) {
+            showToast('Failed to add holiday', 'error');
+        }
+    };
+
+    const handleDeleteHoliday = async (holidayId) => {
+        try {
+            await api.delete(`/timetracking/holidays/${holidayId}/`);
+            setHolidays(prev => prev.filter(h => h.id !== holidayId));
+            showToast('Holiday removed', 'info');
+        } catch (e) {
+            showToast('Failed to remove holiday', 'error');
+        }
+    };
+
+    const fetchAiData = async () => {
+        setAiLoading(true);
+        try {
+            const [tplRes, logRes] = await Promise.all([
+                api.get('/ai/templates/'),
+                api.get('/ai/logs/')
+            ]);
+            setAiTemplates(Array.isArray(tplRes.data) ? tplRes.data : (tplRes.data?.results || []));
+            setAiLogs(Array.isArray(logRes.data) ? logRes.data : (logRes.data?.results || []));
+        } catch (e) {
+            console.error('Failed to fetch AI data', e);
+        } finally {
+            setAiLoading(false);
+        }
+    };
+
+    const handleCreateAiTemplate = async (e) => {
+        e.preventDefault();
+        if (!newAiTemplate.name || !newAiTemplate.template_text) return;
+        try {
+            await api.post('/ai/templates/', newAiTemplate);
+            setNewAiTemplate({ name: '', description: '', template_text: '' });
+            showToast('AI prompt template created!', 'success');
+            fetchAiData();
+        } catch (e) {
+            showToast('Failed to create template', 'error');
+        }
+    };
+
+    const handleDeleteAiTemplate = async (tplId) => {
+        try {
+            await api.delete(`/ai/templates/${tplId}/`);
+            setAiTemplates(prev => prev.filter(t => t.id !== tplId));
+            showToast('Template deleted', 'info');
+        } catch (e) {
+            showToast('Failed to delete template', 'error');
+        }
+    };
 
     const fetchEnterprise = async () => {
         setBrandingLoading(true);
@@ -404,6 +562,8 @@ const Settings = () => {
         { id: 'billing', label: 'Billing', icon: CreditCard },
         { id: 'security', label: 'Security & Privacy', icon: Shield },
         { id: 'branding', label: 'Branding', icon: Palette },
+        { id: 'schedule', label: 'Schedule & Holidays', icon: Calendar },
+        { id: 'ai', label: 'AI & Prompts', icon: Sparkles },
     ];
 
     return (
@@ -724,38 +884,56 @@ const Settings = () => {
 
                         {activeTab === 'billing' && (
                             <div className="animate-in fade-in duration-300">
-                                <h2 className="text-lg font-bold text-[#172B4D] mb-6">Plan & Billing</h2>
+                                <h2 className="text-lg font-bold text-[#172B4D] mb-2">Plan & Billing</h2>
+                                <p className="text-xs text-[#5E6C84] mb-6">Manage your organization&apos;s subscription plan and seat limits.</p>
 
-                                <div className="bg-white border border-[#DFE1E6] rounded p-6 mb-6">
-                                    <div className="flex items-center justify-between mb-4">
-                                        <div>
-                                            <h3 className="text-base font-bold text-[#172B4D]">Premium Plan</h3>
-                                            <p className="text-sm text-[#5E6C84]">$12.50/user/month</p>
-                                        </div>
-                                        <div className="flex gap-3">
-                                            <button onClick={() => showToast('Plan comparison sheet opening...', 'info')} className="px-3 py-1.5 text-sm font-medium text-[#172B4D] hover:bg-[#F4F5F7] rounded">Compare Plans</button>
-                                            <button onClick={() => showToast('Manage subscription portal opening...', 'info')} className="px-3 py-1.5 text-sm font-medium bg-[#0052CC] text-white hover:bg-[#0065FF] rounded">Manage Subscription</button>
-                                        </div>
-                                    </div>
-                                    <div className="flex items-center gap-2 text-sm text-[#006644] bg-[#E3FCEF] px-3 py-2 rounded inline-block">
-                                        <CheckCircle2 size={16} /> Active since Oct 2025
-                                    </div>
-                                </div>
-
-                                <div className="bg-white border border-[#DFE1E6] rounded p-6">
-                                    <h3 className="text-sm font-bold text-[#172B4D] mb-4">Payment Method</h3>
-                                    <div className="flex items-center justify-between">
-                                        <div className="flex items-center gap-3">
-                                            <div className="p-2 bg-[#F4F5F7] rounded border border-[#DFE1E6]">
-                                                <CreditCard size={20} className="text-[#172B4D]" />
-                                            </div>
+                                {currentSub ? (
+                                    <div className="bg-white border border-[#DFE1E6] rounded p-6 mb-6">
+                                        <div className="flex items-center justify-between mb-3">
                                             <div>
-                                                <p className="text-sm font-medium text-[#172B4D]">Visa ending in 4242</p>
-                                                <p className="text-xs text-[#5E6C84]">Expires 12/28</p>
+                                                <h3 className="text-base font-bold text-[#172B4D]">{currentSub.plan_name} Plan</h3>
+                                                <p className="text-sm text-[#5E6C84]">${currentSub.price_monthly}/user/month · {currentSub.billing_email}</p>
                                             </div>
+                                            <span className="flex items-center gap-1.5 text-xs font-bold text-[#006644] bg-[#E3FCEF] px-3 py-1.5 rounded">
+                                                <CheckCircle2 size={14} /> {currentSub.is_active ? 'Active' : 'Inactive'}
+                                            </span>
                                         </div>
-                                        <button onClick={() => showToast('Update payment method modal coming soon', 'info')} className="text-sm text-[#0052CC] font-medium hover:underline">Edit</button>
                                     </div>
+                                ) : (
+                                    <div className="bg-[#F4F5F7] border border-[#DFE1E6] rounded p-4 mb-6 text-xs text-[#5E6C84]">
+                                        No active subscription selected yet. Choose a plan below.
+                                    </div>
+                                )}
+
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                                    {plans.map(plan => {
+                                        const isCurrent = currentSub?.plan_id === plan.id;
+                                        return (
+                                            <div key={plan.id} className={`bg-white border rounded p-5 flex flex-col justify-between ${isCurrent ? 'border-[#0052CC] ring-2 ring-[#0052CC]/20' : 'border-[#DFE1E6]'}`}>
+                                                <div>
+                                                    <div className="flex items-center justify-between mb-2">
+                                                        <h4 className="text-sm font-bold text-[#172B4D]">{plan.name}</h4>
+                                                        {isCurrent && <span className="text-[10px] font-bold uppercase bg-[#DEEBFF] text-[#0052CC] px-2 py-0.5 rounded">Current</span>}
+                                                    </div>
+                                                    <p className="text-2xl font-bold text-[#172B4D] mb-3">${plan.price_monthly}<span className="text-xs font-normal text-[#5E6C84]">/mo</span></p>
+                                                    <ul className="space-y-1.5 text-xs text-[#42526E] mb-4">
+                                                        <li>Up to {plan.max_users} users</li>
+                                                        <li>{plan.max_storage_gb} GB storage</li>
+                                                        <li>AI Assistant: {plan.features?.ai_enabled ? 'Included' : 'No'}</li>
+                                                        <li>SSO: {plan.features?.sso ? 'Included' : 'No'}</li>
+                                                    </ul>
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    disabled={isCurrent || billingLoading}
+                                                    onClick={() => handleSelectPlan(plan.id)}
+                                                    className={`w-full py-2 rounded text-xs font-bold transition-colors ${isCurrent ? 'bg-[#EBECF0] text-[#5E6C84] cursor-default' : 'bg-[#0052CC] text-white hover:bg-[#0065FF] disabled:opacity-50'}`}
+                                                >
+                                                    {isCurrent ? 'Active Plan' : `Switch to ${plan.name}`}
+                                                </button>
+                                            </div>
+                                        );
+                                    })}
                                 </div>
                             </div>
                         )}
@@ -1240,6 +1418,214 @@ const Settings = () => {
                                         </div>
                                     </form>
                                 )}
+                            </div>
+                        )}
+
+                        {activeTab === 'schedule' && (
+                            <div className="animate-in fade-in duration-300 space-y-6 max-w-2xl">
+                                <div>
+                                    <h2 className="text-lg font-bold text-[#172B4D] mb-1">Work Schedule & Resource Holidays</h2>
+                                    <p className="text-xs text-[#5E6C84]">Configure your daily capacity hours, working days, and planned time off.</p>
+                                </div>
+
+                                <form onSubmit={handleSaveSchedule} className="bg-white border border-[#DFE1E6] rounded p-6 space-y-4">
+                                    <h3 className="text-sm font-bold text-[#172B4D]">Working Hours & Days</h3>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        <div>
+                                            <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1">Daily Capacity (Hours)</label>
+                                            <input
+                                                type="number"
+                                                step="0.5"
+                                                min="1"
+                                                max="24"
+                                                value={scheduleForm.daily_capacity_hours}
+                                                onChange={e => setScheduleForm({ ...scheduleForm, daily_capacity_hours: e.target.value })}
+                                                className="w-full px-3 py-2 border border-[#DFE1E6] rounded text-sm focus:border-[#0052CC] outline-none"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1">Work Days (0=Mon .. 6=Sun)</label>
+                                            <input
+                                                type="text"
+                                                value={scheduleForm.work_days}
+                                                onChange={e => setScheduleForm({ ...scheduleForm, work_days: e.target.value })}
+                                                placeholder="1,2,3,4,5"
+                                                className="w-full px-3 py-2 border border-[#DFE1E6] rounded text-sm focus:border-[#0052CC] outline-none font-mono"
+                                            />
+                                        </div>
+                                    </div>
+                                    <div className="flex justify-end">
+                                        <button
+                                            type="submit"
+                                            disabled={scheduleLoading}
+                                            className="px-4 py-2 bg-[#0052CC] text-white text-xs font-bold rounded hover:bg-[#0065FF] disabled:opacity-50"
+                                        >
+                                            {scheduleLoading ? 'Saving...' : 'Save Schedule'}
+                                        </button>
+                                    </div>
+                                </form>
+
+                                <div className="bg-white border border-[#DFE1E6] rounded p-6 space-y-4">
+                                    <h3 className="text-sm font-bold text-[#172B4D]">Resource Holidays & Time Off</h3>
+                                    <form onSubmit={handleAddHoliday} className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                                        <input
+                                            type="text"
+                                            placeholder="Holiday name..."
+                                            value={newHoliday.name}
+                                            onChange={e => setNewHoliday({ ...newHoliday, name: e.target.value })}
+                                            className="sm:col-span-2 px-3 py-2 border border-[#DFE1E6] rounded text-xs outline-none focus:border-[#0052CC]"
+                                            required
+                                        />
+                                        <input
+                                            type="date"
+                                            value={newHoliday.start_date}
+                                            onChange={e => setNewHoliday({ ...newHoliday, start_date: e.target.value })}
+                                            className="px-2 py-2 border border-[#DFE1E6] rounded text-xs outline-none focus:border-[#0052CC]"
+                                            required
+                                        />
+                                        <div className="flex gap-2">
+                                            <input
+                                                type="date"
+                                                value={newHoliday.end_date}
+                                                onChange={e => setNewHoliday({ ...newHoliday, end_date: e.target.value })}
+                                                className="flex-1 px-2 py-2 border border-[#DFE1E6] rounded text-xs outline-none focus:border-[#0052CC]"
+                                                required
+                                            />
+                                            <button type="submit" className="px-3 py-2 bg-[#0052CC] text-white text-xs font-bold rounded hover:bg-[#0065FF]">
+                                                Add
+                                            </button>
+                                        </div>
+                                    </form>
+                                    {holidays.length === 0 ? (
+                                        <p className="text-xs text-[#5E6C84] italic">No holidays scheduled.</p>
+                                    ) : (
+                                        <div className="space-y-2">
+                                            {holidays.map(h => (
+                                                <div key={h.id} className="flex items-center justify-between p-3 bg-[#F4F5F7] rounded border border-[#DFE1E6]">
+                                                    <div>
+                                                        <p className="text-xs font-bold text-[#172B4D]">{h.name}</p>
+                                                        <p className="text-[11px] text-[#5E6C84]">{h.start_date} → {h.end_date}</p>
+                                                    </div>
+                                                    <button onClick={() => handleDeleteHoliday(h.id)} className="text-[#DE350B] hover:underline text-xs font-bold">
+                                                        Remove
+                                                    </button>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+
+                        {activeTab === 'ai' && (
+                            <div className="animate-in fade-in duration-300 space-y-6 max-w-3xl">
+                                <div>
+                                    <h2 className="text-lg font-bold text-[#172B4D] mb-1">AI Prompt Templates & Token Usage</h2>
+                                    <p className="text-xs text-[#5E6C84]">Manage reusable AI prompt templates and monitor AI assistant token consumption.</p>
+                                </div>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                    <div className="bg-white border border-[#DFE1E6] rounded p-4">
+                                        <p className="text-[11px] font-bold text-[#5E6C84] uppercase">Total AI Requests</p>
+                                        <p className="text-2xl font-bold text-[#172B4D] mt-1">{aiLogs.length}</p>
+                                    </div>
+                                    <div className="bg-white border border-[#DFE1E6] rounded p-4">
+                                        <p className="text-[11px] font-bold text-[#5E6C84] uppercase">Total Tokens Used</p>
+                                        <p className="text-2xl font-bold text-[#0052CC] mt-1">
+                                            {aiLogs.reduce((acc, l) => acc + (l.tokens_used || 0), 0).toLocaleString()}
+                                        </p>
+                                    </div>
+                                    <div className="bg-white border border-[#DFE1E6] rounded p-4">
+                                        <p className="text-[11px] font-bold text-[#5E6C84] uppercase">Active Templates</p>
+                                        <p className="text-2xl font-bold text-[#172B4D] mt-1">{aiTemplates.length}</p>
+                                    </div>
+                                </div>
+
+                                <div className="bg-white border border-[#DFE1E6] rounded p-6 space-y-4">
+                                    <h3 className="text-sm font-bold text-[#172B4D]">Prompt Templates</h3>
+                                    <form onSubmit={handleCreateAiTemplate} className="space-y-3 bg-[#F4F5F7] p-4 rounded border border-[#DFE1E6]">
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                            <input
+                                                type="text"
+                                                placeholder="Template name (e.g. Sprint Retro)"
+                                                value={newAiTemplate.name}
+                                                onChange={e => setNewAiTemplate({ ...newAiTemplate, name: e.target.value })}
+                                                className="px-3 py-2 bg-white border border-[#DFE1E6] rounded text-xs outline-none focus:border-[#0052CC]"
+                                                required
+                                            />
+                                            <input
+                                                type="text"
+                                                placeholder="Short description..."
+                                                value={newAiTemplate.description}
+                                                onChange={e => setNewAiTemplate({ ...newAiTemplate, description: e.target.value })}
+                                                className="px-3 py-2 bg-white border border-[#DFE1E6] rounded text-xs outline-none focus:border-[#0052CC]"
+                                            />
+                                        </div>
+                                        <textarea
+                                            rows={2}
+                                            placeholder="Prompt template text (use {{variable}} placeholders)..."
+                                            value={newAiTemplate.template_text}
+                                            onChange={e => setNewAiTemplate({ ...newAiTemplate, template_text: e.target.value })}
+                                            className="w-full px-3 py-2 bg-white border border-[#DFE1E6] rounded text-xs outline-none focus:border-[#0052CC]"
+                                            required
+                                        />
+                                        <div className="flex justify-end">
+                                            <button type="submit" className="px-4 py-1.5 bg-[#0052CC] text-white text-xs font-bold rounded hover:bg-[#0065FF]">
+                                                Create Template
+                                            </button>
+                                        </div>
+                                    </form>
+                                    {aiTemplates.length === 0 ? (
+                                        <p className="text-xs text-[#5E6C84] italic">No prompt templates created yet.</p>
+                                    ) : (
+                                        <div className="space-y-2">
+                                            {aiTemplates.map(tpl => (
+                                                <div key={tpl.id} className="p-3 border border-[#DFE1E6] rounded flex items-start justify-between gap-3">
+                                                    <div className="min-w-0">
+                                                        <p className="text-xs font-bold text-[#172B4D]">{tpl.name}</p>
+                                                        {tpl.description && <p className="text-[11px] text-[#5E6C84]">{tpl.description}</p>}
+                                                        <p className="text-[11px] text-[#42526E] font-mono bg-[#F4F5F7] p-1.5 rounded mt-1 truncate">{tpl.template_text}</p>
+                                                    </div>
+                                                    <button onClick={() => handleDeleteAiTemplate(tpl.id)} className="text-xs font-bold text-[#DE350B] hover:underline shrink-0">
+                                                        Delete
+                                                    </button>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div className="bg-white border border-[#DFE1E6] rounded p-6 space-y-3">
+                                    <h3 className="text-sm font-bold text-[#172B4D]">Recent AI Request Logs</h3>
+                                    {aiLogs.length === 0 ? (
+                                        <p className="text-xs text-[#5E6C84] italic">No AI requests logged yet.</p>
+                                    ) : (
+                                        <div className="overflow-x-auto">
+                                            <table className="w-full text-xs text-left">
+                                                <thead className="bg-[#F4F5F7] text-[#5E6C84] uppercase">
+                                                    <tr>
+                                                        <th className="p-2">Type</th>
+                                                        <th className="p-2">Status</th>
+                                                        <th className="p-2">Tokens</th>
+                                                        <th className="p-2">Latency</th>
+                                                        <th className="p-2">Date</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody className="divide-y divide-[#DFE1E6]">
+                                                    {aiLogs.slice(0, 15).map(log => (
+                                                        <tr key={log.id}>
+                                                            <td className="p-2 font-bold text-[#172B4D]">{log.request_type}</td>
+                                                            <td className="p-2">{log.status}</td>
+                                                            <td className="p-2 font-mono">{log.tokens_used}</td>
+                                                            <td className="p-2 font-mono">{log.processing_time_ms} ms</td>
+                                                            <td className="p-2 text-[#5E6C84]">{new Date(log.created_at).toLocaleString()}</td>
+                                                        </tr>
+                                                    ))}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    )}
+                                </div>
                             </div>
                         )}
                     </div>

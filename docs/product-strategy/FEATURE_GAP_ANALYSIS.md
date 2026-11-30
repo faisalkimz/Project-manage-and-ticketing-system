@@ -53,9 +53,9 @@ Maturity classifications:
 |---|---|---|---|---|
 | Enterprise model | 🔧 Backend | ❌ No management UI | ✅ Enterprise model | Model rich but no admin UI |
 | Team creation/management | ⚠️ Partial | ✅ Team page | ✅ Team model | Basic — no team-scoped permissions |
-| Subscription plans | 🔧 Backend | ❌ No UI | ✅ SubscriptionPlan model | Model exists, nothing enforced |
+| Subscription plans | ✅ Fully | ✅ Settings Billing tab (compare & switch plans) | ✅ SubscriptionPlanView + EnterpriseSubscription | Working |
 | White-labeling (logo, colors) | ✅ Fully | ✅ Settings Branding tab | ✅ EnterpriseSettingsView + logo/colors | Working |
-| Custom domain | 🔧 Backend | ❌ No UI | ✅ custom_domain field | Field only |
+| Custom domain | ✅ Fully | ✅ Settings Branding tab | ✅ Enterprise.custom_domain + EnterpriseSettingsView | Working |
 | SSO (Google/Okta/Azure) | 🔧 Backend | ❌ No UI | ⚠️ sso_enabled field | Model only, no SAML/OIDC impl |
 | Multi-workspace | ✅ Fully | ✅ Workspace model & API (/api/users/workspaces/) | ✅ Workspace model + ViewSet | Working |
 | Department management | ⚠️ Partial | ⚠️ Settings dropdown | ✅ User.department | Simple string field |
@@ -70,7 +70,7 @@ Maturity classifications:
 |---|---|---|---|---|
 | Project CRUD | ✅ Fully | ✅ Projects page + modal | ✅ Full CRUD API | Working well |
 | Project status (Planning/Active/etc.) | ✅ Fully | ✅ Status badges | ✅ Status choices | Working |
-| Project health status | ✅ Fully | ⚠️ Limited display | ✅ Health choices | Backend computed, minimal UI |
+| Project health status | ✅ Fully | ✅ Health badges in Projects.jsx & Health Matrix in Reports.jsx | ✅ Health choices & project_health endpoint | Working |
 | Project visibility (Private/Public/Team) | ✅ Fully | ✅ Projects.jsx badge + ProjectDetails.jsx selector | ✅ set_visibility endpoint + Visibility field | Working |
 | Custom project statuses | ✅ Fully | ✅ ProjectDetails settings | ✅ ProjectStatus model | Working |
 | Project categories | ✅ Fully | ✅ Category filter bar in Projects.jsx | ✅ ProjectCategory model + ViewSet | Working |
@@ -204,10 +204,10 @@ Maturity classifications:
 | Billable/non-billable | ✅ Fully | ✅ Billable toggle | ✅ is_billable field | Working |
 | Time by task | ✅ Fully | ✅ Time entries display | ✅ task FK | Working |
 | Time by project | ✅ Fully | ✅ Project time stats | ✅ project FK | Working |
-| Time reports | ⚠️ Partial | ⚠️ Stats widget | ✅ stats endpoint | Very limited reporting |
+| Time reports | ✅ Fully | ✅ Time & Productivity tab in Reports.jsx + stats widget | ✅ time entries & stats endpoints | Working |
 | Time entry editing | ✅ Fully | ✅ Edit modal with duration, notes & billable toggle in Timesheet, Approvals & TimerWidget | ✅ PATCH endpoint with auto end_time calculation | Working |
-| Work schedule | 🔧 Backend | ❌ No UI | ✅ WorkSchedule model | Backend only |
-| Resource holidays | 🔧 Backend | ❌ No UI | ✅ ResourceHoliday model | Backend only |
+| Work schedule | ✅ Fully | ✅ Settings Schedule & Holidays tab | ✅ WorkSchedule model & ViewSet | Working |
+| Resource holidays | ✅ Fully | ✅ Settings Schedule & Holidays tab | ✅ ResourceHoliday model & ViewSet | Working |
 | Timesheet export | ✅ Fully | ✅ Export Timesheet CSV button | ✅ export-csv endpoint | Working |
 | Approval workflow | ✅ Fully | ✅ Approvals.jsx page with approve/reject | ✅ approval_status + approve/reject actions | Working |
 
@@ -260,10 +260,10 @@ Maturity classifications:
 | Actions (JSON config) | ✅ Fully | — | ✅ actions JSONField | Flexible |
 | Scheduled automation | 🔧 Backend | ❌ | ✅ schedule_cron field | No Celery = not executing |
 | Webhook delivery | ✅ Fully | ✅ Webhooks management tab + logs modal | ✅ Webhook model + send_webhook | Working |
-| Automation templates | 🔧 Backend | ❌ No UI | ✅ AutomationTemplate model | Backend only |
-| Automation execution log | 🔧 Backend | ❌ No UI | ✅ WorkflowExecution model | Backend only |
+| Automation templates | ✅ Fully | ✅ Templates tab in Automation.jsx | ✅ AutomationTemplate model & ViewSet | Working |
+| Automation execution log | ✅ Fully | ✅ Executions tab in Automation.jsx | ✅ WorkflowExecution model & ViewSet | Working |
 | Automation builder UI | ✅ Fully | ✅ Automation.jsx rules, templates, execution logs & builder modal | ✅ WorkflowRule API | Working |
-| Test automation rule | ⚠️ Partial | ❌ | ✅ test_execution action | API only |
+| Test automation rule | ✅ Fully | ✅ Test Run button in Automation.jsx | ✅ test_execution action | Working |
 | Auto-execute on trigger | ✅ Fully | ✅ Signal dispatched automatically on Task/Ticket save | ✅ automation/signals.py evaluates active rules | Working |
 | NL automation builder | ✅ Fully | ✅ Natural Language automation rule generator in Automation.jsx | ✅ Pattern-matching + AI prompt generator | Working |
 
@@ -283,8 +283,8 @@ Maturity classifications:
 | AI task suggestions | ✅ Fully | ✅ Next sprint task recommendations | ✅ AIService.suggest_next_tasks + /api/ai/suggest-tasks/ | Working |
 | AI writing assistance | ✅ Fully | ✅ RichTextEditor AI prompt tools | ✅ AIService prompt processing | Working |
 | AI report generation | ✅ Fully | ✅ AI Executive Report Generator in Reports.jsx | ✅ AIService summarization + metrics analysis | Working |
-| Token usage tracking | 🔧 Backend | ❌ | ✅ tokens_used in AIRequestLog | Ready when AI activated |
-| AI prompt templates | 🔧 Backend | ❌ | ✅ AIPromptTemplate model | Ready when AI activated |
+| Token usage tracking | ✅ Fully | ✅ Settings AI & Prompts tab | ✅ tokens_used in AIRequestLog + logs API | Working |
+| AI prompt templates | ✅ Fully | ✅ Settings AI & Prompts tab | ✅ AIPromptTemplate model & ViewSet | Working |
 
 **Gap Severity:** CRITICAL — AI is a core market expectation; stub implementation is misleading
 
@@ -300,11 +300,11 @@ Maturity classifications:
 | Burnup chart | ✅ Fully | ✅ Reports tab | ✅ burnup endpoint | Working |
 | Velocity chart | ✅ Fully | ✅ Reports tab | ✅ velocity endpoint | Working |
 | Workload report | ✅ Fully | ✅ Workload tab | ✅ workload endpoint | Working |
-| KPI tracking | ✅ Fully | ❌ Not in UI | ✅ kpis endpoint | Backend great, no frontend |
+| KPI tracking | ✅ Fully | ✅ KPI cards in Reports.jsx | ✅ kpis endpoint | Working |
 | CSV export | ✅ Fully | ✅ Export actions | ✅ export_csv endpoint | Working |
 | PDF export | ✅ Fully | ✅ Export actions | ✅ export_pdf endpoint | Working |
 | Custom dashboard builder | ✅ Fully | ✅ CustomDashboard.jsx page (/dashboard/custom) | ✅ ReportViewSet + config JSON | Working |
-| Time tracking reports | ⚠️ Partial | ⚠️ Stats only | ✅ time entries | No detailed timesheet view |
+| Time tracking reports | ✅ Fully | ✅ Time & Productivity tab in Reports.jsx | ✅ time entries & stats | Working |
 | Team productivity reports | ⚠️ Partial | ⚠️ Workload only | ✅ workload API | Limited dimensions |
 | Portfolio-level reporting | ✅ Fully | ✅ Portfolio Report card in PortfolioDetails.jsx | ✅ portfolio_report endpoint | Working |
 | Resource utilization | ⚠️ Partial | ⚠️ Limited | ✅ Workload API | Basic data only |
@@ -340,7 +340,7 @@ Maturity classifications:
 | Wiki pages | ✅ Fully | ✅ Knowledge.jsx Wiki editor, pin & views | ✅ WikiPage model + view/toggle_pin API | Working |
 | Wiki version history | ✅ Fully | ✅ Revision history modal + restore | ✅ WikiPageVersion + restore_version API | Working |
 | Folder organization | ✅ Fully | ✅ Shared Folders strip + create/delete | ✅ Folder model + API | Working |
-| Document permissions | 🔧 Backend | ❌ | ✅ allowed_users M2M | Backend only |
+| Document permissions | ✅ Fully | ✅ Permissions modal in Knowledge.jsx | ✅ allowed_users M2M & is_public | Working |
 | File version control | ✅ Fully | ✅ Upload v+1 button on document cards | ✅ parent_version FK + create_version API | Working |
 | Search in documents | ✅ Fully | ✅ Global search | ✅ | Working |
 

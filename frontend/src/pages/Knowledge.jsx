@@ -20,7 +20,8 @@ import {
     Sparkles,
     FileCode,
     FileSpreadsheet,
-    FileCheck
+    FileCheck,
+    Shield
 } from 'lucide-react';
 import api from '../services/api';
 import { useToast } from '../components/Toast';
@@ -57,10 +58,17 @@ const Knowledge = () => {
     const [showNewFolderModal, setShowNewFolderModal] = useState(false);
     const [newFolder, setNewFolder] = useState({ name: '', description: '' });
 
+    // Document Permissions states
+    const [allUsers, setAllUsers] = useState([]);
+    const [permDoc, setPermDoc] = useState(null);
+    const [permPublic, setPermPublic] = useState(true);
+    const [permUsers, setPermUsers] = useState([]);
+
     useEffect(() => {
         fetchWikiPages();
         fetchDocuments();
         fetchFolders();
+        api.get('/users/list/').then(r => setAllUsers(r.data.results || r.data || [])).catch(() => {});
     }, []);
 
     const fetchWikiPages = async () => {
@@ -660,6 +668,17 @@ const Knowledge = () => {
                                             />
                                         </label>
                                         <button
+                                            onClick={() => {
+                                                setPermDoc(doc);
+                                                setPermPublic(doc.is_public ?? true);
+                                                setPermUsers(doc.allowed_users || []);
+                                            }}
+                                            title="Manage permissions"
+                                            className="p-2 text-slate-500 hover:text-[#0052CC] hover:bg-blue-50 rounded-lg transition-colors"
+                                        >
+                                            <Shield size={14} />
+                                        </button>
+                                        <button
                                             onClick={() => handleDeleteDoc(doc.id)}
                                             title="Delete document"
                                             className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
@@ -877,6 +896,83 @@ const Knowledge = () => {
                                 </button>
                             </div>
                         </form>
+                    </div>
+                </div>
+            )}
+
+            {/* Document Permissions Modal */}
+            {permDoc && (
+                <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={() => setPermDoc(null)}>
+                    <div className="bg-white rounded-xl shadow-2xl w-full max-w-md p-6 space-y-4" onClick={e => e.stopPropagation()}>
+                        <div className="flex items-center justify-between border-b pb-3">
+                            <h3 className="text-sm font-bold text-[#172B4D] flex items-center gap-2">
+                                <Shield size={16} className="text-[#0052CC]" /> Permissions: {permDoc.title}
+                            </h3>
+                            <button onClick={() => setPermDoc(null)} className="text-slate-400 hover:text-slate-600"><X size={18} /></button>
+                        </div>
+
+                        <label className="flex items-center gap-2 cursor-pointer p-3 bg-slate-50 rounded-lg border">
+                            <input
+                                type="checkbox"
+                                checked={permPublic}
+                                onChange={e => setPermPublic(e.target.checked)}
+                                className="rounded text-[#0052CC]"
+                            />
+                            <div>
+                                <p className="text-xs font-bold text-[#172B4D]">Public to Workspace</p>
+                                <p className="text-[11px] text-[#5E6C84]">All team members can view and download this document.</p>
+                            </div>
+                        </label>
+
+                        {!permPublic && (
+                            <div>
+                                <p className="text-xs font-bold text-[#5E6C84] uppercase mb-2">Allowed Users</p>
+                                <div className="max-h-48 overflow-y-auto border rounded-lg divide-y">
+                                    {allUsers.map(u => {
+                                        const checked = permUsers.includes(u.id);
+                                        return (
+                                            <label key={u.id} className="flex items-center gap-2 px-3 py-2 hover:bg-slate-50 cursor-pointer text-xs">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={checked}
+                                                    onChange={() => {
+                                                        setPermUsers(prev => checked ? prev.filter(id => id !== u.id) : [...prev, u.id]);
+                                                    }}
+                                                    className="rounded text-[#0052CC]"
+                                                />
+                                                <span className="font-semibold text-[#172B4D]">{u.username}</span>
+                                                <span className="text-[#5E6C84]">({u.email})</span>
+                                            </label>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        )}
+
+                        <div className="flex justify-end gap-2 pt-2 border-t">
+                            <button type="button" onClick={() => setPermDoc(null)} className="px-4 py-2 border rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-50">
+                                Cancel
+                            </button>
+                            <button
+                                type="button"
+                                onClick={async () => {
+                                    try {
+                                        const res = await api.patch(`/knowledge/documents/${permDoc.id}/`, {
+                                            is_public: permPublic,
+                                            allowed_users: permPublic ? [] : permUsers
+                                        });
+                                        setDocuments(prev => prev.map(d => d.id === permDoc.id ? res.data : d));
+                                        setPermDoc(null);
+                                        showToast('Document permissions updated!', 'success');
+                                    } catch (err) {
+                                        showToast('Failed to update permissions', 'error');
+                                    }
+                                }}
+                                className="px-4 py-2 bg-[#0052CC] hover:bg-[#0747A6] text-white rounded-lg text-xs font-bold"
+                            >
+                                Save Permissions
+                            </button>
+                        </div>
                     </div>
                 </div>
             )}

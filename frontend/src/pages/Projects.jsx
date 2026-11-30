@@ -192,6 +192,15 @@ const Projects = () => {
                             {subCount > 0 && (
                                 <span className="text-[10px] text-white/60 bg-black/20 px-1 rounded">{subCount} sub</span>
                             )}
+                            {project.health && (
+                                <span className={`text-[9px] font-bold uppercase px-1.5 py-0.5 rounded ${
+                                    project.health === 'AT_RISK' ? 'bg-amber-500/80 text-white' :
+                                    project.health === 'OFF_TRACK' || project.health === 'CRITICAL' ? 'bg-red-500/80 text-white' :
+                                    'bg-emerald-500/80 text-white'
+                                }`}>
+                                    {project.health.replace('_', ' ')}
+                                </span>
+                            )}
                         </div>
                         <div className="flex -space-x-1">
                             {project.members_details?.slice(0, 3).map((m, i) => (

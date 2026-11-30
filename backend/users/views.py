@@ -599,3 +599,82 @@ class SocialLoginView(generics.GenericAPIView):
             'user': {'id': user.id, 'username': user.username, 'email': user.email},
         }, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
 
+
+class SubscriptionPlanView(generics.GenericAPIView):
+    """List available subscription plans and get/update the enterprise's active plan."""
+    permission_classes = (permissions.IsAuthenticated,)
+
+    def _ensure_default_plans(self):
+        from .models import SubscriptionPlan
+        if not SubscriptionPlan.objects.exists():
+            SubscriptionPlan.objects.bulk_create([
+                SubscriptionPlan(
+                    name='FREE', price_monthly=0, max_users=10, max_storage_gb=5,
+                    features={'ai_enabled': False, 'sso': False, 'custom_domain': False}
+                ),
+                SubscriptionPlan(
+                    name='PRO', price_monthly=12.50, max_users=100, max_storage_gb=100,
+                    features={'ai_enabled': True, 'sso': False, 'custom_domain': True}
+                ),
+                SubscriptionPlan(
+                    name='ENTERPRISE', price_monthly=29.00, max_users=1000, max_storage_gb=1000,
+                    features={'ai_enabled': True, 'sso': True, 'custom_domain': True}
+                ),
+            ])
+        return SubscriptionPlan.objects.all().order_by('price_monthly')
+
+    def get(self, request):
+        from .models import EnterpriseSubscription
+        plans = self._ensure_default_plans()
+        plans_data = [
+            {
+                'id': p.id,
+                'name': p.name,
+                'price_monthly': float(p.price_monthly),
+                'max_users': p.max_users,
+                'max_storage_gb': p.max_storage_gb,
+                'features': p.features,
+            }
+            for p in plans
+        ]
+        current_sub = None
+        if request.user.enterprise:
+            sub = EnterpriseSubscription.objects.filter(enterprise=request.user.enterprise).select_related('plan').first()
+            if sub and sub.plan:
+                current_sub = {
+                    'plan_id': sub.plan.id,
+                    'plan_name': sub.plan.name,
+                    'price_monthly': float(sub.plan.price_monthly),
+                    'is_active': sub.is_active,
+                    'billing_email': sub.billing_email,
+                    'start_date': sub.start_date,
+                }
+        return Response({'plans': plans_data, 'current_subscription': current_sub})
+
+    def post(self, request):
+        from .models import SubscriptionPlan, EnterpriseSubscription
+        if not request.user.enterprise:
+            return Response({'detail': 'No enterprise linked to your account.'}, status=status.HTTP_404_NOT_FOUND)
+        plan_id = request.data.get('plan_id')
+        try:
+            plan = SubscriptionPlan.objects.get(id=plan_id)
+        except SubscriptionPlan.DoesNotExist:
+            return Response({'error': 'Plan not found.'}, status=status.HTTP_404_NOT_FOUND)
+        sub, _ = EnterpriseSubscription.objects.update_or_create(
+            enterprise=request.user.enterprise,
+            defaults={
+                'plan': plan,
+                'is_active': True,
+                'billing_email': request.data.get('billing_email') or request.user.email or 'billing@omni-pms.local',
+            }
+        )
+        return Response({
+            'plan_id': plan.id,
+            'plan_name': plan.name,
+            'price_monthly': float(plan.price_monthly),
+            'is_active': sub.is_active,
+            'billing_email': sub.billing_email,
+            'start_date': sub.start_date,
+        })
+
+
