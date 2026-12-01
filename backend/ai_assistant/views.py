@@ -101,3 +101,62 @@ class AIPromptTemplateViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
     serializer_class = AIPromptTemplateSerializer
     queryset = AIPromptTemplate.objects.filter(is_active=True)
+
+
+class GenerateRetroView(APIView):
+    """AI Sprint Retrospective Generator."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        sprint_id = request.data.get('sprint_id')
+        sprint_name = request.data.get('sprint_name', 'Sprint')
+        sprint_tasks = request.data.get('tasks', [])
+        if sprint_id and not sprint_tasks:
+            from projects.models import Sprint
+            try:
+                sprint = Sprint.objects.get(id=sprint_id)
+                sprint_name = sprint.name
+                sprint_tasks = [
+                    {'id': t.id, 'title': t.title, 'status': t.status, 'priority': t.priority}
+                    for t in sprint.tasks.all()
+                ]
+            except Sprint.DoesNotExist:
+                return Response({'error': 'Sprint not found'}, status=status.HTTP_404_NOT_FOUND)
+        result = AIService.generate_retrospective(sprint_name, sprint_tasks, user=request.user)
+        return Response(result)
+
+
+class BalanceWorkloadView(APIView):
+    """Predictive Workload Balancing recommendations for a project."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        project_id = request.data.get('project_id')
+        project_name = request.data.get('project_name', 'Project')
+        tasks_data = request.data.get('tasks', [])
+        members_data = request.data.get('members', [])
+        if project_id:
+            from projects.models import Project
+            try:
+                proj = Project.objects.get(id=project_id)
+                project_name = proj.name
+                if not tasks_data:
+                    tasks_data = [
+                        {
+                            'id': t.id,
+                            'title': t.title,
+                            'status': t.status,
+                            'priority': t.priority,
+                            'assigned_to': t.assigned_to_id,
+                        }
+                        for t in proj.tasks.all()
+                    ]
+                if not members_data:
+                    member_objs = list(proj.members.all())
+                    if proj.created_by and proj.created_by not in member_objs:
+                        member_objs.append(proj.created_by)
+                    members_data = [{'id': u.id, 'username': u.username} for u in member_objs]
+            except Project.DoesNotExist:
+                return Response({'error': 'Project not found'}, status=status.HTTP_404_NOT_FOUND)
+        result = AIService.balance_workload(project_name, tasks_data, members_data, user=request.user)
+        return Response(result)

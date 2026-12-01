@@ -225,7 +225,7 @@ Maturity classifications:
 | Project chat | ✅ Fully | ✅ Collaboration tab | ✅ ChatMessage model | Working — not real-time |
 | Announcements | ✅ Fully | ✅ Collaboration tab | ✅ Announcement model | Working |
 | Mentions (@user) | ✅ Fully | ✅ Mention parsing in comments + notifications | ✅ Regex parser + Notification model | Working |
-| Real-time updates | ⚠️ Partial | ✅ Reactive polling sync in Sidebar & Messages | ✅ REST polling endpoints | Live updates via reactive polling |
+| Real-time updates | ✅ Fully | ✅ SSE EventSource in Sidebar.jsx + reactive polling | ✅ RealtimeStreamView SSE (/api/collaboration/stream/) | Live SSE pulse + polling fallback |
 | File sharing in chat | ✅ Fully | ✅ Paperclip upload + file link in Project Chat | ✅ ChatMessage.file field + FormData | Working |
 | Team chat (org-level) | ✅ Fully | ✅ Messages.jsx general workspace chat | ✅ ChatMessage model + team scope | Working |
 | DMs / Direct messages | ✅ Fully | ✅ Messages.jsx direct message channel | ✅ DirectMessage model + ViewSet | Working |
@@ -275,7 +275,7 @@ Maturity classifications:
 
 | Feature | Status | Frontend | Backend | Notes |
 |---|---|---|---|---|
-| AI service infrastructure | ⚠️ Partial | — | ✅ AIService class, AIRequestLog | Infrastructure ready |
+| AI service infrastructure | ✅ Fully | ✅ Retro, Risk, Breakdown, Triage & Workload Balancing UIs | ✅ AIService (OpenAI/Gemini + fallback), AIRequestLog | Working end-to-end |
 | OpenAI integration | ✅ Fully | ✅ AI buttons across app | ✅ AIService + OpenAI client + fallback | Working |
 | AI summarization | ✅ Fully | ✅ AI Executive Summary banner in ProjectDetails | ✅ AIService.generate_summary + /api/ai/summarize/ | Working |
 | AI task breakdown | ✅ Fully | ✅ Task modal AI breakdown action | ✅ AIService.breakdown_task + /api/ai/breakdown/ | Working |
@@ -326,8 +326,8 @@ Maturity classifications:
 | Search users | ✅ Fully | ✅ | ✅ | Working |
 | Search documents/wiki | ✅ Fully | ✅ | ✅ | Working |
 | Filtered search | ✅ Fully | ✅ Category filter chips in GlobalSearch.jsx | ✅ type filter in search endpoint | Working |
-| Semantic/NL search | ⚠️ Partial | ✅ GlobalSearch.jsx keyword matching across all models | ✅ Q multi-field icontains lookup | Working |
-| Search within project | ⚠️ Partial | ⚠️ Jira.jsx has search | ⚠️ | Limited scope |
+| Semantic/NL search | ✅ Fully | ✅ GlobalSearch.jsx + NL intent queries | ✅ SearchViewSet._parse_nl_intent + Q lookups | Parses priority/status/type/overdue/mine |
+| Search within project | ✅ Fully | ✅ ProjectDetails.jsx toolbar search & multi-filter + Jira.jsx | ✅ project_id scoped SearchViewSet | Working |
 | Saved searches | ✅ Fully | ✅ Save Search button & saved chips in GlobalSearch.jsx | ✅ SavedView model with view_type='search' | Working |
 
 ---

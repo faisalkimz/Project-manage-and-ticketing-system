@@ -77,10 +77,37 @@ const Sidebar = ({ isOpen, onClose, isMobile }) => {
             fetchNotifications();
             // Listen for star updates
             window.addEventListener('projectStarred', fetchStarred);
-            const interval = setInterval(fetchNotifications, 30000); // Poll every 30s
+            const interval = setInterval(fetchNotifications, 30000); // Fallback poll every 30s
+
+            // Live SSE pulse stream for real-time unread alerts
+            let es = null;
+            const token = localStorage.getItem('token');
+            if (token && typeof EventSource !== 'undefined') {
+                const apiBase = api.defaults.baseURL || 'http://localhost:8000/api';
+                es = new EventSource(`${apiBase}/collaboration/stream/?token=${encodeURIComponent(token)}`);
+                es.addEventListener('pulse', (evt) => {
+                    try {
+                        const data = JSON.parse(evt.data);
+                        if (typeof data.unread_notifications === 'number') {
+                            setNotifications(prev => {
+                                const currentUnread = prev.filter(n => !n.is_read).length;
+                                if (data.unread_notifications !== currentUnread) {
+                                    fetchNotifications();
+                                }
+                                return prev;
+                            });
+                        }
+                    } catch (_) {}
+                });
+                es.onerror = () => {
+                    es?.close();
+                };
+            }
+
             return () => {
                 window.removeEventListener('projectStarred', fetchStarred);
                 clearInterval(interval);
+                if (es) es.close();
             };
         }
     }, [user, location.pathname]);

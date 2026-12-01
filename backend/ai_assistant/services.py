@@ -11,11 +11,17 @@ class AIService:
     @classmethod
     def _get_openai_client(cls):
         api_key = os.getenv('OPENAI_API_KEY')
-        if not api_key:
+        gemini_key = os.getenv('GEMINI_API_KEY')
+        if not api_key and not gemini_key:
             return None
         try:
             from openai import OpenAI
-            return OpenAI(api_key=api_key)
+            if api_key:
+                return OpenAI(api_key=api_key)
+            return OpenAI(
+                api_key=gemini_key,
+                base_url="https://generativelanguage.googleapis.com/v1beta/openai/"
+            )
         except Exception as e:
             logger.error(f"Failed to initialize OpenAI client: {e}")
             return None
@@ -396,3 +402,138 @@ class AIService:
             "summary": summary,
             "recommendations": recs
         }
+
+    @classmethod
+    def generate_retrospective(cls, sprint_name, sprint_tasks=None, user=None):
+        """
+        Generate an AI sprint retrospective (what_went_well, what_could_be_improved, action_items).
+        """
+        start_time = time.time()
+        client = cls._get_openai_client()
+        model = os.getenv('AI_MODEL', 'gpt-4o-mini')
+        tasks_list = sprint_tasks or []
+        done = [t for t in tasks_list if t.get('status') == 'DONE']
+        blocked_or_open = [t for t in tasks_list if t.get('status') != 'DONE']
+        high_prio = [t for t in blocked_or_open if t.get('priority') in ('HIGH', 'CRITICAL')]
+        context = f"Sprint: {sprint_name}\nCompleted: {len(done)}/{len(tasks_list)}\nOpen/Incomplete: {[t.get('title') for t in blocked_or_open[:10]]}"
+        tokens = 0
+        status = "SUCCESS"
+        result = {}
+
+        if client and tasks_list:
+            try:
+                response = client.chat.completions.create(
+                    model=model,
+                    messages=[
+                        {
+                            "role": "system",
+                            "content": (
+                                "You are an Agile Scrum Master. Generate a sprint retrospective JSON with keys: "
+                                '{"what_went_well": "...", "what_could_be_improved": "...", "action_items": "..."}'
+                            )
+                        },
+                        {"role": "user", "content": context}
+                    ],
+                    temperature=0.4
+                )
+                raw_json = response.choices[0].message.content.strip()
+                if raw_json.startswith("```"):
+                    raw_json = raw_json.strip("`").replace("json\n", "", 1).strip()
+                result = json.loads(raw_json)
+                tokens = response.usage.total_tokens if response.usage else 0
+            except Exception as e:
+                logger.error(f"OpenAI error in generate_retrospective: {e}")
+                status = "FAILED"
+                result = {}
+
+        if not result:
+            total = len(tasks_list)
+            rate = round((len(done) / total * 100), 1) if total > 0 else 0
+            top_done = ', '.join(t.get('title', 'Task') for t in done[:3]) or 'core deliverables'
+            result = {
+                "what_went_well": f"{sprint_name} achieved a {rate}% completion rate ({len(done)}/{total} tasks), delivering {top_done}.",
+                "what_could_be_improved": (
+                    f"{len(blocked_or_open)} task(s) carried over, including {len(high_prio)} high/critical priority items."
+                    if blocked_or_open else "Sprint scope was fully cleared; refine story estimation accuracy for next cycle."
+                ),
+                "action_items": (
+                    "Break down carry-over tasks earlier in sprint planning and run mid-sprint blocker triage."
+                    if blocked_or_open else "Maintain current WIP limits and document sprint learnings."
+                ),
+            }
+
+        elapsed_ms = int((time.time() - start_time) * 1000)
+        if user and user.is_authenticated:
+            AIRequestLog.objects.create(
+                user=user,
+                request_type='GENERATE',
+                input_text=context[:1000],
+                output_text=json.dumps(result),
+                status=status,
+                tokens_used=tokens,
+                processing_time_ms=elapsed_ms
+            )
+        return result
+
+    @classmethod
+    def balance_workload(cls, project_name, tasks=None, members=None, user=None):
+        """
+        Analyze open task distribution across members and recommend predictive reassignments.
+        """
+        start_time = time.time()
+        tasks_list = [t for t in (tasks or []) if t.get('status') != 'DONE']
+        members_list = members or []
+
+        if not members_list:
+            return {"recommendations": [], "summary": "No team members available for balancing."}
+
+        counts = {m['id']: 0 for m in members_list}
+        names = {m['id']: m['username'] for m in members_list}
+        for t in tasks_list:
+            uid = t.get('assigned_to')
+            if uid in counts:
+                counts[uid] += 1
+
+        avg = len(tasks_list) / max(1, len(members_list))
+        recommendations = []
+
+        # Greedy rebalance: move tasks from most loaded (> avg + 0.5) to least loaded (< avg)
+        mutable_counts = dict(counts)
+        for t in tasks_list:
+            from_id = t.get('assigned_to')
+            if from_id not in mutable_counts:
+                continue
+            if mutable_counts[from_id] <= max(2, avg + 0.5):
+                continue
+            target_id = min(mutable_counts, key=mutable_counts.get)
+            if target_id == from_id or mutable_counts[target_id] >= mutable_counts[from_id] - 1:
+                continue
+            recommendations.append({
+                "task_id": t['id'],
+                "task_title": t.get('title', f"Task #{t['id']}"),
+                "priority": t.get('priority', 'MEDIUM'),
+                "from_user_id": from_id,
+                "from_username": names.get(from_id, 'Unknown'),
+                "to_user_id": target_id,
+                "to_username": names.get(target_id, 'Unknown'),
+                "reason": f"{names.get(from_id)} has {mutable_counts[from_id]} open tasks vs {names.get(target_id)} ({mutable_counts[target_id]}).",
+            })
+            mutable_counts[from_id] -= 1
+            mutable_counts[target_id] += 1
+
+        summary = (
+            f"Found {len(recommendations)} reassignment recommendation(s) across {len(members_list)} members in {project_name}."
+            if recommendations else f"Workload is well balanced across {len(members_list)} members in {project_name}."
+        )
+        elapsed_ms = int((time.time() - start_time) * 1000)
+        if user and user.is_authenticated:
+            AIRequestLog.objects.create(
+                user=user,
+                request_type='SUGGEST',
+                input_text=f"Balance workload for {project_name}: {len(tasks_list)} open tasks, {len(members_list)} members",
+                output_text=json.dumps({"recommendations": recommendations, "summary": summary}),
+                status='SUCCESS',
+                tokens_used=0,
+                processing_time_ms=elapsed_ms
+            )
+        return {"recommendations": recommendations, "summary": summary}

@@ -17,8 +17,11 @@ Write-Host "✅ Django Check Passed" -ForegroundColor Green
 
 # 2. Backend Unit Tests
 Write-Host "[2/3] Running Django Test Suite..." -ForegroundColor Yellow
-$backendTests = & .\backend\venv\Scripts\python.exe backend\manage.py test
-if ($LASTEXITCODE -ne 0) {
+Push-Location backend
+$backendTests = & .\venv\Scripts\python.exe manage.py test
+$testExitCode = $LASTEXITCODE
+Pop-Location
+if ($testExitCode -ne 0) {
     Write-Host "❌ Django Tests Failed!" -ForegroundColor Red
     exit 1
 }

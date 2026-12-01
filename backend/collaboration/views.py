@@ -72,6 +72,68 @@ class ChatMessageViewSet(viewsets.ModelViewSet):
         serializer.save(sender=self.request.user)
 
 
+from django.http import StreamingHttpResponse
+from rest_framework.views import APIView
+import json as _json
+import time as _time
+
+
+class RealtimeStreamView(APIView):
+    """
+    Server-Sent Events (SSE) endpoint for real-time notifications and activity pulse.
+    Supports standard Bearer header or ?token=<jwt> query param for browser EventSource.
+    Pass ?once=1 for single-snapshot response.
+    """
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = ()
+
+    def _authenticate(self, request):
+        from rest_framework_simplejwt.authentication import JWTAuthentication
+        jwt_auth = JWTAuthentication()
+        raw_token = request.query_params.get('token')
+        if raw_token:
+            try:
+                validated = jwt_auth.get_validated_token(raw_token)
+                return jwt_auth.get_user(validated)
+            except Exception:
+                return None
+        try:
+            auth_res = jwt_auth.authenticate(request)
+            if auth_res:
+                return auth_res[0]
+        except Exception:
+            pass
+        if getattr(request, 'user', None) and request.user.is_authenticated:
+            return request.user
+        return None
+
+    def get(self, request):
+        user = self._authenticate(request)
+        if not user:
+            return Response({'detail': 'Authentication required.'}, status=status.HTTP_401_UNAUTHORIZED)
+
+        once = request.query_params.get('once') == '1'
+
+        def event_stream():
+            iterations = 1 if once else 4
+            for idx in range(iterations):
+                unread = Notification.objects.filter(user=user, is_read=False).count()
+                latest_dm = DirectMessage.objects.filter(recipient=user, is_read=False).count()
+                payload = _json.dumps({
+                    'type': 'heartbeat',
+                    'unread_notifications': unread,
+                    'unread_dms': latest_dm,
+                })
+                yield f"event: pulse\ndata: {payload}\n\n"
+                if idx < iterations - 1:
+                    _time.sleep(5)
+
+        resp = StreamingHttpResponse(event_stream(), content_type='text/event-stream')
+        resp['Cache-Control'] = 'no-cache'
+        resp['X-Accel-Buffering'] = 'no'
+        return resp
+
+
 class DirectMessageViewSet(viewsets.ModelViewSet):
     serializer_class = DirectMessageSerializer
     permission_classes = [permissions.IsAuthenticated]
@@ -87,3 +149,65 @@ class DirectMessageViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(sender=self.request.user)
+
+
+from django.http import StreamingHttpResponse
+from rest_framework.views import APIView
+import json as _json
+import time as _time
+
+
+class RealtimeStreamView(APIView):
+    """
+    Server-Sent Events (SSE) endpoint for real-time notifications and activity pulse.
+    Supports standard Bearer header or ?token=<jwt> query param for browser EventSource.
+    Pass ?once=1 for single-snapshot response.
+    """
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = ()
+
+    def _authenticate(self, request):
+        from rest_framework_simplejwt.authentication import JWTAuthentication
+        jwt_auth = JWTAuthentication()
+        raw_token = request.query_params.get('token')
+        if raw_token:
+            try:
+                validated = jwt_auth.get_validated_token(raw_token)
+                return jwt_auth.get_user(validated)
+            except Exception:
+                return None
+        try:
+            auth_res = jwt_auth.authenticate(request)
+            if auth_res:
+                return auth_res[0]
+        except Exception:
+            pass
+        if getattr(request, 'user', None) and request.user.is_authenticated:
+            return request.user
+        return None
+
+    def get(self, request):
+        user = self._authenticate(request)
+        if not user:
+            return Response({'detail': 'Authentication required.'}, status=status.HTTP_401_UNAUTHORIZED)
+
+        once = request.query_params.get('once') == '1'
+
+        def event_stream():
+            iterations = 1 if once else 4
+            for idx in range(iterations):
+                unread = Notification.objects.filter(user=user, is_read=False).count()
+                latest_dm = DirectMessage.objects.filter(recipient=user, is_read=False).count()
+                payload = _json.dumps({
+                    'type': 'heartbeat',
+                    'unread_notifications': unread,
+                    'unread_dms': latest_dm,
+                })
+                yield f"event: pulse\ndata: {payload}\n\n"
+                if idx < iterations - 1:
+                    _time.sleep(5)
+
+        resp = StreamingHttpResponse(event_stream(), content_type='text/event-stream')
+        resp['Cache-Control'] = 'no-cache'
+        resp['X-Accel-Buffering'] = 'no'
+        return resp

@@ -8,11 +8,12 @@ from automation.utils import evaluate_rules_for_object
 @receiver(post_save, sender=Task)
 def task_post_save(sender, instance, created, **kwargs):
     # 1. Collaboration Notifications
+    task_actor = getattr(instance, 'created_by', None) or instance.project.created_by
     if created:
         if instance.assigned_to:
             create_notification(
                 user=instance.assigned_to,
-                actor=instance.created_by,
+                actor=task_actor,
                 verb='assigned you to',
                 target=instance,
                 description=f'Task: {instance.title}'
@@ -22,7 +23,7 @@ def task_post_save(sender, instance, created, **kwargs):
         if instance.assigned_to:
             create_notification(
                 user=instance.assigned_to,
-                actor=instance.created_by,
+                actor=task_actor,
                 verb='updated task assigned to you',
                 target=instance,
                 description=f'Task: {instance.title}'

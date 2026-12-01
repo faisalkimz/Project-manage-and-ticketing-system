@@ -6,6 +6,8 @@ from .views import (
     BreakdownTaskView,
     PrioritizeTicketView,
     AnalyzeRiskView,
+    GenerateRetroView,
+    BalanceWorkloadView,
     AIRequestLogViewSet,
     AIPromptTemplateViewSet
 )
@@ -21,6 +23,8 @@ urlpatterns = [
     path('prioritize-ticket/', PrioritizeTicketView.as_view(), name='ai-prioritize-ticket'),
     path('suggest-priority/', PrioritizeTicketView.as_view(), name='ai-suggest-priority'),
     path('analyze-risk/', AnalyzeRiskView.as_view(), name='ai-analyze-risk'),
+    path('generate-retro/', GenerateRetroView.as_view(), name='ai-generate-retro'),
+    path('balance-workload/', BalanceWorkloadView.as_view(), name='ai-balance-workload'),
     path('', include(router.urls)),
 ]
 

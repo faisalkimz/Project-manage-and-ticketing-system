@@ -297,8 +297,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
                 priority=task.priority,
                 issue_type=task.issue_type,
                 status=task.status,
-                story_points=task.story_points,
-                created_by=request.user
+                story_points=task.story_points
             )
 
         serializer = self.get_serializer(new_project)
@@ -337,8 +336,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
                 priority=task.priority,
                 status='TODO',
                 issue_type=task.issue_type,
-                story_points=task.story_points,
-                created_by=request.user
+                story_points=task.story_points
             )
 
         serializer = self.get_serializer(template)
@@ -522,7 +520,7 @@ class TaskViewSet(viewsets.ModelViewSet):
             ).distinct()
 
         qs = Task.objects.select_related(
-            'project', 'assigned_to', 'created_by', 'sprint'
+            'project', 'assigned_to', 'sprint'
         ).prefetch_related('tags', 'dependencies').filter(
             Q(project__in=accessible_projects) | Q(assigned_to=user)
         ).distinct()
@@ -860,7 +858,7 @@ class TaskTemplateViewSet(viewsets.ModelViewSet):
             priority=template.priority,
             issue_type=template.issue_type,
             estimated_hours=template.estimated_hours,
-            created_by=request.user,
+            assigned_to=request.user,
             status='TODO',
         )
         for item in (template.checklist_items or []):

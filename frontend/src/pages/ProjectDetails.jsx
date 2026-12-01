@@ -165,6 +165,12 @@ const ProjectDetails = () => {
     const [selectedDepId, setSelectedDepId] = useState('');
     const [showNewSubForm, setShowNewSubForm] = useState(false);
     const [newSubName, setNewSubName] = useState('');
+    const [projectSearchQuery, setProjectSearchQuery] = useState('');
+    const [filterPriority, setFilterPriority] = useState('ALL');
+    const [filterAssignee, setFilterAssignee] = useState('ALL');
+    const [filterType, setFilterType] = useState('ALL');
+    const [workloadRecs, setWorkloadRecs] = useState(null);
+    const [isBalancingWorkload, setIsBalancingWorkload] = useState(false);
 
     const fetchProjectDetails = async () => {
         try {
@@ -1206,13 +1212,15 @@ const ProjectDetails = () => {
         setIsGeneratingAiRetro(true);
         try {
             const sprintTasks = tasks.filter(t => t.sprint === activeSprintForRetro?.id);
-            const completed = sprintTasks.filter(t => t.status === 'DONE').length;
-            const completionRate = sprintTasks.length > 0 ? Math.round((completed / sprintTasks.length) * 100) : 0;
-            
+            const res = await api.post('/ai/generate-retro/', {
+                sprint_id: activeSprintForRetro?.id,
+                sprint_name: activeSprintForRetro?.name || 'Sprint',
+                tasks: sprintTasks.map(t => ({ id: t.id, title: t.title, status: t.status, priority: t.priority }))
+            });
             setNewRetro({
-                what_went_well: `Completed ${completed} of ${sprintTasks.length} planned sprint items (${completionRate}% velocity). High collaboration across team members.`,
-                what_could_be_improved: `Refine estimation on complex stories and reduce mid-sprint unplanned task additions.`,
-                action_items: `1. Conduct story grooming prior to sprint planning.\n2. Enforce strict Definition of Done before moving items to Review.`
+                what_went_well: res.data.what_went_well || '',
+                what_could_be_improved: res.data.what_could_be_improved || '',
+                action_items: res.data.action_items || ''
             });
             showToast('AI synthesized retrospective insights!', 'success');
         } catch (err) {
@@ -1310,11 +1318,20 @@ const ProjectDetails = () => {
     const rootTasks = Array.isArray(tasks) ? tasks.filter(t => !t.parent_task || t.parent_task === null || t.parent_task === undefined) : [];
 
     // Grouping for Swimlanes
+    const filteredProjectTasks = (Array.isArray(tasks) ? tasks : []).filter(t => {
+        const q = projectSearchQuery.trim().toLowerCase();
+        const matchQ = !q || t.title?.toLowerCase().includes(q) || t.description?.toLowerCase().includes(q) || t.key?.toLowerCase().includes(q);
+        const matchPrio = filterPriority === 'ALL' || t.priority === filterPriority;
+        const matchAssignee = filterAssignee === 'ALL' || (filterAssignee === 'UNASSIGNED' ? !t.assigned_to : String(t.assigned_to) === String(filterAssignee));
+        const matchType = filterType === 'ALL' || (t.issue_type || 'TASK') === filterType;
+        return matchQ && matchPrio && matchAssignee && matchType;
+    });
+
     const swimlanes = () => {
         if (groupBy === 'assignee') {
             const groups = { 'Unassigned': [] };
             allUsers.forEach(u => groups[u.username] = []);
-            tasks.forEach(t => {
+            filteredProjectTasks.forEach(t => {
                 const key = t.assigned_to_details?.username || 'Unassigned';
                 if (!groups[key]) groups[key] = [];
                 groups[key].push(t);
@@ -1323,7 +1340,7 @@ const ProjectDetails = () => {
         }
         if (groupBy === 'priority') {
             const groups = { 'CRITICAL': [], 'HIGH': [], 'MEDIUM': [], 'LOW': [] };
-            tasks.forEach(t => {
+            filteredProjectTasks.forEach(t => {
                 const key = t.priority || 'MEDIUM';
                 groups[key].push(t);
             });
@@ -1332,14 +1349,14 @@ const ProjectDetails = () => {
         if (groupBy === 'sprint') {
             const groups = { 'Backlog': [] };
             sprints.forEach(s => groups[s.name] = []);
-            tasks.forEach(t => {
+            filteredProjectTasks.forEach(t => {
                 const key = t.sprint_details?.name || 'Backlog';
                 if (!groups[key]) groups[key] = [];
                 groups[key].push(t);
             });
             return Object.entries(groups).filter(([_, items]) => items.length > 0 || _ !== 'Backlog');
         }
-        return [['All Tasks', tasks]];
+        return [['All Tasks', filteredProjectTasks]];
     };
 
     const getPriorityColor = (p) => {
@@ -1598,8 +1615,8 @@ const ProjectDetails = () => {
 
             <main className="flex-1 overflow-auto bg-[#F4F5F7] flex flex-col">
                 {viewMode === 'board' && (
-                    <div className="px-6 py-2 bg-white/50 border-b border-[#DFE1E6] flex items-center justify-between shrink-0">
-                        <div className="flex items-center gap-4">
+                    <div className="px-6 py-2 bg-white/50 border-b border-[#DFE1E6] flex flex-wrap items-center justify-between gap-3 shrink-0">
+                        <div className="flex flex-wrap items-center gap-3">
                             <span className="text-[10px] font-bold text-[#5E6C84] uppercase tracking-wider">Group By:</span>
                             <div className="flex bg-[#EBECF0] p-0.5 rounded-sm">
                                 {['none', 'assignee', 'priority', 'sprint'].map(mode => (
@@ -1612,9 +1629,52 @@ const ProjectDetails = () => {
                                     </button>
                                 ))}
                             </div>
+                            <div className="relative">
+                                <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#5E6C84]" />
+                                <input
+                                    type="text"
+                                    value={projectSearchQuery}
+                                    onChange={(e) => setProjectSearchQuery(e.target.value)}
+                                    placeholder="Search project tasks..."
+                                    className="pl-8 pr-2.5 py-1 text-xs border border-[#DFE1E6] rounded bg-white outline-none focus:border-[#0052CC] w-44"
+                                />
+                            </div>
+                            <select
+                                value={filterPriority}
+                                onChange={(e) => setFilterPriority(e.target.value)}
+                                className="px-2 py-1 text-xs border border-[#DFE1E6] rounded bg-white outline-none"
+                            >
+                                <option value="ALL">All Priorities</option>
+                                <option value="CRITICAL">Critical</option>
+                                <option value="HIGH">High</option>
+                                <option value="MEDIUM">Medium</option>
+                                <option value="LOW">Low</option>
+                            </select>
+                            <select
+                                value={filterType}
+                                onChange={(e) => setFilterType(e.target.value)}
+                                className="px-2 py-1 text-xs border border-[#DFE1E6] rounded bg-white outline-none"
+                            >
+                                <option value="ALL">All Types</option>
+                                <option value="EPIC">Epic</option>
+                                <option value="STORY">Story</option>
+                                <option value="TASK">Task</option>
+                                <option value="BUG">Bug</option>
+                            </select>
+                            <select
+                                value={filterAssignee}
+                                onChange={(e) => setFilterAssignee(e.target.value)}
+                                className="px-2 py-1 text-xs border border-[#DFE1E6] rounded bg-white outline-none"
+                            >
+                                <option value="ALL">All Assignees</option>
+                                <option value="UNASSIGNED">Unassigned</option>
+                                {allUsers.map(u => (
+                                    <option key={u.id} value={u.id}>{u.username}</option>
+                                ))}
+                            </select>
                         </div>
                         <div className="flex items-center gap-4">
-                            <span className="text-xs text-[#5E6C84] italic">Drag cards to update status</span>
+                            <span className="text-xs text-[#5E6C84] italic">{filteredProjectTasks.length} of {tasks.length} shown</span>
                         </div>
                     </div>
                 )}
@@ -2106,9 +2166,28 @@ const ProjectDetails = () => {
                     viewMode === 'workload' && (
                         <div className="flex-1 p-8 overflow-y-auto">
                             <div className="max-w-4xl mx-auto space-y-8">
-                                <div className="flex items-center justify-between">
+                                <div className="flex flex-wrap items-center justify-between gap-4">
                                     <h2 className="text-2xl font-bold text-[#172B4D]">Resource Workload</h2>
-                                    <div className="flex gap-4">
+                                    <div className="flex items-center gap-4">
+                                        <button
+                                            type="button"
+                                            disabled={isBalancingWorkload}
+                                            onClick={async () => {
+                                                setIsBalancingWorkload(true);
+                                                try {
+                                                    const res = await api.post('/ai/balance-workload/', { project_id: id });
+                                                    setWorkloadRecs(res.data);
+                                                    showToast(res.data.summary || 'Workload analysis complete!', 'info');
+                                                } catch (err) {
+                                                    showToast('Failed to balance workload', 'error');
+                                                } finally {
+                                                    setIsBalancingWorkload(false);
+                                                }
+                                            }}
+                                            className="px-3.5 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded text-xs font-bold flex items-center gap-1.5 shadow-sm disabled:opacity-50"
+                                        >
+                                            <Sparkles size={13} /> {isBalancingWorkload ? 'Analyzing...' : 'AI Balance Workload'}
+                                        </button>
                                         <div className="flex items-center gap-2">
                                             <div className="w-3 h-3 bg-[#61BD4F] rounded-full" />
                                             <span className="text-[10px] font-bold text-[#5E6C84] uppercase">Capacity</span>
@@ -2119,6 +2198,49 @@ const ProjectDetails = () => {
                                         </div>
                                     </div>
                                 </div>
+                                {workloadRecs && (
+                                    <div className="bg-purple-50 border border-purple-200 rounded-lg p-5 space-y-3">
+                                        <div className="flex items-center justify-between">
+                                            <h3 className="text-sm font-bold text-purple-900 flex items-center gap-2">
+                                                <Sparkles size={15} /> Predictive Reassignment Suggestions
+                                            </h3>
+                                            <button onClick={() => setWorkloadRecs(null)} className="text-xs text-purple-600 hover:underline">Dismiss</button>
+                                        </div>
+                                        <p className="text-xs text-purple-800">{workloadRecs.summary}</p>
+                                        {workloadRecs.recommendations?.length > 0 && (
+                                            <div className="space-y-2">
+                                                {workloadRecs.recommendations.map((rec, rIdx) => (
+                                                    <div key={rIdx} className="bg-white border border-purple-100 rounded p-3 flex items-center justify-between gap-3 text-xs">
+                                                        <div>
+                                                            <p className="font-bold text-[#172B4D]">{rec.task_title}</p>
+                                                            <p className="text-[#5E6C84]">Move from <strong>{rec.from_username}</strong> → <strong>{rec.to_username}</strong> ({rec.reason})</p>
+                                                        </div>
+                                                        <button
+                                                            type="button"
+                                                            onClick={async () => {
+                                                                try {
+                                                                    await api.patch(`/projects/tasks/${rec.task_id}/`, { assigned_to: rec.to_user_id });
+                                                                    setWorkloadRecs(prev => ({
+                                                                        ...prev,
+                                                                        recommendations: prev.recommendations.filter((_, i) => i !== rIdx)
+                                                                    }));
+                                                                    showToast(`Reassigned to ${rec.to_username}`, 'success');
+                                                                    fetchProjectDetails();
+                                                                    fetchReportData();
+                                                                } catch (err) {
+                                                                    showToast('Reassignment failed', 'error');
+                                                                }
+                                                            }}
+                                                            className="px-3 py-1.5 bg-[#0052CC] hover:bg-[#0747A6] text-white rounded font-bold shrink-0"
+                                                        >
+                                                            Apply
+                                                        </button>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
                                 {isLoadingReports ? (
                                     <div className="flex items-center justify-center py-20">
                                         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#0052CC]"></div>

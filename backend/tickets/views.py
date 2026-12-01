@@ -163,7 +163,7 @@ class TicketViewSet(viewsets.ModelViewSet):
                     description=f"Auto-generated from Breached Support Ticket #{ticket.ticket_number}\n\nCustomer Issue: {ticket.description}",
                     priority='CRITICAL',
                     status='TODO',
-                    created_by=request.user
+                    assigned_to=request.user
                 )
                 ticket.project_task = task
                 dirty = True
