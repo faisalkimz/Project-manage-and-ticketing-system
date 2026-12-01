@@ -39,6 +39,8 @@ const Reports = () => {
     const [burnupData, setBurnupData] = useState([]);
     const [timeEntries, setTimeEntries] = useState([]);
     const [timeStats, setTimeStats] = useState(null);
+    const [workSchedules, setWorkSchedules] = useState([]);
+    const [resourceHolidays, setResourceHolidays] = useState([]);
     const [isExporting, setIsExporting] = useState(false);
 
     // Initial load: projects & overall stats
@@ -49,12 +51,16 @@ const Reports = () => {
 
     const fetchTimeReports = async () => {
         try {
-            const [entriesRes, statsRes] = await Promise.all([
+            const [entriesRes, statsRes, schedRes, holRes] = await Promise.all([
                 api.get('/timetracking/entries/'),
-                api.get('/timetracking/entries/stats/')
+                api.get('/timetracking/entries/stats/'),
+                api.get('/timetracking/schedules/').catch(() => ({ data: [] })),
+                api.get('/timetracking/holidays/').catch(() => ({ data: [] }))
             ]);
             setTimeEntries(Array.isArray(entriesRes.data) ? entriesRes.data : (entriesRes.data?.results || []));
             setTimeStats(statsRes.data);
+            setWorkSchedules(Array.isArray(schedRes.data) ? schedRes.data : (schedRes.data?.results || []));
+            setResourceHolidays(Array.isArray(holRes.data) ? holRes.data : (holRes.data?.results || []));
         } catch (err) {
             console.error('Failed to fetch time reports', err);
         }
@@ -756,29 +762,59 @@ const Reports = () => {
                                 const total = w.total_tasks || 1;
                                 const open = w.open_tasks || 0;
                                 const loadPct = Math.min(100, Math.round((open / total) * 100));
+                                const userSched = workSchedules.find(s => s.user_details?.username === w.assigned_to__username);
+                                const dailyCap = Number(userSched?.daily_capacity_hours || 8);
+                                const workDaysCount = (userSched?.work_days || '1,2,3,4,5').split(',').filter(Boolean).length || 5;
+                                const weeklyCapacityHrs = dailyCap * workDaysCount;
+                                const userLoggedHrs = timeEntries
+                                    .filter(e => e.user_details?.username === w.assigned_to__username)
+                                    .reduce((sum, e) => sum + Number(e.hours || 0), 0);
+                                const utilizationPct = weeklyCapacityHrs > 0 ? Math.min(100, Math.round((userLoggedHrs / weeklyCapacityHrs) * 100)) : 0;
+                                const userHolidays = resourceHolidays.filter(h => h.user_details?.username === w.assigned_to__username);
 
                                 return (
                                     <div key={idx} className="py-4 first:pt-0 last:pb-0 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                                        <div className="flex items-center gap-3 min-w-[200px]">
+                                        <div className="flex items-center gap-3 min-w-[210px]">
                                             <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-indigo-500 to-purple-600 text-white font-bold text-xs flex items-center justify-center uppercase shadow-sm">
                                                 {w.assigned_to__username?.slice(0, 2) || 'U'}
                                             </div>
                                             <div>
                                                 <div className="font-bold text-sm text-slate-900">{w.assigned_to__username}</div>
-                                                <div className="text-xs text-slate-400">{w.total_points || 0} Total Story Points</div>
+                                                <div className="text-xs text-slate-400">
+                                                    {w.total_points || 0} pts · {userLoggedHrs.toFixed(1)}h / {weeklyCapacityHrs}h ({utilizationPct}% util)
+                                                </div>
+                                                {userHolidays.length > 0 && (
+                                                    <div className="text-[10px] text-amber-600 font-semibold mt-0.5">
+                                                        {userHolidays.length} scheduled holiday(s)
+                                                    </div>
+                                                )}
                                             </div>
                                         </div>
 
-                                        <div className="flex-1 max-w-md">
-                                            <div className="flex justify-between text-xs font-semibold text-slate-600 mb-1">
-                                                <span>{open} Open Tasks</span>
-                                                <span>{w.total_tasks} Total Assigned</span>
+                                        <div className="flex-1 max-w-md space-y-2">
+                                            <div>
+                                                <div className="flex justify-between text-xs font-semibold text-slate-600 mb-1">
+                                                    <span>{open} Open Tasks</span>
+                                                    <span>{w.total_tasks} Total Assigned</span>
+                                                </div>
+                                                <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+                                                    <div
+                                                        className={`h-2 rounded-full ${open > 10 ? 'bg-rose-500' : open > 5 ? 'bg-amber-500' : 'bg-indigo-500'}`}
+                                                        style={{ width: `${loadPct}%` }}
+                                                    ></div>
+                                                </div>
                                             </div>
-                                            <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
-                                                <div
-                                                    className={`h-2 rounded-full ${open > 10 ? 'bg-rose-500' : open > 5 ? 'bg-amber-500' : 'bg-indigo-500'}`}
-                                                    style={{ width: `${loadPct}%` }}
-                                                ></div>
+                                            <div>
+                                                <div className="flex justify-between text-[11px] font-medium text-slate-500 mb-0.5">
+                                                    <span>Resource Utilization</span>
+                                                    <span>{utilizationPct}%</span>
+                                                </div>
+                                                <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
+                                                    <div
+                                                        className={`h-1.5 rounded-full ${utilizationPct >= 90 ? 'bg-rose-500' : utilizationPct >= 70 ? 'bg-emerald-500' : 'bg-sky-500'}`}
+                                                        style={{ width: `${utilizationPct}%` }}
+                                                    ></div>
+                                                </div>
                                             </div>
                                         </div>
 

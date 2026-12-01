@@ -43,9 +43,11 @@ const Automation = () => {
         trigger_type: 'STATUS_CHANGE',
         trigger_field: 'status',
         trigger_value: 'DONE',
+        schedule_cron: '0 9 * * 1-5',
         action_type: 'notify',
         action_message: 'Task status updated automatically.'
     });
+    const [runningScheduled, setRunningScheduled] = useState(false);
 
     // AI Natural Language Generator States
     const [aiPrompt, setAiPrompt] = useState('');
@@ -167,6 +169,8 @@ const Automation = () => {
                 trigger_type: newRule.trigger_type,
                 trigger_conditions: { [newRule.trigger_field]: newRule.trigger_value },
                 actions: [{ type: newRule.action_type, message: newRule.action_message }],
+                is_scheduled: newRule.trigger_type === 'SCHEDULED',
+                schedule_cron: newRule.trigger_type === 'SCHEDULED' ? newRule.schedule_cron : '',
                 is_active: true
             };
             const res = await api.post('/automation/rules/', payload);
@@ -179,6 +183,7 @@ const Automation = () => {
                 trigger_type: 'STATUS_CHANGE',
                 trigger_field: 'status',
                 trigger_value: 'DONE',
+                schedule_cron: '0 9 * * 1-5',
                 action_type: 'notify',
                 action_message: 'Task status updated automatically.'
             });
@@ -223,6 +228,26 @@ const Automation = () => {
                 </div>
 
                 <div className="flex items-center gap-3">
+                    <button
+                        type="button"
+                        disabled={runningScheduled}
+                        onClick={async () => {
+                            setRunningScheduled(true);
+                            try {
+                                const res = await api.post('/automation/rules/run-scheduled/', {});
+                                showToast(`Executed ${res.data.executed_count || 0} scheduled rule(s).`, 'success');
+                                fetchRules();
+                                fetchExecutions();
+                            } catch (err) {
+                                showToast('Failed to run scheduled rules', 'error');
+                            } finally {
+                                setRunningScheduled(false);
+                            }
+                        }}
+                        className="px-3.5 py-2 bg-[#F4F5F7] hover:bg-[#EBECF0] text-[#172B4D] border border-[#DFE1E6] rounded-lg text-sm font-semibold flex items-center gap-2 transition-all disabled:opacity-50"
+                    >
+                        <Clock size={15} /> {runningScheduled ? 'Running...' : 'Run Scheduled Rules'}
+                    </button>
                     <button
                         onClick={() => setShowCreateModal(true)}
                         className="px-4 py-2 bg-[#0052CC] hover:bg-[#0747A6] text-white rounded-lg text-sm font-semibold flex items-center gap-2 shadow-sm transition-all"
@@ -510,17 +535,33 @@ const Automation = () => {
                                             <option value="CREATED">Item Created</option>
                                             <option value="ASSIGNMENT">Assigned</option>
                                             <option value="DUE_DATE_APPROACHING">Due Date Approaching</option>
+                                            <option value="SCHEDULED">Scheduled Time (Cron)</option>
                                         </select>
                                     </div>
                                     <div>
-                                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">Condition Value</label>
-                                        <input
-                                            type="text"
-                                            value={newRule.trigger_value}
-                                            onChange={e => setNewRule({ ...newRule, trigger_value: e.target.value })}
-                                            placeholder="e.g. DONE or CRITICAL"
-                                            className="w-full px-3 py-1.5 border rounded-lg text-xs bg-white"
-                                        />
+                                        {newRule.trigger_type === 'SCHEDULED' ? (
+                                            <>
+                                                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Cron Schedule</label>
+                                                <input
+                                                    type="text"
+                                                    value={newRule.schedule_cron}
+                                                    onChange={e => setNewRule({ ...newRule, schedule_cron: e.target.value })}
+                                                    placeholder="0 9 * * 1-5"
+                                                    className="w-full px-3 py-1.5 border rounded-lg text-xs bg-white font-mono"
+                                                />
+                                            </>
+                                        ) : (
+                                            <>
+                                                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Condition Value</label>
+                                                <input
+                                                    type="text"
+                                                    value={newRule.trigger_value}
+                                                    onChange={e => setNewRule({ ...newRule, trigger_value: e.target.value })}
+                                                    placeholder="e.g. DONE or CRITICAL"
+                                                    className="w-full px-3 py-1.5 border rounded-lg text-xs bg-white"
+                                                />
+                                            </>
+                                        )}
                                     </div>
                                 </div>
                             </div>

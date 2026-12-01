@@ -73,13 +73,21 @@ const Settings = () => {
     const [brandingError, setBrandingError] = useState('');
     const [brandingForm, setBrandingForm] = useState({
         name: '',
+        domain: '',
         primary_color: '#0052CC',
         secondary_color: '#091E42',
         custom_domain: '',
         sso_enabled: false,
         sso_provider: '',
+        sso_metadata: '{}',
     });
     const [logoFile, setLogoFile] = useState(null);
+
+    // SCIM 2.0 Provisioning & Push State
+    const [scimUsers, setScimUsers] = useState([]);
+    const [scimLoading, setScimLoading] = useState(false);
+    const [newScimUser, setNewScimUser] = useState({ userName: '', email: '', givenName: '', familyName: '' });
+    const [pushPerm, setPushPerm] = useState(typeof Notification !== 'undefined' ? Notification.permission : 'unsupported');
 
     // Billing / Subscription Plans State
     const [plans, setPlans] = useState([]);
@@ -119,7 +127,79 @@ const Settings = () => {
         if (activeTab === 'ai') {
             fetchAiData();
         }
+        if (activeTab === 'scim') {
+            fetchScimUsers();
+            fetchEnterprise();
+        }
     }, [activeTab]);
+
+    const fetchScimUsers = async () => {
+        setScimLoading(true);
+        try {
+            const res = await api.get('/users/scim/v2/Users');
+            setScimUsers(res.data?.Resources || []);
+        } catch (e) {
+            console.error('Failed to load SCIM users', e);
+        } finally {
+            setScimLoading(false);
+        }
+    };
+
+    const handleCreateScimUser = async (e) => {
+        e.preventDefault();
+        if (!newScimUser.userName.trim()) return;
+        setScimLoading(true);
+        try {
+            await api.post('/users/scim/v2/Users', {
+                userName: newScimUser.userName.trim(),
+                emails: [{ value: newScimUser.email.trim() || `${newScimUser.userName.trim()}@example.com`, primary: true }],
+                name: { givenName: newScimUser.givenName.trim(), familyName: newScimUser.familyName.trim() },
+                active: true,
+            });
+            setNewScimUser({ userName: '', email: '', givenName: '', familyName: '' });
+            showToast('SCIM user provisioned!', 'success');
+            fetchScimUsers();
+        } catch (e) {
+            showToast(e.response?.data?.detail || 'SCIM provisioning failed (Admin required)', 'error');
+        } finally {
+            setScimLoading(false);
+        }
+    };
+
+    const handleDeactivateScimUser = async (scimId) => {
+        try {
+            await api.delete(`/users/scim/v2/Users/${scimId}`);
+            showToast('SCIM user deactivated', 'info');
+            fetchScimUsers();
+        } catch (e) {
+            showToast('Failed to deactivate SCIM user', 'error');
+        }
+    };
+
+    const handleRequestPushPermission = async () => {
+        if (typeof Notification === 'undefined') {
+            showToast('Browser notifications not supported in this environment', 'error');
+            return;
+        }
+        const perm = await Notification.requestPermission();
+        setPushPerm(perm);
+        if (perm === 'granted') {
+            new Notification('Omni PMS Push Enabled', { body: 'You will now receive real-time browser alerts.' });
+            setNotifData(prev => ({ ...prev, push_notifications: true }));
+            showToast('Browser push notifications enabled!', 'success');
+        } else {
+            showToast(`Notification permission: ${perm}`, 'info');
+        }
+    };
+
+    const handleTestPushNotification = () => {
+        if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+            new Notification('Omni PMS Test Alert', { body: 'Browser push notifications are active and working.' });
+            showToast('Test push alert dispatched!', 'success');
+        } else {
+            handleRequestPushPermission();
+        }
+    };
 
     const fetchBilling = async () => {
         setBillingLoading(true);
@@ -260,11 +340,13 @@ const Settings = () => {
             setEnterpriseData(res.data);
             setBrandingForm({
                 name: res.data.name || '',
+                domain: res.data.domain || '',
                 primary_color: res.data.primary_color || '#0052CC',
                 secondary_color: res.data.secondary_color || '#091E42',
                 custom_domain: res.data.custom_domain || '',
                 sso_enabled: !!res.data.sso_enabled,
                 sso_provider: res.data.sso_provider || '',
+                sso_metadata: JSON.stringify(res.data.sso_metadata || {}, null, 2),
             });
         } catch (e) {
             if (e.response?.status === 404) {
@@ -283,11 +365,13 @@ const Settings = () => {
         try {
             const fd = new FormData();
             fd.append('name', brandingForm.name);
+            fd.append('domain', brandingForm.domain);
             fd.append('primary_color', brandingForm.primary_color);
             fd.append('secondary_color', brandingForm.secondary_color);
             fd.append('custom_domain', brandingForm.custom_domain);
             fd.append('sso_enabled', brandingForm.sso_enabled ? 'true' : 'false');
             fd.append('sso_provider', brandingForm.sso_provider);
+            fd.append('sso_metadata', brandingForm.sso_metadata || '{}');
             if (logoFile) {
                 fd.append('logo', logoFile);
             }
@@ -561,7 +645,8 @@ const Settings = () => {
         { id: 'powerups', label: 'Power-Ups', icon: Zap },
         { id: 'billing', label: 'Billing', icon: CreditCard },
         { id: 'security', label: 'Security & Privacy', icon: Shield },
-        { id: 'branding', label: 'Branding', icon: Palette },
+        { id: 'branding', label: 'Enterprise & Branding', icon: Palette },
+        { id: 'scim', label: 'SCIM Provisioning', icon: Users },
         { id: 'schedule', label: 'Schedule & Holidays', icon: Calendar },
         { id: 'ai', label: 'AI & Prompts', icon: Sparkles },
     ];
@@ -779,7 +864,25 @@ const Settings = () => {
                                     <div className="flex items-center justify-between">
                                         <div>
                                             <h4 className="text-sm font-semibold text-[#172B4D]">Push Notifications</h4>
-                                            <p className="text-xs text-[#5E6C84]">Get real-time alerts in your browser.</p>
+                                            <p className="text-xs text-[#5E6C84]">
+                                                Get real-time alerts in your browser (Status: <span className="font-mono font-bold">{pushPerm}</span>).
+                                            </p>
+                                            <div className="flex gap-2 mt-2">
+                                                <button
+                                                    type="button"
+                                                    onClick={handleRequestPushPermission}
+                                                    className="px-2.5 py-1 bg-[#EBECF0] hover:bg-[#DFE1E6] text-[#172B4D] rounded text-[11px] font-bold"
+                                                >
+                                                    Request Browser Permission
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={handleTestPushNotification}
+                                                    className="px-2.5 py-1 bg-[#DEEBFF] hover:bg-[#B3D4FF] text-[#0052CC] rounded text-[11px] font-bold"
+                                                >
+                                                    Send Test Alert
+                                                </button>
+                                            </div>
                                         </div>
                                         <label className="relative inline-flex items-center cursor-pointer">
                                             <input
@@ -1388,20 +1491,54 @@ const Settings = () => {
                                                     <span className="text-sm font-bold text-[#172B4D]">Enable Single Sign-On (SSO)</span>
                                                 </label>
                                                 {brandingForm.sso_enabled && (
-                                                    <div>
-                                                        <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1">SSO Provider</label>
-                                                        <select
-                                                            value={brandingForm.sso_provider}
-                                                            onChange={e => setBrandingForm({ ...brandingForm, sso_provider: e.target.value })}
-                                                            className="w-full px-3 py-2 border border-[#DFE1E6] rounded text-sm focus:border-[#0052CC] outline-none bg-white"
-                                                        >
-                                                            <option value="">Select Provider</option>
-                                                            <option value="SAML">SAML 2.0</option>
-                                                            <option value="OIDC">OpenID Connect (OIDC)</option>
-                                                            <option value="OKTA">Okta</option>
-                                                            <option value="AZURE_AD">Microsoft Entra ID (Azure AD)</option>
-                                                            <option value="GOOGLE_WORKSPACE">Google Workspace</option>
-                                                        </select>
+                                                    <div className="space-y-3">
+                                                        <div>
+                                                            <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1">SSO Provider</label>
+                                                            <select
+                                                                value={brandingForm.sso_provider}
+                                                                onChange={e => setBrandingForm({ ...brandingForm, sso_provider: e.target.value })}
+                                                                className="w-full px-3 py-2 border border-[#DFE1E6] rounded text-sm focus:border-[#0052CC] outline-none bg-white"
+                                                            >
+                                                                <option value="">Select Provider</option>
+                                                                <option value="SAML">SAML 2.0</option>
+                                                                <option value="OIDC">OpenID Connect (OIDC)</option>
+                                                                <option value="OKTA">Okta</option>
+                                                                <option value="AZURE_AD">Microsoft Entra ID (Azure AD)</option>
+                                                                <option value="GOOGLE_WORKSPACE">Google Workspace</option>
+                                                            </select>
+                                                        </div>
+                                                        <div>
+                                                            <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1">Primary Organization Domain</label>
+                                                            <input
+                                                                type="text"
+                                                                placeholder="company.com"
+                                                                value={brandingForm.domain}
+                                                                onChange={e => setBrandingForm({ ...brandingForm, domain: e.target.value })}
+                                                                className="w-full px-3 py-2 border border-[#DFE1E6] rounded text-sm focus:border-[#0052CC] outline-none"
+                                                            />
+                                                        </div>
+                                                        <div>
+                                                            <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1">SSO Metadata / IdP Config (JSON)</label>
+                                                            <textarea
+                                                                rows={3}
+                                                                value={brandingForm.sso_metadata}
+                                                                onChange={e => setBrandingForm({ ...brandingForm, sso_metadata: e.target.value })}
+                                                                placeholder='{"entity_id": "https://idp.example.com", "sso_url": "..."}'
+                                                                className="w-full px-3 py-2 border border-[#DFE1E6] rounded text-xs font-mono focus:border-[#0052CC] outline-none"
+                                                            />
+                                                        </div>
+                                                    </div>
+                                                )}
+                                                {enterpriseData && (
+                                                    <div className="grid grid-cols-2 gap-3 pt-2 text-xs">
+                                                        <div className="p-2.5 bg-[#F4F5F7] rounded border border-[#DFE1E6]">
+                                                            <span className="text-[#5E6C84]">Org Members:</span>{' '}
+                                                            <strong className="text-[#172B4D]">{enterpriseData.user_count ?? '-'}</strong>
+                                                        </div>
+                                                        <div className="p-2.5 bg-[#F4F5F7] rounded border border-[#DFE1E6]">
+                                                            <span className="text-[#5E6C84]">Org Teams:</span>{' '}
+                                                            <strong className="text-[#172B4D]">{enterpriseData.team_count ?? '-'}</strong>
+                                                        </div>
                                                     </div>
                                                 )}
                                             </div>
@@ -1623,6 +1760,90 @@ const Settings = () => {
                                                     ))}
                                                 </tbody>
                                             </table>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+
+                        {activeTab === 'scim' && (
+                            <div className="animate-in fade-in duration-300 space-y-6 max-w-3xl">
+                                <div>
+                                    <h2 className="text-lg font-bold text-[#172B4D] mb-1">SCIM 2.0 User Provisioning</h2>
+                                    <p className="text-xs text-[#5E6C84]">Connect Okta, Azure AD, or custom identity providers using the SCIM 2.0 Users API.</p>
+                                </div>
+
+                                <div className="bg-[#DEEBFF] border border-[#B3D4FF] rounded p-4 text-xs text-[#172B4D] space-y-1">
+                                    <p className="font-bold">SCIM 2.0 Base Endpoint</p>
+                                    <code className="block bg-white/80 px-2.5 py-1.5 rounded border border-[#B3D4FF] font-mono select-all">
+                                        {enterpriseData?.scim_endpoint || 'http://localhost:8000/api/users/scim/v2/Users'}
+                                    </code>
+                                </div>
+
+                                <form onSubmit={handleCreateScimUser} className="bg-white border border-[#DFE1E6] rounded p-5 space-y-3">
+                                    <h3 className="text-sm font-bold text-[#172B4D]">Provision SCIM User</h3>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                        <input
+                                            type="text"
+                                            placeholder="userName (required)"
+                                            value={newScimUser.userName}
+                                            onChange={e => setNewScimUser({ ...newScimUser, userName: e.target.value })}
+                                            className="px-3 py-2 border border-[#DFE1E6] rounded text-xs outline-none focus:border-[#0052CC]"
+                                            required
+                                        />
+                                        <input
+                                            type="email"
+                                            placeholder="Email"
+                                            value={newScimUser.email}
+                                            onChange={e => setNewScimUser({ ...newScimUser, email: e.target.value })}
+                                            className="px-3 py-2 border border-[#DFE1E6] rounded text-xs outline-none focus:border-[#0052CC]"
+                                        />
+                                        <input
+                                            type="text"
+                                            placeholder="First Name"
+                                            value={newScimUser.givenName}
+                                            onChange={e => setNewScimUser({ ...newScimUser, givenName: e.target.value })}
+                                            className="px-3 py-2 border border-[#DFE1E6] rounded text-xs outline-none focus:border-[#0052CC]"
+                                        />
+                                        <input
+                                            type="text"
+                                            placeholder="Last Name"
+                                            value={newScimUser.familyName}
+                                            onChange={e => setNewScimUser({ ...newScimUser, familyName: e.target.value })}
+                                            className="px-3 py-2 border border-[#DFE1E6] rounded text-xs outline-none focus:border-[#0052CC]"
+                                        />
+                                    </div>
+                                    <div className="flex justify-end">
+                                        <button type="submit" disabled={scimLoading} className="px-4 py-2 bg-[#0052CC] text-white text-xs font-bold rounded hover:bg-[#0065FF] disabled:opacity-50">
+                                            {scimLoading ? 'Provisioning...' : 'Provision User'}
+                                        </button>
+                                    </div>
+                                </form>
+
+                                <div className="bg-white border border-[#DFE1E6] rounded p-5 space-y-3">
+                                    <div className="flex items-center justify-between">
+                                        <h3 className="text-sm font-bold text-[#172B4D]">Directory Users ({scimUsers.length})</h3>
+                                        <button onClick={fetchScimUsers} className="text-xs font-bold text-[#0052CC] hover:underline flex items-center gap-1">
+                                            <RefreshCw size={12} /> Refresh
+                                        </button>
+                                    </div>
+                                    {scimUsers.length === 0 ? (
+                                        <p className="text-xs text-[#5E6C84] italic">No SCIM directory users loaded (Admin access required).</p>
+                                    ) : (
+                                        <div className="divide-y divide-[#DFE1E6]">
+                                            {scimUsers.map(su => (
+                                                <div key={su.id} className="py-2.5 flex items-center justify-between text-xs">
+                                                    <div>
+                                                        <p className="font-bold text-[#172B4D]">{su.userName} <span className="font-normal text-[#5E6C84]">({su.emails?.[0]?.value})</span></p>
+                                                        <p className="text-[11px] text-[#5E6C84]">SCIM ID: {su.id} · Status: {su.active ? 'Active' : 'Inactive'}</p>
+                                                    </div>
+                                                    {su.active && (
+                                                        <button onClick={() => handleDeactivateScimUser(su.id)} className="text-xs font-bold text-[#DE350B] hover:underline">
+                                                            Deactivate
+                                                        </button>
+                                                    )}
+                                                </div>
+                                            ))}
                                         </div>
                                     )}
                                 </div>

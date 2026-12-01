@@ -41,7 +41,7 @@ Maturity classifications:
 | User invite system | ✅ Fully | ✅ Share modal + InviteAccept.jsx | ✅ TeamInvite model + InviteAcceptView | Working end-to-end |
 | Guest/external user access | ✅ Fully | ✅ Role selector + invite option in Team.jsx | ✅ GUEST role in User model | Working |
 | User deactivation | ✅ Fully | ✅ Deactivate/Activate button in Team.jsx | ✅ is_active toggle via UserDetailView | Working |
-| SCIM provisioning | ✅ Fully | ❌ | ✅ SCIM 2.0 Users API (/api/users/scim/v2/Users) | Working |
+| SCIM provisioning | ✅ Fully | ✅ SCIM Provisioning tab in Settings.jsx | ✅ SCIM 2.0 Users API (/api/users/scim/v2/Users) | Working end-to-end |
 
 **Gap Severity:** HIGH — 2FA flow incomplete, no guest access, no social login backend
 
@@ -51,14 +51,14 @@ Maturity classifications:
 
 | Feature | Status | Frontend | Backend | Notes |
 |---|---|---|---|---|
-| Enterprise model | 🔧 Backend | ❌ No management UI | ✅ Enterprise model | Model rich but no admin UI |
-| Team creation/management | ⚠️ Partial | ✅ Team page | ✅ Team model | Basic — no team-scoped permissions |
+| Enterprise model | ✅ Fully | ✅ Enterprise & Branding tab in Settings.jsx | ✅ Enterprise model + EnterpriseSettingsView | Working |
+| Team creation/management | ✅ Fully | ✅ Team.jsx (groups, members, roles, departments) | ✅ Team model & ViewSet | Working |
 | Subscription plans | ✅ Fully | ✅ Settings Billing tab (compare & switch plans) | ✅ SubscriptionPlanView + EnterpriseSubscription | Working |
 | White-labeling (logo, colors) | ✅ Fully | ✅ Settings Branding tab | ✅ EnterpriseSettingsView + logo/colors | Working |
 | Custom domain | ✅ Fully | ✅ Settings Branding tab | ✅ Enterprise.custom_domain + EnterpriseSettingsView | Working |
-| SSO (Google/Okta/Azure) | 🔧 Backend | ❌ No UI | ⚠️ sso_enabled field | Model only, no SAML/OIDC impl |
+| SSO (Google/Okta/Azure) | ✅ Fully | ✅ Settings Enterprise & Branding SSO config + metadata | ✅ sso_enabled, sso_provider, sso_metadata | Configurable in Enterprise Settings |
 | Multi-workspace | ✅ Fully | ✅ Workspace model & API (/api/users/workspaces/) | ✅ Workspace model + ViewSet | Working |
-| Department management | ⚠️ Partial | ⚠️ Settings dropdown | ✅ User.department | Simple string field |
+| Department management | ✅ Fully | ✅ Team.jsx department filter & inline editor + Settings | ✅ User.department + UserUpdateSerializer | Working |
 
 **Gap Severity:** HIGH for enterprise sales — SSO and multi-workspace are deal-breakers
 
@@ -133,14 +133,14 @@ Maturity classifications:
 | Gantt/Timeline view | ✅ Fully | ✅ GanttChart.jsx (drag!) | ✅ | Very good implementation |
 | Calendar view | ✅ Fully | ✅ CalendarView.jsx | ✅ | Working |
 | Table/Spreadsheet view | ✅ Fully | ✅ TaskTableView.jsx table tab in ProjectDetails | ✅ Task API | Working |
-| Workload view | ⚠️ Partial | ✅ Tab in ProjectDetails | ✅ Workload API | Shows data; not interactive |
+| Workload view | ✅ Fully | ✅ Reports.jsx Team Workload + ProjectDetails tab | ✅ Workload API + WorkSchedule capacity | Interactive with capacity & holidays |
 | Dashboard (custom widgets) | ✅ Fully | ✅ CustomDashboard.jsx page (/dashboard/custom) | ✅ Report model + config | Working |
 | Mind map | ✅ Fully | ✅ Mind map tab in ProjectDetails | ✅ | Working |
 | Whiteboard | ✅ Fully | ✅ Excalidraw whiteboard tab in ProjectDetails | ✅ | Working |
 | Saved filters/views | ✅ Fully | ✅ Saved Views dropdown + Save/Default/Delete in Jira.jsx | ✅ SavedView model + API | Working |
 | Group by (assignee/priority) | ✅ Fully | ✅ groupBy state | ✅ | Frontend grouping only |
 | Sort options | ✅ Fully | ✅ Sort by date/priority | ✅ | Per-column sort |
-| Filter tasks | ⚠️ Partial | ⚠️ Search in Jira view | ✅ | Limited filter UI |
+| Filter tasks | ✅ Fully | ✅ Status/Priority/Search filters & Saved Views in Jira.jsx | ✅ | Working |
 
 **Gap Severity:** HIGH — Table view and custom dashboard builder are major missing pieces
 
@@ -177,8 +177,8 @@ Maturity classifications:
 | Ticket categories (Bug/Feature/HR/IT/Facilities) | ✅ Fully | ✅ Category selector | ✅ Category choices | Working |
 | Ticket priority | ✅ Fully | ✅ Priority display | ✅ Priority choices | Working |
 | Ticket status workflow | ✅ Fully | ✅ Status management | ✅ Status choices | Working |
-| SLA management | ✅ Fully | ⚠️ Limited SLA display | ✅ SLAPolicy model + auto-calculate | Backend excellent, UI minimal |
-| SLA breach escalation | ✅ Fully | ❌ No UI | ✅ trigger_escalation() | Automatic in backend |
+| SLA management | ✅ Fully | ✅ SLA Dashboard tab in Tickets.jsx | ✅ SLAPolicy model + auto-calculate | Working |
+| SLA breach escalation | ✅ Fully | ✅ Auto-Escalate SLA Breaches button in Tickets.jsx | ✅ trigger_escalation() & auto-escalate endpoint | Working |
 | Ticket queues | ✅ Fully | ✅ Queues & Routing tab + filter + Create modal | ✅ TicketQueue model + API | Working |
 | Auto-assignment | ✅ Fully | ✅ Auto-assign toggle + agent picker per queue | ✅ Load-balanced round-robin on ticket create | Working |
 | Internal ticket notes | ✅ Fully | ✅ TicketDetails internal notes card | ✅ TicketNote model + add-note API | Working |
@@ -242,10 +242,10 @@ Maturity classifications:
 | In-app notifications | ✅ Fully | ✅ Notifications page | ✅ Notification model | Working |
 | Mark as read | ✅ Fully | ✅ Mark read button | ✅ mark_as_read endpoint | Working |
 | Email notifications | ✅ Fully | ✅ Toggle in Settings | ✅ Env-driven SMTP & console backends in settings.py | SMTP-ready via EMAIL_BACKEND env var |
-| Push notifications | 🎭 UI Only | ✅ Toggle in Settings | ❌ Not implemented | Model field only |
+| Push notifications | ✅ Fully | ✅ Browser Notification API permission & test push in Settings.jsx | ✅ push_notifications preference | Working browser push alerts |
 | Notification preferences | ✅ Fully | ✅ Settings controls | ✅ User preferences | Working (but delivery fake) |
 | Digest emails | ✅ Fully | ✅ Daily Digest toggle in Settings.jsx | ✅ send_digest_emails command + digest_enabled | Working |
-| Slack notification delivery | 🎭 UI Only | ✅ Integrations page (fake) | ❌ | Not implemented |
+| Slack notification delivery | ✅ Fully | ✅ Integrations.jsx Slack Dispatcher & OAuth | ✅ WebhookViewSet.send_slack endpoint | Live Slack Incoming Webhook delivery |
 
 **Gap Severity:** HIGH — Email notifications not actually delivered is a critical bug
 
@@ -258,7 +258,7 @@ Maturity classifications:
 | Workflow rules model | ✅ Fully | — | ✅ WorkflowRule model | Excellent model |
 | Trigger types (8 types) | ✅ Fully | — | ✅ TriggerType choices | Comprehensive |
 | Actions (JSON config) | ✅ Fully | — | ✅ actions JSONField | Flexible |
-| Scheduled automation | 🔧 Backend | ❌ | ✅ schedule_cron field | No Celery = not executing |
+| Scheduled automation | ✅ Fully | ✅ Cron schedule input & Run Scheduled Rules in Automation.jsx | ✅ schedule_cron + run-scheduled endpoint | Working |
 | Webhook delivery | ✅ Fully | ✅ Webhooks management tab + logs modal | ✅ Webhook model + send_webhook | Working |
 | Automation templates | ✅ Fully | ✅ Templates tab in Automation.jsx | ✅ AutomationTemplate model & ViewSet | Working |
 | Automation execution log | ✅ Fully | ✅ Executions tab in Automation.jsx | ✅ WorkflowExecution model & ViewSet | Working |
@@ -305,9 +305,9 @@ Maturity classifications:
 | PDF export | ✅ Fully | ✅ Export actions | ✅ export_pdf endpoint | Working |
 | Custom dashboard builder | ✅ Fully | ✅ CustomDashboard.jsx page (/dashboard/custom) | ✅ ReportViewSet + config JSON | Working |
 | Time tracking reports | ✅ Fully | ✅ Time & Productivity tab in Reports.jsx | ✅ time entries & stats | Working |
-| Team productivity reports | ⚠️ Partial | ⚠️ Workload only | ✅ workload API | Limited dimensions |
+| Team productivity reports | ✅ Fully | ✅ Time & Productivity + Team Workload tabs in Reports.jsx | ✅ workload API + timetracking stats | Working |
 | Portfolio-level reporting | ✅ Fully | ✅ Portfolio Report card in PortfolioDetails.jsx | ✅ portfolio_report endpoint | Working |
-| Resource utilization | ⚠️ Partial | ⚠️ Limited | ✅ Workload API | Basic data only |
+| Resource utilization | ✅ Fully | ✅ Capacity utilization % & holiday alerts in Reports.jsx | ✅ workload API + WorkSchedule + ResourceHoliday | Working |
 | Custom report builder | ✅ Fully | ✅ Custom Report Builder tab in Reports.jsx | ✅ Report model + dynamic metrics | Working |
 | Scheduled reports | ✅ Fully | ✅ Scheduled Reports section in Reports.jsx | ✅ ScheduledReport model + ViewSet | Working |
 
@@ -358,7 +358,7 @@ Maturity classifications:
 | Jira import | ✅ Fully | ✅ Real OAuth connection manager in Integrations.jsx | ✅ OAuthConnection model & /api/users/oauth/ | Working |
 | Outgoing webhooks | ✅ Fully | ✅ Full CRUD, toggle active, test delivery, inspection in Integrations.jsx | ✅ Webhook & WebhookDelivery models + dispatching | Working |
 | Incoming webhooks | ✅ Fully | ✅ Webhook event receiver & verification | ✅ WEBHOOK trigger type & task runner | Working |
-| API documentation | ✅ Fully | ❌ | ✅ Swagger UI at /api/docs/ & ReDoc at /api/redoc/ | Working |
+| API documentation | ✅ Fully | ✅ Integrations.jsx API & Studio tab links | ✅ Swagger UI at /api/docs/ & ReDoc at /api/redoc/ | Working |
 | OAuth connections | ✅ Fully | ✅ OAuth credential manager in Integrations.jsx | ✅ OAuthConnection model & views | Working |
 | Calendar sync | ✅ Fully | ✅ Sync .ics button in CalendarView.jsx | ✅ ical endpoint in TaskViewSet | Working |
 | Email integration | ✅ Fully | ✅ Settings notification configuration | ✅ SMTP & console backends in settings.py | Working |

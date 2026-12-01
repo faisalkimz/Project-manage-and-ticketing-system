@@ -91,6 +91,9 @@ const Integrations = () => {
     const [connectAppModal, setConnectAppModal] = useState(null);
     const [connectToken, setConnectToken] = useState('');
     const [connectingApp, setConnectingApp] = useState(false);
+    const [slackWebhookUrl, setSlackWebhookUrl] = useState('');
+    const [slackMessage, setSlackMessage] = useState('Deployment & Sprint Sync from Omni PMS');
+    const [sendingSlack, setSendingSlack] = useState(false);
 
     const tools = [
         { 
@@ -672,6 +675,61 @@ const Integrations = () => {
                                 </div>
                             );
                         })}
+                    </div>
+
+                    {/* Slack Notification Delivery Dispatcher */}
+                    <div className="bg-white p-6 rounded-xl border border-[#DFE1E6] shadow-sm space-y-4">
+                        <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 bg-emerald-50 text-emerald-600 rounded-lg flex items-center justify-center shrink-0">
+                                <Slack size={20} />
+                            </div>
+                            <div>
+                                <h3 className="font-bold text-[#172B4D] text-sm">Slack Outbound Notification Delivery</h3>
+                                <p className="text-xs text-[#5E6C84]">Send live messages to a Slack channel via Incoming Webhook URL.</p>
+                            </div>
+                        </div>
+                        <form
+                            onSubmit={async (e) => {
+                                e.preventDefault();
+                                setSendingSlack(true);
+                                try {
+                                    await api.post('/automation/webhooks/send-slack/', {
+                                        webhook_url: slackWebhookUrl,
+                                        message: slackMessage,
+                                    });
+                                    showToast('Slack notification delivered!', 'success');
+                                } catch (err) {
+                                    showToast(err.response?.data?.error || 'Failed to deliver Slack notification', 'error');
+                                } finally {
+                                    setSendingSlack(false);
+                                }
+                            }}
+                            className="grid grid-cols-1 md:grid-cols-3 gap-3"
+                        >
+                            <input
+                                type="url"
+                                placeholder="https://hooks.slack.com/services/..."
+                                value={slackWebhookUrl}
+                                onChange={e => setSlackWebhookUrl(e.target.value)}
+                                className="px-3 py-2 border border-[#DFE1E6] rounded-lg text-xs focus:border-[#0052CC] outline-none"
+                                required
+                            />
+                            <input
+                                type="text"
+                                placeholder="Notification message..."
+                                value={slackMessage}
+                                onChange={e => setSlackMessage(e.target.value)}
+                                className="px-3 py-2 border border-[#DFE1E6] rounded-lg text-xs focus:border-[#0052CC] outline-none"
+                                required
+                            />
+                            <button
+                                type="submit"
+                                disabled={sendingSlack}
+                                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold disabled:opacity-50"
+                            >
+                                {sendingSlack ? 'Sending...' : 'Send Slack Notification'}
+                            </button>
+                        </form>
                     </div>
                 </div>
             )}

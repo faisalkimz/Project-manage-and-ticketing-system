@@ -32,6 +32,7 @@ const Team = () => {
     const [editingTeamForm, setEditingTeamForm] = useState({ name: '', description: '' });
     const [inviteEmail, setInviteEmail] = useState('');
     const [inviteRole, setInviteRole] = useState('EMPLOYEE');
+    const [departmentFilter, setDepartmentFilter] = useState('ALL');
     const [loading, setLoading] = useState(false);
     const [activeUserMenu, setActiveUserMenu] = useState(null);
 
@@ -131,6 +132,14 @@ const Team = () => {
         } catch (e) { showToast('Failed to update role', 'error'); }
     };
 
+    const handleUpdateUserDepartment = async (userId, newDept) => {
+        try {
+            await api.patch(`/users/${userId}/`, { department: newDept });
+            setUsers(users.map(u => u.id === userId ? { ...u, department: newDept } : u));
+            showToast('Department updated', 'success');
+        } catch (e) { showToast('Failed to update department', 'error'); }
+    };
+
     const handleToggleUserStatus = async (userId, userIsActive) => {
         try {
             await api.patch(`/users/${userId}/`, { is_active: !userIsActive });
@@ -140,7 +149,11 @@ const Team = () => {
         } catch (e) { showToast('Failed to update status', 'error'); }
     };
 
-    const filteredUsers = users.filter(u => u.username.toLowerCase().includes(search.toLowerCase()) || u.email?.toLowerCase().includes(search.toLowerCase()));
+    const filteredUsers = users.filter(u => {
+        const matchSearch = u.username.toLowerCase().includes(search.toLowerCase()) || u.email?.toLowerCase().includes(search.toLowerCase());
+        const matchDept = departmentFilter === 'ALL' || (u.department || 'GENERAL') === departmentFilter;
+        return matchSearch && matchDept;
+    });
 
     const getRoleParams = (role) => {
         switch (role) {
@@ -259,23 +272,39 @@ const Team = () => {
                     {/* --- MEMBERS TAB --- */}
                     {activeTab === 'members' && (
                         <div className="space-y-6">
-                            <div className="max-w-md relative">
-                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[#5E6C84]" size={16} />
-                                <input
-                                    type="text"
-                                    placeholder="Search members..."
-                                    value={search}
-                                    onChange={(e) => setSearch(e.target.value)}
-                                    className="w-full pl-9 pr-4 py-2 bg-white border border-[#DFE1E6] rounded-[3px] text-sm focus:border-[#0079BF] outline-none transition-colors"
-                                />
+                            <div className="flex flex-wrap gap-3 items-center">
+                                <div className="max-w-md flex-1 min-w-[220px] relative">
+                                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[#5E6C84]" size={16} />
+                                    <input
+                                        type="text"
+                                        placeholder="Search members..."
+                                        value={search}
+                                        onChange={(e) => setSearch(e.target.value)}
+                                        className="w-full pl-9 pr-4 py-2 bg-white border border-[#DFE1E6] rounded-[3px] text-sm focus:border-[#0079BF] outline-none transition-colors"
+                                    />
+                                </div>
+                                <select
+                                    value={departmentFilter}
+                                    onChange={(e) => setDepartmentFilter(e.target.value)}
+                                    className="px-3 py-2 bg-white border border-[#DFE1E6] rounded-[3px] text-sm text-[#172B4D] outline-none focus:border-[#0079BF]"
+                                >
+                                    <option value="ALL">All Departments</option>
+                                    <option value="GENERAL">General</option>
+                                    <option value="ENGINEERING">Engineering</option>
+                                    <option value="DESIGN">Design</option>
+                                    <option value="PRODUCT">Product</option>
+                                    <option value="SUPPORT">Support</option>
+                                    <option value="OPERATIONS">Operations</option>
+                                </select>
                             </div>
 
                             <div className="bg-white border border-[#DFE1E6] rounded-[3px] overflow-x-auto custom-scrollbar shadow-sm">
-                                <table className="w-full min-w-[700px]">
+                                <table className="w-full min-w-[760px]">
                                     <thead className="bg-[#FAFBFC] border-b border-[#DFE1E6]">
                                         <tr>
                                             <th className="px-6 py-3 text-left text-xs font-semibold text-[#5E6C84] uppercase tracking-wider">User</th>
                                             <th className="px-6 py-3 text-left text-xs font-semibold text-[#5E6C84] uppercase tracking-wider">Role</th>
+                                            <th className="px-6 py-3 text-left text-xs font-semibold text-[#5E6C84] uppercase tracking-wider">Department</th>
                                             <th className="px-6 py-3 text-left text-xs font-semibold text-[#5E6C84] uppercase tracking-wider">Status</th>
                                             <th className="px-6 py-3 text-left text-xs font-semibold text-[#5E6C84] uppercase tracking-wider">Actions</th>
                                         </tr>
@@ -300,6 +329,20 @@ const Team = () => {
                                                         <span className={`px-2 py-1 rounded-[3px] text-xs font-bold uppercase ${roleStyle.bg} ${roleStyle.text}`}>
                                                             {user.role}
                                                         </span>
+                                                    </td>
+                                                    <td className="px-6 py-4">
+                                                        <select
+                                                            value={user.department || 'GENERAL'}
+                                                            onChange={(e) => handleUpdateUserDepartment(user.id, e.target.value)}
+                                                            className="px-2 py-1 border border-[#DFE1E6] rounded text-xs bg-white text-[#172B4D] outline-none focus:border-[#0079BF]"
+                                                        >
+                                                            <option value="GENERAL">General</option>
+                                                            <option value="ENGINEERING">Engineering</option>
+                                                            <option value="DESIGN">Design</option>
+                                                            <option value="PRODUCT">Product</option>
+                                                            <option value="SUPPORT">Support</option>
+                                                            <option value="OPERATIONS">Operations</option>
+                                                        </select>
                                                     </td>
                                                     <td className="px-6 py-4">
                                                         {user.is_active ? (

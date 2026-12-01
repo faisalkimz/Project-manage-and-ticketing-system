@@ -448,7 +448,7 @@ class EnterpriseSettingsView(generics.GenericAPIView):
     permission_classes = (permissions.IsAuthenticated,)
 
     def get(self, request):
-        from .models import Enterprise
+        from .models import Enterprise, Team
         user = request.user
         if not user.enterprise:
             return Response({'detail': 'No enterprise linked to your account.'}, status=status.HTTP_404_NOT_FOUND)
@@ -464,23 +464,45 @@ class EnterpriseSettingsView(generics.GenericAPIView):
             'custom_domain': e.custom_domain,
             'sso_enabled': e.sso_enabled,
             'sso_provider': e.sso_provider,
+            'sso_metadata': e.sso_metadata or {},
+            'user_count': User.objects.filter(enterprise=e).count(),
+            'team_count': Team.objects.filter(enterprise=e).count(),
+            'scim_endpoint': request.build_absolute_uri('/api/users/scim/v2/Users'),
         })
 
     def patch(self, request):
         from .models import Enterprise
-        from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
+        import json
         user = request.user
         if not user.enterprise:
             return Response({'detail': 'No enterprise linked.'}, status=status.HTTP_404_NOT_FOUND)
         e = user.enterprise
-        for field in ['name', 'primary_color', 'secondary_color', 'custom_domain', 'sso_enabled', 'sso_provider']:
+        for field in ['name', 'domain', 'primary_color', 'secondary_color', 'custom_domain', 'sso_provider']:
             if field in request.data:
                 setattr(e, field, request.data[field])
+        if 'sso_enabled' in request.data:
+            val = request.data['sso_enabled']
+            e.sso_enabled = val if isinstance(val, bool) else str(val).lower() in ('true', '1', 'yes')
+        if 'sso_metadata' in request.data:
+            meta = request.data['sso_metadata']
+            if isinstance(meta, str):
+                try:
+                    meta = json.loads(meta) if meta.strip() else {}
+                except ValueError:
+                    meta = {'raw': meta}
+            if isinstance(meta, dict):
+                e.sso_metadata = meta
         if 'logo' in request.FILES:
             e.logo = request.FILES['logo']
         e.save()
         logo_url = request.build_absolute_uri(e.logo.url) if e.logo else None
-        return Response({'message': 'Enterprise settings updated.', 'logo': logo_url, 'primary_color': e.primary_color, 'secondary_color': e.secondary_color})
+        return Response({
+            'message': 'Enterprise settings updated.',
+            'logo': logo_url,
+            'primary_color': e.primary_color,
+            'secondary_color': e.secondary_color,
+            'sso_metadata': e.sso_metadata or {},
+        })
 
 
 class SocialLoginView(generics.GenericAPIView):

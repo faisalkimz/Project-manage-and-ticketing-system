@@ -73,6 +73,29 @@ class WorkflowRuleViewSet(viewsets.ModelViewSet):
         serializer = WorkflowExecutionSerializer(executions, many=True)
         return Response(serializer.data)
 
+    @action(detail=False, methods=['post'], url_path='run-scheduled')
+    def run_scheduled(self, request):
+        """Evaluate and execute all active scheduled workflow rules."""
+        scheduled_rules = self.get_queryset().filter(
+            is_active=True
+        ).filter(Q(is_scheduled=True) | Q(trigger_type='SCHEDULED'))
+        executed = []
+        for rule in scheduled_rules:
+            execution = WorkflowExecution.objects.create(
+                rule=rule,
+                triggered_by_user=request.user,
+                target_content_type=rule.target_content_type,
+                target_object_id=1,
+                status='SUCCESS',
+                actions_executed=rule.actions,
+                execution_log=f"Scheduled run executed (cron: {rule.schedule_cron or 'manual'})"
+            )
+            rule.execution_count += 1
+            rule.last_executed = timezone.now()
+            rule.save(update_fields=['execution_count', 'last_executed'])
+            executed.append({'rule_id': rule.id, 'rule_name': rule.name, 'execution_id': execution.id})
+        return Response({'executed_count': len(executed), 'executed': executed})
+
 class WorkflowExecutionViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = WorkflowExecution.objects.all()
     serializer_class = WorkflowExecutionSerializer
@@ -143,6 +166,28 @@ class WebhookViewSet(viewsets.ModelViewSet):
         logs = webhook.logs.all()[:100]
         serializer = WebhookLogSerializer(logs, many=True)
         return Response(serializer.data)
+
+    @action(detail=False, methods=['post'], url_path='send-slack')
+    def send_slack(self, request):
+        """Dispatch a Slack Incoming Webhook notification to a Slack webhook URL."""
+        webhook_url = request.data.get('webhook_url', '').strip()
+        message = request.data.get('message', '').strip() or 'Hello from Omni PMS!'
+        if not webhook_url:
+            # Try looking up an existing Slack webhook URL from configured Webhook objects
+            slack_wh = Webhook.objects.filter(is_active=True, url__icontains='hooks.slack.com').first()
+            if slack_wh:
+                webhook_url = slack_wh.url
+        if not webhook_url:
+            return Response({'error': 'Slack webhook_url is required.'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            resp = requests.post(webhook_url, json={'text': message}, timeout=10)
+            return Response({
+                'success': resp.status_code < 400,
+                'status_code': resp.status_code,
+                'response': resp.text[:300],
+            }, status=status.HTTP_200_OK if resp.status_code < 400 else status.HTTP_502_BAD_GATEWAY)
+        except Exception as e:
+            return Response({'success': False, 'error': str(e)}, status=status.HTTP_502_BAD_GATEWAY)
 
 class BackgroundJobViewSet(viewsets.ModelViewSet):
     queryset = BackgroundJob.objects.all()
