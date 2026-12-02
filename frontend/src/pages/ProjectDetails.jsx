@@ -5,7 +5,7 @@ import {
     Paperclip, Tag, ChevronDown, ChevronRight, ChevronUp, List, Calendar as CalendarIcon, Layout, GitMerge, CheckSquare, Trash2,
     Flag, Target, TrendingUp, Shield, HelpCircle, AlertCircle, Package, BarChart, History,
     Layers, Activity, Briefcase, Share, PieChart, Info, Kanban, Settings, User, Edit2, Check, Circle,
-    Sparkles, Loader2, Copy, Archive, Repeat, BookmarkPlus
+    Sparkles, Loader2, Copy, Archive, Repeat, BookmarkPlus, Search
 } from 'lucide-react';
 import api from '../services/api';
 import useAuthStore from '../store/authStore';
