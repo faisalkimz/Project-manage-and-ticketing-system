@@ -127,29 +127,53 @@ class RealtimeStreamView(View):
     def get(self, request):
         user = self._authenticate(request)
         if not user:
-            return JsonResponse({'detail': 'Authentication required.'}, status=401)
+            response = JsonResponse({'detail': 'Authentication required.'}, status=401)
+            response['Access-Control-Allow-Origin'] = 'http://localhost:5173'
+            return response
 
         once = request.GET.get('once') == '1'
 
         def event_stream():
-            iterations = 1 if once else 4
-            for idx in range(iterations):
-                unread = Notification.objects.filter(user=user, is_read=False).count()
-                try:
-                    latest_dm = DirectMessage.objects.filter(recipient=user, is_read=False).count()
-                except:
-                    latest_dm = 0
-                payload = _json.dumps({
-                    'type': 'heartbeat',
-                    'unread_notifications': unread,
-                    'unread_dms': latest_dm,
-                })
-                yield f"event: pulse\ndata: {payload}\n\n"
-                if idx < iterations - 1:
-                    _time.sleep(5)
+            try:
+                iterations = 1 if once else 4
+                for idx in range(iterations):
+                    try:
+                        unread = Notification.objects.filter(user=user, is_read=False).count()
+                    except Exception as e:
+                        unread = 0
+                    
+                    try:
+                        latest_dm = DirectMessage.objects.filter(recipient=user, is_read=False).count()
+                    except Exception as e:
+                        latest_dm = 0
+                    
+                    payload = _json.dumps({
+                        'type': 'heartbeat',
+                        'unread_notifications': unread,
+                        'unread_dms': latest_dm,
+                    })
+                    yield f"event: pulse\ndata: {payload}\n\n"
+                    
+                    if idx < iterations - 1:
+                        _time.sleep(5)
+            except Exception as e:
+                yield f"event: error\ndata: {_json.dumps({'error': str(e)})}\n\n"
 
         response = StreamingHttpResponse(event_stream(), content_type='text/event-stream')
         response['Cache-Control'] = 'no-cache, no-transform'
         response['X-Accel-Buffering'] = 'no'
         response['Connection'] = 'keep-alive'
+        response['Access-Control-Allow-Origin'] = 'http://localhost:5173'
+        response['Access-Control-Allow-Credentials'] = 'true'
+        response['Access-Control-Allow-Methods'] = 'GET, OPTIONS'
+        response['Access-Control-Allow-Headers'] = 'Content-Type, Authorization'
+        return response
+    
+    def options(self, request):
+        """Handle OPTIONS preflight request"""
+        response = JsonResponse({})
+        response['Access-Control-Allow-Origin'] = 'http://localhost:5173'
+        response['Access-Control-Allow-Credentials'] = 'true'
+        response['Access-Control-Allow-Methods'] = 'GET, OPTIONS'
+        response['Access-Control-Allow-Headers'] = 'Content-Type, Authorization'
         return response
