@@ -13,11 +13,25 @@ const Messages = () => {
     const bottomRef = useRef(null);
 
     useEffect(() => {
-        api.get('/users/list/')
+        // Only fetch users you've actually messaged
+        api.get('/collaboration/dms/')
             .then(res => {
-                const list = (Array.isArray(res.data) ? res.data : (res.data?.results || []))
-                    .filter(u => u.id !== user?.id);
-                setUsers(list);
+                const dms = Array.isArray(res.data) ? res.data : (res.data?.results || []);
+                // Extract unique users from conversations
+                const peerIds = new Set();
+                const peerMap = new Map();
+                
+                dms.forEach(dm => {
+                    const peerId = dm.sender.id === user?.id ? dm.recipient.id : dm.sender.id;
+                    const peerData = dm.sender.id === user?.id ? dm.recipient : dm.sender;
+                    
+                    if (peerId !== user?.id && !peerIds.has(peerId)) {
+                        peerIds.add(peerId);
+                        peerMap.set(peerId, peerData);
+                    }
+                });
+                
+                setUsers(Array.from(peerMap.values()));
             })
             .catch(() => setUsers([]));
     }, [user]);
