@@ -24,9 +24,108 @@ from drf_yasg import openapi
 
 schema_view = get_schema_view(
     openapi.Info(
-        title="Omni-PMS & Ticketing API",
-        default_version='v1',
-        description="Comprehensive Open-Source REST API for Omni-PMS Project Management and Ticketing Platform.",
+        title="Omni-PMS API",
+        default_version='v1.0.0',
+        description="""
+# Omni-PMS Project Management & Ticketing System API
+
+A comprehensive REST API for project management, ticketing, time tracking, and team collaboration.
+
+## Features
+
+### 🔐 Authentication & Users
+- JWT-based authentication with refresh tokens
+- Two-Factor Authentication (2FA) with TOTP
+- User management, teams, roles, and permissions
+- Session management and security features
+
+### 📊 Projects & Tasks
+- Project creation and management
+- Agile boards (Kanban, Scrum)
+- Sprint planning and execution
+- Task management with sub-tasks
+- Milestones and releases
+- Dependencies and watchers
+- Custom fields and tags
+
+### 🎫 Ticketing System
+- Ticket creation and tracking
+- Priority levels and status workflows
+- SLA policies and escalation
+- Assignment and routing
+- Ticket resolution tracking
+
+### 💬 Activity & Collaboration
+- Comments with threading and reactions
+- File attachments
+- Real-time notifications
+- Team chat and announcements
+- Audit logs and activity tracking
+
+### ⏱️ Time Tracking
+- Time entry logging
+- Billable hours tracking
+- Time reports and analytics
+
+### 📈 Reports & Analytics
+- Dashboard statistics
+- Project analytics
+- Sprint burndown/burnup charts
+- Velocity tracking
+- Custom reports with PDF export
+
+### ⚡ Automation
+- Workflow rules and triggers
+- Webhooks for external integrations
+- Background job processing
+- Automation templates
+
+### 📚 Knowledge Base
+- Document management
+- Wiki pages with versioning
+- Folder organization
+- Saved views
+
+### 🔍 Search
+- Full-text search across all entities
+- Advanced filtering
+- Quick search
+
+### 🤖 AI Assistant
+- AI-powered features (optional)
+- Smart suggestions
+
+## Authentication
+
+Most endpoints require JWT authentication. Include the access token in the Authorization header:
+
+```
+Authorization: Bearer <your_access_token>
+```
+
+To obtain tokens, use the `/api/users/auth/login/` endpoint.
+
+## Rate Limiting
+
+API requests may be rate-limited. Check response headers for rate limit information.
+
+## Pagination
+
+List endpoints support pagination with `page` and `page_size` query parameters.
+
+## Filtering & Sorting
+
+Many endpoints support filtering via query parameters and sorting via the `ordering` parameter.
+
+---
+
+**Base URL:** `http://localhost:8000` (development)
+
+**Documentation:** 
+- Swagger UI: `/api/docs/`
+- ReDoc: `/api/redoc/`
+        """,
+        terms_of_service="https://github.com/faisalkimz/Project-manage-and-ticketing-system",
         contact=openapi.Contact(email="support@omni-pms.local"),
         license=openapi.License(name="MIT License"),
     ),
