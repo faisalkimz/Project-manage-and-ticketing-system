@@ -3,7 +3,8 @@ import {
     User, Bell, Shield, Lock, Save, CheckCircle, CheckCircle2, Mail, Smartphone,
     AlertTriangle, Edit2, Key, CreditCard, Activity, Zap, ExternalLink,
     ChevronRight, ZapOff, Info, Settings as SettingsIcon, X, Upload, Trash2, Camera,
-    Globe, Monitor, Tablet, Wifi, Ban, RefreshCw, Plus, Palette, Calendar, Sparkles
+    Globe, Monitor, Tablet, Wifi, Ban, RefreshCw, Plus, Palette, Calendar, Sparkles,
+    Users
 } from 'lucide-react';
 import useAuthStore from '../store/authStore';
 import api from '../services/api';
