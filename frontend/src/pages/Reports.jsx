@@ -18,7 +18,8 @@ import {
     ArrowDownRight,
     Filter,
     ShieldAlert,
-    Layers
+    Layers,
+    Zap
 } from 'lucide-react';
 import api from '../services/api';
 
