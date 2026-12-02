@@ -1,531 +1,388 @@
-# Omni-PMS API Documentation
+# Omni-PMS API Reference
 
-Complete API documentation for the Omni-PMS Project Management & Ticketing System.
+## Table of Contents
 
-## 📍 Base URLs
-
-- **Development:** `http://127.0.0.1:8000`
-- **Production:** `https://your-domain.com`
-
-## 🔗 Interactive Documentation
-
-### Swagger UI
-**URL:** `http://127.0.0.1:8000/api/docs/`
-
-Interactive API explorer with:
-- Try out endpoints directly
-- See request/response schemas
-- Test authentication
-- Download OpenAPI spec
-
-### ReDoc
-**URL:** `http://127.0.0.1:8000/api/redoc/`
-
-Beautiful API documentation with:
-- Clean interface
-- Searchable endpoints
-- Code samples
-- Detailed schemas
+- [Getting Started](#getting-started)
+- [Authentication](#authentication)
+- [Core Concepts](#core-concepts)
+- [API Endpoints](#api-endpoints)
+- [Error Handling](#error-handling)
+- [Best Practices](#best-practices)
 
 ---
 
-## 🔐 Authentication
+## Getting Started
 
-### JWT Authentication
+### Base URL
 
-The API uses JWT (JSON Web Tokens) for authentication.
+```
+http://localhost:8000/api
+```
+
+### Response Format
+
+All responses are JSON-encoded. Successful responses return appropriate 2xx status codes with response data. Error responses return 4xx or 5xx codes with error details.
+
+### Interactive Documentation
+
+- **Swagger UI**: `/api/docs/`
+- **ReDoc**: `/api/redoc/`
+
+---
+
+## Authentication
+
+### JWT Token Authentication
+
+The API uses JSON Web Tokens (JWT) for authentication. Tokens are obtained by submitting valid credentials to the login endpoint and must be included in subsequent requests.
 
 #### Obtaining Tokens
 
-**Endpoint:** `POST /api/users/auth/login/`
+**Endpoint**: `POST /api/users/auth/login/`
 
-**Request:**
+**Request Body**:
 ```json
 {
-  "username": "your_username",
-  "password": "your_password"
+  "username": "string",
+  "password": "string"
 }
 ```
 
-**Response:**
+**Response**:
 ```json
 {
-  "access": "eyJ0eXAiOiJKV1QiLCJhbGc...",
-  "refresh": "eyJ0eXAiOiJKV1QiLCJhbGc...",
+  "access": "eyJ0eXAiOiJKV1Qi...",
+  "refresh": "eyJ0eXAiOiJKV1Qi...",
   "user": {
     "id": 1,
-    "username": "your_username",
-    "email": "user@example.com",
-    "first_name": "John",
-    "last_name": "Doe"
+    "username": "john_doe",
+    "email": "john@example.com"
   }
 }
 ```
 
 #### Using Tokens
 
-Include the access token in the Authorization header:
+Include the access token in the Authorization header of authenticated requests:
 
-```http
-Authorization: Bearer eyJ0eXAiOiJKV1QiLCJhbGc...
+```
+Authorization: Bearer eyJ0eXAiOiJKV1Qi...
 ```
 
-#### Refreshing Tokens
+#### Token Refresh
 
-**Endpoint:** `POST /api/users/auth/refresh/`
+Access tokens expire after 1 hour. Use the refresh token to obtain a new access token without re-authenticating.
 
-**Request:**
+**Endpoint**: `POST /api/users/auth/refresh/`
+
+**Request Body**:
 ```json
 {
-  "refresh": "eyJ0eXAiOiJKV1QiLCJhbGc..."
+  "refresh": "eyJ0eXAiOiJKV1Qi..."
 }
 ```
 
-**Response:**
+**Response**:
 ```json
 {
-  "access": "new_access_token_here"
+  "access": "eyJ0eXAiOiJKV1Qi..."
 }
 ```
 
-### Two-Factor Authentication (2FA)
+### Two-Factor Authentication
 
-Enable 2FA for enhanced security.
+Two-factor authentication adds an additional security layer using time-based one-time passwords (TOTP).
 
-#### Enable 2FA
-
-**Endpoint:** `POST /api/users/auth/2fa/enable/`
-
-Returns a QR code and secret key for setup with authenticator apps.
-
-#### Verify 2FA
-
-**Endpoint:** `POST /api/users/auth/2fa/verify/`
-
-**Request:**
-```json
-{
-  "token": "123456"
-}
-```
+**Enable 2FA**: `POST /api/users/auth/2fa/enable/`  
+**Verify 2FA**: `POST /api/users/auth/2fa/verify/`
 
 ---
 
-## 📚 API Endpoints Overview
-
-### 👥 Users & Authentication
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | `/api/users/auth/register/` | Register new user |
-| POST | `/api/users/auth/login/` | Login and get JWT tokens |
-| POST | `/api/users/auth/logout/` | Logout (blacklist token) |
-| POST | `/api/users/auth/refresh/` | Refresh access token |
-| GET | `/api/users/auth/me/` | Get current user profile |
-| PUT | `/api/users/auth/me/` | Update current user profile |
-| POST | `/api/users/auth/change-password/` | Change password |
-| POST | `/api/users/auth/reset-password/` | Request password reset |
-| POST | `/api/users/auth/2fa/enable/` | Enable 2FA |
-| POST | `/api/users/auth/2fa/verify/` | Verify 2FA token |
-| GET | `/api/users/teams/` | List teams |
-| POST | `/api/users/teams/` | Create team |
-| GET | `/api/users/roles/` | List roles |
-| POST | `/api/users/invites/` | Send team invite |
-
-### 📊 Projects
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/projects/` | List all projects |
-| POST | `/api/projects/` | Create new project |
-| GET | `/api/projects/{id}/` | Get project details |
-| PUT | `/api/projects/{id}/` | Update project |
-| DELETE | `/api/projects/{id}/` | Delete project |
-| GET | `/api/projects/{id}/tasks/` | List project tasks |
-| POST | `/api/projects/{id}/tasks/` | Create task |
-| GET | `/api/projects/{id}/board/` | Get project board (Kanban/Scrum) |
-| GET | `/api/projects/{id}/sprints/` | List sprints |
-| POST | `/api/projects/{id}/sprints/` | Create sprint |
-| GET | `/api/projects/{id}/milestones/` | List milestones |
-| POST | `/api/projects/{id}/archive/` | Archive project |
-| POST | `/api/projects/{id}/star/` | Star/unstar project |
-
-### ✅ Tasks
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/projects/tasks/` | List all tasks |
-| GET | `/api/projects/tasks/{id}/` | Get task details |
-| PUT | `/api/projects/tasks/{id}/` | Update task |
-| DELETE | `/api/projects/tasks/{id}/` | Delete task |
-| POST | `/api/projects/tasks/{id}/assign/` | Assign task |
-| POST | `/api/projects/tasks/{id}/status/` | Update task status |
-| POST | `/api/projects/tasks/{id}/watch/` | Watch/unwatch task |
-| GET | `/api/projects/tasks/{id}/history/` | Get task history |
-| POST | `/api/projects/tasks/{id}/subtasks/` | Add subtask |
-
-### 🎫 Tickets
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/tickets/` | List all tickets |
-| POST | `/api/tickets/` | Create ticket |
-| GET | `/api/tickets/{id}/` | Get ticket details |
-| PUT | `/api/tickets/{id}/` | Update ticket |
-| DELETE | `/api/tickets/{id}/` | Delete ticket |
-| POST | `/api/tickets/{id}/assign/` | Assign ticket |
-| POST | `/api/tickets/{id}/escalate/` | Escalate ticket |
-| POST | `/api/tickets/{id}/resolve/` | Resolve ticket |
-| GET | `/api/tickets/sla-policies/` | List SLA policies |
-| POST | `/api/tickets/sla-policies/` | Create SLA policy |
-
-### 💬 Activity & Comments
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/activity/comments/` | List comments |
-| POST | `/api/activity/comments/` | Create comment |
-| PUT | `/api/activity/comments/{id}/` | Update comment |
-| DELETE | `/api/activity/comments/{id}/` | Delete comment |
-| POST | `/api/activity/comments/{id}/react/` | Add reaction |
-| GET | `/api/activity/attachments/` | List attachments |
-| POST | `/api/activity/attachments/` | Upload attachment |
-| GET | `/api/activity/audit-logs/` | List audit logs |
-
-### ⏱️ Time Tracking
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/timetracking/entries/` | List time entries |
-| POST | `/api/timetracking/entries/` | Create time entry |
-| PUT | `/api/timetracking/entries/{id}/` | Update time entry |
-| DELETE | `/api/timetracking/entries/{id}/` | Delete time entry |
-| POST | `/api/timetracking/entries/{id}/start/` | Start timer |
-| POST | `/api/timetracking/entries/{id}/stop/` | Stop timer |
-| GET | `/api/timetracking/reports/` | Time reports |
-
-### 📈 Reports & Analytics
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/reports/dashboard-stats/` | Dashboard statistics |
-| GET | `/api/reports/project-analytics/` | Project analytics |
-| GET | `/api/reports/sprint-burndown/` | Sprint burndown chart |
-| GET | `/api/reports/velocity/` | Team velocity metrics |
-| GET | `/api/reports/workload/` | Team workload analysis |
-| POST | `/api/reports/export-pdf/` | Export report as PDF |
-| GET | `/api/reports/custom/` | Custom reports |
-
-### 🔔 Notifications
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/notifications/` | List notifications |
-| PUT | `/api/notifications/{id}/read/` | Mark as read |
-| POST | `/api/notifications/mark-all-read/` | Mark all as read |
-| DELETE | `/api/notifications/{id}/` | Delete notification |
-| GET | `/api/notifications/unread-count/` | Get unread count |
-
-### 🤝 Collaboration
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/collaboration/announcements/` | List announcements |
-| POST | `/api/collaboration/announcements/` | Create announcement |
-| GET | `/api/collaboration/chat/` | List chat messages |
-| POST | `/api/collaboration/chat/` | Send message |
-
-### 📚 Knowledge Base
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/knowledge/documents/` | List documents |
-| POST | `/api/knowledge/documents/` | Upload document |
-| GET | `/api/knowledge/documents/{id}/` | Get document |
-| DELETE | `/api/knowledge/documents/{id}/` | Delete document |
-| GET | `/api/knowledge/wiki/` | List wiki pages |
-| POST | `/api/knowledge/wiki/` | Create wiki page |
-| GET | `/api/knowledge/wiki/{id}/versions/` | Page version history |
-| GET | `/api/knowledge/folders/` | List folders |
-
-### ⚡ Automation
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/automation/workflows/` | List workflow rules |
-| POST | `/api/automation/workflows/` | Create workflow |
-| PUT | `/api/automation/workflows/{id}/` | Update workflow |
-| POST | `/api/automation/workflows/{id}/execute/` | Execute workflow |
-| GET | `/api/automation/webhooks/` | List webhooks |
-| POST | `/api/automation/webhooks/` | Create webhook |
-| GET | `/api/automation/jobs/` | List background jobs |
-
-### 🔍 Search
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/search/?q={query}` | Search all entities |
-| GET | `/api/search/projects/?q={query}` | Search projects |
-| GET | `/api/search/tasks/?q={query}` | Search tasks |
-| GET | `/api/search/tickets/?q={query}` | Search tickets |
-| GET | `/api/search/documents/?q={query}` | Search documents |
-
-### 🤖 AI Assistant
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | `/api/ai/suggest/` | Get AI suggestions |
-| POST | `/api/ai/analyze/` | Analyze text/data |
-| GET | `/api/ai/history/` | AI interaction history |
-
----
-
-## 📝 Common Request/Response Patterns
+## Core Concepts
 
 ### Pagination
 
-**Request:**
-```http
-GET /api/projects/?page=1&page_size=10
-```
+List endpoints return paginated results with the following structure:
 
-**Response:**
 ```json
 {
   "count": 42,
-  "next": "http://api.example.com/api/projects/?page=2",
+  "next": "http://api.example.com/resource/?page=2",
   "previous": null,
-  "results": [...]
+  "results": []
 }
 ```
+
+Control pagination using query parameters:
+- `page`: Page number (default: 1)
+- `page_size`: Results per page (default: 20, max: 100)
 
 ### Filtering
 
-**Request:**
-```http
+Filter results using field-specific query parameters:
+
+```
 GET /api/projects/?status=active&team_id=5
 ```
 
-### Sorting
+### Ordering
 
-**Request:**
-```http
+Sort results using the `ordering` parameter. Prefix field names with `-` for descending order:
+
+```
 GET /api/projects/?ordering=-created_at
 ```
 
-Use `-` prefix for descending order.
+### Field Selection
 
-### Error Responses
+Reduce response payload by specifying required fields:
 
-**4xx Client Errors:**
+```
+GET /api/projects/?fields=id,name,status
+```
+
+---
+
+## API Endpoints
+
+### Users and Authentication
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/users/auth/register/` | Create new user account |
+| POST | `/users/auth/login/` | Authenticate and obtain tokens |
+| POST | `/users/auth/logout/` | Invalidate current session |
+| POST | `/users/auth/refresh/` | Refresh access token |
+| GET | `/users/auth/me/` | Retrieve current user profile |
+| PUT | `/users/auth/me/` | Update current user profile |
+| POST | `/users/auth/change-password/` | Change user password |
+| POST | `/users/teams/` | Create team |
+| GET | `/users/teams/` | List teams |
+| GET | `/users/roles/` | List available roles |
+
+### Projects
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/projects/` | List projects |
+| POST | `/projects/` | Create project |
+| GET | `/projects/{id}/` | Retrieve project details |
+| PUT | `/projects/{id}/` | Update project |
+| DELETE | `/projects/{id}/` | Delete project |
+| GET | `/projects/{id}/tasks/` | List project tasks |
+| POST | `/projects/{id}/tasks/` | Create task in project |
+| GET | `/projects/{id}/board/` | Retrieve project board |
+| GET | `/projects/{id}/sprints/` | List project sprints |
+
+### Tasks
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/projects/tasks/` | List all tasks |
+| GET | `/projects/tasks/{id}/` | Retrieve task details |
+| PUT | `/projects/tasks/{id}/` | Update task |
+| DELETE | `/projects/tasks/{id}/` | Delete task |
+| POST | `/projects/tasks/{id}/assign/` | Assign task to user |
+| POST | `/projects/tasks/{id}/status/` | Update task status |
+| GET | `/projects/tasks/{id}/history/` | Retrieve task history |
+
+### Tickets
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/tickets/` | List tickets |
+| POST | `/tickets/` | Create ticket |
+| GET | `/tickets/{id}/` | Retrieve ticket details |
+| PUT | `/tickets/{id}/` | Update ticket |
+| DELETE | `/tickets/{id}/` | Delete ticket |
+| POST | `/tickets/{id}/assign/` | Assign ticket |
+| POST | `/tickets/{id}/resolve/` | Resolve ticket |
+| GET | `/tickets/sla-policies/` | List SLA policies |
+
+### Comments and Activity
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/activity/comments/` | List comments |
+| POST | `/activity/comments/` | Create comment |
+| PUT | `/activity/comments/{id}/` | Update comment |
+| DELETE | `/activity/comments/{id}/` | Delete comment |
+| POST | `/activity/comments/{id}/react/` | Add reaction to comment |
+| GET | `/activity/attachments/` | List attachments |
+| POST | `/activity/attachments/` | Upload attachment |
+
+### Time Tracking
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/timetracking/entries/` | List time entries |
+| POST | `/timetracking/entries/` | Create time entry |
+| PUT | `/timetracking/entries/{id}/` | Update time entry |
+| DELETE | `/timetracking/entries/{id}/` | Delete time entry |
+| POST | `/timetracking/entries/{id}/start/` | Start timer |
+| POST | `/timetracking/entries/{id}/stop/` | Stop timer |
+
+### Reports and Analytics
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/reports/dashboard-stats/` | Retrieve dashboard statistics |
+| GET | `/reports/project-analytics/` | Get project analytics |
+| GET | `/reports/sprint-burndown/` | Generate sprint burndown chart |
+| GET | `/reports/velocity/` | Calculate team velocity |
+| POST | `/reports/export-pdf/` | Export report as PDF |
+
+### Notifications
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/notifications/` | List notifications |
+| PUT | `/notifications/{id}/read/` | Mark notification as read |
+| POST | `/notifications/mark-all-read/` | Mark all notifications as read |
+| GET | `/notifications/unread-count/` | Get unread notification count |
+
+### Search
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/search/?q={query}` | Search across all entities |
+| GET | `/search/projects/?q={query}` | Search projects |
+| GET | `/search/tasks/?q={query}` | Search tasks |
+| GET | `/search/tickets/?q={query}` | Search tickets |
+
+### Knowledge Base
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/knowledge/documents/` | List documents |
+| POST | `/knowledge/documents/` | Upload document |
+| GET | `/knowledge/wiki/` | List wiki pages |
+| POST | `/knowledge/wiki/` | Create wiki page |
+| GET | `/knowledge/wiki/{id}/versions/` | Retrieve page versions |
+
+### Automation
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/automation/workflows/` | List workflow rules |
+| POST | `/automation/workflows/` | Create workflow rule |
+| POST | `/automation/workflows/{id}/execute/` | Execute workflow |
+| GET | `/automation/webhooks/` | List webhooks |
+| POST | `/automation/webhooks/` | Create webhook |
+
+---
+
+## Error Handling
+
+### HTTP Status Codes
+
+The API uses standard HTTP status codes:
+
+- **200 OK**: Request succeeded
+- **201 Created**: Resource created successfully
+- **204 No Content**: Request succeeded with no response body
+- **400 Bad Request**: Invalid request parameters
+- **401 Unauthorized**: Authentication required or failed
+- **403 Forbidden**: Authenticated but insufficient permissions
+- **404 Not Found**: Resource does not exist
+- **422 Unprocessable Entity**: Validation error
+- **429 Too Many Requests**: Rate limit exceeded
+- **500 Internal Server Error**: Server error occurred
+
+### Error Response Format
+
 ```json
 {
-  "detail": "Authentication credentials were not provided."
+  "detail": "Error message description"
 }
 ```
 
-**Validation Errors:**
+Validation errors include field-specific messages:
+
 ```json
 {
-  "field_name": [
-    "This field is required."
-  ]
-}
-```
-
-**5xx Server Errors:**
-```json
-{
-  "detail": "Internal server error. Please try again later."
+  "field_name": ["Error message for this field"],
+  "another_field": ["Another error message"]
 }
 ```
 
 ---
 
-## 🔧 Examples
+## Best Practices
 
-### Create a Project
+### Rate Limiting
 
-```bash
-curl -X POST http://127.0.0.1:8000/api/projects/ \
-  -H "Authorization: Bearer YOUR_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "name": "New Project",
-    "description": "Project description",
-    "status": "active",
-    "start_date": "2026-01-01"
-  }'
-```
+Implement exponential backoff when rate limits are reached. Monitor rate limit headers in responses:
 
-### Create a Task
-
-```bash
-curl -X POST http://127.0.0.1:8000/api/projects/1/tasks/ \
-  -H "Authorization: Bearer YOUR_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "title": "Implement feature",
-    "description": "Task description",
-    "status": "todo",
-    "priority": "high",
-    "assigned_to": 2
-  }'
-```
-
-### Add a Comment
-
-```bash
-curl -X POST http://127.0.0.1:8000/api/activity/comments/ \
-  -H "Authorization: Bearer YOUR_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "content_type": "task",
-    "object_id": 1,
-    "text": "Great work!"
-  }'
-```
-
-### Upload a File
-
-```bash
-curl -X POST http://127.0.0.1:8000/api/activity/attachments/ \
-  -H "Authorization: Bearer YOUR_TOKEN" \
-  -F "file=@/path/to/file.pdf" \
-  -F "content_type=task" \
-  -F "object_id=1"
-```
-
----
-
-## 🚀 Client SDKs
-
-### JavaScript/TypeScript
-
-```javascript
-// Using axios
-import axios from 'axios';
-
-const api = axios.create({
-  baseURL: 'http://127.0.0.1:8000',
-  headers: {
-    'Authorization': `Bearer ${accessToken}`,
-    'Content-Type': 'application/json'
-  }
-});
-
-// Get projects
-const projects = await api.get('/api/projects/');
-
-// Create task
-const task = await api.post('/api/projects/1/tasks/', {
-  title: 'New task',
-  status: 'todo'
-});
-```
-
-### Python
-
-```python
-import requests
-
-API_URL = "http://127.0.0.1:8000"
-headers = {
-    "Authorization": f"Bearer {access_token}",
-    "Content-Type": "application/json"
-}
-
-# Get projects
-response = requests.get(f"{API_URL}/api/projects/", headers=headers)
-projects = response.json()
-
-# Create task
-task_data = {
-    "title": "New task",
-    "status": "todo"
-}
-response = requests.post(
-    f"{API_URL}/api/projects/1/tasks/",
-    headers=headers,
-    json=task_data
-)
-task = response.json()
-```
-
----
-
-## 🔒 Security Best Practices
-
-1. **Always use HTTPS** in production
-2. **Never expose your SECRET_KEY**
-3. **Rotate JWT tokens regularly**
-4. **Enable 2FA** for sensitive accounts
-5. **Implement rate limiting**
-6. **Validate all input data**
-7. **Use environment variables** for secrets
-8. **Keep dependencies updated**
-9. **Monitor API usage** and audit logs
-10. **Implement proper CORS** policies
-
----
-
-## 📊 Rate Limits
-
-- **Anonymous requests:** 100/hour
-- **Authenticated requests:** 1000/hour
-- **Premium users:** 5000/hour
-
-Rate limit headers:
 ```
 X-RateLimit-Limit: 1000
 X-RateLimit-Remaining: 999
 X-RateLimit-Reset: 1640000000
 ```
 
----
+### Error Handling
 
-## 🐛 Troubleshooting
+Always handle potential error responses in client code. Check status codes before processing response data.
 
-### Common Issues
+### Token Management
 
-**401 Unauthorized**
-- Check your access token is valid
-- Ensure token is not expired
-- Verify Authorization header format
+Store tokens securely. Refresh access tokens proactively before expiration rather than waiting for 401 responses.
 
-**403 Forbidden**
-- Check user permissions
-- Verify team membership for private resources
+### Pagination
 
-**404 Not Found**
-- Verify endpoint URL is correct
-- Check resource ID exists
+Request only the data needed. Use appropriate page sizes to balance between request count and response size.
 
-**422 Validation Error**
-- Review request body structure
-- Check required fields are provided
-- Validate field data types
+### Idempotency
 
-**500 Internal Server Error**
-- Check server logs: `backend/error.log`
-- Verify database is running
-- Check all services are started
+PUT and DELETE requests are idempotent. POST requests are not idempotent and may create duplicate resources if retried.
+
+### Data Validation
+
+Validate data client-side before submission to reduce unnecessary API calls and improve user experience.
 
 ---
 
-## 📞 Support
+## Examples
 
-- **Documentation:** `/api/docs/` and `/api/redoc/`
-- **Issues:** https://github.com/faisalkimz/Project-manage-and-ticketing-system/issues
-- **API Status:** Check `/api/health/` (if implemented)
+### Create Project
+
+```bash
+curl -X POST http://localhost:8000/api/projects/ \
+  -H "Authorization: Bearer {token}" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Project Alpha",
+    "description": "New project initiative",
+    "status": "active"
+  }'
+```
+
+### List Tasks with Filters
+
+```bash
+curl -X GET "http://localhost:8000/api/projects/tasks/?status=in_progress&assigned_to=5" \
+  -H "Authorization: Bearer {token}"
+```
+
+### Upload Attachment
+
+```bash
+curl -X POST http://localhost:8000/api/activity/attachments/ \
+  -H "Authorization: Bearer {token}" \
+  -F "file=@document.pdf" \
+  -F "content_type=task" \
+  -F "object_id=1"
+```
 
 ---
 
-## 📄 License
+## Support
 
-MIT License - see LICENSE file for details
+For issues and questions, refer to:
+- API Documentation: `/api/docs/`
+- Project Repository: https://github.com/faisalkimz/Project-manage-and-ticketing-system
 
 ---
 
-**Version:** 1.0.0  
-**Last Updated:** January 2026
+**Version**: 1.0.0  
+**Last Updated**: January 2026

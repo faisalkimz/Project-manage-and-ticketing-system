@@ -1,150 +1,156 @@
 # API Quick Start Guide
 
-Get up and running with the Omni-PMS API in 5 minutes! 🚀
+This guide will help you get started with the Omni-PMS API in minutes.
 
-## 📍 Step 1: Access Swagger UI
+## Prerequisites
 
-1. Start the backend server:
-   ```bash
-   cd backend
-   .\venv\Scripts\Activate.ps1
-   python manage.py runserver
-   ```
+- Backend server running on `http://localhost:8000`
+- Valid user credentials or admin access to create accounts
 
-2. Open your browser and go to:
-   **http://127.0.0.1:8000/api/docs/**
+## Step 1: Access API Documentation
 
-3. You'll see the interactive Swagger UI with all API endpoints!
+Navigate to the Swagger UI for interactive API exploration:
 
-## 🔐 Step 2: Create a User & Get Token
-
-### Option A: Using Swagger UI
-
-1. Find the **POST /api/users/auth/register/** endpoint
-2. Click "Try it out"
-3. Fill in the request body:
-   ```json
-   {
-     "username": "testuser",
-     "email": "test@example.com",
-     "password": "SecurePass123!",
-     "first_name": "Test",
-     "last_name": "User"
-   }
-   ```
-4. Click "Execute"
-5. Copy the returned `access` token
-
-### Option B: Using cURL
-
-```bash
-# Register
-curl -X POST http://127.0.0.1:8000/api/users/auth/register/ \
-  -H "Content-Type: application/json" \
-  -d '{
-    "username": "testuser",
-    "email": "test@example.com",
-    "password": "SecurePass123!",
-    "first_name": "Test",
-    "last_name": "User"
-  }'
-
-# Login
-curl -X POST http://127.0.0.1:8000/api/users/auth/login/ \
-  -H "Content-Type: application/json" \
-  -d '{
-    "username": "testuser",
-    "password": "SecurePass123!"
-  }'
+```
+http://localhost:8000/api/docs/
 ```
 
-**Response:**
+Alternative documentation is available at:
+
+```
+http://localhost:8000/api/redoc/
+```
+
+## Step 2: Authentication
+
+### Register a New User
+
+**Endpoint**: `POST /api/users/auth/register/`
+
+**Request**:
+```json
+{
+  "username": "developer",
+  "email": "dev@example.com",
+  "password": "SecureP@ssw0rd",
+  "first_name": "John",
+  "last_name": "Smith"
+}
+```
+
+**Response**:
+```json
+{
+  "id": 1,
+  "username": "developer",
+  "email": "dev@example.com",
+  "first_name": "John",
+  "last_name": "Smith"
+}
+```
+
+### Obtain Authentication Token
+
+**Endpoint**: `POST /api/users/auth/login/`
+
+**Request**:
+```json
+{
+  "username": "developer",
+  "password": "SecureP@ssw0rd"
+}
+```
+
+**Response**:
 ```json
 {
   "access": "eyJ0eXAiOiJKV1QiLCJhbGc...",
   "refresh": "eyJ0eXAiOiJKV1QiLCJhbGc...",
   "user": {
     "id": 1,
-    "username": "testuser",
-    "email": "test@example.com"
+    "username": "developer",
+    "email": "dev@example.com"
   }
 }
 ```
 
-## 🔑 Step 3: Authorize in Swagger
+Save the `access` token for subsequent requests.
 
-1. At the top of Swagger UI, click the **"Authorize"** button (🔒)
-2. In the dialog, enter:
+## Step 3: Configure Authentication in Swagger UI
+
+1. Click the **Authorize** button at the top of the Swagger UI page
+2. Enter your token in the following format:
    ```
-   Bearer YOUR_ACCESS_TOKEN_HERE
+   Bearer eyJ0eXAiOiJKV1QiLCJhbGc...
    ```
-3. Click "Authorize"
-4. Click "Close"
+3. Click **Authorize** then **Close**
 
-Now you're authenticated and can test protected endpoints!
+You are now authenticated and can interact with protected endpoints.
 
-## 📊 Step 4: Try Some Endpoints
+## Step 4: Basic Operations
 
 ### Create a Project
 
-1. Find **POST /api/projects/**
-2. Click "Try it out"
-3. Request body:
-   ```json
-   {
-     "name": "My First Project",
-     "description": "Testing the API",
-     "status": "active"
-   }
-   ```
-4. Click "Execute"
+**Endpoint**: `POST /api/projects/`
 
-**Response:**
+**Request**:
+```json
+{
+  "name": "Development Project",
+  "description": "Primary development initiative",
+  "status": "active",
+  "start_date": "2026-01-15"
+}
+```
+
+**Response**:
 ```json
 {
   "id": 1,
-  "name": "My First Project",
-  "description": "Testing the API",
+  "name": "Development Project",
+  "description": "Primary development initiative",
   "status": "active",
-  "created_at": "2026-01-15T10:00:00Z",
+  "start_date": "2026-01-15",
+  "created_at": "2026-01-15T10:30:00Z",
   "owner": 1
 }
 ```
 
 ### Create a Task
 
-1. Find **POST /api/projects/tasks/**
-2. Request body:
-   ```json
-   {
-     "project": 1,
-     "title": "My First Task",
-     "description": "Task description here",
-     "status": "todo",
-     "priority": "medium"
-   }
-   ```
+**Endpoint**: `POST /api/projects/tasks/`
 
-**Response:**
+**Request**:
+```json
+{
+  "project": 1,
+  "title": "Implement authentication module",
+  "description": "Develop JWT-based authentication",
+  "status": "todo",
+  "priority": "high",
+  "assigned_to": 1
+}
+```
+
+**Response**:
 ```json
 {
   "id": 1,
   "project": 1,
-  "title": "My First Task",
-  "description": "Task description here",
+  "title": "Implement authentication module",
+  "description": "Develop JWT-based authentication",
   "status": "todo",
-  "priority": "medium",
-  "created_at": "2026-01-15T10:05:00Z"
+  "priority": "high",
+  "assigned_to": 1,
+  "created_at": "2026-01-15T10:35:00Z"
 }
 ```
 
-### List All Projects
+### List Projects
 
-1. Find **GET /api/projects/**
-2. Click "Try it out"
-3. Click "Execute"
+**Endpoint**: `GET /api/projects/`
 
-**Response:**
+**Response**:
 ```json
 {
   "count": 1,
@@ -153,231 +159,200 @@ Now you're authenticated and can test protected endpoints!
   "results": [
     {
       "id": 1,
-      "name": "My First Project",
+      "name": "Development Project",
       "status": "active",
-      "created_at": "2026-01-15T10:00:00Z"
+      "created_at": "2026-01-15T10:30:00Z"
     }
   ]
 }
 ```
 
-### Add a Comment
+### Add Comment
 
-1. Find **POST /api/activity/comments/**
-2. Request body:
-   ```json
-   {
-     "content_type": "task",
-     "object_id": 1,
-     "text": "This is my first comment!"
-   }
-   ```
+**Endpoint**: `POST /api/activity/comments/`
 
-## 🎯 Step 5: Try Advanced Features
-
-### Filter Projects by Status
-
-```
-GET /api/projects/?status=active
-```
-
-### Search Tasks
-
-```
-GET /api/search/tasks/?q=feature
-```
-
-### Get Dashboard Stats
-
-```
-GET /api/reports/dashboard-stats/
-```
-
-### Create a Ticket
-
+**Request**:
 ```json
-POST /api/tickets/
 {
-  "title": "Bug: Login not working",
-  "description": "Cannot login with valid credentials",
-  "priority": "high",
-  "status": "open"
+  "content_type": "task",
+  "object_id": 1,
+  "text": "Implementation notes: Use bcrypt for password hashing"
 }
 ```
 
-### Upload an Attachment
+## Step 5: Advanced Features
 
-Use the file upload in Swagger UI or:
+### Filtering
+
+Apply filters using query parameters:
+
+```
+GET /api/projects/?status=active&ordering=-created_at
+```
+
+### Pagination
+
+Control result pagination:
+
+```
+GET /api/projects/?page=1&page_size=20
+```
+
+### Search
+
+Search across entities:
+
+```
+GET /api/search/?q=authentication
+```
+
+### Upload File
+
+**Endpoint**: `POST /api/activity/attachments/`
+
+Use multipart/form-data for file uploads:
 
 ```bash
-curl -X POST http://127.0.0.1:8000/api/activity/attachments/ \
-  -H "Authorization: Bearer YOUR_TOKEN" \
-  -F "file=@document.pdf" \
+curl -X POST http://localhost:8000/api/activity/attachments/ \
+  -H "Authorization: Bearer {your_token}" \
+  -F "file=@specification.pdf" \
   -F "content_type=task" \
   -F "object_id=1"
 ```
 
-## 🧪 Testing Tips
+## Client Integration
 
-### Using Swagger UI
-- ✅ Test endpoints interactively
-- ✅ See request/response in real-time
-- ✅ View schemas and examples
-- ✅ Download OpenAPI spec
-
-### Using Postman
-1. Import OpenAPI spec from: `http://127.0.0.1:8000/api/docs/?format=openapi`
-2. Set up environment with base URL and token
-3. Test all endpoints
-
-### Using JavaScript
+### JavaScript / Node.js
 
 ```javascript
-// auth.js
-const login = async (username, password) => {
-  const response = await fetch('http://127.0.0.1:8000/api/users/auth/login/', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username, password })
-  });
-  const data = await response.json();
-  localStorage.setItem('token', data.access);
-  return data;
-};
-
-// projects.js
-const getProjects = async () => {
-  const token = localStorage.getItem('token');
-  const response = await fetch('http://127.0.0.1:8000/api/projects/', {
-    headers: { 'Authorization': `Bearer ${token}` }
-  });
-  return response.json();
-};
-
-const createProject = async (projectData) => {
-  const token = localStorage.getItem('token');
-  const response = await fetch('http://127.0.0.1:8000/api/projects/', {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${token}`,
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify(projectData)
-  });
-  return response.json();
-};
-```
-
-## 📱 Frontend Integration
-
-Your React frontend is already configured to use the API!
-
-**API Configuration:** `frontend/src/utils/api.js` (or similar)
-
-```javascript
-import axios from 'axios';
+const axios = require('axios');
 
 const api = axios.create({
-  baseURL: 'http://127.0.0.1:8000',
+  baseURL: 'http://localhost:8000/api',
+  headers: {
+    'Authorization': `Bearer ${accessToken}`,
+    'Content-Type': 'application/json'
+  }
 });
 
-// Add token to all requests
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token');
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  return config;
-});
-
-export default api;
-```
-
-**Usage in Components:**
-
-```javascript
-import api from './utils/api';
-
-// In your component
-const fetchProjects = async () => {
+// Fetch projects
+async function getProjects() {
   try {
-    const response = await api.get('/api/projects/');
-    setProjects(response.data.results);
+    const response = await api.get('/projects/');
+    return response.data;
   } catch (error) {
-    console.error('Error fetching projects:', error);
+    console.error('Error:', error.response.data);
   }
-};
+}
 
-const createTask = async (taskData) => {
+// Create task
+async function createTask(taskData) {
   try {
-    const response = await api.post('/api/projects/tasks/', taskData);
-    console.log('Task created:', response.data);
+    const response = await api.post('/projects/tasks/', taskData);
+    return response.data;
   } catch (error) {
-    console.error('Error creating task:', error);
+    console.error('Error:', error.response.data);
   }
-};
-```
-
-## 🔍 Explore More
-
-### View Alternative Documentation
-- **ReDoc:** http://127.0.0.1:8000/api/redoc/
-  - Cleaner UI
-  - Better for reading
-  - Great for documentation
-
-### Download OpenAPI Spec
-- JSON: http://127.0.0.1:8000/api/docs/?format=openapi
-- Use with Postman, Insomnia, or other tools
-
-### Django Admin
-- URL: http://127.0.0.1:8000/admin/
-- Create superuser: `python manage.py createsuperuser`
-- Manage data directly
-
-## 🐛 Troubleshooting
-
-### Token Expired Error
-```json
-{
-  "detail": "Token has expired",
-  "code": "token_not_valid"
 }
 ```
 
-**Solution:** Use the refresh token to get a new access token:
-```bash
-curl -X POST http://127.0.0.1:8000/api/users/auth/refresh/ \
-  -H "Content-Type: application/json" \
-  -d '{"refresh": "YOUR_REFRESH_TOKEN"}'
-```
+### Python
 
-### CORS Error
-If testing from a different origin, make sure CORS is configured in `settings.py`:
 ```python
-CORS_ALLOWED_ORIGINS = [
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-]
+import requests
+
+API_BASE_URL = "http://localhost:8000/api"
+headers = {
+    "Authorization": f"Bearer {access_token}",
+    "Content-Type": "application/json"
+}
+
+# Fetch projects
+def get_projects():
+    response = requests.get(f"{API_BASE_URL}/projects/", headers=headers)
+    response.raise_for_status()
+    return response.json()
+
+# Create task
+def create_task(task_data):
+    response = requests.post(
+        f"{API_BASE_URL}/projects/tasks/",
+        headers=headers,
+        json=task_data
+    )
+    response.raise_for_status()
+    return response.json()
 ```
 
-### 403 Forbidden
-Check that you're logged in and have the right permissions for the resource.
+## Token Refresh
 
-## 🎉 Next Steps
+Access tokens expire after 1 hour. Refresh them before expiration:
 
-1. ✅ Explore all endpoints in Swagger UI
-2. ✅ Read the full API docs: `API_DOCUMENTATION.md`
-3. ✅ Integrate with your frontend
-4. ✅ Set up webhooks for automation
-5. ✅ Configure 2FA for security
-6. ✅ Build custom integrations
+**Endpoint**: `POST /api/users/auth/refresh/`
+
+**Request**:
+```json
+{
+  "refresh": "eyJ0eXAiOiJKV1QiLCJhbGc..."
+}
+```
+
+**Response**:
+```json
+{
+  "access": "eyJ0eXAiOiJKV1QiLCJhbGc..."
+}
+```
+
+## Error Handling
+
+Always handle API errors appropriately:
+
+```javascript
+try {
+  const response = await api.post('/projects/', projectData);
+  console.log('Success:', response.data);
+} catch (error) {
+  if (error.response) {
+    // Server responded with error status
+    console.error('Status:', error.response.status);
+    console.error('Error:', error.response.data);
+  } else if (error.request) {
+    // Request made but no response
+    console.error('No response received');
+  } else {
+    // Error in request configuration
+    console.error('Error:', error.message);
+  }
+}
+```
+
+## Common Status Codes
+
+- `200 OK`: Request successful
+- `201 Created`: Resource created
+- `400 Bad Request`: Invalid parameters
+- `401 Unauthorized`: Authentication required
+- `403 Forbidden`: Insufficient permissions
+- `404 Not Found`: Resource not found
+- `422 Unprocessable Entity`: Validation error
+- `500 Internal Server Error`: Server error
+
+## Next Steps
+
+1. Explore additional endpoints in Swagger UI
+2. Review complete API reference in `API_DOCUMENTATION.md`
+3. Implement error handling and token refresh in your client
+4. Configure webhooks for event notifications
+5. Enable two-factor authentication for enhanced security
+
+## Resources
+
+- Interactive Documentation: `http://localhost:8000/api/docs/`
+- Alternative Documentation: `http://localhost:8000/api/redoc/`
+- Complete API Reference: `API_DOCUMENTATION.md`
+- Project Setup Guide: `SETUP.md`
 
 ---
 
-**Happy coding! 🚀**
-
-For more details, see:
-- Full API Documentation: `API_DOCUMENTATION.md`
-- Project Setup: `SETUP.md`
-- Project Status: `PROJECT_STATUS.md`
+For additional support, refer to the project repository or API documentation.

@@ -27,103 +27,57 @@ schema_view = get_schema_view(
         title="Omni-PMS API",
         default_version='v1.0.0',
         description="""
-# Omni-PMS Project Management & Ticketing System API
+Omni-PMS is a comprehensive project management and ticketing platform with RESTful API architecture.
 
-A comprehensive REST API for project management, ticketing, time tracking, and team collaboration.
+## Overview
 
-## Features
-
-### 🔐 Authentication & Users
-- JWT-based authentication with refresh tokens
-- Two-Factor Authentication (2FA) with TOTP
-- User management, teams, roles, and permissions
-- Session management and security features
-
-### 📊 Projects & Tasks
-- Project creation and management
-- Agile boards (Kanban, Scrum)
-- Sprint planning and execution
-- Task management with sub-tasks
-- Milestones and releases
-- Dependencies and watchers
-- Custom fields and tags
-
-### 🎫 Ticketing System
-- Ticket creation and tracking
-- Priority levels and status workflows
-- SLA policies and escalation
-- Assignment and routing
-- Ticket resolution tracking
-
-### 💬 Activity & Collaboration
-- Comments with threading and reactions
-- File attachments
-- Real-time notifications
-- Team chat and announcements
-- Audit logs and activity tracking
-
-### ⏱️ Time Tracking
-- Time entry logging
-- Billable hours tracking
-- Time reports and analytics
-
-### 📈 Reports & Analytics
-- Dashboard statistics
-- Project analytics
-- Sprint burndown/burnup charts
-- Velocity tracking
-- Custom reports with PDF export
-
-### ⚡ Automation
-- Workflow rules and triggers
-- Webhooks for external integrations
-- Background job processing
-- Automation templates
-
-### 📚 Knowledge Base
-- Document management
-- Wiki pages with versioning
-- Folder organization
-- Saved views
-
-### 🔍 Search
-- Full-text search across all entities
-- Advanced filtering
-- Quick search
-
-### 🤖 AI Assistant
-- AI-powered features (optional)
-- Smart suggestions
+This API provides endpoints for managing projects, tasks, tickets, time tracking, and team collaboration. 
+Built with Django REST Framework, it follows REST principles and returns JSON-encoded responses.
 
 ## Authentication
 
-Most endpoints require JWT authentication. Include the access token in the Authorization header:
+API endpoints require JWT (JSON Web Token) authentication. Include the token in request headers:
 
-```
-Authorization: Bearer <your_access_token>
-```
+    Authorization: Bearer {access_token}
 
-To obtain tokens, use the `/api/users/auth/login/` endpoint.
-
-## Rate Limiting
-
-API requests may be rate-limited. Check response headers for rate limit information.
+Obtain tokens via POST /api/users/auth/login/ with valid credentials.
 
 ## Pagination
 
-List endpoints support pagination with `page` and `page_size` query parameters.
+List endpoints return paginated results. Control pagination using query parameters:
+- `page`: Page number (default: 1)
+- `page_size`: Items per page (default: 20, max: 100)
 
-## Filtering & Sorting
+Response includes `count`, `next`, `previous`, and `results` fields.
 
-Many endpoints support filtering via query parameters and sorting via the `ordering` parameter.
+## Filtering and Ordering
 
----
+Filter results using field-specific query parameters. Order results using `ordering`:
 
-**Base URL:** `http://localhost:8000` (development)
+    GET /api/projects/?status=active&ordering=-created_at
 
-**Documentation:** 
-- Swagger UI: `/api/docs/`
-- ReDoc: `/api/redoc/`
+Prefix field names with `-` for descending order.
+
+## Error Handling
+
+The API uses conventional HTTP response codes:
+- 2xx: Success
+- 4xx: Client errors (invalid requests, authentication failures)
+- 5xx: Server errors
+
+Error responses include descriptive messages in JSON format.
+
+## Rate Limits
+
+Authenticated requests: 1000 requests/hour
+Anonymous requests: 100 requests/hour
+
+Rate limit information is included in response headers.
+
+## Versioning
+
+Current API version: v1.0.0
+Version is specified in the base URL and may be updated for breaking changes.
         """,
         terms_of_service="https://github.com/faisalkimz/Project-manage-and-ticketing-system",
         contact=openapi.Contact(email="support@omni-pms.local"),
