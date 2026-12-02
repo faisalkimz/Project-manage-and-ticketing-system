@@ -104,19 +104,24 @@ const Reports = () => {
             ]);
 
             if (projRes.status === 'fulfilled') {
-                const projs = projRes.value.data.results || projRes.value.data || [];
+                const projs = Array.isArray(projRes.value.data) 
+                    ? projRes.value.data 
+                    : (projRes.value.data?.results || []);
                 setProjects(projs);
                 if (projs.length > 0 && !selectedProjectId) {
                     setSelectedProjectId(projs[0].id.toString());
                 }
+            } else {
+                setProjects([]);
             }
 
             if (statsRes.status === 'fulfilled') setStats(statsRes.value.data);
             if (kpiRes.status === 'fulfilled') setKpis(kpiRes.value.data);
-            if (healthRes.status === 'fulfilled') setProjectHealth(healthRes.value.data || []);
-            if (workRes.status === 'fulfilled') setWorkload(workRes.value.data || []);
+            if (healthRes.status === 'fulfilled') setProjectHealth(Array.isArray(healthRes.value.data) ? healthRes.value.data : []);
+            if (workRes.status === 'fulfilled') setWorkload(Array.isArray(workRes.value.data) ? workRes.value.data : []);
         } catch (err) {
             console.error('Failed to load initial analytics:', err);
+            setProjects([]);
         } finally {
             setLoading(false);
         }
@@ -377,7 +382,7 @@ const Reports = () => {
                             className="text-xs font-semibold bg-white border border-slate-200 rounded-lg px-3 py-2 text-slate-700 shadow-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
                         >
                             <option value="">All Scoped Projects</option>
-                            {projects.map((p) => (
+                            {Array.isArray(projects) && projects.map((p) => (
                                 <option key={p.id} value={p.id}>
                                     {p.name}
                                 </option>
@@ -587,7 +592,7 @@ const Reports = () => {
                         </div>
                     ) : (
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                            {projectHealth.map((proj) => {
+                            {Array.isArray(projectHealth) && projectHealth.map((proj) => {
                                 const isCritical = proj.health === 'CRITICAL';
                                 const isAtRisk = proj.health === 'AT_RISK';
                                 const badgeColor = isCritical
@@ -670,7 +675,7 @@ const Reports = () => {
                                 className="text-xs font-semibold bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                             >
                                 {sprints.length === 0 && <option value="">No sprints for selected project</option>}
-                                {sprints.map((s) => (
+                                {Array.isArray(sprints) && sprints.map((s) => (
                                     <option key={s.id} value={s.id}>
                                         {s.name} ({s.status})
                                     </option>
@@ -687,7 +692,7 @@ const Reports = () => {
                         <div className="mt-6 pt-6 border-t border-slate-100">
                             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Burnup Scope Progression</h3>
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                                {burnupData.slice(-4).map((b, idx) => (
+                                {Array.isArray(burnupData) && burnupData.slice(-4).map((b, idx) => (
                                     <div key={idx} className="p-3 bg-slate-50 rounded-lg border border-slate-100 text-center">
                                         <div className="text-[10px] font-medium text-slate-400">{b.day}</div>
                                         <div className="text-sm font-bold text-indigo-600 mt-0.5">
@@ -718,7 +723,7 @@ const Reports = () => {
                     ) : (
                         <div className="space-y-4">
                             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-                                {velocityData.map((v, i) => (
+                                {Array.isArray(velocityData) && velocityData.map((v, i) => (
                                     <div key={i} className="p-4 bg-slate-50 border border-slate-200/80 rounded-xl flex items-center justify-between">
                                         <div>
                                             <div className="text-xs font-semibold text-slate-500">{v.sprint}</div>
@@ -759,7 +764,7 @@ const Reports = () => {
                         </div>
                     ) : (
                         <div className="divide-y divide-slate-100">
-                            {workload.map((w, idx) => {
+                            {Array.isArray(workload) && workload.map((w, idx) => {
                                 const total = w.total_tasks || 1;
                                 const open = w.open_tasks || 0;
                                 const loadPct = Math.min(100, Math.round((open / total) * 100));
@@ -955,7 +960,7 @@ const Reports = () => {
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-slate-100">
-                                        {timeEntries.slice(0, 30).map(entry => (
+                                        {Array.isArray(timeEntries) && timeEntries.slice(0, 30).map(entry => (
                                             <tr key={entry.id} className="hover:bg-slate-50">
                                                 <td className="px-4 py-3 font-medium text-slate-800">{entry.user_details?.username || `User #${entry.user}`}</td>
                                                 <td className="px-4 py-3 text-slate-600">{entry.description || entry.task_title || 'Time log'}</td>
