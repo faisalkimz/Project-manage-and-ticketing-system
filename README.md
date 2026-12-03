@@ -11,39 +11,39 @@ An intelligent, modern open-source work management ecosystem combining **Agile P
 
 ---
 
-## 🌟 Key Features
+## Key Features
 
-### 🤖 1. Built-in AI Assistant Copilot
+### 1. Built-in AI Assistant Copilot
 - **AI Subtask Breakdown**: Automatically decompose tasks and epics into estimated, prioritized subtasks with 1-click database creation.
 - **AI Sprint Planner & Task Suggester**: Analyzes project backlog context and synthesizes next sprint task recommendations.
 - **AI Executive Task Summarizer**: Summarizes tasks, progress, and blockers into crisp executive briefs.
 - **AI Ticket Auto-Triage & SLA Target**: Predicts ticket priority, categorizes issues (Bug, Feature, Support), and calculates resolution SLA windows based on customer tiers.
 - *Supports OpenAI (`gpt-4o-mini`) with seamless fallback to deterministic heuristic analysis when offline.*
 
-### 📋 2. Project & Work Management
+### 2. Project & Work Management
 - **Interactive Kanban Boards**: Drag-and-drop workflow status updates, task filtering, points estimation.
 - **Dynamic Gantt Charts**: Interactive SVG dependency visualizations with drag-to-reschedule date shifting.
 - **Sprints & Retrospectives**: Backlog planning, capacity allocation, sprint goals, and structured retrospectives.
 - **Milestones & Releases**: Track delivery targets across versions and roadmaps.
 
-### 🎫 3. Native Helpdesk & Ticketing System
+### 3. Native Helpdesk & Ticketing System
 - **Ticket Queues**: Triage incoming user issues with multi-tier SLA policies.
 - **Automated SLA Breach Tracking**: Monitors response and resolution deadlines with auto-escalation.
 - **Direct Task-to-Ticket Link**: Convert customer tickets directly into sprint tasks without duplicate entries.
 
-### ⚡ 4. Automation & Outbound Webhooks
+### 4. Automation & Outbound Webhooks
 - **Trigger-Action Workflows**: Execute rules on status changes, assignments, or approaching due dates.
 - **Outbound Webhooks Manager**: Dispatch automated payloads to third-party services (`TASK_CREATED`, `TICKET_RESOLVED`, `SLA_BREACHED`, etc.) with built-in delivery test pings.
 - **Asynchronous Workers**: Pre-configured Celery task queues for high-throughput background automation.
 
-### 📖 5. Interactive OpenAPI & Developer Hub
+### 5. Interactive OpenAPI & Developer Hub
 - **Live Swagger UI**: Available at `http://localhost:8000/api/docs/`
 - **ReDoc Interactive Spec**: Available at `http://localhost:8000/api/redoc/`
 - **Integrations Hub**: Manage OAuth providers and developer API credentials.
 
 ---
 
-## 🏗️ Architecture & Technology Stack
+## Architecture & Technology Stack
 
 | Layer | Technologies |
 |---|---|
@@ -55,7 +55,7 @@ An intelligent, modern open-source work management ecosystem combining **Agile P
 
 ---
 
-## 🚀 Quick Start Guide
+## Quick Start Guide
 
 ### Prerequisites
 - Python 3.11 or higher
@@ -104,7 +104,7 @@ npm run dev
 
 ---
 
-## 🧪 Testing & Verification
+## Testing & Verification
 
 Run the automated full-stack verification suite covering Django system checks, Django tests, and Vite production bundle compilation:
 
@@ -127,7 +127,7 @@ npm run build
 
 ---
 
-## ⚙️ Environment Configuration (`backend/.env`)
+## Environment Configuration (`backend/.env`)
 
 | Variable | Description | Default |
 |---|---|---|
@@ -141,7 +141,7 @@ npm run build
 
 ---
 
-## 📚 Strategic Documentation
+## Strategic Documentation
 
 Extensive research, architecture reviews, and benchmark audits are documented in `docs/product-strategy/`:
 
@@ -154,7 +154,7 @@ Extensive research, architecture reviews, and benchmark audits are documented in
 
 ---
 
-## 📄 License
+## License
 
 This project is open-source and licensed under the [MIT License](LICENSE).
 Feel free to use, modify, distribute, and contribute.

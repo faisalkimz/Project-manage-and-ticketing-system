@@ -218,19 +218,19 @@ Project-manage-and-ticketing-system/
 
 ## Features
 
-- 🔐 **Authentication:** JWT-based auth with 2FA support
-- 📊 **Projects:** Create and manage projects with tasks, sprints, and boards
-- 🎫 **Tickets:** Full ticketing system with priorities, assignments, and SLAs
-- 💬 **Comments:** Threaded comments with reactions
-- 📝 **Activity Logs:** Complete audit trail
-- 🔔 **Notifications:** Real-time notifications
-- 📈 **Reports:** Analytics and custom reports
-- ⚡ **Automation:** Workflows, webhooks, and background jobs
-- 🤝 **Collaboration:** Team chat and announcements
-- 📚 **Knowledge Base:** Documents and wiki pages
-- 🔍 **Search:** Full-text search across entities
-- ⏱️ **Time Tracking:** Track time spent on tasks
-- 🤖 **AI Assistant:** AI-powered features (requires OpenAI API key)
+- **Authentication:** JWT-based auth with 2FA support
+- **Projects:** Create and manage projects with tasks, sprints, and boards
+- **Tickets:** Full ticketing system with priorities, assignments, and SLAs
+- **Comments:** Threaded comments with reactions
+- **Activity Logs:** Complete audit trail
+- **Notifications:** Real-time notifications
+- **Reports:** Analytics and custom reports
+- **Automation:** Workflows, webhooks, and background jobs
+- **Collaboration:** Team chat and announcements
+- **Knowledge Base:** Documents and wiki pages
+- **Search:** Full-text search across entities
+- **Time Tracking:** Track time spent on tasks
+- **AI Assistant:** AI-powered features (requires OpenAI API key)
 
 ## Next Steps
 
@@ -247,4 +247,3 @@ For issues and questions:
 - Review the CI/CD logs in GitHub Actions
 - Check Django logs in `backend/error.log`
 
-Happy coding! 🚀
