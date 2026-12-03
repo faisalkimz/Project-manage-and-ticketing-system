@@ -1,9 +1,9 @@
 {
-    "short_name": "Omni-PMS",
-    "name": "Omni-PMS Intelligent Project & Ticketing System",
+    "short_name": "Mbabali",
+    "name": "Mbabali — project management and support desk",
     "icons": [
         {
-            "src": "/vite.svg",
+            "src": "/favicon.svg",
             "sizes": "any",
             "type": "image/svg+xml"
         }
@@ -11,6 +11,6 @@
     "start_url": "/",
     "display": "standalone",
     "orientation": "portrait-primary",
-    "theme_color": "#172B4D",
-    "background_color": "#FAFBFC"
+    "theme_color": "#FFFFFF",
+    "background_color": "#F7F3EC"
 }

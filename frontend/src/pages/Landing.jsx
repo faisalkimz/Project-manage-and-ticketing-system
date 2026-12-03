@@ -40,6 +40,32 @@ const NAV_ITEMS = [
     ['Capabilities', '#capabilities'],
 ];
 
+/* Marketing palette — a warm paper base with three working accents drawn from
+   the app's status colours, so the site and product share one language. */
+const PAPER = '#F7F3EC';
+const SAND = '#E7DDCB';
+const MIST = '#EEF1FB';
+const ACCENTS = ['#3B54D6', '#B8623C', '#2F6B54', '#C08A2E'];
+
+const AVATARS = {
+    KM: { fg: '#3149C4', bg: '#E7EBFC' },
+    YS: { fg: '#2A6249', bg: '#E1F0E7' },
+    FA: { fg: '#A7522C', bg: '#F8E8DE' },
+};
+
+const Avatar = ({ initials, className = 'w-5 h-5 text-[8px]' }) => {
+    const tone = AVATARS[initials] || { fg: '#697180', bg: '#F2F3F6' };
+    return (
+        <span
+            className={`rounded-full flex items-center justify-center font-semibold ${className}`}
+            style={{ backgroundColor: tone.bg, color: tone.fg }}
+            aria-hidden="true"
+        >
+            {initials}
+        </span>
+    );
+};
+
 const BoardMock = () => {
     const lanes = [
         {
@@ -75,14 +101,15 @@ const BoardMock = () => {
                         <p className="text-[10px] text-[#9AA2B1] leading-tight">PAY · Sprint 14 · 9 days left</p>
                     </div>
                     <div className="ml-auto flex -space-x-1">
-                        {['KM', 'YS', 'FA'].map((initials) => (
-                            <span
-                                key={initials}
-                                className="w-5 h-5 rounded-full bg-[#F2F3F6] border border-white text-[8px] font-semibold text-[#697180] flex items-center justify-center"
-                            >
-                                {initials}
-                            </span>
-                        ))}
+                                                    {['KM', 'YS', 'FA'].map((initials) => (
+                                <span
+                                    key={initials}
+                                    className="rounded-full ring-2 ring-white -ml-1 first:ml-0"
+                                    style={{ display: 'inline-flex' }}
+                                >
+                                    <Avatar initials={initials} />
+                                </span>
+                            ))}
                     </div>
                 </div>
 
@@ -129,9 +156,7 @@ const BoardMock = () => {
                                             >
                                                 {card.priority}
                                             </span>
-                                            <span className="w-4 h-4 rounded-full bg-[#F2F3F6] text-[7px] font-semibold text-[#697180] flex items-center justify-center">
-                                                {card.who}
-                                            </span>
+                                            <Avatar initials={card.who} className="w-4 h-4 text-[7px]" />
                                         </div>
                                     </div>
                                 ))}
@@ -196,9 +221,7 @@ const QueueMock = () => {
                             <span className={`text-[10px] tabular ${breached ? 'text-[#CF4E42]' : 'text-[#697180]'}`}>
                                 {row.sla}
                             </span>
-                            <span className="w-5 h-5 rounded-full bg-[#F2F3F6] text-[8px] font-semibold text-[#697180] flex items-center justify-center">
-                                {row.owner}
-                            </span>
+                            <Avatar initials={row.owner} />
                         </div>
                     );
                 })}
@@ -222,9 +245,9 @@ const ListMock = () => {
     ];
 
     const statusTone = {
-        'To do': 'text-[#697180]',
-        'In progress': 'text-[#3B54D6]',
-        Done: 'text-[#2F9E63]',
+        'To do': { fg: '#5C6472', bg: '#F1F2F5' },
+        'In progress': { fg: '#3149C4', bg: '#E7EBFC' },
+        Done: { fg: '#2A6249', bg: '#E1F0E7' },
     };
 
     return (
@@ -254,11 +277,14 @@ const ListMock = () => {
                                         {row.title}
                                     </span>
                                 </div>
-                                <span className={`text-[10px] ${statusTone[row.status]}`}>{row.status}</span>
-                                <span className="text-[10px] text-[#697180]">{row.priority}</span>
-                                <span className="w-5 h-5 rounded-full bg-[#F2F3F6] text-[8px] font-semibold text-[#697180] flex items-center justify-center">
-                                    {row.who}
+                                <span
+                                    className="inline-flex w-fit items-center rounded-[3px] px-1.5 py-0.5 text-[10px] font-medium"
+                                    style={{ backgroundColor: statusTone[row.status].bg, color: statusTone[row.status].fg }}
+                                >
+                                    {row.status}
                                 </span>
+                                <span className="text-[10px] text-[#697180]">{row.priority}</span>
+                                <Avatar initials={row.who} />
                                 <span className="text-[10px] text-[#9AA2B1] tabular text-right">{row.due}</span>
                             </div>
                         ))}
@@ -484,11 +510,12 @@ const Landing = () => {
             </header>
 
             {/* ---------------- Hero ---------------- */}
-            <section className="border-b border-[#E3E6EB]">
+            <section id="hero" className="border-b border-[#E3E6EB]" style={{ backgroundColor: PAPER }}>
                 <div className="mx-auto max-w-[1160px] px-5 sm:px-8 py-12 sm:py-16 lg:py-20">
                     <div className="grid lg:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)] gap-10 lg:gap-14 items-center">
                         <div className="min-w-0">
-                            <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-[#697180]">
+                            <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-[#697180] flex items-center gap-2">
+                                <span className="w-4 h-[2px] bg-[#B8623C]" aria-hidden="true" />
                                 Project management &amp; support desk
                             </p>
 
@@ -535,20 +562,31 @@ const Landing = () => {
                             </dl>
                         </div>
 
-                        <div className="min-w-0">
-                            <BoardMock />
+                        <div className="relative min-w-0">
+                            <div
+                                className="absolute -top-3 -left-3 right-3 bottom-3 rounded"
+                                style={{ backgroundColor: SAND }}
+                                aria-hidden="true"
+                            />
+                            <div className="relative">
+                                <BoardMock />
+                            </div>
                         </div>
                     </div>
                 </div>
             </section>
 
             {/* ---------------- Module strip ---------------- */}
-            <div className="border-b border-[#E3E6EB] bg-[#FBFBFC]">
-                <div className="mx-auto max-w-[1160px] px-5 sm:px-8 py-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-[#697180]">
-                    <span className="uppercase tracking-[0.08em] text-[10.5px] text-[#9AA2B1] mr-2">In the box</span>
+            <div className="bg-[#14181D]">
+                <div className="mx-auto max-w-[1160px] px-5 sm:px-8 py-3.5 flex flex-wrap items-center gap-x-5 gap-y-2 text-[12px] text-white/70">
+                    <span className="uppercase tracking-[0.1em] text-[10px] text-white/40">In the box</span>
                     {['Boards', 'Epics', 'Timeline', 'Gantt', 'Tickets', 'SLA', 'Automation', 'Reports', 'Knowledge', 'Portfolios'].map((item, index) => (
-                        <span key={item} className="flex items-center">
-                            {index > 0 && <span className="mx-2 text-[#D5D9E0]">/</span>}
+                        <span key={item} className="flex items-center gap-1.5">
+                            <span
+                                className="w-1.5 h-1.5 rounded-full"
+                                style={{ backgroundColor: ACCENTS[index % ACCENTS.length] }}
+                                aria-hidden="true"
+                            />
                             {item}
                         </span>
                     ))}
@@ -608,7 +646,7 @@ const Landing = () => {
             </section>
 
             {/* ---------------- Workflow ---------------- */}
-            <section id="workflow" className="border-y border-[#E3E6EB] bg-[#FBFBFC]">
+            <section id="workflow" className="border-y border-[#DDE3F4]" style={{ backgroundColor: MIST }}>
                 <div className="mx-auto max-w-[1160px] px-5 sm:px-8 py-14 sm:py-20">
                     <div className="grid lg:grid-cols-[minmax(0,0.7fr)_minmax(0,1.3fr)] gap-10 lg:gap-16">
                         <div className="lg:sticky lg:top-20 self-start">
@@ -687,7 +725,7 @@ const Landing = () => {
             </section>
 
             {/* ---------------- Reporting ---------------- */}
-            <section className="border-y border-[#E3E6EB] bg-[#FBFBFC]">
+            <section className="border-y border-[#E3E6EB]" style={{ backgroundColor: '#FAF6EF' }}>
                 <div className="mx-auto max-w-[1160px] px-5 sm:px-8 py-14 sm:py-20 grid lg:grid-cols-2 gap-10 lg:gap-14 items-center">
                     <div className="min-w-0">
                         <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-[#697180]">Reporting</p>
@@ -721,6 +759,42 @@ const Landing = () => {
             </section>
 
             {/* ---------------- Modules ---------------- */}
+            {/* ---------------- Photography ---------------- */}
+            <section className="border-y border-[#E3E6EB]" style={{ backgroundColor: PAPER }}>
+                <div className="mx-auto max-w-[1160px] px-5 sm:px-8 py-14 sm:py-16">
+                    <div className="grid md:grid-cols-2 gap-6 md:gap-8">
+                        <figure className="m-0">
+                            <img
+                                src="/marketing/team-planning.jpg"
+                                alt="Two colleagues reviewing a project plan together at a desk"
+                                width="1248"
+                                height="832"
+                                loading="lazy"
+                                className="w-full aspect-[3/2] object-cover rounded"
+                            />
+                            <figcaption className="mt-3 text-[12px] leading-relaxed text-[#697180]">
+                                <span className="text-[#1B1F27] font-medium">Planning the sprint.</span>{' '}
+                                One board everyone can read, so the plan survives the meeting it was made in.
+                            </figcaption>
+                        </figure>
+                        <figure className="m-0 md:mt-10">
+                            <img
+                                src="/marketing/support-desk.jpg"
+                                alt="A support specialist working at a desk with a headset"
+                                width="1248"
+                                height="832"
+                                loading="lazy"
+                                className="w-full aspect-[3/2] object-cover rounded"
+                            />
+                            <figcaption className="mt-3 text-[12px] leading-relaxed text-[#697180]">
+                                <span className="text-[#1B1F27] font-medium">Answering the queue.</span>{' '}
+                                The same workspace holds the ticket, the customer and the task it became.
+                            </figcaption>
+                        </figure>
+                    </div>
+                </div>
+            </section>
+
             <section id="modules" className="mx-auto max-w-[1160px] px-5 sm:px-8 py-14 sm:py-20">
                 <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
                     <div>
@@ -735,12 +809,19 @@ const Landing = () => {
                 </div>
 
                 <div className="mt-8 border-t border-[#E3E6EB]">
-                    {CAPABILITIES.map(([area, detail, modules]) => (
+                    {CAPABILITIES.map(([area, detail, modules], index) => (
                         <div
                             key={area}
                             className="grid grid-cols-1 sm:grid-cols-[132px_minmax(0,1fr)_170px] gap-1 sm:gap-6 py-3.5 border-b border-[#EDEFF3]"
                         >
-                            <span className="text-[13px] font-medium text-[#1B1F27]">{area}</span>
+                            <span className="text-[13px] font-medium text-[#1B1F27] flex items-center gap-2">
+                                <span
+                                    className="w-1.5 h-1.5 rounded-full shrink-0"
+                                    style={{ backgroundColor: ACCENTS[index % ACCENTS.length] }}
+                                    aria-hidden="true"
+                                />
+                                {area}
+                            </span>
                             <span className="text-[13px] text-[#4B5563] leading-relaxed">{detail}</span>
                             <span className="text-[11.5px] text-[#9AA2B1] sm:text-right">{modules}</span>
                         </div>
@@ -749,7 +830,7 @@ const Landing = () => {
             </section>
 
             {/* ---------------- Audiences ---------------- */}
-            <section id="capabilities" className="border-t border-[#E3E6EB]">
+            <section id="capabilities" className="border-t border-[#E3E6EB]" style={{ backgroundColor: PAPER }}>
                 <div className="mx-auto max-w-[1160px] px-5 sm:px-8 py-14 sm:py-20">
                     <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-[#697180]">Who it is for</p>
                     <h2 className="mt-3 text-[26px] sm:text-[30px] font-semibold tracking-[-0.022em] leading-[1.18] max-w-[24ch]">
@@ -757,8 +838,12 @@ const Landing = () => {
                     </h2>
 
                     <div className="mt-9 grid md:grid-cols-3 gap-8 md:gap-10">
-                        {AUDIENCE.map((group) => (
-                            <div key={group.label} className="border-t-2 border-[#1B1F27] pt-4">
+                        {AUDIENCE.map((group, index) => (
+                            <div
+                                key={group.label}
+                                className="border-t-2 pt-4"
+                                style={{ borderTopColor: ACCENTS[index % ACCENTS.length] }}
+                            >
                                 <h3 className="text-[15px] font-medium text-[#1B1F27]">{group.label}</h3>
                                 <p className="mt-2 text-[13.5px] leading-relaxed text-[#4B5563]">{group.body}</p>
                                 <ul className="mt-4 space-y-1.5">
