@@ -653,72 +653,57 @@ const Settings = () => {
     ];
 
     return (
-        <div className="min-h-screen bg-[#FBFBFC] p-4 md:p-6 pb-24 md:pb-6 font-sans">
-            <header className="max-w-6xl mx-auto mb-10">
-                <div className="flex flex-col sm:flex-row items-center gap-6 mb-2 text-center sm:text-left">
-                    <div className="w-16 h-16 bg-white rounded-lg shadow-md border border-[#E3E6EB] flex items-center justify-center overflow-hidden shrink-0 ring-4 ring-white">
-                        {user?.profile_image ? (
-                            <img
-                                src={user.profile_image.startsWith('http') ? user.profile_image : `http://localhost:8000${user.profile_image}`}
-                                alt=""
-                                className="w-full h-full object-cover"
-                            />
-                        ) : (
-                            <div className="w-full h-full bg-gradient-to-br from-[#3B54D6] to-[#2E42B4] flex items-center justify-center text-white font-bold text-2xl">
-                                {user?.username?.[0]?.toUpperCase()}
-                            </div>
-                        )}
-                    </div>
-                    <div>
-                        <h1 className="text-[19px] font-semibold text-[#1B1F27] tracking-[-0.02em]">{user?.username}</h1>
-                        <p className="text-[#697180] flex items-center gap-2 mt-1">
-                            <span className="font-medium">{user?.email}</span>
-                            <span className="w-1 h-1 rounded-full bg-[#E3E6EB]"></span>
-                            <span className="text-[10px] font-bold uppercase py-0.5 px-2 bg-[#E6F4EC] text-[#1F6B4A] rounded-full">Pro Account</span>
-                        </p>
-                    </div>
-                </div>
-            </header>
+        <div className="min-h-screen bg-[#FBFBFC]">
+            <div className="mx-auto max-w-6xl px-4 md:px-7 py-5 md:py-6 pb-24 md:pb-8">
+                <header className="mb-6">
+                    <p className="eyebrow mb-1">Account</p>
+                    <h1 className="page-title">Settings</h1>
+                    <p className="meta mt-1">
+                        Signed in as <span className="text-[#4B5563]">{user?.username}</span> · {user?.email}
+                    </p>
+                </header>
 
-            <div className="max-w-6xl mx-auto flex flex-col md:flex-row gap-8">
-                {/* Sidebar Navigation */}
-                <aside className="w-full md:w-64 flex flex-row md:flex-col overflow-x-auto md:overflow-visible pb-2 md:pb-0 gap-1.5 custom-scrollbar shrink-0">
-                    {tabs.map(tab => (
-                        <button
-                            key={tab.id}
-                            onClick={() => setActiveTab(tab.id)}
-                            className={`flex md:w-full items-center justify-between px-4 py-3 rounded-lg text-sm font-bold transition-all shrink-0 ${activeTab === tab.id
-                                ? 'bg-[#E4F0F6] text-[#3B54D6] border-l-4 border-[#3B54D6] shadow-sm'
-                                : 'text-[#697180] hover:bg-[#EEF0F4] hover:text-[#1B1F27]'
-                                }`}
-                        >
-                            <div className="flex items-center gap-3 whitespace-nowrap">
-                                <tab.icon size={20} className={activeTab === tab.id ? 'text-[#3B54D6]' : ''} />
-                                {tab.label}
-                            </div>
-                            {activeTab === tab.id && <ChevronRight size={14} className="hidden md:block opacity-50" />}
-                        </button>
-                    ))}
-                </aside>
+                <div className="flex flex-col md:flex-row gap-6 items-start">
+                    {/* Section navigation */}
+                    <aside className="w-full md:w-[232px] flex flex-row md:flex-col overflow-x-auto md:overflow-visible gap-0.5 pb-1 md:pb-0 scrollbar-hide shrink-0 md:sticky md:top-16">
+                        {tabs.map(tab => (
+                            <button
+                                key={tab.id}
+                                onClick={() => setActiveTab(tab.id)}
+                                aria-current={activeTab === tab.id ? 'page' : undefined}
+                                className={`flex items-center gap-2.5 h-8 px-2.5 rounded text-[13px] whitespace-nowrap transition-colors shrink-0 md:w-full ${activeTab === tab.id
+                                    ? 'bg-[#F2F3F6] text-[#1B1F27] font-medium'
+                                    : 'text-[#697180] hover:bg-[#F6F7F9] hover:text-[#1B1F27]'
+                                    }`}
+                            >
+                                <tab.icon
+                                    size={15}
+                                    strokeWidth={1.9}
+                                    className={`shrink-0 ${activeTab === tab.id ? 'text-[#1B1F27]' : 'text-[#9AA2B1]'}`}
+                                />
+                                <span className="truncate">{tab.label}</span>
+                            </button>
+                        ))}
+                    </aside>
 
-                {/* Content Area */}
-                <div className="flex-1 bg-white border border-[#E3E6EB] rounded-lg shadow-xl overflow-hidden min-h-[700px]">
-                    <div className="p-10">
+                    {/* Section content */}
+                    <div className="flex-1 min-w-0 w-full panel min-h-[560px]">
+                        <div className="px-4 md:px-6 py-5">
 
                         {activeTab === 'profile' && (
-                            <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
-                                <section className="mb-10">
-                                    <div className="flex items-center justify-between mb-8">
+                            <div>
+                                <section className="mb-6">
+                                    <div className="flex items-start justify-between gap-4 mb-5">
                                         <div>
-                                            <h2 className="text-[20px] font-semibold text-[#1B1F27]">Profile & Visibility</h2>
-                                            <p className="text-[#697180] text-sm mt-1">Manage who can see your profile and company information.</p>
+                                            <h2 className="text-[15px] font-semibold text-[#1B1F27]">Profile &amp; visibility</h2>
+                                            <p className="meta mt-0.5">How you appear to the people you work with.</p>
                                         </div>
-                                        <button className="text-xs font-bold text-[#3B54D6] px-3 py-1 bg-[#EAEDFB] rounded-full hover:bg-[#C5CFF5] transition-colors">
-                                            View Public Profile
+                                        <button type="button" className="btn btn-secondary btn-sm shrink-0">
+                                            View public profile
                                         </button>
                                     </div>
 
-                                    <div className="flex flex-col sm:flex-row items-center gap-6 mb-8 p-6 bg-white rounded-lg border border-[#E3E6EB] shadow-sm">
+                                    <div className="flex flex-col sm:flex-row items-center gap-4 mb-6 p-4 bg-[#FBFBFC] rounded border border-[#E3E6EB]">
                                         <div className="relative group cursor-pointer" onClick={handleAvatarClick} title="Click to upload avatar">
                                             <div className="w-14 h-14 rounded-full overflow-hidden border border-[#E3E6EB] group-hover:border-[#3B54D6] transition-colors">
                                                 {user?.profile_image ? (
@@ -743,7 +728,7 @@ const Settings = () => {
                                             <div className="absolute inset-0 bg-black/40 rounded-full opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
                                                 <Camera size={24} />
                                             </div>
-                                            <div className="absolute -bottom-1 -right-1 bg-white p-1.5 rounded-full border border-[#E3E6EB] text-[#697180] shadow-sm group-hover:text-[#3B54D6]">
+                                            <div className="absolute -bottom-1 -right-1 bg-white p-1.5 rounded-full border border-[#E3E6EB] text-[#697180] group-hover:text-[#3B54D6]">
                                                 <Edit2 size={14} />
                                             </div>
                                         </div>
@@ -755,16 +740,16 @@ const Settings = () => {
                                                     type="button"
                                                     onClick={handleAvatarClick}
                                                     disabled={loading}
-                                                    className="px-3 py-1.5 bg-[#3B54D6] hover:bg-[#2E42B4] text-white rounded text-xs font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                                                    className="btn btn-secondary btn-sm"
                                                 >
-                                                    <Upload size={13} /> Upload Photo
+                                                    <Upload size={13} /> Upload photo
                                                 </button>
                                                 {user?.profile_image && (
                                                     <button
                                                         type="button"
                                                         onClick={handleRemoveAvatar}
                                                         disabled={loading}
-                                                        className="px-3 py-1.5 bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 rounded text-xs font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                                                        className="btn btn-secondary btn-sm text-[#CF4E42] border-[#E9C9C5]"
                                                     >
                                                         <Trash2 size={13} /> Remove
                                                     </button>
@@ -774,22 +759,24 @@ const Settings = () => {
                                         </div>
                                     </div>
 
-                                    <form onSubmit={handleSaveProfile} className="space-y-8">
-                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                            <div className="space-y-2">
-                                                <label className="block text-xs font-semibold text-[#1B1F27] mb-1">Job Title</label>
+                                    <form onSubmit={handleSaveProfile} className="space-y-5">
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                            <div>
+                                                <label className="field-label" htmlFor="settings-job-title">Job title</label>
                                                 <input
+                                                    id="settings-job-title"
                                                     type="text"
-                                                    className="w-full px-3 py-2 border border-[#E3E6EB] rounded text-sm focus:border-[#3B54D6] outline-none"
+                                                    className="field"
                                                     value={profileData.job_title}
                                                     onChange={e => setProfileData({ ...profileData, job_title: e.target.value })}
                                                     placeholder="e.g. Project Manager"
                                                 />
                                             </div>
-                                            <div className="space-y-2">
-                                                <label className="block text-xs font-semibold text-[#1B1F27] mb-1">Department</label>
+                                            <div>
+                                                <label className="field-label" htmlFor="settings-department">Department</label>
                                                 <select
-                                                    className="w-full px-3 py-2 border border-[#E3E6EB] rounded text-sm focus:border-[#3B54D6] outline-none cursor-pointer"
+                                                    id="settings-department"
+                                                    className="field cursor-pointer"
                                                     value={profileData.department}
                                                     onChange={e => setProfileData({ ...profileData, department: e.target.value })}
                                                 >
@@ -801,10 +788,11 @@ const Settings = () => {
                                             </div>
                                         </div>
 
-                                        <div className="space-y-2">
-                                            <label className="block text-xs font-semibold text-[#1B1F27] mb-1">Bio</label>
+                                        <div>
+                                            <label className="field-label" htmlFor="settings-bio">Bio</label>
                                             <textarea
-                                                className="w-full px-3 py-2 border border-[#E3E6EB] rounded text-sm focus:border-[#3B54D6] outline-none min-h-[100px] resize-none"
+                                                id="settings-bio"
+                                                className="field min-h-[96px] resize-y"
                                                 value={profileData.bio}
                                                 onChange={e => setProfileData({ ...profileData, bio: e.target.value })}
                                                 placeholder="Tell us about yourself..."
@@ -866,20 +854,20 @@ const Settings = () => {
                                         <div>
                                             <h4 className="text-sm font-semibold text-[#1B1F27]">Push Notifications</h4>
                                             <p className="text-xs text-[#697180]">
-                                                Get real-time alerts in your browser (Status: <span className="font-mono font-bold">{pushPerm}</span>).
+                                                Get real-time alerts in your browser (Status: <span className="font-mono font-semibold">{pushPerm}</span>).
                                             </p>
                                             <div className="flex gap-2 mt-2">
                                                 <button
                                                     type="button"
                                                     onClick={handleRequestPushPermission}
-                                                    className="px-2.5 py-1 bg-[#EEF0F4] hover:bg-[#E3E6EB] text-[#1B1F27] rounded text-[11px] font-bold"
+                                                    className="px-2.5 py-1 bg-[#EEF0F4] hover:bg-[#E3E6EB] text-[#1B1F27] rounded text-[11px] font-semibold"
                                                 >
                                                     Request Browser Permission
                                                 </button>
                                                 <button
                                                     type="button"
                                                     onClick={handleTestPushNotification}
-                                                    className="px-2.5 py-1 bg-[#EAEDFB] hover:bg-[#C5CFF5] text-[#3B54D6] rounded text-[11px] font-bold"
+                                                    className="px-2.5 py-1 bg-[#EAEDFB] hover:bg-[#C5CFF5] text-[#3B54D6] rounded text-[11px] font-semibold"
                                                 >
                                                     Send Test Alert
                                                 </button>
@@ -919,7 +907,7 @@ const Settings = () => {
                                     <button
                                         onClick={handleSaveNotifs}
                                         disabled={loading}
-                                        className="px-4 py-2 bg-[#3B54D6] text-white text-sm font-medium rounded hover:bg-[#4A62E0] transition-colors shadow-sm"
+                                        className="px-4 py-2 bg-[#3B54D6] text-white text-sm font-medium rounded hover:bg-[#4A62E0] transition-colors"
                                     >
                                         {loading ? 'Saving...' : 'Save Preferences'}
                                     </button>
@@ -995,10 +983,10 @@ const Settings = () => {
                                     <div className="bg-white border border-[#E3E6EB] rounded p-6 mb-6">
                                         <div className="flex items-center justify-between mb-3">
                                             <div>
-                                                <h3 className="text-base font-bold text-[#1B1F27]">{currentSub.plan_name} Plan</h3>
+                                                <h3 className="text-base font-semibold text-[#1B1F27]">{currentSub.plan_name} Plan</h3>
                                                 <p className="text-sm text-[#697180]">${currentSub.price_monthly}/user/month · {currentSub.billing_email}</p>
                                             </div>
-                                            <span className="flex items-center gap-1.5 text-xs font-bold text-[#1F6B4A] bg-[#E6F4EC] px-3 py-1.5 rounded">
+                                            <span className="flex items-center gap-1.5 text-xs font-semibold text-[#1F6B4A] bg-[#E6F4EC] px-3 py-1.5 rounded">
                                                 <CheckCircle2 size={14} /> {currentSub.is_active ? 'Active' : 'Inactive'}
                                             </span>
                                         </div>
@@ -1016,8 +1004,8 @@ const Settings = () => {
                                             <div key={plan.id} className={`bg-white border rounded p-5 flex flex-col justify-between ${isCurrent ? 'border-[#3B54D6] ring-2 ring-[#3B54D6]/20' : 'border-[#E3E6EB]'}`}>
                                                 <div>
                                                     <div className="flex items-center justify-between mb-2">
-                                                        <h4 className="text-sm font-bold text-[#1B1F27]">{plan.name}</h4>
-                                                        {isCurrent && <span className="text-[10px] font-bold uppercase bg-[#EAEDFB] text-[#3B54D6] px-2 py-0.5 rounded">Current</span>}
+                                                        <h4 className="text-sm font-semibold text-[#1B1F27]">{plan.name}</h4>
+                                                        {isCurrent && <span className="text-[10px] font-semibold uppercase bg-[#EAEDFB] text-[#3B54D6] px-2 py-0.5 rounded">Current</span>}
                                                     </div>
                                                     <p className="text-[20px] font-semibold text-[#1B1F27] mb-3">${plan.price_monthly}<span className="text-xs font-normal text-[#697180]">/mo</span></p>
                                                     <ul className="space-y-1.5 text-xs text-[#4B5563] mb-4">
@@ -1031,7 +1019,7 @@ const Settings = () => {
                                                     type="button"
                                                     disabled={isCurrent || billingLoading}
                                                     onClick={() => handleSelectPlan(plan.id)}
-                                                    className={`w-full py-2 rounded text-xs font-bold transition-colors ${isCurrent ? 'bg-[#EEF0F4] text-[#697180] cursor-default' : 'bg-[#3B54D6] text-white hover:bg-[#4A62E0] disabled:opacity-50'}`}
+                                                    className={`w-full py-2 rounded text-xs font-semibold transition-colors ${isCurrent ? 'bg-[#EEF0F4] text-[#697180] cursor-default' : 'bg-[#3B54D6] text-white hover:bg-[#4A62E0] disabled:opacity-50'}`}
                                                 >
                                                     {isCurrent ? 'Active Plan' : `Switch to ${plan.name}`}
                                                 </button>
@@ -1050,7 +1038,7 @@ const Settings = () => {
                                     {powerups.map((pu) => (
                                         <div
                                             key={pu.id}
-                                            className="flex items-start gap-4 p-4 border border-[#E3E6EB] rounded-lg hover:bg-[#FBFBFC] transition-colors bg-white"
+                                            className="flex items-start gap-4 p-4 border border-[#E3E6EB] rounded hover:bg-[#FBFBFC] transition-colors bg-white"
                                         >
                                             <div className={`p-2 rounded ${pu.active ? 'bg-[#E9F2FF] text-[#3B54D6]' : 'bg-[#F6F7F9] text-[#697180]'}`}>
                                                 <Zap size={20} />
@@ -1067,7 +1055,7 @@ const Settings = () => {
                                                 </div>
                                                 <p className="text-xs text-[#697180] leading-relaxed mb-2">{pu.desc}</p>
                                                 {pu.active && (
-                                                    <button onClick={() => setConfigPowerUp(pu)} className="text-[10px] font-bold text-[#3B54D6] hover:underline flex items-center gap-1">
+                                                    <button onClick={() => setConfigPowerUp(pu)} className="text-[10px] font-semibold text-[#3B54D6] hover:underline flex items-center gap-1">
                                                         Configure <SettingsIcon size={10} />
                                                     </button>
                                                 )}
@@ -1088,7 +1076,7 @@ const Settings = () => {
                                         <div className={`border rounded p-4 flex items-start gap-3 ${securityInfo.account_locked ? 'bg-red-50 border-red-200' : 'bg-[#E6F4EC] border-[#ABF5D1]'}`}>
                                             {securityInfo.account_locked ? <AlertTriangle size={18} className="text-red-500 mt-0.5 shrink-0" /> : <CheckCircle2 size={18} className="text-[#1F6B4A] mt-0.5 shrink-0" />}
                                             <div className="flex-1 min-w-0">
-                                                <p className={`text-sm font-bold ${securityInfo.account_locked ? 'text-red-700' : 'text-[#1F6B4A]'}`}>
+                                                <p className={`text-sm font-semibold ${securityInfo.account_locked ? 'text-red-700' : 'text-[#1F6B4A]'}`}>
                                                     {securityInfo.account_locked ? 'Account Locked' : 'Account in Good Standing'}
                                                 </p>
                                                 <p className={`text-xs mt-0.5 ${securityInfo.account_locked ? 'text-red-600' : 'text-[#1F6B4A]'}`}>
@@ -1099,7 +1087,7 @@ const Settings = () => {
                                                 </p>
                                             </div>
                                             {securityInfo.account_locked && (
-                                                <button onClick={handleUnlockAccount} disabled={securityLoading} className="shrink-0 px-3 py-1.5 bg-red-600 text-white text-xs font-bold rounded hover:bg-red-700 disabled:opacity-50">
+                                                <button onClick={handleUnlockAccount} disabled={securityLoading} className="shrink-0 px-3 py-1.5 bg-red-600 text-white text-xs font-semibold rounded hover:bg-red-700 disabled:opacity-50">
                                                     Unlock Now
                                                 </button>
                                             )}
@@ -1113,7 +1101,7 @@ const Settings = () => {
                                                 <Lock size={20} />
                                             </div>
                                             <div className="flex-1">
-                                                <h3 className="text-sm font-bold text-[#1B1F27] mb-1">Change Password</h3>
+                                                <h3 className="text-sm font-semibold text-[#1B1F27] mb-1">Change Password</h3>
                                                 <p className="text-xs text-[#697180] mb-4">Ensure you use a strong password (min 8 chars, mixed case, symbols).</p>
 
                                                 <form className="space-y-4" onSubmit={handleSavePassword}>
@@ -1138,7 +1126,7 @@ const Settings = () => {
                                                         />
                                                     </div>
                                                     <div className="pt-2">
-                                                        <button type="submit" disabled={loading} className="px-4 py-2 bg-[#3B54D6] text-white text-sm font-bold rounded hover:bg-[#4A62E0] transition-colors shadow-sm">
+                                                        <button type="submit" disabled={loading} className="px-4 py-2 bg-[#3B54D6] text-white text-sm font-semibold rounded hover:bg-[#4A62E0] transition-colors">
                                                             {loading ? 'Updating...' : 'Update Password'}
                                                         </button>
                                                     </div>
@@ -1154,13 +1142,13 @@ const Settings = () => {
                                         </div>
                                         <div className="flex-1">
                                             <div className="flex items-center justify-between mb-2">
-                                                <h3 className="text-sm font-bold text-[#1B1F27]">Two-Factor Authentication (2FA)</h3>
+                                                <h3 className="text-sm font-semibold text-[#1B1F27]">Two-Factor Authentication (2FA)</h3>
                                                 {user?.is_2fa_enabled ? (
-                                                    <span className="px-2 py-0.5 bg-[#E6F4EC] text-[#1F6B4A] text-[10px] font-bold uppercase rounded flex items-center gap-1">
+                                                    <span className="px-2 py-0.5 bg-[#E6F4EC] text-[#1F6B4A] text-[10px] font-semibold uppercase rounded flex items-center gap-1">
                                                         <CheckCircle2 size={12} /> Enabled
                                                     </span>
                                                 ) : (
-                                                    <span className="px-2 py-0.5 bg-[#EEF0F4] text-[#697180] text-[10px] font-bold uppercase rounded">Disabled</span>
+                                                    <span className="px-2 py-0.5 bg-[#EEF0F4] text-[#697180] text-[10px] font-semibold uppercase rounded">Disabled</span>
                                                 )}
                                             </div>
                                             <p className="text-xs text-[#697180] mb-4">
@@ -1183,7 +1171,7 @@ const Settings = () => {
                                                             <button
                                                                 type="submit"
                                                                 disabled={twoFactorLoading}
-                                                                className="px-4 py-2 bg-[#C0442E] text-white text-xs font-bold rounded hover:bg-[#9E3523] transition-colors"
+                                                                className="px-4 py-2 bg-[#C0442E] text-white text-xs font-semibold rounded hover:bg-[#9E3523] transition-colors"
                                                             >
                                                                 {twoFactorLoading ? 'Disabling...' : 'Confirm Disable 2FA'}
                                                             </button>
@@ -1214,7 +1202,7 @@ const Settings = () => {
                                                             </div>
                                                         )}
                                                         <div className="space-y-2 text-xs text-[#4B5563]">
-                                                            <p className="font-bold text-[#1B1F27]">1. Scan this QR code</p>
+                                                            <p className="font-semibold text-[#1B1F27]">1. Scan this QR code</p>
                                                             <p>Open your authenticator app and scan the QR code, or enter this secret key manually:</p>
                                                             <div className="px-3 py-1.5 bg-white border border-[#E3E6EB] rounded font-mono text-xs text-[#1B1F27] select-all break-all">
                                                                 {otpSecret}
@@ -1231,7 +1219,7 @@ const Settings = () => {
                                                     </div>
 
                                                     <form onSubmit={handleVerify2FA} className="space-y-2 pt-2 border-t border-[#E3E6EB]">
-                                                        <label className="block text-xs font-bold text-[#1B1F27]">2. Enter the 6-digit verification code</label>
+                                                        <label className="block text-xs font-semibold text-[#1B1F27]">2. Enter the 6-digit verification code</label>
                                                         <div className="flex flex-wrap items-center gap-2">
                                                             <input
                                                                 type="text"
@@ -1246,7 +1234,7 @@ const Settings = () => {
                                                             <button
                                                                 type="submit"
                                                                 disabled={twoFactorLoading || verificationCode.length !== 6}
-                                                                className="px-4 py-2 bg-[#3B54D6] text-white text-xs font-bold rounded hover:bg-[#4A62E0] disabled:opacity-50 transition-colors"
+                                                                className="px-4 py-2 bg-[#3B54D6] text-white text-xs font-semibold rounded hover:bg-[#4A62E0] disabled:opacity-50 transition-colors"
                                                             >
                                                                 {twoFactorLoading ? 'Verifying...' : 'Verify & Enable'}
                                                             </button>
@@ -1265,7 +1253,7 @@ const Settings = () => {
                                                     type="button"
                                                     disabled={twoFactorLoading}
                                                     onClick={() => handleStart2FASetup(false)}
-                                                    className="px-4 py-2 bg-[#3B54D6] text-white text-sm font-bold rounded hover:bg-[#4A62E0] transition-colors shadow-sm disabled:opacity-50"
+                                                    className="px-4 py-2 bg-[#3B54D6] text-white text-sm font-semibold rounded hover:bg-[#4A62E0] transition-colors disabled:opacity-50"
                                                 >
                                                     {twoFactorLoading ? 'Loading...' : 'Enable 2FA'}
                                                 </button>
@@ -1279,7 +1267,7 @@ const Settings = () => {
                                             <div className="mt-1 text-[#3B54D6]"><Globe size={20} /></div>
                                             <div className="flex-1">
                                                 <div className="flex items-center justify-between mb-1">
-                                                    <h3 className="text-sm font-bold text-[#1B1F27]">IP Address Whitelist</h3>
+                                                    <h3 className="text-sm font-semibold text-[#1B1F27]">IP Address Whitelist</h3>
                                                     <label className="flex items-center gap-2 cursor-pointer">
                                                         <span className="text-xs text-[#697180]">Enforce</span>
                                                         <button
@@ -1327,7 +1315,7 @@ const Settings = () => {
                                                 <button
                                                     onClick={handleSaveIpWhitelist}
                                                     disabled={securityLoading}
-                                                    className="px-4 py-2 bg-[#3B54D6] text-white text-sm font-bold rounded hover:bg-[#4A62E0] transition-colors disabled:opacity-50"
+                                                    className="px-4 py-2 bg-[#3B54D6] text-white text-sm font-semibold rounded hover:bg-[#4A62E0] transition-colors disabled:opacity-50"
                                                 >
                                                     {securityLoading ? 'Saving...' : 'Save Whitelist'}
                                                 </button>
@@ -1341,11 +1329,11 @@ const Settings = () => {
                                             <div className="mt-1 text-[#3B54D6]"><Monitor size={20} /></div>
                                             <div className="flex-1">
                                                 <div className="flex items-center justify-between mb-1">
-                                                    <h3 className="text-sm font-bold text-[#1B1F27]">Active Sessions</h3>
+                                                    <h3 className="text-sm font-semibold text-[#1B1F27]">Active Sessions</h3>
                                                     <button
                                                         onClick={handleRevokeAllOtherSessions}
                                                         disabled={securityLoading || sessions.length <= 1}
-                                                        className="text-xs font-bold text-[#C0442E] hover:underline disabled:opacity-40 disabled:no-underline flex items-center gap-1"
+                                                        className="text-xs font-semibold text-[#C0442E] hover:underline disabled:opacity-40 disabled:no-underline flex items-center gap-1"
                                                     >
                                                         <Ban size={12} /> Revoke All Others
                                                     </button>
@@ -1372,7 +1360,7 @@ const Settings = () => {
                                                                 </div>
                                                                 <button
                                                                     onClick={() => handleRevokeSession(session.id)}
-                                                                    className="shrink-0 ml-2 px-3 py-1 text-xs font-bold border border-[#E3E6EB] text-[#4B5563] rounded hover:bg-[#FBEAE7] hover:border-[#C0442E] hover:text-[#C0442E] transition-colors"
+                                                                    className="shrink-0 ml-2 px-3 py-1 text-xs font-semibold border border-[#E3E6EB] text-[#4B5563] rounded hover:bg-[#FBEAE7] hover:border-[#C0442E] hover:text-[#C0442E] transition-colors"
                                                                 >
                                                                     Revoke
                                                                 </button>
@@ -1408,7 +1396,7 @@ const Settings = () => {
                                     <form onSubmit={handleSaveBranding} className="space-y-6 max-w-2xl">
                                         <div className="bg-white border border-[#E3E6EB] rounded p-6 space-y-4">
                                             <div>
-                                                <label className="block text-xs font-bold text-[#697180] uppercase mb-1">Organization Name</label>
+                                                <label className="block text-xs font-semibold text-[#697180] uppercase mb-1">Organization Name</label>
                                                 <input
                                                     type="text"
                                                     value={brandingForm.name}
@@ -1419,7 +1407,7 @@ const Settings = () => {
                                             </div>
 
                                             <div>
-                                                <label className="block text-xs font-bold text-[#697180] uppercase mb-2">Brand Logo</label>
+                                                <label className="block text-xs font-semibold text-[#697180] uppercase mb-2">Brand Logo</label>
                                                 <div className="flex items-center gap-4">
                                                     {enterpriseData?.logo && (
                                                         <img src={enterpriseData.logo} alt="Enterprise Logo" className="h-12 w-12 object-contain rounded border border-[#E3E6EB] bg-[#FBFBFC] p-1" />
@@ -1428,14 +1416,14 @@ const Settings = () => {
                                                         type="file"
                                                         accept="image/*"
                                                         onChange={e => setLogoFile(e.target.files?.[0] || null)}
-                                                        className="text-xs text-[#697180] file:mr-3 file:py-1.5 file:px-3 file:rounded file:border-0 file:text-xs file:font-bold file:bg-[#EEF0F4] file:text-[#1B1F27] hover:file:bg-[#E3E6EB]"
+                                                        className="text-xs text-[#697180] file:mr-3 file:py-1.5 file:px-3 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-[#EEF0F4] file:text-[#1B1F27] hover:file:bg-[#E3E6EB]"
                                                     />
                                                 </div>
                                             </div>
 
                                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                                 <div>
-                                                    <label className="block text-xs font-bold text-[#697180] uppercase mb-1">Primary Color</label>
+                                                    <label className="block text-xs font-semibold text-[#697180] uppercase mb-1">Primary Color</label>
                                                     <div className="flex items-center gap-2">
                                                         <input
                                                             type="color"
@@ -1452,7 +1440,7 @@ const Settings = () => {
                                                     </div>
                                                 </div>
                                                 <div>
-                                                    <label className="block text-xs font-bold text-[#697180] uppercase mb-1">Secondary Color</label>
+                                                    <label className="block text-xs font-semibold text-[#697180] uppercase mb-1">Secondary Color</label>
                                                     <div className="flex items-center gap-2">
                                                         <input
                                                             type="color"
@@ -1471,7 +1459,7 @@ const Settings = () => {
                                             </div>
 
                                             <div>
-                                                <label className="block text-xs font-bold text-[#697180] uppercase mb-1">Custom Domain</label>
+                                                <label className="block text-xs font-semibold text-[#697180] uppercase mb-1">Custom Domain</label>
                                                 <input
                                                     type="text"
                                                     placeholder="projects.yourcompany.com"
@@ -1489,12 +1477,12 @@ const Settings = () => {
                                                         onChange={e => setBrandingForm({ ...brandingForm, sso_enabled: e.target.checked })}
                                                         className="rounded border-[#E3E6EB] text-[#3B54D6]"
                                                     />
-                                                    <span className="text-sm font-bold text-[#1B1F27]">Enable Single Sign-On (SSO)</span>
+                                                    <span className="text-sm font-semibold text-[#1B1F27]">Enable Single Sign-On (SSO)</span>
                                                 </label>
                                                 {brandingForm.sso_enabled && (
                                                     <div className="space-y-3">
                                                         <div>
-                                                            <label className="block text-xs font-bold text-[#697180] uppercase mb-1">SSO Provider</label>
+                                                            <label className="block text-xs font-semibold text-[#697180] uppercase mb-1">SSO Provider</label>
                                                             <select
                                                                 value={brandingForm.sso_provider}
                                                                 onChange={e => setBrandingForm({ ...brandingForm, sso_provider: e.target.value })}
@@ -1509,7 +1497,7 @@ const Settings = () => {
                                                             </select>
                                                         </div>
                                                         <div>
-                                                            <label className="block text-xs font-bold text-[#697180] uppercase mb-1">Primary Organization Domain</label>
+                                                            <label className="block text-xs font-semibold text-[#697180] uppercase mb-1">Primary Organization Domain</label>
                                                             <input
                                                                 type="text"
                                                                 placeholder="company.com"
@@ -1519,7 +1507,7 @@ const Settings = () => {
                                                             />
                                                         </div>
                                                         <div>
-                                                            <label className="block text-xs font-bold text-[#697180] uppercase mb-1">SSO Metadata / IdP Config (JSON)</label>
+                                                            <label className="block text-xs font-semibold text-[#697180] uppercase mb-1">SSO Metadata / IdP Config (JSON)</label>
                                                             <textarea
                                                                 rows={3}
                                                                 value={brandingForm.sso_metadata}
@@ -1548,7 +1536,7 @@ const Settings = () => {
                                                 <button
                                                     type="submit"
                                                     disabled={brandingLoading}
-                                                    className="px-5 py-2 bg-[#3B54D6] text-white text-sm font-bold rounded hover:bg-[#4A62E0] transition-colors disabled:opacity-50 flex items-center gap-2"
+                                                    className="px-5 py-2 bg-[#3B54D6] text-white text-sm font-semibold rounded hover:bg-[#4A62E0] transition-colors disabled:opacity-50 flex items-center gap-2"
                                                 >
                                                     <Save size={15} /> {brandingLoading ? 'Saving...' : 'Save Branding'}
                                                 </button>
@@ -1567,10 +1555,10 @@ const Settings = () => {
                                 </div>
 
                                 <form onSubmit={handleSaveSchedule} className="bg-white border border-[#E3E6EB] rounded p-6 space-y-4">
-                                    <h3 className="text-sm font-bold text-[#1B1F27]">Working Hours & Days</h3>
+                                    <h3 className="text-sm font-semibold text-[#1B1F27]">Working Hours & Days</h3>
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                         <div>
-                                            <label className="block text-xs font-bold text-[#697180] uppercase mb-1">Daily Capacity (Hours)</label>
+                                            <label className="block text-xs font-semibold text-[#697180] uppercase mb-1">Daily Capacity (Hours)</label>
                                             <input
                                                 type="number"
                                                 step="0.5"
@@ -1582,7 +1570,7 @@ const Settings = () => {
                                             />
                                         </div>
                                         <div>
-                                            <label className="block text-xs font-bold text-[#697180] uppercase mb-1">Work Days (0=Mon .. 6=Sun)</label>
+                                            <label className="block text-xs font-semibold text-[#697180] uppercase mb-1">Work Days (0=Mon .. 6=Sun)</label>
                                             <input
                                                 type="text"
                                                 value={scheduleForm.work_days}
@@ -1596,7 +1584,7 @@ const Settings = () => {
                                         <button
                                             type="submit"
                                             disabled={scheduleLoading}
-                                            className="px-4 py-2 bg-[#3B54D6] text-white text-xs font-bold rounded hover:bg-[#4A62E0] disabled:opacity-50"
+                                            className="px-4 py-2 bg-[#3B54D6] text-white text-xs font-semibold rounded hover:bg-[#4A62E0] disabled:opacity-50"
                                         >
                                             {scheduleLoading ? 'Saving...' : 'Save Schedule'}
                                         </button>
@@ -1604,7 +1592,7 @@ const Settings = () => {
                                 </form>
 
                                 <div className="bg-white border border-[#E3E6EB] rounded p-6 space-y-4">
-                                    <h3 className="text-sm font-bold text-[#1B1F27]">Resource Holidays & Time Off</h3>
+                                    <h3 className="text-sm font-semibold text-[#1B1F27]">Resource Holidays & Time Off</h3>
                                     <form onSubmit={handleAddHoliday} className="grid grid-cols-1 sm:grid-cols-4 gap-2">
                                         <input
                                             type="text"
@@ -1629,7 +1617,7 @@ const Settings = () => {
                                                 className="flex-1 px-2 py-2 border border-[#E3E6EB] rounded text-xs outline-none focus:border-[#3B54D6]"
                                                 required
                                             />
-                                            <button type="submit" className="px-3 py-2 bg-[#3B54D6] text-white text-xs font-bold rounded hover:bg-[#4A62E0]">
+                                            <button type="submit" className="px-3 py-2 bg-[#3B54D6] text-white text-xs font-semibold rounded hover:bg-[#4A62E0]">
                                                 Add
                                             </button>
                                         </div>
@@ -1641,10 +1629,10 @@ const Settings = () => {
                                             {holidays.map(h => (
                                                 <div key={h.id} className="flex items-center justify-between p-3 bg-[#F6F7F9] rounded border border-[#E3E6EB]">
                                                     <div>
-                                                        <p className="text-xs font-bold text-[#1B1F27]">{h.name}</p>
+                                                        <p className="text-xs font-semibold text-[#1B1F27]">{h.name}</p>
                                                         <p className="text-[11px] text-[#697180]">{h.start_date} → {h.end_date}</p>
                                                     </div>
-                                                    <button onClick={() => handleDeleteHoliday(h.id)} className="text-[#C0442E] hover:underline text-xs font-bold">
+                                                    <button onClick={() => handleDeleteHoliday(h.id)} className="text-[#C0442E] hover:underline text-xs font-semibold">
                                                         Remove
                                                     </button>
                                                 </div>
@@ -1664,23 +1652,23 @@ const Settings = () => {
 
                                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                                     <div className="bg-white border border-[#E3E6EB] rounded p-4">
-                                        <p className="text-[11px] font-bold text-[#697180] uppercase">Total AI Requests</p>
+                                        <p className="text-[11px] font-semibold text-[#697180] uppercase">Total AI Requests</p>
                                         <p className="text-[20px] font-semibold text-[#1B1F27] mt-1">{aiLogs.length}</p>
                                     </div>
                                     <div className="bg-white border border-[#E3E6EB] rounded p-4">
-                                        <p className="text-[11px] font-bold text-[#697180] uppercase">Total Tokens Used</p>
+                                        <p className="text-[11px] font-semibold text-[#697180] uppercase">Total Tokens Used</p>
                                         <p className="text-[20px] font-semibold text-[#3B54D6] mt-1">
                                             {aiLogs.reduce((acc, l) => acc + (l.tokens_used || 0), 0).toLocaleString()}
                                         </p>
                                     </div>
                                     <div className="bg-white border border-[#E3E6EB] rounded p-4">
-                                        <p className="text-[11px] font-bold text-[#697180] uppercase">Active Templates</p>
+                                        <p className="text-[11px] font-semibold text-[#697180] uppercase">Active Templates</p>
                                         <p className="text-[20px] font-semibold text-[#1B1F27] mt-1">{aiTemplates.length}</p>
                                     </div>
                                 </div>
 
                                 <div className="bg-white border border-[#E3E6EB] rounded p-6 space-y-4">
-                                    <h3 className="text-sm font-bold text-[#1B1F27]">Prompt Templates</h3>
+                                    <h3 className="text-sm font-semibold text-[#1B1F27]">Prompt Templates</h3>
                                     <form onSubmit={handleCreateAiTemplate} className="space-y-3 bg-[#F6F7F9] p-4 rounded border border-[#E3E6EB]">
                                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                             <input
@@ -1708,7 +1696,7 @@ const Settings = () => {
                                             required
                                         />
                                         <div className="flex justify-end">
-                                            <button type="submit" className="px-4 py-1.5 bg-[#3B54D6] text-white text-xs font-bold rounded hover:bg-[#4A62E0]">
+                                            <button type="submit" className="px-4 py-1.5 bg-[#3B54D6] text-white text-xs font-semibold rounded hover:bg-[#4A62E0]">
                                                 Create Template
                                             </button>
                                         </div>
@@ -1720,11 +1708,11 @@ const Settings = () => {
                                             {aiTemplates.map(tpl => (
                                                 <div key={tpl.id} className="p-3 border border-[#E3E6EB] rounded flex items-start justify-between gap-3">
                                                     <div className="min-w-0">
-                                                        <p className="text-xs font-bold text-[#1B1F27]">{tpl.name}</p>
+                                                        <p className="text-xs font-semibold text-[#1B1F27]">{tpl.name}</p>
                                                         {tpl.description && <p className="text-[11px] text-[#697180]">{tpl.description}</p>}
                                                         <p className="text-[11px] text-[#4B5563] font-mono bg-[#F6F7F9] p-1.5 rounded mt-1 truncate">{tpl.template_text}</p>
                                                     </div>
-                                                    <button onClick={() => handleDeleteAiTemplate(tpl.id)} className="text-xs font-bold text-[#C0442E] hover:underline shrink-0">
+                                                    <button onClick={() => handleDeleteAiTemplate(tpl.id)} className="text-xs font-semibold text-[#C0442E] hover:underline shrink-0">
                                                         Delete
                                                     </button>
                                                 </div>
@@ -1734,7 +1722,7 @@ const Settings = () => {
                                 </div>
 
                                 <div className="bg-white border border-[#E3E6EB] rounded p-6 space-y-3">
-                                    <h3 className="text-sm font-bold text-[#1B1F27]">Recent AI Request Logs</h3>
+                                    <h3 className="text-sm font-semibold text-[#1B1F27]">Recent AI Request Logs</h3>
                                     {aiLogs.length === 0 ? (
                                         <p className="text-xs text-[#697180] italic">No AI requests logged yet.</p>
                                     ) : (
@@ -1752,7 +1740,7 @@ const Settings = () => {
                                                 <tbody className="divide-y divide-[#E3E6EB]">
                                                     {aiLogs.slice(0, 15).map(log => (
                                                         <tr key={log.id}>
-                                                            <td className="p-2 font-bold text-[#1B1F27]">{log.request_type}</td>
+                                                            <td className="p-2 font-semibold text-[#1B1F27]">{log.request_type}</td>
                                                             <td className="p-2">{log.status}</td>
                                                             <td className="p-2 font-mono">{log.tokens_used}</td>
                                                             <td className="p-2 font-mono">{log.processing_time_ms} ms</td>
@@ -1775,14 +1763,14 @@ const Settings = () => {
                                 </div>
 
                                 <div className="bg-[#EAEDFB] border border-[#C5CFF5] rounded p-4 text-xs text-[#1B1F27] space-y-1">
-                                    <p className="font-bold">SCIM 2.0 Base Endpoint</p>
+                                    <p className="font-semibold">SCIM 2.0 Base Endpoint</p>
                                     <code className="block bg-white/80 px-2.5 py-1.5 rounded border border-[#C5CFF5] font-mono select-all">
                                         {enterpriseData?.scim_endpoint || 'http://localhost:8000/api/users/scim/v2/Users'}
                                     </code>
                                 </div>
 
                                 <form onSubmit={handleCreateScimUser} className="bg-white border border-[#E3E6EB] rounded p-5 space-y-3">
-                                    <h3 className="text-sm font-bold text-[#1B1F27]">Provision SCIM User</h3>
+                                    <h3 className="text-sm font-semibold text-[#1B1F27]">Provision SCIM User</h3>
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                         <input
                                             type="text"
@@ -1815,7 +1803,7 @@ const Settings = () => {
                                         />
                                     </div>
                                     <div className="flex justify-end">
-                                        <button type="submit" disabled={scimLoading} className="px-4 py-2 bg-[#3B54D6] text-white text-xs font-bold rounded hover:bg-[#4A62E0] disabled:opacity-50">
+                                        <button type="submit" disabled={scimLoading} className="px-4 py-2 bg-[#3B54D6] text-white text-xs font-semibold rounded hover:bg-[#4A62E0] disabled:opacity-50">
                                             {scimLoading ? 'Provisioning...' : 'Provision User'}
                                         </button>
                                     </div>
@@ -1823,8 +1811,8 @@ const Settings = () => {
 
                                 <div className="bg-white border border-[#E3E6EB] rounded p-5 space-y-3">
                                     <div className="flex items-center justify-between">
-                                        <h3 className="text-sm font-bold text-[#1B1F27]">Directory Users ({scimUsers.length})</h3>
-                                        <button onClick={fetchScimUsers} className="text-xs font-bold text-[#3B54D6] hover:underline flex items-center gap-1">
+                                        <h3 className="text-sm font-semibold text-[#1B1F27]">Directory Users ({scimUsers.length})</h3>
+                                        <button onClick={fetchScimUsers} className="text-xs font-semibold text-[#3B54D6] hover:underline flex items-center gap-1">
                                             <RefreshCw size={12} /> Refresh
                                         </button>
                                     </div>
@@ -1835,11 +1823,11 @@ const Settings = () => {
                                             {scimUsers.map(su => (
                                                 <div key={su.id} className="py-2.5 flex items-center justify-between text-xs">
                                                     <div>
-                                                        <p className="font-bold text-[#1B1F27]">{su.userName} <span className="font-normal text-[#697180]">({su.emails?.[0]?.value})</span></p>
+                                                        <p className="font-semibold text-[#1B1F27]">{su.userName} <span className="font-normal text-[#697180]">({su.emails?.[0]?.value})</span></p>
                                                         <p className="text-[11px] text-[#697180]">SCIM ID: {su.id} · Status: {su.active ? 'Active' : 'Inactive'}</p>
                                                     </div>
                                                     {su.active && (
-                                                        <button onClick={() => handleDeactivateScimUser(su.id)} className="text-xs font-bold text-[#C0442E] hover:underline">
+                                                        <button onClick={() => handleDeactivateScimUser(su.id)} className="text-xs font-semibold text-[#C0442E] hover:underline">
                                                             Deactivate
                                                         </button>
                                                     )}
@@ -1852,13 +1840,14 @@ const Settings = () => {
                         )}
                     </div>
                 </div>
+                </div>
             </div>
 
             {configPowerUp && (
                 <div className="fixed inset-0 z-50 bg-[#14181D]/50 flex items-center justify-center p-4" onClick={() => setConfigPowerUp(null)}>
-                    <div className="bg-white w-full max-w-lg rounded shadow-lg animate-in fade-in zoom-in-95 duration-200" onClick={e => e.stopPropagation()}>
+                    <div className="bg-white w-full max-w-lg rounded animate-in fade-in zoom-in-95 duration-200" onClick={e => e.stopPropagation()}>
                         <div className="p-4 border-b border-[#E3E6EB] flex justify-between items-center bg-[#F6F7F9]">
-                            <h3 className="text-sm font-bold text-[#1B1F27]">Configure {configPowerUp.name}</h3>
+                            <h3 className="text-sm font-semibold text-[#1B1F27]">Configure {configPowerUp.name}</h3>
                             <button onClick={() => setConfigPowerUp(null)} className="text-[#697180] hover:text-[#1B1F27]"><X size={20} /></button>
                         </div>
                         <div className="p-6">
@@ -1866,7 +1855,7 @@ const Settings = () => {
                                 Configure settings for the <strong>{configPowerUp.name}</strong> integration.
                             </p>
                             <div className="mb-4">
-                                <label className="block text-xs font-bold text-[#697180] uppercase mb-1">API Key / Webhook URL</label>
+                                <label className="block text-xs font-semibold text-[#697180] uppercase mb-1">API Key / Webhook URL</label>
                                 <div className="relative">
                                     <input
                                         type="password"
@@ -1883,7 +1872,7 @@ const Settings = () => {
                             </div>
                             <div className="flex justify-end gap-3 pt-2">
                                 <button onClick={() => setConfigPowerUp(null)} className="px-4 py-2 border border-[#E3E6EB] rounded text-sm font-medium text-[#1B1F27] hover:bg-[#F6F7F9]">Cancel</button>
-                                <button onClick={handleSaveConfig} className="px-4 py-2 bg-[#3B54D6] text-white rounded text-sm font-bold hover:bg-[#4A62E0]">Save Changes</button>
+                                <button onClick={handleSaveConfig} className="px-4 py-2 bg-[#3B54D6] text-white rounded text-sm font-semibold hover:bg-[#4A62E0]">Save Changes</button>
                             </div>
                         </div>
                     </div>

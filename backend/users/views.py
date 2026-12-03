@@ -79,8 +79,24 @@ class TeamViewSet(viewsets.ModelViewSet):
     serializer_class = TeamSerializer
     permission_classes = (permissions.IsAuthenticated,)
 
+    def get_queryset(self):
+        """Teams are internal to a company, never a global directory.
+
+        A team is visible when the user is on it (lead or member) or, for
+        accounts that belong to an enterprise, when the team belongs to that
+        same enterprise. Teams created by unrelated accounts stay invisible.
+        """
+        from django.db.models import Q
+
+        user = self.request.user
+        scope = Q(members=user) | Q(lead=user)
+        if user.enterprise_id:
+            scope |= Q(enterprise_id=user.enterprise_id)
+        return Team.objects.filter(scope).distinct()
+
     def perform_create(self, serializer):
-        team = serializer.save(lead=self.request.user)
+        # New teams are created inside the creator's company.
+        team = serializer.save(lead=self.request.user, enterprise=self.request.user.enterprise)
         team.members.add(self.request.user)
 
     @action(detail=True, methods=['get'])
@@ -163,7 +179,11 @@ class TeamInviteViewSet(viewsets.ModelViewSet):
         )
 
     def get_queryset(self):
-        return TeamInvite.objects.filter(status='PENDING')
+        user = self.request.user
+        invites = TeamInvite.objects.filter(status='PENDING')
+        if user.enterprise_id:
+            return invites.filter(invited_by__enterprise_id=user.enterprise_id)
+        return invites.filter(invited_by=user)
 
 class RegisterView(generics.CreateAPIView):
     queryset = User.objects.all()
@@ -198,6 +218,13 @@ class UserListView(generics.ListAPIView):
     permission_classes = (permissions.IsAuthenticated,)
     filter_backends = [filters.SearchFilter]
     search_fields = ['username', 'email', 'first_name', 'last_name']
+
+    def get_queryset(self):
+        """People directory never crosses company boundaries."""
+        user = self.request.user
+        if user.enterprise_id:
+            return User.objects.filter(enterprise_id=user.enterprise_id, is_active=True)
+        return User.objects.filter(is_active=True)
 
 class UserDetailView(generics.RetrieveUpdateDestroyAPIView):
     queryset = User.objects.all()

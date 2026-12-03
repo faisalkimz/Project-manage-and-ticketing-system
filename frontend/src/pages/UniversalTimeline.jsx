@@ -1,22 +1,89 @@
-import { useState, useEffect } from 'react';
-import { 
-    Activity, 
-    Sparkles, 
-    Filter, 
-    CheckCircle2, 
-    AlertTriangle, 
-    FileText, 
-    MessageSquare, 
-    Briefcase, 
-    Clock, 
-    RefreshCw, 
-    User,
-    Calendar,
-    ArrowRight
+import { useState, useEffect, useMemo } from 'react';
+import {
+    Activity,
+    Sparkles,
+    CheckCircle2,
+    FileText,
+    MessageSquare,
+    Briefcase,
+    RefreshCw
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
 import api from '../services/api';
 import { useToast } from '../components/Toast';
+
+const FILTERS = [
+    { id: 'ALL', label: 'All activity' },
+    { id: 'TASKS', label: 'Tasks' },
+    { id: 'TICKETS', label: 'Tickets' },
+    { id: 'PROJECTS', label: 'Projects' }
+];
+
+const eventKind = (model) => {
+    const value = (model || '').toLowerCase();
+    if (value.includes('ticket')) return { label: 'Ticket', icon: MessageSquare, tone: '#D08A2C' };
+    if (value.includes('task')) return { label: 'Task', icon: CheckCircle2, tone: '#3B54D6' };
+    if (value.includes('project') || value.includes('sprint')) return { label: 'Project', icon: Briefcase, tone: '#2F9E63' };
+    return { label: model || 'System', icon: FileText, tone: '#9AA2B1' };
+};
+
+const humanAction = (action) => {
+    const [verb, ...rest] = (action || '').split('_');
+    const past = {
+        create: 'created',
+        update: 'updated',
+        delete: 'deleted',
+        assign: 'assigned',
+        move: 'moved',
+        login: 'signed in'
+    }[verb] || verb;
+    return [past, ...rest].join(' ').toLowerCase();
+};
+
+const formatValue = (value) => {
+    if (value == null || value === '' || value === 'None') return 'empty';
+    if (typeof value === 'object') return JSON.stringify(value);
+    const text = String(value);
+    if (/^\d{4}-\d{2}-\d{2}[T ]/.test(text)) {
+        const date = new Date(text);
+        if (!Number.isNaN(date.getTime())) {
+            return date.toLocaleString(undefined, {
+                month: 'short',
+                day: 'numeric',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: false
+            });
+        }
+    }
+    return text;
+};
+
+const detailValue = (value) => {
+    let parsed = value;
+    if (typeof value === 'string') {
+        try {
+            parsed = JSON.parse(value);
+        } catch {
+            return value;
+        }
+    }
+    if (parsed && typeof parsed === 'object' && 'new' in parsed) {
+        return `${formatValue(parsed.old)} → ${formatValue(parsed.new)}`;
+    }
+    return formatValue(parsed);
+};
+
+const dayLabel = (iso) => {
+    const date = new Date(iso);
+    const today = new Date();
+    const midnight = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    const eventDay = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    const diff = Math.round((midnight - eventDay) / 86400000);
+    if (diff === 0) return 'Today';
+    if (diff === 1) return 'Yesterday';
+    return date.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
+};
 
 const UniversalTimeline = () => {
     const { showToast } = useToast();
@@ -32,9 +99,7 @@ const UniversalTimeline = () => {
             setLoading(true);
             const res = await api.get(`/activity/audit-logs/universal-timeline/?type=${type}`);
             setEvents(res.data.timeline || []);
-            if (res.data.digest) {
-                setDigest(res.data.digest);
-            }
+            if (res.data.digest) setDigest(res.data.digest);
         } catch (error) {
             console.error('Failed to fetch universal timeline', error);
             showToast('Failed to load activity timeline', 'error');
@@ -49,10 +114,10 @@ const UniversalTimeline = () => {
             const res = await api.post(`/activity/audit-logs/universal-timeline/?type=${filterType}`, {});
             setDigest(res.data.digest);
             setLastGenerated(new Date().toLocaleTimeString());
-            showToast('AI Daily Digest generated successfully!', 'success');
+            showToast('Daily digest generated', 'success');
         } catch (error) {
-            console.error('Failed to generate AI digest', error);
-            showToast('Failed to generate AI Daily Digest', 'error');
+            console.error('Failed to generate digest', error);
+            showToast('Failed to generate digest', 'error');
         } finally {
             setGeneratingDigest(false);
         }
@@ -60,217 +125,179 @@ const UniversalTimeline = () => {
 
     useEffect(() => {
         fetchTimeline(filterType);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [filterType]);
 
-    const getEventBadge = (model, action) => {
-        const lowerModel = (model || '').toLowerCase();
-        const lowerAction = (action || '').toLowerCase();
-
-        if (lowerModel.includes('ticket')) {
-            return {
-                bg: 'bg-amber-50 text-amber-700 border-amber-200',
-                icon: <MessageSquare size={14} className="text-amber-600" />,
-                label: 'Support Ticket'
-            };
-        }
-        if (lowerModel.includes('task')) {
-            if (lowerAction.includes('create')) {
-                return {
-                    bg: 'bg-blue-50 text-blue-700 border-blue-200',
-                    icon: <CheckCircle2 size={14} className="text-blue-600" />,
-                    label: 'Task Created'
-                };
-            }
-            return {
-                bg: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-                icon: <CheckCircle2 size={14} className="text-indigo-600" />,
-                label: 'Task Activity'
-            };
-        }
-        if (lowerModel.includes('project')) {
-            return {
-                bg: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-                icon: <Briefcase size={14} className="text-emerald-600" />,
-                label: 'Project Milestone'
-            };
-        }
-        return {
-            bg: 'bg-slate-50 text-slate-700 border-slate-200',
-            icon: <FileText size={14} className="text-slate-600" />,
-            label: model || 'System'
-        };
-    };
+    const groups = useMemo(() => {
+        const byDay = new Map();
+        events.forEach((event) => {
+            const key = dayLabel(event.timestamp);
+            if (!byDay.has(key)) byDay.set(key, []);
+            byDay.get(key).push(event);
+        });
+        return Array.from(byDay, ([label, items]) => ({ label, items }));
+    }, [events]);
 
     return (
-        <div className="p-6 max-w-6xl mx-auto space-y-6">
-            {/* Header */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                    <div className="flex items-center gap-2">
-                        <div className="p-2 bg-indigo-50 text-indigo-600 rounded-lg">
-                            <Activity size={24} />
-                        </div>
-                        <div>
-                            <h1 className="text-[20px] font-semibold text-slate-900">Universal Activity Timeline</h1>
-                            <p className="text-sm text-slate-500">Cross-system audit stream spanning projects, tasks, sprints, and support tickets</p>
-                        </div>
-                    </div>
-                </div>
+        <div className="min-h-screen bg-[#FBFBFC]">
+            <div className="mx-auto max-w-5xl px-4 md:px-7 py-5 md:py-6 pb-24 md:pb-8">
 
-                <div className="flex items-center gap-3">
-                    <button
-                        onClick={() => fetchTimeline(filterType)}
-                        disabled={loading}
-                        className="p-2 border border-slate-200 text-slate-600 rounded-lg hover:bg-slate-50 transition"
-                        title="Refresh Timeline"
-                    >
-                        <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
-                    </button>
-
-                    <button
-                        onClick={handleGenerateDigest}
-                        disabled={generatingDigest}
-                        className="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 hover:from-indigo-700 hover:to-pink-700 text-white rounded-lg shadow-sm text-sm font-semibold transition disabled:opacity-50"
-                    >
-                        <Sparkles size={16} className={generatingDigest ? 'animate-spin' : ''} />
-                        {generatingDigest ? 'Synthesizing...' : 'Generate AI Daily Digest'}
-                    </button>
-                </div>
-            </div>
-
-            {/* AI Executive Daily Digest Banner */}
-            {digest && (
-                <div className="bg-gradient-to-br from-indigo-900 via-slate-900 to-purple-950 text-white rounded-lg p-6 shadow-xl border border-indigo-500/30 relative overflow-hidden">
-                    <div className="absolute top-0 right-0 -mt-10 -mr-10 w-48 h-48 bg-purple-500/10 rounded-full blur-3xl pointer-events-none" />
-                    <div className="flex items-start justify-between gap-4 relative z-10 mb-3">
-                        <div className="flex items-center gap-2">
-                            <span className="p-1.5 bg-indigo-500/20 text-indigo-300 rounded-md border border-indigo-400/30">
-                                <Sparkles size={16} />
-                            </span>
-                            <h3 className="font-bold text-lg text-white">AI Executive Daily Digest</h3>
-                        </div>
-                        {lastGenerated && (
-                            <span className="text-xs text-indigo-300 bg-white/10 px-2.5 py-1 rounded-full">
-                                Generated today at {lastGenerated}
-                            </span>
-                        )}
-                    </div>
-                    <div className="prose prose-invert max-w-none text-slate-200 text-sm whitespace-pre-wrap leading-relaxed relative z-10 bg-black/20 p-4 rounded-lg border border-white/5">
-                        {digest}
-                    </div>
-                </div>
-            )}
-
-            {/* Filter Bar */}
-            <div className="flex items-center justify-between bg-white border border-slate-200 rounded-lg p-3 shadow-sm">
-                <div className="flex items-center gap-2 overflow-x-auto pb-1 md:pb-0">
-                    <span className="text-xs font-bold text-slate-400 uppercase tracking-wider px-2 flex items-center gap-1">
-                        <Filter size={12} /> Filter:
-                    </span>
-                    {[
-                        { id: 'ALL', label: 'All Activity' },
-                        { id: 'TASKS', label: 'Tasks Only' },
-                        { id: 'TICKETS', label: 'Support Tickets' },
-                        { id: 'PROJECTS', label: 'Projects & Milestones' }
-                    ].map(f => (
-                        <button
-                            key={f.id}
-                            onClick={() => setFilterType(f.id)}
-                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-                                filterType === f.id
-                                    ? 'bg-indigo-600 text-white shadow-sm'
-                                    : 'bg-slate-50 text-slate-600 hover:bg-slate-100'
-                            }`}
-                        >
-                            {f.label}
-                        </button>
-                    ))}
-                </div>
-
-                <div className="text-xs text-slate-400 font-medium">
-                    {events.length} events logged
-                </div>
-            </div>
-
-            {/* Timeline Stream */}
-            <div className="bg-white border border-slate-200 rounded-lg shadow-sm p-6">
-                {loading ? (
-                    <div className="space-y-4 py-8">
-                        {[1, 2, 3, 4, 5].map(i => (
-                            <div key={i} className="animate-pulse flex items-start gap-4">
-                                <div className="w-10 h-10 rounded-full bg-slate-100 shrink-0" />
-                                <div className="flex-1 space-y-2">
-                                    <div className="h-4 bg-slate-100 rounded w-1/3" />
-                                    <div className="h-3 bg-slate-100 rounded w-2/3" />
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                ) : events.length === 0 ? (
-                    <div className="text-center py-12 text-slate-400 space-y-3">
-                        <Activity size={40} className="mx-auto text-slate-300" />
-                        <h4 className="text-base font-semibold text-slate-700">No activity logged yet</h4>
-                        <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                            Events from project tasks, sprints, commits, and support tickets will populate here automatically in real time.
+                <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between mb-6">
+                    <div>
+                        <p className="eyebrow mb-1">Workspace</p>
+                        <h1 className="page-title">Activity</h1>
+                        <p className="meta mt-1">
+                            Every change recorded across projects, tasks and support tickets.
                         </p>
                     </div>
-                ) : (
-                    <div className="relative border-l-2 border-slate-100 ml-4 pl-6 space-y-6">
-                        {events.map((event) => {
-                            const badge = getEventBadge(event.content_type_model, event.action);
-                            const userAvatar = event.user_details?.username?.substring(0, 2).toUpperCase() || 'SYS';
-                            const eventTime = new Date(event.timestamp).toLocaleString(undefined, {
-                                month: 'short',
-                                day: 'numeric',
-                                hour: '2-digit',
-                                minute: '2-digit'
-                            });
 
-                            return (
-                                <div key={event.id} className="relative group">
-                                    {/* Timeline Dot */}
-                                    <div className="absolute -left-[31px] top-1.5 w-4 h-4 rounded-full bg-white border-2 border-indigo-500 shadow-sm group-hover:scale-125 transition-transform" />
-
-                                    <div className="bg-slate-50/70 hover:bg-slate-50 border border-slate-200/80 rounded-lg p-4 transition-all hover:shadow-sm">
-                                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
-                                            <div className="flex items-center gap-2">
-                                                <div className="w-7 h-7 rounded-full bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center justify-center shrink-0">
-                                                    {userAvatar}
-                                                </div>
-                                                <span className="text-sm font-bold text-slate-900">
-                                                    {event.user_details?.username || 'Automated System'}
-                                                </span>
-                                                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold border ${badge.bg}`}>
-                                                    {badge.icon}
-                                                    {badge.label}
-                                                </span>
-                                            </div>
-
-                                            <div className="flex items-center gap-1 text-xs text-slate-400">
-                                                <Clock size={12} />
-                                                <span>{eventTime}</span>
-                                            </div>
-                                        </div>
-
-                                        <p className="text-sm text-slate-700 font-medium">
-                                            {event.action}
-                                        </p>
-
-                                        {event.details && Object.keys(event.details).length > 0 && (
-                                            <div className="mt-2 text-xs text-slate-500 bg-white p-2.5 rounded-lg border border-slate-100 font-mono">
-                                                {Object.entries(event.details).map(([k, v]) => (
-                                                    <div key={k} className="truncate">
-                                                        <span className="text-slate-400 font-semibold">{k}:</span> {typeof v === 'object' ? JSON.stringify(v) : String(v)}
-                                                    </div>
-                                                ))}
-                                            </div>
-                                        )}
-                                    </div>
-                                </div>
-                            );
-                        })}
+                    <div className="flex items-center gap-2 shrink-0">
+                        <button
+                            type="button"
+                            onClick={() => fetchTimeline(filterType)}
+                            disabled={loading}
+                            className="btn btn-secondary btn-icon"
+                            title="Refresh activity"
+                            aria-label="Refresh activity"
+                        >
+                            <RefreshCw size={15} strokeWidth={1.9} className={loading ? 'animate-spin' : ''} />
+                        </button>
+                        <button
+                            type="button"
+                            onClick={handleGenerateDigest}
+                            disabled={generatingDigest}
+                            className="btn btn-primary"
+                        >
+                            <Sparkles size={14} strokeWidth={1.9} />
+                            {generatingDigest ? 'Writing digest…' : 'Generate digest'}
+                        </button>
                     </div>
+                </header>
+
+                {digest && (
+                    <section className="panel mb-6" aria-label="Daily digest">
+                        <div className="panel-header">
+                            <div className="flex items-center gap-2">
+                                <span className="panel-title">Daily digest</span>
+                                <span className="badge bg-[#EAEDFB] text-[#2E42B4]">AI summary</span>
+                            </div>
+                            {lastGenerated && <span className="meta">Generated {lastGenerated}</span>}
+                        </div>
+                        <div className="px-4 py-3">
+                            <p className="text-[13px] leading-relaxed text-[#4B5563] whitespace-pre-wrap">
+                                {digest}
+                            </p>
+                        </div>
+                    </section>
                 )}
+
+                <div className="flex items-center justify-between gap-3 mb-3">
+                    <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide">
+                        {FILTERS.map((filter) => (
+                            <button
+                                key={filter.id}
+                                type="button"
+                                onClick={() => setFilterType(filter.id)}
+                                data-active={filterType === filter.id}
+                                className="chip"
+                            >
+                                {filter.label}
+                            </button>
+                        ))}
+                    </div>
+                    <span className="meta hidden sm:block tabular shrink-0">
+                        {events.length} {events.length === 1 ? 'event' : 'events'}
+                    </span>
+                </div>
+
+                <div className="panel">
+                    {loading ? (
+                        <div className="p-4 space-y-3">
+                            {[1, 2, 3, 4, 5].map((row) => (
+                                <div key={row} className="flex items-center gap-3">
+                                    <div className="skeleton h-3 w-14" />
+                                    <div className="skeleton h-4 flex-1 max-w-md" />
+                                </div>
+                            ))}
+                        </div>
+                    ) : events.length === 0 ? (
+                        <div className="empty-state">
+                            <Activity size={22} strokeWidth={1.6} className="text-[#C9CFD9] mb-3" />
+                            <h2 className="text-[14px] font-semibold text-[#1B1F27]">Nothing recorded yet</h2>
+                            <p className="meta mt-1 max-w-xs">
+                                Creating or updating a task, project or ticket is written here automatically.
+                            </p>
+                        </div>
+                    ) : (
+                        <div>
+                            {groups.map((group, groupIndex) => (
+                                <section key={group.label}>
+                                    <div className={`flex items-center gap-2 px-4 py-2 bg-[#FBFBFC] ${groupIndex > 0 ? 'border-t border-[#E3E6EB]' : ''}`}>
+                                        <span className="eyebrow">{group.label}</span>
+                                        <span className="meta tabular">
+                                            {group.items.length} {group.items.length === 1 ? 'event' : 'events'}
+                                        </span>
+                                    </div>
+                                    <ul>
+                                        {group.items.map((event) => {
+                                            const kind = eventKind(event.content_type_model);
+                                            const Icon = kind.icon;
+                                            const time = new Date(event.timestamp).toLocaleTimeString(undefined, {
+                                                hour: '2-digit',
+                                                minute: '2-digit',
+                                                hour12: false
+                                            });
+                                            const hasDetails = event.details && Object.keys(event.details).length > 0;
+
+                                            return (
+                                                <li
+                                                    key={event.id}
+                                                    className="flex gap-3 px-4 py-2.5 border-t border-[#EDEFF3] first:border-t-0 hover:bg-[#FBFBFC] transition-colors"
+                                                >
+                                                    <span className="meta tabular w-[46px] shrink-0 pt-0.5 whitespace-nowrap">{time}</span>
+
+                                                    <span
+                                                        className="mt-1 w-1.5 h-1.5 rounded-full shrink-0"
+                                                        style={{ backgroundColor: kind.tone }}
+                                                        aria-hidden="true"
+                                                    />
+
+                                                    <div className="min-w-0 flex-1">
+                                                        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                                                            <span className="text-[13px] font-medium text-[#1B1F27]">
+                                                                {event.user_details?.username || 'System'}
+                                                            </span>
+                                                            <span className="text-[13px] text-[#4B5563]">
+                                                                {humanAction(event.action)}
+                                                            </span>
+                                                            <span className="inline-flex items-center gap-1 text-[11px] text-[#697180]">
+                                                                <Icon size={11} strokeWidth={2} />
+                                                                {kind.label}
+                                                            </span>
+                                                        </div>
+
+                                                        {hasDetails && (
+                                                            <dl className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
+                                                                {Object.entries(event.details).map(([key, value]) => (
+                                                                    <div key={key} className="flex gap-1 text-[11.5px] min-w-0">
+                                                                        <dt className="text-[#9AA2B1]">{key.replace(/_/g, ' ')}</dt>
+                                                                        <dd className="text-[#697180] truncate max-w-[260px]">
+                                                                            {detailValue(value)}
+                                                                        </dd>
+                                                                    </div>
+                                                                ))}
+                                                            </dl>
+                                                        )}
+                                                    </div>
+                                                </li>
+                                            );
+                                        })}
+                                    </ul>
+                                </section>
+                            ))}
+                        </div>
+                    )}
+                </div>
             </div>
         </div>
     );

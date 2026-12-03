@@ -210,24 +210,18 @@ const Automation = () => {
     };
 
     return (
-        <div className="p-8 max-w-6xl mx-auto space-y-8">
+        <div className="px-4 md:px-7 py-5 md:py-6 pb-24 md:pb-8 max-w-6xl mx-auto space-y-5">
             {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div>
-                    <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 flex items-center justify-center text-white shadow-sm">
-                            <Zap size={22} />
-                        </div>
-                        <div>
-                            <h1 className="text-[22px] font-semibold text-[#1B1F27]">Automation Rules Studio</h1>
-                            <p className="text-[#697180] text-sm mt-0.5">
-                                Build no-code event triggers, cross-entity workflows, and automated notifications.
-                            </p>
-                        </div>
-                    </div>
+                    <p className="eyebrow mb-1">Workflow</p>
+                    <h1 className="page-title">Automation</h1>
+                    <p className="meta mt-1">
+                        Event triggers and scheduled rules that update work without manual steps.
+                    </p>
                 </div>
 
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2 shrink-0">
                     <button
                         type="button"
                         disabled={runningScheduled}
@@ -244,79 +238,73 @@ const Automation = () => {
                                 setRunningScheduled(false);
                             }
                         }}
-                        className="px-3.5 py-2 bg-[#F6F7F9] hover:bg-[#EEF0F4] text-[#1B1F27] border border-[#E3E6EB] rounded-lg text-sm font-semibold flex items-center gap-2 transition-all disabled:opacity-50"
+                        className="btn btn-secondary"
                     >
-                        <Clock size={15} /> {runningScheduled ? 'Running...' : 'Run Scheduled Rules'}
+                        <Clock size={14} strokeWidth={1.9} /> {runningScheduled ? 'Running…' : 'Run scheduled'}
                     </button>
                     <button
                         onClick={() => setShowCreateModal(true)}
-                        className="px-4 py-2 bg-[#3B54D6] hover:bg-[#2E42B4] text-white rounded-lg text-sm font-semibold flex items-center gap-2 shadow-sm transition-all"
+                        className="btn btn-primary"
                     >
-                        <Plus size={16} /> Create Automation Rule
+                        <Plus size={14} strokeWidth={1.9} /> New rule
                     </button>
                 </div>
-            </div>
+            </header>
 
             {/* Navigation Tabs */}
-            <div className="flex border-b border-[#E3E6EB] gap-8">
-                <button
-                    onClick={() => setActiveTab('rules')}
-                    className={`pb-3 text-sm font-semibold flex items-center gap-2 transition-colors relative ${
-                        activeTab === 'rules' ? 'text-[#3B54D6]' : 'text-[#697180] hover:text-[#1B1F27]'
-                    }`}
-                >
-                    <Sliders size={16} /> Active Rules ({rules.length})
-                    {activeTab === 'rules' && <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#3B54D6]" />}
-                </button>
-                <button
-                    onClick={() => setActiveTab('templates')}
-                    className={`pb-3 text-sm font-semibold flex items-center gap-2 transition-colors relative ${
-                        activeTab === 'templates' ? 'text-[#3B54D6]' : 'text-[#697180] hover:text-[#1B1F27]'
-                    }`}
-                >
-                    <Sparkles size={16} /> Recipe Templates ({templates.length})
-                    {activeTab === 'templates' && <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#3B54D6]" />}
-                </button>
-                <button
-                    onClick={() => setActiveTab('executions')}
-                    className={`pb-3 text-sm font-semibold flex items-center gap-2 transition-colors relative ${
-                        activeTab === 'executions' ? 'text-[#3B54D6]' : 'text-[#697180] hover:text-[#1B1F27]'
-                    }`}
-                >
-                    <Activity size={16} /> Execution Logs ({executions.length})
-                    {activeTab === 'executions' && <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#3B54D6]" />}
-                </button>
+            <div className="flex border-b border-[#E3E6EB] gap-6 -mt-1">
+                {[
+                    { id: 'rules', label: 'Rules', count: rules.length, icon: Sliders },
+                    { id: 'templates', label: 'Templates', count: templates.length, icon: Sparkles },
+                    { id: 'executions', label: 'Execution log', count: executions.length, icon: Activity }
+                ].map(tab => (
+                    <button
+                        key={tab.id}
+                        onClick={() => setActiveTab(tab.id)}
+                        className={`relative pb-2.5 pt-1 text-[13px] flex items-center gap-1.5 transition-colors ${
+                            activeTab === tab.id
+                                ? 'text-[#1B1F27] font-medium'
+                                : 'text-[#697180] hover:text-[#1B1F27]'
+                        }`}
+                    >
+                        <tab.icon size={13} strokeWidth={1.9} />
+                        {tab.label}
+                        <span className="meta tabular">{tab.count}</span>
+                        {activeTab === tab.id && <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#1B1F27]" />}
+                    </button>
+                ))}
             </div>
 
             {/* TAB 1: ACTIVE RULES */}
             {activeTab === 'rules' && (
                 <div className="space-y-4">
                     {/* AI Natural Language Rule Generator */}
-                    <div className="p-4 bg-gradient-to-r from-purple-50 via-indigo-50 to-blue-50 border border-purple-200 rounded-lg shadow-sm">
-                        <div className="flex items-center gap-2 mb-1.5">
-                            <Sparkles size={16} className="text-purple-600" />
-                            <span className="text-xs font-bold text-purple-900 uppercase tracking-wider">AI Natural Language Rule Generator</span>
-                            <span className="text-[10px] bg-purple-200 text-purple-900 px-1.5 py-0.5 rounded font-extrabold uppercase">Beta</span>
+                    <div className="p-3 border border-[#E3E6EB] bg-[#FBFBFC] rounded">
+                        <div className="flex items-center gap-1.5 mb-1">
+                            <Sparkles size={13} strokeWidth={1.9} className="text-[#697180]" />
+                            <span className="text-[12px] font-medium text-[#1B1F27]">Describe a rule in plain English</span>
                         </div>
-                        <p className="text-xs text-[#697180] mb-3">
-                            Describe what you want to automate in plain English (e.g. <i>"When a critical bug is reported, send notification to team lead"</i>).
+                        <p className="meta mb-2.5">
+                            For example: “When a critical bug is reported, notify the team lead.”
                         </p>
-                        <div className="flex gap-2">
+                        <div className="flex flex-col sm:flex-row gap-2">
                             <input
                                 type="text"
-                                placeholder="Type automation prompt (e.g. 'When a task moves to Done, notify the team')..."
+                                placeholder="When a task moves to Done, notify the team…"
                                 value={aiPrompt}
                                 onChange={e => setAiPrompt(e.target.value)}
                                 onKeyDown={e => { if (e.key === 'Enter') handleGenerateAiRule(); }}
-                                className="flex-1 px-3 py-2 bg-white border border-purple-200 rounded-lg text-sm outline-none focus:border-purple-600 shadow-inner"
+                                className="field flex-1"
                             />
                             <button
                                 type="button"
                                 onClick={handleGenerateAiRule}
                                 disabled={isGeneratingAiRule || !aiPrompt.trim()}
-                                className="px-4 py-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white rounded-lg text-xs font-bold transition-all shadow-sm flex items-center gap-2 shrink-0 disabled:opacity-50"
+                                className="btn btn-secondary shrink-0"
                             >
-                                {isGeneratingAiRule ? <><Loader2 size={14} className="animate-spin" /> Synthesizing...</> : <><Sparkles size={14} /> Generate Rule</>}
+                                {isGeneratingAiRule
+                                    ? <><Loader2 size={13} className="animate-spin" /> Drafting…</>
+                                    : <><Sparkles size={13} strokeWidth={1.9} /> Draft rule</>}
                             </button>
                         </div>
                     </div>
@@ -325,22 +313,22 @@ const Automation = () => {
                             <RefreshCw size={18} className="animate-spin text-[#3B54D6]" /> Loading automation rules...
                         </div>
                     ) : rules.length === 0 ? (
-                        <div className="py-12 text-center bg-white border-2 border-dashed border-[#E3E6EB] rounded-lg p-8">
-                            <Zap size={32} className="mx-auto text-amber-500 mb-3" />
-                            <h3 className="text-base font-bold text-[#1B1F27]">No Automation Rules Configured</h3>
-                            <p className="text-sm text-[#697180] mt-1 max-w-md mx-auto">
+                        <div className="empty-state bg-white border border-dashed border-[#E3E6EB] rounded">
+                            <Zap size={22} strokeWidth={1.6} className="text-[#C9CFD9] mb-3" />
+                            <h3 className="text-[14px] font-semibold text-[#1B1F27]">No automation rules yet</h3>
+                            <p className="meta mt-1 max-w-sm">
                                 Save hours of manual updates by setting up rules or activating one of our pre-built recipe templates.
                             </p>
                             <div className="mt-4 flex justify-center gap-3">
                                 <button
                                     onClick={() => setActiveTab('templates')}
-                                    className="px-4 py-2 bg-purple-50 text-purple-700 hover:bg-purple-100 rounded-lg text-xs font-bold transition-all"
+                                    className="btn btn-secondary"
                                 >
                                     Browse Templates
                                 </button>
                                 <button
                                     onClick={() => setShowCreateModal(true)}
-                                    className="px-4 py-2 bg-[#3B54D6] text-white hover:bg-[#2E42B4] rounded-lg text-xs font-bold transition-all"
+                                    className="btn btn-primary"
                                 >
                                     Create Custom Rule
                                 </button>
@@ -353,18 +341,18 @@ const Automation = () => {
                                 return (
                                     <div
                                         key={rule.id}
-                                        className={`bg-white p-5 rounded-lg border transition-all shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4 ${
-                                            rule.is_active ? 'border-[#E3E6EB] hover:shadow-md' : 'border-slate-200 opacity-60 bg-slate-50'
+                                        className={`bg-white p-5 rounded border transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 ${
+                                            rule.is_active ? 'border-[#E3E6EB]' : 'border-slate-200 opacity-60 bg-slate-50'
                                         }`}
                                     >
                                         <div className="space-y-2 flex-1 min-w-0">
                                             <div className="flex items-center gap-3">
                                                 <span className={`w-2.5 h-2.5 rounded-full ${rule.is_active ? 'bg-emerald-500 ring-2 ring-emerald-200' : 'bg-slate-400'}`} />
-                                                <h3 className="font-bold text-[#1B1F27] text-base truncate">{rule.name}</h3>
-                                                <span className="text-[10px] font-mono px-2 py-0.5 rounded font-bold uppercase bg-slate-100 text-slate-700">
+                                                <h3 className="font-medium text-[#1B1F27] text-base truncate">{rule.name}</h3>
+                                                <span className="text-[10px] font-mono px-2 py-0.5 rounded font-medium uppercase bg-slate-100 text-slate-700">
                                                     {rule.target_model || 'task'}
                                                 </span>
-                                                <span className="text-[10px] px-2 py-0.5 rounded font-bold uppercase bg-blue-50 text-blue-700">
+                                                <span className="text-[10px] px-2 py-0.5 rounded font-medium uppercase bg-blue-50 text-blue-700">
                                                     {rule.trigger_type}
                                                 </span>
                                             </div>
@@ -381,7 +369,7 @@ const Automation = () => {
                                             <button
                                                 onClick={() => handleTestRuleExecution(rule.id)}
                                                 disabled={isLoading}
-                                                className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors"
+                                                className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-xs font-semibold flex items-center gap-1.5 transition-colors"
                                                 title="Execute a test run of this rule"
                                             >
                                                 <Play size={13} /> Test Run
@@ -389,7 +377,7 @@ const Automation = () => {
                                             <button
                                                 onClick={() => handleToggleRuleActive(rule.id)}
                                                 disabled={isLoading}
-                                                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                                                className={`px-3 py-1.5 rounded text-xs font-semibold transition-colors ${
                                                     rule.is_active 
                                                         ? 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200' 
                                                         : 'bg-slate-200 text-slate-700 hover:bg-slate-300'
@@ -399,7 +387,7 @@ const Automation = () => {
                                             </button>
                                             <button
                                                 onClick={() => handleDeleteRule(rule.id)}
-                                                className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                                                className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
                                                 title="Delete rule"
                                             >
                                                 <Trash2 size={16} />
@@ -417,21 +405,21 @@ const Automation = () => {
             {activeTab === 'templates' && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                     {templates.map(tmpl => (
-                        <div key={tmpl.id} className="bg-white p-6 rounded-lg border border-[#E3E6EB] shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
+                        <div key={tmpl.id} className="bg-white p-6 rounded border border-[#E3E6EB] transition-shadow flex flex-col justify-between">
                             <div>
                                 <div className="flex items-center justify-between mb-3">
-                                    <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-purple-50 text-purple-700">
+                                    <span className="text-[10px] font-medium uppercase tracking-wider px-1.5 py-0.5 rounded-[3px] bg-[#F2F3F6] text-[#4B5563]">
                                         {tmpl.category}
                                     </span>
                                     <span className="text-xs text-[#697180]">Used {tmpl.usage_count} times</span>
                                 </div>
-                                <h3 className="font-bold text-[#1B1F27] text-base mb-1.5">{tmpl.name}</h3>
+                                <h3 className="font-medium text-[#1B1F27] text-base mb-1.5">{tmpl.name}</h3>
                                 <p className="text-xs text-[#697180] leading-relaxed mb-4">{tmpl.description}</p>
                             </div>
 
                             <button
                                 onClick={() => handleUseTemplate(tmpl)}
-                                className="w-full py-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white rounded-lg text-xs font-bold transition-all shadow-sm flex items-center justify-center gap-1.5"
+                                className="btn btn-secondary w-full"
                             >
                                 <Sparkles size={14} /> Activate Recipe
                             </button>
@@ -442,9 +430,9 @@ const Automation = () => {
 
             {/* TAB 3: EXECUTION LOGS */}
             {activeTab === 'executions' && (
-                <div className="bg-white rounded-lg border border-[#E3E6EB] shadow-sm overflow-hidden">
+                <div className="bg-white rounded border border-[#E3E6EB] overflow-hidden">
                     <div className="p-4 border-b border-[#E3E6EB] flex items-center justify-between bg-slate-50">
-                        <h3 className="font-bold text-[#1B1F27] text-sm">Recent Execution History</h3>
+                        <h3 className="font-medium text-[#1B1F27] text-sm">Recent Execution History</h3>
                         <button
                             onClick={fetchExecutions}
                             className="text-xs font-semibold text-[#3B54D6] hover:underline flex items-center gap-1"
@@ -463,12 +451,12 @@ const Automation = () => {
                                 <div key={exec.id} className="p-4 flex items-center justify-between text-xs">
                                     <div className="space-y-1">
                                         <div className="flex items-center gap-2">
-                                            <span className={`px-2 py-0.5 rounded font-bold uppercase text-[10px] ${
+                                            <span className={`px-2 py-0.5 rounded font-medium uppercase text-[10px] ${
                                                 exec.status === 'SUCCESS' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'
                                             }`}>
                                                 {exec.status}
                                             </span>
-                                            <span className="font-bold text-[#1B1F27]">{exec.rule_name || `Rule #${exec.rule}`}</span>
+                                            <span className="font-medium text-[#1B1F27]">{exec.rule_name || `Rule #${exec.rule}`}</span>
                                         </div>
                                         <p className="text-[#697180] font-mono">{exec.execution_log || 'Action executed successfully.'}</p>
                                     </div>
@@ -486,9 +474,9 @@ const Automation = () => {
             {/* Modal: Create Custom Automation Rule */}
             {showCreateModal && (
                 <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-                    <div className="bg-white rounded-lg shadow-2xl w-full max-w-lg overflow-hidden animate-scale-in border border-slate-200">
+                    <div className="bg-white rounded w-full max-w-lg overflow-hidden animate-scale-in border border-slate-200">
                         <div className="p-4 border-b border-[#E3E6EB] flex items-center justify-between bg-slate-50">
-                            <h3 className="font-bold text-[#1B1F27] text-base flex items-center gap-2">
+                            <h3 className="font-medium text-[#1B1F27] text-base flex items-center gap-2">
                                 <Zap size={18} className="text-amber-500" /> Create Custom Automation Rule
                             </h3>
                             <button onClick={() => setShowCreateModal(false)} className="p-1 hover:bg-slate-200 rounded">
@@ -505,7 +493,7 @@ const Automation = () => {
                                     placeholder="e.g. Auto-Notify Team on Critical Bug"
                                     value={newRule.name}
                                     onChange={e => setNewRule({ ...newRule, name: e.target.value })}
-                                    className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+                                    className="w-full px-3 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
                                 />
                             </div>
 
@@ -514,22 +502,22 @@ const Automation = () => {
                                 <select
                                     value={newRule.target_model}
                                     onChange={e => setNewRule({ ...newRule, target_model: e.target.value })}
-                                    className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+                                    className="w-full px-3 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
                                 >
                                     <option value="task">Tasks</option>
                                     <option value="ticket">Tickets</option>
                                 </select>
                             </div>
 
-                            <div className="p-4 bg-slate-50 rounded-lg border border-slate-200 space-y-3">
-                                <h4 className="text-xs font-bold text-slate-700 uppercase">Trigger: When this happens</h4>
+                            <div className="p-4 bg-slate-50 rounded border border-slate-200 space-y-3">
+                                <h4 className="text-xs font-medium text-slate-700 uppercase">Trigger: When this happens</h4>
                                 <div className="grid grid-cols-2 gap-3">
                                     <div>
                                         <label className="block text-[11px] font-semibold text-slate-600 mb-1">Event</label>
                                         <select
                                             value={newRule.trigger_type}
                                             onChange={e => setNewRule({ ...newRule, trigger_type: e.target.value })}
-                                            className="w-full px-3 py-1.5 border rounded-lg text-xs bg-white"
+                                            className="w-full px-3 py-1.5 border rounded text-xs bg-white"
                                         >
                                             <option value="STATUS_CHANGE">Status Changes</option>
                                             <option value="CREATED">Item Created</option>
@@ -547,7 +535,7 @@ const Automation = () => {
                                                     value={newRule.schedule_cron}
                                                     onChange={e => setNewRule({ ...newRule, schedule_cron: e.target.value })}
                                                     placeholder="0 9 * * 1-5"
-                                                    className="w-full px-3 py-1.5 border rounded-lg text-xs bg-white font-mono"
+                                                    className="w-full px-3 py-1.5 border rounded text-xs bg-white font-mono"
                                                 />
                                             </>
                                         ) : (
@@ -558,7 +546,7 @@ const Automation = () => {
                                                     value={newRule.trigger_value}
                                                     onChange={e => setNewRule({ ...newRule, trigger_value: e.target.value })}
                                                     placeholder="e.g. DONE or CRITICAL"
-                                                    className="w-full px-3 py-1.5 border rounded-lg text-xs bg-white"
+                                                    className="w-full px-3 py-1.5 border rounded text-xs bg-white"
                                                 />
                                             </>
                                         )}
@@ -566,15 +554,15 @@ const Automation = () => {
                                 </div>
                             </div>
 
-                            <div className="p-4 bg-blue-50/60 rounded-lg border border-blue-200 space-y-3">
-                                <h4 className="text-xs font-bold text-blue-900 uppercase">Action: Then execute this</h4>
+                            <div className="p-4 bg-blue-50/60 rounded border border-blue-200 space-y-3">
+                                <h4 className="text-xs font-medium text-blue-900 uppercase">Action: Then execute this</h4>
                                 <div className="grid grid-cols-2 gap-3">
                                     <div>
                                         <label className="block text-[11px] font-semibold text-slate-600 mb-1">Action Type</label>
                                         <select
                                             value={newRule.action_type}
                                             onChange={e => setNewRule({ ...newRule, action_type: e.target.value })}
-                                            className="w-full px-3 py-1.5 border rounded-lg text-xs bg-white"
+                                            className="w-full px-3 py-1.5 border rounded text-xs bg-white"
                                         >
                                             <option value="notify">Send Team Notification</option>
                                             <option value="assign">Auto-Assign to Lead</option>
@@ -587,7 +575,7 @@ const Automation = () => {
                                             type="text"
                                             value={newRule.action_message}
                                             onChange={e => setNewRule({ ...newRule, action_message: e.target.value })}
-                                            className="w-full px-3 py-1.5 border rounded-lg text-xs bg-white"
+                                            className="w-full px-3 py-1.5 border rounded text-xs bg-white"
                                         />
                                     </div>
                                 </div>
@@ -597,13 +585,13 @@ const Automation = () => {
                                 <button
                                     type="button"
                                     onClick={() => setShowCreateModal(false)}
-                                    className="px-4 py-2 border rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-50"
+                                    className="px-4 py-2 border rounded text-xs font-medium text-slate-600 hover:bg-slate-50"
                                 >
                                     Cancel
                                 </button>
                                 <button
                                     type="submit"
-                                    className="px-4 py-2 bg-[#3B54D6] hover:bg-[#2E42B4] text-white rounded-lg text-xs font-bold shadow-sm"
+                                    className="px-4 py-2 bg-[#3B54D6] hover:bg-[#2E42B4] text-white rounded text-xs font-medium"
                                 >
                                     Save & Activate Rule
                                 </button>
