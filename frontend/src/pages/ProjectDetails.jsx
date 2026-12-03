@@ -2386,7 +2386,7 @@ const ProjectDetails = () => {
                         <TaskTableView
                             tasks={tasks}
                             project={project}
-                            statuses={statuses}
+                            statuses={columns}
                             allUsers={allUsers}
                             onSelectTask={setSelectedTask}
                             onUpdateTask={handleUpdateTask}
