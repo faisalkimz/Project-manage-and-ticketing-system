@@ -72,30 +72,30 @@ const RemindersCard = () => {
     };
 
     return (
-        <section className="bg-white border border-[#DFE1E6] rounded-sm p-4">
+        <section className="bg-white border border-[#E3E6EB] rounded-sm p-4">
             <div className="flex items-center gap-2 mb-3">
                 <Bell size={16} className="text-[var(--trello-primary)]" />
-                <h3 className="text-xs font-semibold text-[#5E6C84] uppercase">Reminders</h3>
+                <h3 className="text-xs font-semibold text-[#697180] uppercase">Reminders</h3>
             </div>
 
             {loading ? (
-                <div className="text-xs text-[#5E6C84]">Loading reminders…</div>
+                <div className="text-xs text-[#697180]">Loading reminders…</div>
             ) : items.length === 0 ? (
-                <div className="text-sm text-[#5E6C84]">No critical reminders — great job! ✅</div>
+                <div className="text-sm text-[#697180]">No critical reminders — great job! ✅</div>
             ) : (
                 <div className="space-y-2">
                     {items.map(item => (
                         <div key={`${item.type}-${item.id}`} className="flex items-start justify-between gap-3">
                             <div className="flex-1">
                                 <div className="flex items-center gap-2">
-                                    <div className="w-8 h-8 rounded bg-[#F8FAFC] flex items-center justify-center text-[12px] font-semibold text-[#172B4D]">
+                                    <div className="w-8 h-8 rounded bg-[#F8FAFC] flex items-center justify-center text-[12px] font-semibold text-[#1B1F27]">
                                         {item.type === 'ticket' ? <Ticket size={14} /> : <AlertCircle size={14} />}
                                     </div>
                                     <div className="flex-1">
-                                        <Link to={item.link} className="text-sm font-medium text-[#172B4D] hover:text-[var(--trello-primary)] transition-colors">
+                                        <Link to={item.link} className="text-sm font-medium text-[#1B1F27] hover:text-[var(--trello-primary)] transition-colors">
                                             {item.title}
                                         </Link>
-                                        <div className="text-xs text-[#5E6C84]">{item.type.toUpperCase()} • {item.priority}</div>
+                                        <div className="text-xs text-[#697180]">{item.type.toUpperCase()} • {item.priority}</div>
                                     </div>
                                 </div>
                             </div>
@@ -103,8 +103,8 @@ const RemindersCard = () => {
                                 <Link to={item.link} className="text-[var(--trello-primary)] text-sm font-medium hover:underline">View</Link>
                                 {item.type === 'task' && (
                                     <div className="flex gap-1">
-                                        <button onClick={() => handleAcknowledge(item)} className="text-xs px-2 py-1 bg-[#F3F4F6] rounded text-[#172B4D]">Ack</button>
-                                        <button onClick={() => handleSnooze(item)} className="text-xs px-2 py-1 bg-[#F3F4F6] rounded text-[#172B4D]">Snooze</button>
+                                        <button onClick={() => handleAcknowledge(item)} className="text-xs px-2 py-1 bg-[#F3F4F6] rounded text-[#1B1F27]">Ack</button>
+                                        <button onClick={() => handleSnooze(item)} className="text-xs px-2 py-1 bg-[#F3F4F6] rounded text-[#1B1F27]">Snooze</button>
                                         <button onClick={() => handleMarkDone(item)} className="text-xs px-2 py-1 bg-[var(--trello-primary)] text-white rounded">Done</button>
                                     </div>
                                 )}

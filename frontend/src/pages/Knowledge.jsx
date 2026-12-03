@@ -311,8 +311,8 @@ const Knowledge = () => {
                         <BookOpen size={22} />
                     </div>
                     <div>
-                        <h1 className="text-3xl font-bold text-[#172B4D]">Knowledge Base & Team Wiki</h1>
-                        <p className="text-[#5E6C84] text-sm mt-0.5">
+                        <h1 className="text-[22px] font-semibold text-[#1B1F27]">Knowledge Base & Team Wiki</h1>
+                        <p className="text-[#697180] text-sm mt-0.5">
                             Centralized project documentation, architectural specs, versioned guides, and assets.
                         </p>
                     </div>
@@ -325,14 +325,14 @@ const Knowledge = () => {
                                 setWikiForm({ title: '', content: '', parent_page: null, is_public: true });
                                 setShowNewWikiModal(true);
                             }}
-                            className="px-4 py-2 bg-[#0052CC] hover:bg-[#0747A6] text-white rounded-lg text-sm font-semibold flex items-center gap-2 shadow-sm transition-all"
+                            className="px-4 py-2 bg-[#3B54D6] hover:bg-[#2E42B4] text-white rounded-lg text-sm font-semibold flex items-center gap-2 shadow-sm transition-all"
                         >
                             <Plus size={16} /> New Wiki Page
                         </button>
                     ) : (
                         <button
                             onClick={() => setShowUploadModal(true)}
-                            className="px-4 py-2 bg-[#0052CC] hover:bg-[#0747A6] text-white rounded-lg text-sm font-semibold flex items-center gap-2 shadow-sm transition-all"
+                            className="px-4 py-2 bg-[#3B54D6] hover:bg-[#2E42B4] text-white rounded-lg text-sm font-semibold flex items-center gap-2 shadow-sm transition-all"
                         >
                             <Upload size={16} /> Upload Document
                         </button>
@@ -341,24 +341,24 @@ const Knowledge = () => {
             </div>
 
             {/* Navigation Tabs */}
-            <div className="flex border-b border-[#DFE1E6] gap-8">
+            <div className="flex border-b border-[#E3E6EB] gap-8">
                 <button
                     onClick={() => setActiveTab('wiki')}
                     className={`pb-3 text-sm font-semibold flex items-center gap-2 transition-colors relative ${
-                        activeTab === 'wiki' ? 'text-[#0052CC]' : 'text-[#5E6C84] hover:text-[#172B4D]'
+                        activeTab === 'wiki' ? 'text-[#3B54D6]' : 'text-[#697180] hover:text-[#1B1F27]'
                     }`}
                 >
                     <FileText size={16} /> Documentation Wiki ({wikiPages.length})
-                    {activeTab === 'wiki' && <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#0052CC]" />}
+                    {activeTab === 'wiki' && <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#3B54D6]" />}
                 </button>
                 <button
                     onClick={() => setActiveTab('documents')}
                     className={`pb-3 text-sm font-semibold flex items-center gap-2 transition-colors relative ${
-                        activeTab === 'documents' ? 'text-[#0052CC]' : 'text-[#5E6C84] hover:text-[#172B4D]'
+                        activeTab === 'documents' ? 'text-[#3B54D6]' : 'text-[#697180] hover:text-[#1B1F27]'
                     }`}
                 >
                     <FolderIcon size={16} /> Document Vault & Assets ({documents.length})
-                    {activeTab === 'documents' && <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#0052CC]" />}
+                    {activeTab === 'documents' && <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#3B54D6]" />}
                 </button>
             </div>
 
@@ -366,22 +366,22 @@ const Knowledge = () => {
             {activeTab === 'wiki' && (
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                     {/* Left Sidebar: Pages List */}
-                    <div className="lg:col-span-4 bg-white rounded-xl border border-[#DFE1E6] shadow-sm p-4 space-y-4">
+                    <div className="lg:col-span-4 bg-white rounded-lg border border-[#E3E6EB] shadow-sm p-4 space-y-4">
                         <div className="relative">
-                            <Search size={16} className="absolute left-3 top-2.5 text-[#5E6C84]" />
+                            <Search size={16} className="absolute left-3 top-2.5 text-[#697180]" />
                             <input
                                 type="text"
                                 placeholder="Search articles..."
                                 value={wikiSearch}
                                 onChange={e => setWikiSearch(e.target.value)}
-                                className="w-full pl-9 pr-3 py-1.5 border border-[#DFE1E6] rounded-lg text-sm outline-none focus:border-[#0052CC]"
+                                className="w-full pl-9 pr-3 py-1.5 border border-[#E3E6EB] rounded-lg text-sm outline-none focus:border-[#3B54D6]"
                             />
                         </div>
 
                         {loadingWiki ? (
-                            <div className="py-8 text-center text-xs text-[#5E6C84]">Loading articles...</div>
+                            <div className="py-8 text-center text-xs text-[#697180]">Loading articles...</div>
                         ) : filteredWikiPages.length === 0 ? (
-                            <div className="py-8 text-center text-xs text-[#5E6C84] border-2 border-dashed border-[#DFE1E6] rounded-lg">
+                            <div className="py-8 text-center text-xs text-[#697180] border-2 border-dashed border-[#E3E6EB] rounded-lg">
                                 No articles found. Click "New Wiki Page" to create one.
                             </div>
                         ) : (
@@ -394,15 +394,15 @@ const Knowledge = () => {
                                             onClick={() => handleSelectPage(page)}
                                             className={`p-3 rounded-lg cursor-pointer transition-all flex items-start justify-between gap-2 ${
                                                 isSelected 
-                                                    ? 'bg-blue-50/80 border border-blue-200 text-[#0052CC]' 
-                                                    : 'hover:bg-slate-50 text-[#172B4D]'
+                                                    ? 'bg-blue-50/80 border border-blue-200 text-[#3B54D6]' 
+                                                    : 'hover:bg-slate-50 text-[#1B1F27]'
                                             }`}
                                         >
                                             <div className="flex items-start gap-2.5 min-w-0">
-                                                <FileText size={16} className={`shrink-0 mt-0.5 ${isSelected ? 'text-[#0052CC]' : 'text-[#5E6C84]'}`} />
+                                                <FileText size={16} className={`shrink-0 mt-0.5 ${isSelected ? 'text-[#3B54D6]' : 'text-[#697180]'}`} />
                                                 <div className="min-w-0">
                                                     <h4 className="text-sm font-semibold truncate leading-tight">{page.title}</h4>
-                                                    <p className="text-[11px] text-[#5E6C84] mt-1 flex items-center gap-2">
+                                                    <p className="text-[11px] text-[#697180] mt-1 flex items-center gap-2">
                                                         <span>{new Date(page.updated_at).toLocaleDateString()}</span>
                                                         {page.view_count > 0 && <span>• {page.view_count} views</span>}
                                                     </p>
@@ -419,13 +419,13 @@ const Knowledge = () => {
                     </div>
 
                     {/* Right Area: Article Reader & Editor */}
-                    <div className="lg:col-span-8 bg-white rounded-xl border border-[#DFE1E6] shadow-sm p-6">
+                    <div className="lg:col-span-8 bg-white rounded-lg border border-[#E3E6EB] shadow-sm p-6">
                         {selectedPage ? (
                             isEditingWiki ? (
                                 /* EDIT FORM */
                                 <form onSubmit={handleSaveWiki} className="space-y-4">
                                     <div className="flex items-center justify-between border-b pb-3">
-                                        <h3 className="font-bold text-[#172B4D] text-lg">Edit Article</h3>
+                                        <h3 className="font-bold text-[#1B1F27] text-lg">Edit Article</h3>
                                         <div className="flex gap-2">
                                             <button
                                                 type="button"
@@ -436,7 +436,7 @@ const Knowledge = () => {
                                             </button>
                                             <button
                                                 type="submit"
-                                                className="px-3 py-1.5 bg-[#0052CC] text-white rounded-lg text-xs font-semibold hover:bg-[#0747A6]"
+                                                className="px-3 py-1.5 bg-[#3B54D6] text-white rounded-lg text-xs font-semibold hover:bg-[#2E42B4]"
                                             >
                                                 Save Changes
                                             </button>
@@ -469,10 +469,10 @@ const Knowledge = () => {
                                 /* ARTICLE VIEWER */
                                 <div className="space-y-6">
                                     {/* Action Bar */}
-                                    <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#DFE1E6] gap-3">
+                                    <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#E3E6EB] gap-3">
                                         <div className="space-y-1">
-                                            <h2 className="text-2xl font-bold text-[#172B4D]">{selectedPage.title}</h2>
-                                            <div className="flex items-center gap-3 text-xs text-[#5E6C84]">
+                                            <h2 className="text-[20px] font-semibold text-[#1B1F27]">{selectedPage.title}</h2>
+                                            <div className="flex items-center gap-3 text-xs text-[#697180]">
                                                 <span className="flex items-center gap-1">
                                                     <Clock size={12} /> Last updated {new Date(selectedPage.updated_at).toLocaleString()}
                                                 </span>
@@ -490,7 +490,7 @@ const Knowledge = () => {
                                                 className={`p-2 rounded-lg border text-xs font-medium flex items-center gap-1 transition-colors ${
                                                     selectedPage.is_pinned 
                                                         ? 'bg-amber-50 text-amber-700 border-amber-200' 
-                                                        : 'hover:bg-slate-50 text-[#5E6C84]'
+                                                        : 'hover:bg-slate-50 text-[#697180]'
                                                 }`}
                                                 title={selectedPage.is_pinned ? 'Unpin' : 'Pin to top'}
                                             >
@@ -498,7 +498,7 @@ const Knowledge = () => {
                                             </button>
                                             <button
                                                 onClick={() => handleOpenVersions(selectedPage.slug)}
-                                                className="px-3 py-1.5 border rounded-lg text-xs font-semibold text-[#5E6C84] hover:bg-slate-50 flex items-center gap-1.5"
+                                                className="px-3 py-1.5 border rounded-lg text-xs font-semibold text-[#697180] hover:bg-slate-50 flex items-center gap-1.5"
                                                 title="View revision history"
                                             >
                                                 <History size={14} /> History
@@ -528,13 +528,13 @@ const Knowledge = () => {
                                     </div>
 
                                     {/* Article Body */}
-                                    <div className="prose max-w-none text-[#172B4D] leading-relaxed whitespace-pre-line text-sm font-sans">
+                                    <div className="prose max-w-none text-[#1B1F27] leading-relaxed whitespace-pre-line text-sm font-sans">
                                         {selectedPage.content}
                                     </div>
                                 </div>
                             )
                         ) : (
-                            <div className="py-16 text-center text-[#5E6C84] text-sm">
+                            <div className="py-16 text-center text-[#697180] text-sm">
                                 Select an article from the left or create a new wiki page.
                             </div>
                         )}
@@ -546,36 +546,36 @@ const Knowledge = () => {
             {activeTab === 'documents' && (
                 <div className="space-y-6">
                     {/* Folders Strip */}
-                    <div className="bg-white p-4 rounded-xl border border-[#DFE1E6] shadow-sm">
+                    <div className="bg-white p-4 rounded-lg border border-[#E3E6EB] shadow-sm">
                         <div className="flex items-center justify-between mb-3">
-                            <h3 className="text-xs font-bold text-[#5E6C84] uppercase tracking-wider flex items-center gap-1.5">
-                                <FolderIcon size={14} className="text-[#0052CC]" /> Shared Folders ({folders.length})
+                            <h3 className="text-xs font-bold text-[#697180] uppercase tracking-wider flex items-center gap-1.5">
+                                <FolderIcon size={14} className="text-[#3B54D6]" /> Shared Folders ({folders.length})
                             </h3>
                             <button
                                 onClick={() => setShowNewFolderModal(true)}
-                                className="px-2.5 py-1 bg-[#F4F5F7] hover:bg-[#EBECF0] text-[#172B4D] rounded text-xs font-semibold flex items-center gap-1"
+                                className="px-2.5 py-1 bg-[#F6F7F9] hover:bg-[#EEF0F4] text-[#1B1F27] rounded text-xs font-semibold flex items-center gap-1"
                             >
                                 <Plus size={12} /> New Folder
                             </button>
                         </div>
                         {folders.length === 0 ? (
-                            <p className="text-xs text-[#5E6C84] italic">No shared folders yet. Create one to organize workspace documents.</p>
+                            <p className="text-xs text-[#697180] italic">No shared folders yet. Create one to organize workspace documents.</p>
                         ) : (
                             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
                                 {folders.map(folder => (
-                                    <div key={folder.id} className="p-3 rounded-lg border border-[#DFE1E6] bg-[#FAFBFC] hover:border-[#0052CC] transition-colors flex items-start justify-between group">
+                                    <div key={folder.id} className="p-3 rounded-lg border border-[#E3E6EB] bg-[#FBFBFC] hover:border-[#3B54D6] transition-colors flex items-start justify-between group">
                                         <div className="min-w-0">
-                                            <div className="flex items-center gap-1.5 font-semibold text-sm text-[#172B4D] truncate">
-                                                <FolderIcon size={15} className="text-[#0052CC] shrink-0" />
+                                            <div className="flex items-center gap-1.5 font-semibold text-sm text-[#1B1F27] truncate">
+                                                <FolderIcon size={15} className="text-[#3B54D6] shrink-0" />
                                                 <span className="truncate">{folder.name}</span>
                                             </div>
                                             {folder.description && (
-                                                <p className="text-[11px] text-[#5E6C84] truncate mt-0.5">{folder.description}</p>
+                                                <p className="text-[11px] text-[#697180] truncate mt-0.5">{folder.description}</p>
                                             )}
                                         </div>
                                         <button
                                             onClick={() => handleDeleteFolder(folder.id)}
-                                            className="opacity-0 group-hover:opacity-100 p-1 text-[#5E6C84] hover:text-[#DE350B] rounded transition-opacity"
+                                            className="opacity-0 group-hover:opacity-100 p-1 text-[#697180] hover:text-[#C0442E] rounded transition-opacity"
                                             title="Delete folder"
                                         >
                                             <Trash2 size={12} />
@@ -588,29 +588,29 @@ const Knowledge = () => {
 
                     <div className="flex items-center justify-between">
                         <div className="relative max-w-md w-full">
-                            <Search size={16} className="absolute left-3 top-2.5 text-[#5E6C84]" />
+                            <Search size={16} className="absolute left-3 top-2.5 text-[#697180]" />
                             <input
                                 type="text"
                                 placeholder="Search documents & assets..."
                                 value={docSearch}
                                 onChange={e => setDocSearch(e.target.value)}
-                                className="w-full pl-9 pr-3 py-2 border border-[#DFE1E6] rounded-lg text-sm outline-none focus:border-[#0052CC]"
+                                className="w-full pl-9 pr-3 py-2 border border-[#E3E6EB] rounded-lg text-sm outline-none focus:border-[#3B54D6]"
                             />
                         </div>
                     </div>
 
                     {loadingDocs ? (
-                        <div className="py-12 text-center text-xs text-[#5E6C84]">Loading documents...</div>
+                        <div className="py-12 text-center text-xs text-[#697180]">Loading documents...</div>
                     ) : filteredDocs.length === 0 ? (
-                        <div className="py-12 text-center bg-white border-2 border-dashed border-[#DFE1E6] rounded-xl p-8">
+                        <div className="py-12 text-center bg-white border-2 border-dashed border-[#E3E6EB] rounded-lg p-8">
                             <FolderIcon size={32} className="mx-auto text-blue-500 mb-3" />
-                            <h3 className="text-base font-bold text-[#172B4D]">No Documents Uploaded Yet</h3>
-                            <p className="text-sm text-[#5E6C84] mt-1 max-w-md mx-auto">
+                            <h3 className="text-base font-bold text-[#1B1F27]">No Documents Uploaded Yet</h3>
+                            <p className="text-sm text-[#697180] mt-1 max-w-md mx-auto">
                                 Securely store architectural diagrams, product requirement PDFs, and shared assets.
                             </p>
                             <button
                                 onClick={() => setShowUploadModal(true)}
-                                className="mt-4 px-4 py-2 bg-[#0052CC] text-white hover:bg-[#0747A6] rounded-lg text-xs font-bold"
+                                className="mt-4 px-4 py-2 bg-[#3B54D6] text-white hover:bg-[#2E42B4] rounded-lg text-xs font-bold"
                             >
                                 Upload First Document
                             </button>
@@ -618,7 +618,7 @@ const Knowledge = () => {
                     ) : (
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                             {filteredDocs.map(doc => (
-                                <div key={doc.id} className="bg-white p-5 rounded-xl border border-[#DFE1E6] shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
+                                <div key={doc.id} className="bg-white p-5 rounded-lg border border-[#E3E6EB] shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
                                     <div className="space-y-3">
                                         <div className="flex items-start justify-between">
                                             <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
@@ -629,10 +629,10 @@ const Knowledge = () => {
                                             </span>
                                         </div>
                                         <div>
-                                            <h3 className="font-bold text-[#172B4D] text-base truncate">{doc.title}</h3>
-                                            <p className="text-xs text-[#5E6C84] mt-1 line-clamp-2">{doc.description || 'No description provided.'}</p>
+                                            <h3 className="font-bold text-[#1B1F27] text-base truncate">{doc.title}</h3>
+                                            <p className="text-xs text-[#697180] mt-1 line-clamp-2">{doc.description || 'No description provided.'}</p>
                                         </div>
-                                        <div className="text-[11px] text-[#5E6C84] flex items-center justify-between border-t pt-2">
+                                        <div className="text-[11px] text-[#697180] flex items-center justify-between border-t pt-2">
                                             <span>{Math.round((doc.file_size || 0) / 1024)} KB</span>
                                             <span>{new Date(doc.created_at).toLocaleDateString()}</span>
                                         </div>
@@ -674,7 +674,7 @@ const Knowledge = () => {
                                                 setPermUsers(doc.allowed_users || []);
                                             }}
                                             title="Manage permissions"
-                                            className="p-2 text-slate-500 hover:text-[#0052CC] hover:bg-blue-50 rounded-lg transition-colors"
+                                            className="p-2 text-slate-500 hover:text-[#3B54D6] hover:bg-blue-50 rounded-lg transition-colors"
                                         >
                                             <Shield size={14} />
                                         </button>
@@ -696,13 +696,13 @@ const Knowledge = () => {
             {/* Modal: New Wiki Article */}
             {showNewWikiModal && (
                 <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-                    <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl overflow-hidden animate-scale-in">
+                    <div className="bg-white rounded-lg shadow-2xl w-full max-w-2xl overflow-hidden animate-scale-in">
                         <div className="p-4 border-b flex items-center justify-between bg-slate-50">
-                            <h3 className="font-bold text-[#172B4D] text-base flex items-center gap-2">
+                            <h3 className="font-bold text-[#1B1F27] text-base flex items-center gap-2">
                                 <FileText size={18} className="text-blue-600" /> Publish New Wiki Page
                             </h3>
                             <button onClick={() => setShowNewWikiModal(false)} className="p-1 hover:bg-slate-200 rounded">
-                                <X size={18} className="text-[#5E6C84]" />
+                                <X size={18} className="text-[#697180]" />
                             </button>
                         </div>
                         <form onSubmit={handleSaveWiki} className="p-6 space-y-4">
@@ -738,7 +738,7 @@ const Knowledge = () => {
                                 </button>
                                 <button
                                     type="submit"
-                                    className="px-4 py-2 bg-[#0052CC] hover:bg-[#0747A6] text-white rounded-lg text-xs font-bold"
+                                    className="px-4 py-2 bg-[#3B54D6] hover:bg-[#2E42B4] text-white rounded-lg text-xs font-bold"
                                 >
                                     Publish Article
                                 </button>
@@ -751,13 +751,13 @@ const Knowledge = () => {
             {/* Modal: Upload Document */}
             {showUploadModal && (
                 <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-                    <div className="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden animate-scale-in">
+                    <div className="bg-white rounded-lg shadow-2xl w-full max-w-md overflow-hidden animate-scale-in">
                         <div className="p-4 border-b flex items-center justify-between bg-slate-50">
-                            <h3 className="font-bold text-[#172B4D] text-base flex items-center gap-2">
+                            <h3 className="font-bold text-[#1B1F27] text-base flex items-center gap-2">
                                 <Upload size={18} className="text-blue-600" /> Upload Document
                             </h3>
                             <button onClick={() => setShowUploadModal(false)} className="p-1 hover:bg-slate-200 rounded">
-                                <X size={18} className="text-[#5E6C84]" />
+                                <X size={18} className="text-[#697180]" />
                             </button>
                         </div>
                         <form onSubmit={handleUploadDoc} className="p-6 space-y-4">
@@ -801,7 +801,7 @@ const Knowledge = () => {
                                 </button>
                                 <button
                                     type="submit"
-                                    className="px-4 py-2 bg-[#0052CC] hover:bg-[#0747A6] text-white rounded-lg text-xs font-bold"
+                                    className="px-4 py-2 bg-[#3B54D6] hover:bg-[#2E42B4] text-white rounded-lg text-xs font-bold"
                                 >
                                     Upload Asset
                                 </button>
@@ -814,20 +814,20 @@ const Knowledge = () => {
             {/* Modal: Version History */}
             {showVersionsModal && (
                 <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-                    <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg overflow-hidden animate-scale-in">
+                    <div className="bg-white rounded-lg shadow-2xl w-full max-w-lg overflow-hidden animate-scale-in">
                         <div className="p-4 border-b flex items-center justify-between bg-slate-50">
-                            <h3 className="font-bold text-[#172B4D] text-base flex items-center gap-2">
+                            <h3 className="font-bold text-[#1B1F27] text-base flex items-center gap-2">
                                 <History size={18} className="text-blue-600" /> Revision History: {selectedPage?.title}
                             </h3>
                             <button onClick={() => setShowVersionsModal(false)} className="p-1 hover:bg-slate-200 rounded">
-                                <X size={18} className="text-[#5E6C84]" />
+                                <X size={18} className="text-[#697180]" />
                             </button>
                         </div>
                         <div className="p-6">
                             {loadingVersions ? (
-                                <div className="py-8 text-center text-xs text-[#5E6C84]">Loading revisions...</div>
+                                <div className="py-8 text-center text-xs text-[#697180]">Loading revisions...</div>
                             ) : pageVersions.length === 0 ? (
-                                <div className="py-8 text-center text-xs text-[#5E6C84]">
+                                <div className="py-8 text-center text-xs text-[#697180]">
                                     No previous revisions recorded. Revisions are created every time an article is edited.
                                 </div>
                             ) : (
@@ -835,8 +835,8 @@ const Knowledge = () => {
                                     {pageVersions.map((v, i) => (
                                         <div key={v.id} className="p-3 border rounded-lg flex items-center justify-between text-xs hover:bg-slate-50">
                                             <div>
-                                                <span className="font-bold text-[#172B4D]">Revision #{pageVersions.length - i}</span>
-                                                <div className="text-[#5E6C84] mt-0.5">{new Date(v.created_at).toLocaleString()}</div>
+                                                <span className="font-bold text-[#1B1F27]">Revision #{pageVersions.length - i}</span>
+                                                <div className="text-[#697180] mt-0.5">{new Date(v.created_at).toLocaleString()}</div>
                                             </div>
                                             <button
                                                 onClick={() => handleRestoreVersion(v.id)}
@@ -855,13 +855,13 @@ const Knowledge = () => {
             {/* Modal: New Folder */}
             {showNewFolderModal && (
                 <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-                    <div className="bg-white rounded-xl shadow-2xl w-full max-w-sm overflow-hidden animate-scale-in">
+                    <div className="bg-white rounded-lg shadow-2xl w-full max-w-sm overflow-hidden animate-scale-in">
                         <div className="p-4 border-b flex items-center justify-between bg-slate-50">
-                            <h3 className="font-bold text-[#172B4D] text-base flex items-center gap-2">
+                            <h3 className="font-bold text-[#1B1F27] text-base flex items-center gap-2">
                                 <FolderIcon size={18} className="text-blue-600" /> New Shared Folder
                             </h3>
                             <button onClick={() => setShowNewFolderModal(false)} className="p-1 hover:bg-slate-200 rounded">
-                                <X size={18} className="text-[#5E6C84]" />
+                                <X size={18} className="text-[#697180]" />
                             </button>
                         </div>
                         <form onSubmit={handleCreateFolder} className="p-5 space-y-4">
@@ -891,7 +891,7 @@ const Knowledge = () => {
                                 <button type="button" onClick={() => setShowNewFolderModal(false)} className="px-4 py-2 border rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-50">
                                     Cancel
                                 </button>
-                                <button type="submit" className="px-4 py-2 bg-[#0052CC] hover:bg-[#0747A6] text-white rounded-lg text-xs font-bold">
+                                <button type="submit" className="px-4 py-2 bg-[#3B54D6] hover:bg-[#2E42B4] text-white rounded-lg text-xs font-bold">
                                     Create Folder
                                 </button>
                             </div>
@@ -903,10 +903,10 @@ const Knowledge = () => {
             {/* Document Permissions Modal */}
             {permDoc && (
                 <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={() => setPermDoc(null)}>
-                    <div className="bg-white rounded-xl shadow-2xl w-full max-w-md p-6 space-y-4" onClick={e => e.stopPropagation()}>
+                    <div className="bg-white rounded-lg shadow-2xl w-full max-w-md p-6 space-y-4" onClick={e => e.stopPropagation()}>
                         <div className="flex items-center justify-between border-b pb-3">
-                            <h3 className="text-sm font-bold text-[#172B4D] flex items-center gap-2">
-                                <Shield size={16} className="text-[#0052CC]" /> Permissions: {permDoc.title}
+                            <h3 className="text-sm font-bold text-[#1B1F27] flex items-center gap-2">
+                                <Shield size={16} className="text-[#3B54D6]" /> Permissions: {permDoc.title}
                             </h3>
                             <button onClick={() => setPermDoc(null)} className="text-slate-400 hover:text-slate-600"><X size={18} /></button>
                         </div>
@@ -916,17 +916,17 @@ const Knowledge = () => {
                                 type="checkbox"
                                 checked={permPublic}
                                 onChange={e => setPermPublic(e.target.checked)}
-                                className="rounded text-[#0052CC]"
+                                className="rounded text-[#3B54D6]"
                             />
                             <div>
-                                <p className="text-xs font-bold text-[#172B4D]">Public to Workspace</p>
-                                <p className="text-[11px] text-[#5E6C84]">All team members can view and download this document.</p>
+                                <p className="text-xs font-bold text-[#1B1F27]">Public to Workspace</p>
+                                <p className="text-[11px] text-[#697180]">All team members can view and download this document.</p>
                             </div>
                         </label>
 
                         {!permPublic && (
                             <div>
-                                <p className="text-xs font-bold text-[#5E6C84] uppercase mb-2">Allowed Users</p>
+                                <p className="text-xs font-bold text-[#697180] uppercase mb-2">Allowed Users</p>
                                 <div className="max-h-48 overflow-y-auto border rounded-lg divide-y">
                                     {allUsers.map(u => {
                                         const checked = permUsers.includes(u.id);
@@ -938,10 +938,10 @@ const Knowledge = () => {
                                                     onChange={() => {
                                                         setPermUsers(prev => checked ? prev.filter(id => id !== u.id) : [...prev, u.id]);
                                                     }}
-                                                    className="rounded text-[#0052CC]"
+                                                    className="rounded text-[#3B54D6]"
                                                 />
-                                                <span className="font-semibold text-[#172B4D]">{u.username}</span>
-                                                <span className="text-[#5E6C84]">({u.email})</span>
+                                                <span className="font-semibold text-[#1B1F27]">{u.username}</span>
+                                                <span className="text-[#697180]">({u.email})</span>
                                             </label>
                                         );
                                     })}
@@ -968,7 +968,7 @@ const Knowledge = () => {
                                         showToast('Failed to update permissions', 'error');
                                     }
                                 }}
-                                className="px-4 py-2 bg-[#0052CC] hover:bg-[#0747A6] text-white rounded-lg text-xs font-bold"
+                                className="px-4 py-2 bg-[#3B54D6] hover:bg-[#2E42B4] text-white rounded-lg text-xs font-bold"
                             >
                                 Save Permissions
                             </button>

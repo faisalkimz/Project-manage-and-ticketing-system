@@ -75,8 +75,8 @@ const Settings = () => {
     const [brandingForm, setBrandingForm] = useState({
         name: '',
         domain: '',
-        primary_color: '#0052CC',
-        secondary_color: '#091E42',
+        primary_color: '#3B54D6',
+        secondary_color: '#14181D',
         custom_domain: '',
         sso_enabled: false,
         sso_provider: '',
@@ -342,8 +342,8 @@ const Settings = () => {
             setBrandingForm({
                 name: res.data.name || '',
                 domain: res.data.domain || '',
-                primary_color: res.data.primary_color || '#0052CC',
-                secondary_color: res.data.secondary_color || '#091E42',
+                primary_color: res.data.primary_color || '#3B54D6',
+                secondary_color: res.data.secondary_color || '#14181D',
                 custom_domain: res.data.custom_domain || '',
                 sso_enabled: !!res.data.sso_enabled,
                 sso_provider: res.data.sso_provider || '',
@@ -653,10 +653,10 @@ const Settings = () => {
     ];
 
     return (
-        <div className="min-h-screen bg-[#FAFBFC] p-4 md:p-6 pb-24 md:pb-6 font-sans">
+        <div className="min-h-screen bg-[#FBFBFC] p-4 md:p-6 pb-24 md:pb-6 font-sans">
             <header className="max-w-6xl mx-auto mb-10">
                 <div className="flex flex-col sm:flex-row items-center gap-6 mb-2 text-center sm:text-left">
-                    <div className="w-16 h-16 bg-white rounded-xl shadow-md border border-[#DFE1E6] flex items-center justify-center overflow-hidden shrink-0 ring-4 ring-white">
+                    <div className="w-16 h-16 bg-white rounded-lg shadow-md border border-[#E3E6EB] flex items-center justify-center overflow-hidden shrink-0 ring-4 ring-white">
                         {user?.profile_image ? (
                             <img
                                 src={user.profile_image.startsWith('http') ? user.profile_image : `http://localhost:8000${user.profile_image}`}
@@ -664,17 +664,17 @@ const Settings = () => {
                                 className="w-full h-full object-cover"
                             />
                         ) : (
-                            <div className="w-full h-full bg-gradient-to-br from-[#0052CC] to-[#0747A6] flex items-center justify-center text-white font-bold text-2xl">
+                            <div className="w-full h-full bg-gradient-to-br from-[#3B54D6] to-[#2E42B4] flex items-center justify-center text-white font-bold text-2xl">
                                 {user?.username?.[0]?.toUpperCase()}
                             </div>
                         )}
                     </div>
                     <div>
-                        <h1 className="text-2xl md:text-3xl font-extrabold text-[#172B4D] tracking-tight">{user?.username}</h1>
-                        <p className="text-[#5E6C84] flex items-center gap-2 mt-1">
+                        <h1 className="text-[19px] font-semibold text-[#1B1F27] tracking-[-0.02em]">{user?.username}</h1>
+                        <p className="text-[#697180] flex items-center gap-2 mt-1">
                             <span className="font-medium">{user?.email}</span>
-                            <span className="w-1 h-1 rounded-full bg-[#DFE1E6]"></span>
-                            <span className="text-[10px] font-bold uppercase py-0.5 px-2 bg-[#E3FCEF] text-[#006644] rounded-full">Pro Account</span>
+                            <span className="w-1 h-1 rounded-full bg-[#E3E6EB]"></span>
+                            <span className="text-[10px] font-bold uppercase py-0.5 px-2 bg-[#E6F4EC] text-[#1F6B4A] rounded-full">Pro Account</span>
                         </p>
                     </div>
                 </div>
@@ -688,12 +688,12 @@ const Settings = () => {
                             key={tab.id}
                             onClick={() => setActiveTab(tab.id)}
                             className={`flex md:w-full items-center justify-between px-4 py-3 rounded-lg text-sm font-bold transition-all shrink-0 ${activeTab === tab.id
-                                ? 'bg-[#E4F0F6] text-[#0052CC] border-l-4 border-[#0052CC] shadow-sm'
-                                : 'text-[#5E6C84] hover:bg-[#EBECF0] hover:text-[#172B4D]'
+                                ? 'bg-[#E4F0F6] text-[#3B54D6] border-l-4 border-[#3B54D6] shadow-sm'
+                                : 'text-[#697180] hover:bg-[#EEF0F4] hover:text-[#1B1F27]'
                                 }`}
                         >
                             <div className="flex items-center gap-3 whitespace-nowrap">
-                                <tab.icon size={20} className={activeTab === tab.id ? 'text-[#0052CC]' : ''} />
+                                <tab.icon size={20} className={activeTab === tab.id ? 'text-[#3B54D6]' : ''} />
                                 {tab.label}
                             </div>
                             {activeTab === tab.id && <ChevronRight size={14} className="hidden md:block opacity-50" />}
@@ -702,7 +702,7 @@ const Settings = () => {
                 </aside>
 
                 {/* Content Area */}
-                <div className="flex-1 bg-white border border-[#DFE1E6] rounded-xl shadow-xl overflow-hidden min-h-[700px]">
+                <div className="flex-1 bg-white border border-[#E3E6EB] rounded-lg shadow-xl overflow-hidden min-h-[700px]">
                     <div className="p-10">
 
                         {activeTab === 'profile' && (
@@ -710,17 +710,17 @@ const Settings = () => {
                                 <section className="mb-10">
                                     <div className="flex items-center justify-between mb-8">
                                         <div>
-                                            <h2 className="text-2xl font-bold text-[#172B4D]">Profile & Visibility</h2>
-                                            <p className="text-[#5E6C84] text-sm mt-1">Manage who can see your profile and company information.</p>
+                                            <h2 className="text-[20px] font-semibold text-[#1B1F27]">Profile & Visibility</h2>
+                                            <p className="text-[#697180] text-sm mt-1">Manage who can see your profile and company information.</p>
                                         </div>
-                                        <button className="text-xs font-bold text-[#0052CC] px-3 py-1 bg-[#DEEBFF] rounded-full hover:bg-[#B3D4FF] transition-colors">
+                                        <button className="text-xs font-bold text-[#3B54D6] px-3 py-1 bg-[#EAEDFB] rounded-full hover:bg-[#C5CFF5] transition-colors">
                                             View Public Profile
                                         </button>
                                     </div>
 
-                                    <div className="flex flex-col sm:flex-row items-center gap-6 mb-8 p-6 bg-white rounded-lg border border-[#DFE1E6] shadow-sm">
+                                    <div className="flex flex-col sm:flex-row items-center gap-6 mb-8 p-6 bg-white rounded-lg border border-[#E3E6EB] shadow-sm">
                                         <div className="relative group cursor-pointer" onClick={handleAvatarClick} title="Click to upload avatar">
-                                            <div className="w-24 h-24 rounded-full overflow-hidden border-2 border-[#DFE1E6] group-hover:border-[#0052CC] transition-all shadow-inner">
+                                            <div className="w-14 h-14 rounded-full overflow-hidden border border-[#E3E6EB] group-hover:border-[#3B54D6] transition-colors">
                                                 {user?.profile_image ? (
                                                     <img
                                                         src={user.profile_image.startsWith('http') ? user.profile_image : `http://localhost:8000${user.profile_image}`}
@@ -728,7 +728,7 @@ const Settings = () => {
                                                         className="w-full h-full object-cover"
                                                     />
                                                 ) : (
-                                                    <div className="w-full h-full bg-gradient-to-tr from-[#0052CC] to-[#0079BF] flex items-center justify-center text-3xl font-bold text-white">
+                                                    <div className="w-full h-full bg-[#3B54D6] flex items-center justify-center text-[16px] font-semibold text-white">
                                                         {user?.username?.[0]?.toUpperCase()}
                                                     </div>
                                                 )}
@@ -743,19 +743,19 @@ const Settings = () => {
                                             <div className="absolute inset-0 bg-black/40 rounded-full opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
                                                 <Camera size={24} />
                                             </div>
-                                            <div className="absolute -bottom-1 -right-1 bg-white p-1.5 rounded-full border border-[#DFE1E6] text-[#5E6C84] shadow-sm group-hover:text-[#0052CC]">
+                                            <div className="absolute -bottom-1 -right-1 bg-white p-1.5 rounded-full border border-[#E3E6EB] text-[#697180] shadow-sm group-hover:text-[#3B54D6]">
                                                 <Edit2 size={14} />
                                             </div>
                                         </div>
                                         <div className="flex-1 text-center sm:text-left">
-                                            <h3 className="text-lg font-bold text-[#172B4D] mb-0.5">{user?.username}</h3>
-                                            <p className="text-sm text-[#5E6C84] mb-3">{user?.email}</p>
+                                            <h3 className="text-[15px] font-semibold text-[#1B1F27] mb-0.5">{user?.username}</h3>
+                                            <p className="text-sm text-[#697180] mb-3">{user?.email}</p>
                                             <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
                                                 <button
                                                     type="button"
                                                     onClick={handleAvatarClick}
                                                     disabled={loading}
-                                                    className="px-3 py-1.5 bg-[#0052CC] hover:bg-[#0747A6] text-white rounded text-xs font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                                                    className="px-3 py-1.5 bg-[#3B54D6] hover:bg-[#2E42B4] text-white rounded text-xs font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-50"
                                                 >
                                                     <Upload size={13} /> Upload Photo
                                                 </button>
@@ -769,7 +769,7 @@ const Settings = () => {
                                                         <Trash2 size={13} /> Remove
                                                     </button>
                                                 )}
-                                                <span className="text-[11px] text-[#5E6C84] block sm:inline ml-1">JPG, PNG or GIF, max 5MB</span>
+                                                <span className="text-[11px] text-[#697180] block sm:inline ml-1">JPG, PNG or GIF, max 5MB</span>
                                             </div>
                                         </div>
                                     </div>
@@ -777,19 +777,19 @@ const Settings = () => {
                                     <form onSubmit={handleSaveProfile} className="space-y-8">
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                             <div className="space-y-2">
-                                                <label className="block text-xs font-semibold text-[#172B4D] mb-1">Job Title</label>
+                                                <label className="block text-xs font-semibold text-[#1B1F27] mb-1">Job Title</label>
                                                 <input
                                                     type="text"
-                                                    className="w-full px-3 py-2 border border-[#DFE1E6] rounded text-sm focus:border-[#0052CC] outline-none"
+                                                    className="w-full px-3 py-2 border border-[#E3E6EB] rounded text-sm focus:border-[#3B54D6] outline-none"
                                                     value={profileData.job_title}
                                                     onChange={e => setProfileData({ ...profileData, job_title: e.target.value })}
                                                     placeholder="e.g. Project Manager"
                                                 />
                                             </div>
                                             <div className="space-y-2">
-                                                <label className="block text-xs font-semibold text-[#172B4D] mb-1">Department</label>
+                                                <label className="block text-xs font-semibold text-[#1B1F27] mb-1">Department</label>
                                                 <select
-                                                    className="w-full px-3 py-2 border border-[#DFE1E6] rounded text-sm focus:border-[#0052CC] outline-none cursor-pointer"
+                                                    className="w-full px-3 py-2 border border-[#E3E6EB] rounded text-sm focus:border-[#3B54D6] outline-none cursor-pointer"
                                                     value={profileData.department}
                                                     onChange={e => setProfileData({ ...profileData, department: e.target.value })}
                                                 >
@@ -802,34 +802,34 @@ const Settings = () => {
                                         </div>
 
                                         <div className="space-y-2">
-                                            <label className="block text-xs font-semibold text-[#172B4D] mb-1">Bio</label>
+                                            <label className="block text-xs font-semibold text-[#1B1F27] mb-1">Bio</label>
                                             <textarea
-                                                className="w-full px-3 py-2 border border-[#DFE1E6] rounded text-sm focus:border-[#0052CC] outline-none min-h-[100px] resize-none"
+                                                className="w-full px-3 py-2 border border-[#E3E6EB] rounded text-sm focus:border-[#3B54D6] outline-none min-h-[100px] resize-none"
                                                 value={profileData.bio}
                                                 onChange={e => setProfileData({ ...profileData, bio: e.target.value })}
                                                 placeholder="Tell us about yourself..."
                                             />
                                         </div>
 
-                                        <div className="p-4 bg-[#F4F5F7] rounded border border-[#DFE1E6] flex items-center justify-between">
+                                        <div className="p-4 bg-[#F6F7F9] rounded border border-[#E3E6EB] flex items-center justify-between">
                                             <div className="flex items-center gap-3">
-                                                <Shield size={18} className="text-[#5E6C84]" />
+                                                <Shield size={18} className="text-[#697180]" />
                                                 <div>
-                                                    <h4 className="font-semibold text-[#172B4D] text-sm">Public Profile</h4>
-                                                    <p className="text-xs text-[#5E6C84]">Make your profile visible to team members</p>
+                                                    <h4 className="font-semibold text-[#1B1F27] text-sm">Public Profile</h4>
+                                                    <p className="text-xs text-[#697180]">Make your profile visible to team members</p>
                                                 </div>
                                             </div>
                                             <label className="relative inline-flex items-center cursor-pointer">
                                                 <input type="checkbox" className="sr-only peer" defaultChecked />
-                                                <div className="w-11 h-6 bg-gray-200 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#0052CC]"></div>
+                                                <div className="w-11 h-6 bg-gray-200 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#3B54D6]"></div>
                                             </label>
                                         </div>
 
-                                        <div className="pt-4 border-t border-[#DFE1E6] flex justify-end">
+                                        <div className="pt-4 border-t border-[#E3E6EB] flex justify-end">
                                             <button
                                                 type="submit"
                                                 disabled={loading}
-                                                className="px-6 py-2 bg-[#0052CC] text-white font-semibold rounded hover:bg-[#0747A6] transition-colors disabled:opacity-50"
+                                                className="px-6 py-2 bg-[#3B54D6] text-white font-semibold rounded hover:bg-[#2E42B4] transition-colors disabled:opacity-50"
                                             >
                                                 {loading ? 'Saving...' : 'Save Changes'}
                                             </button>
@@ -841,13 +841,13 @@ const Settings = () => {
 
                         {activeTab === 'notifications' && (
                             <div className="space-y-6 max-w-2xl">
-                                <h2 className="text-lg font-bold text-[#172B4D] mb-4">Notification Preferences</h2>
+                                <h2 className="text-[15px] font-semibold text-[#1B1F27] mb-4">Notification Preferences</h2>
 
-                                <div className="bg-white border border-[#DFE1E6] rounded p-6 space-y-6">
+                                <div className="bg-white border border-[#E3E6EB] rounded p-6 space-y-6">
                                     <div className="flex items-center justify-between">
                                         <div>
-                                            <h4 className="text-sm font-semibold text-[#172B4D]">Email Notifications</h4>
-                                            <p className="text-xs text-[#5E6C84]">Receive digests and important updates via email.</p>
+                                            <h4 className="text-sm font-semibold text-[#1B1F27]">Email Notifications</h4>
+                                            <p className="text-xs text-[#697180]">Receive digests and important updates via email.</p>
                                         </div>
                                         <label className="relative inline-flex items-center cursor-pointer">
                                             <input
@@ -856,30 +856,30 @@ const Settings = () => {
                                                 checked={notifData.email_notifications}
                                                 onChange={() => setNotifData({ ...notifData, email_notifications: !notifData.email_notifications })}
                                             />
-                                            <div className="w-9 h-5 bg-gray-200 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#0052CC]"></div>
+                                            <div className="w-9 h-5 bg-gray-200 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#3B54D6]"></div>
                                         </label>
                                     </div>
 
-                                    <div className="w-full h-px bg-[#DFE1E6]"></div>
+                                    <div className="w-full h-px bg-[#E3E6EB]"></div>
 
                                     <div className="flex items-center justify-between">
                                         <div>
-                                            <h4 className="text-sm font-semibold text-[#172B4D]">Push Notifications</h4>
-                                            <p className="text-xs text-[#5E6C84]">
+                                            <h4 className="text-sm font-semibold text-[#1B1F27]">Push Notifications</h4>
+                                            <p className="text-xs text-[#697180]">
                                                 Get real-time alerts in your browser (Status: <span className="font-mono font-bold">{pushPerm}</span>).
                                             </p>
                                             <div className="flex gap-2 mt-2">
                                                 <button
                                                     type="button"
                                                     onClick={handleRequestPushPermission}
-                                                    className="px-2.5 py-1 bg-[#EBECF0] hover:bg-[#DFE1E6] text-[#172B4D] rounded text-[11px] font-bold"
+                                                    className="px-2.5 py-1 bg-[#EEF0F4] hover:bg-[#E3E6EB] text-[#1B1F27] rounded text-[11px] font-bold"
                                                 >
                                                     Request Browser Permission
                                                 </button>
                                                 <button
                                                     type="button"
                                                     onClick={handleTestPushNotification}
-                                                    className="px-2.5 py-1 bg-[#DEEBFF] hover:bg-[#B3D4FF] text-[#0052CC] rounded text-[11px] font-bold"
+                                                    className="px-2.5 py-1 bg-[#EAEDFB] hover:bg-[#C5CFF5] text-[#3B54D6] rounded text-[11px] font-bold"
                                                 >
                                                     Send Test Alert
                                                 </button>
@@ -892,16 +892,16 @@ const Settings = () => {
                                                 checked={notifData.push_notifications}
                                                 onChange={() => setNotifData({ ...notifData, push_notifications: !notifData.push_notifications })}
                                             />
-                                            <div className="w-9 h-5 bg-gray-200 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#0052CC]"></div>
+                                            <div className="w-9 h-5 bg-gray-200 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#3B54D6]"></div>
                                         </label>
                                     </div>
 
-                                    <div className="w-full h-px bg-[#DFE1E6]"></div>
+                                    <div className="w-full h-px bg-[#E3E6EB]"></div>
 
                                     <div className="flex items-center justify-between">
                                         <div>
-                                            <h4 className="text-sm font-semibold text-[#172B4D]">Daily Digest Emails</h4>
-                                            <p className="text-xs text-[#5E6C84]">Receive a daily summary of unread notifications.</p>
+                                            <h4 className="text-sm font-semibold text-[#1B1F27]">Daily Digest Emails</h4>
+                                            <p className="text-xs text-[#697180]">Receive a daily summary of unread notifications.</p>
                                         </div>
                                         <label className="relative inline-flex items-center cursor-pointer">
                                             <input
@@ -910,7 +910,7 @@ const Settings = () => {
                                                 checked={notifData.digest_enabled}
                                                 onChange={() => setNotifData({ ...notifData, digest_enabled: !notifData.digest_enabled })}
                                             />
-                                            <div className="w-9 h-5 bg-gray-200 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#0052CC]"></div>
+                                            <div className="w-9 h-5 bg-gray-200 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#3B54D6]"></div>
                                         </label>
                                     </div>
                                 </div>
@@ -919,7 +919,7 @@ const Settings = () => {
                                     <button
                                         onClick={handleSaveNotifs}
                                         disabled={loading}
-                                        className="px-4 py-2 bg-[#0052CC] text-white text-sm font-medium rounded hover:bg-[#0065FF] transition-colors shadow-sm"
+                                        className="px-4 py-2 bg-[#3B54D6] text-white text-sm font-medium rounded hover:bg-[#4A62E0] transition-colors shadow-sm"
                                     >
                                         {loading ? 'Saving...' : 'Save Preferences'}
                                     </button>
@@ -931,21 +931,21 @@ const Settings = () => {
                         {activeTab === 'activity' && (
                             <div className="animate-in fade-in duration-300">
                                 <div className="flex items-center justify-between mb-6">
-                                    <h2 className="text-lg font-bold text-[#172B4D]">Activity Log</h2>
-                                    <button onClick={fetchActivity} className="text-sm text-[#0052CC] hover:underline font-medium">Refresh</button>
+                                    <h2 className="text-[15px] font-semibold text-[#1B1F27]">Activity Log</h2>
+                                    <button onClick={fetchActivity} className="text-sm text-[#3B54D6] hover:underline font-medium">Refresh</button>
                                 </div>
 
-                                <div className="bg-white rounded border border-[#DFE1E6]">
+                                <div className="bg-white rounded border border-[#E3E6EB]">
                                     {recentActivity.length > 0 ? (
                                         <table className="w-full text-sm text-left">
-                                            <thead className="bg-[#F4F5F7] text-[#5E6C84] font-semibold border-b border-[#DFE1E6]">
+                                            <thead className="bg-[#F6F7F9] text-[#697180] font-semibold border-b border-[#E3E6EB]">
                                                 <tr>
                                                     <th className="px-4 py-3">Action</th>
                                                     <th className="px-4 py-3">Date</th>
                                                     <th className="px-4 py-3">Details</th>
                                                 </tr>
                                             </thead>
-                                            <tbody className="divide-y divide-[#DFE1E6]">
+                                            <tbody className="divide-y divide-[#E3E6EB]">
                                                 {recentActivity.map((log, i) => {
                                                     const formatDetails = (d) => {
                                                         if (!d) return '-';
@@ -963,12 +963,12 @@ const Settings = () => {
                                                     const displayDetails = formatDetails(log.details);
 
                                                     return (
-                                                        <tr key={i} className="hover:bg-[#FAFBFC]">
-                                                            <td className="px-4 py-3 font-medium text-[#172B4D]">{log.action}</td>
-                                                            <td className="px-4 py-3 text-[#5E6C84] whitespace-nowrap">
+                                                        <tr key={i} className="hover:bg-[#FBFBFC]">
+                                                            <td className="px-4 py-3 font-medium text-[#1B1F27]">{log.action}</td>
+                                                            <td className="px-4 py-3 text-[#697180] whitespace-nowrap">
                                                                 {new Date(log.timestamp).toLocaleDateString()} {new Date(log.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                                             </td>
-                                                            <td className="px-4 py-3 text-[#172B4D] max-w-md truncate" title={displayDetails}>
+                                                            <td className="px-4 py-3 text-[#1B1F27] max-w-md truncate" title={displayDetails}>
                                                                 {displayDetails}
                                                             </td>
                                                         </tr>
@@ -978,7 +978,7 @@ const Settings = () => {
 
                                         </table>
                                     ) : (
-                                        <div className="p-8 text-center text-[#5E6C84]">
+                                        <div className="p-8 text-center text-[#697180]">
                                             No recent activity found.
                                         </div>
                                     )}
@@ -988,23 +988,23 @@ const Settings = () => {
 
                         {activeTab === 'billing' && (
                             <div className="animate-in fade-in duration-300">
-                                <h2 className="text-lg font-bold text-[#172B4D] mb-2">Plan & Billing</h2>
-                                <p className="text-xs text-[#5E6C84] mb-6">Manage your organization&apos;s subscription plan and seat limits.</p>
+                                <h2 className="text-[15px] font-semibold text-[#1B1F27] mb-2">Plan & Billing</h2>
+                                <p className="text-xs text-[#697180] mb-6">Manage your organization&apos;s subscription plan and seat limits.</p>
 
                                 {currentSub ? (
-                                    <div className="bg-white border border-[#DFE1E6] rounded p-6 mb-6">
+                                    <div className="bg-white border border-[#E3E6EB] rounded p-6 mb-6">
                                         <div className="flex items-center justify-between mb-3">
                                             <div>
-                                                <h3 className="text-base font-bold text-[#172B4D]">{currentSub.plan_name} Plan</h3>
-                                                <p className="text-sm text-[#5E6C84]">${currentSub.price_monthly}/user/month · {currentSub.billing_email}</p>
+                                                <h3 className="text-base font-bold text-[#1B1F27]">{currentSub.plan_name} Plan</h3>
+                                                <p className="text-sm text-[#697180]">${currentSub.price_monthly}/user/month · {currentSub.billing_email}</p>
                                             </div>
-                                            <span className="flex items-center gap-1.5 text-xs font-bold text-[#006644] bg-[#E3FCEF] px-3 py-1.5 rounded">
+                                            <span className="flex items-center gap-1.5 text-xs font-bold text-[#1F6B4A] bg-[#E6F4EC] px-3 py-1.5 rounded">
                                                 <CheckCircle2 size={14} /> {currentSub.is_active ? 'Active' : 'Inactive'}
                                             </span>
                                         </div>
                                     </div>
                                 ) : (
-                                    <div className="bg-[#F4F5F7] border border-[#DFE1E6] rounded p-4 mb-6 text-xs text-[#5E6C84]">
+                                    <div className="bg-[#F6F7F9] border border-[#E3E6EB] rounded p-4 mb-6 text-xs text-[#697180]">
                                         No active subscription selected yet. Choose a plan below.
                                     </div>
                                 )}
@@ -1013,14 +1013,14 @@ const Settings = () => {
                                     {plans.map(plan => {
                                         const isCurrent = currentSub?.plan_id === plan.id;
                                         return (
-                                            <div key={plan.id} className={`bg-white border rounded p-5 flex flex-col justify-between ${isCurrent ? 'border-[#0052CC] ring-2 ring-[#0052CC]/20' : 'border-[#DFE1E6]'}`}>
+                                            <div key={plan.id} className={`bg-white border rounded p-5 flex flex-col justify-between ${isCurrent ? 'border-[#3B54D6] ring-2 ring-[#3B54D6]/20' : 'border-[#E3E6EB]'}`}>
                                                 <div>
                                                     <div className="flex items-center justify-between mb-2">
-                                                        <h4 className="text-sm font-bold text-[#172B4D]">{plan.name}</h4>
-                                                        {isCurrent && <span className="text-[10px] font-bold uppercase bg-[#DEEBFF] text-[#0052CC] px-2 py-0.5 rounded">Current</span>}
+                                                        <h4 className="text-sm font-bold text-[#1B1F27]">{plan.name}</h4>
+                                                        {isCurrent && <span className="text-[10px] font-bold uppercase bg-[#EAEDFB] text-[#3B54D6] px-2 py-0.5 rounded">Current</span>}
                                                     </div>
-                                                    <p className="text-2xl font-bold text-[#172B4D] mb-3">${plan.price_monthly}<span className="text-xs font-normal text-[#5E6C84]">/mo</span></p>
-                                                    <ul className="space-y-1.5 text-xs text-[#42526E] mb-4">
+                                                    <p className="text-[20px] font-semibold text-[#1B1F27] mb-3">${plan.price_monthly}<span className="text-xs font-normal text-[#697180]">/mo</span></p>
+                                                    <ul className="space-y-1.5 text-xs text-[#4B5563] mb-4">
                                                         <li>Up to {plan.max_users} users</li>
                                                         <li>{plan.max_storage_gb} GB storage</li>
                                                         <li>AI Assistant: {plan.features?.ai_enabled ? 'Included' : 'No'}</li>
@@ -1031,7 +1031,7 @@ const Settings = () => {
                                                     type="button"
                                                     disabled={isCurrent || billingLoading}
                                                     onClick={() => handleSelectPlan(plan.id)}
-                                                    className={`w-full py-2 rounded text-xs font-bold transition-colors ${isCurrent ? 'bg-[#EBECF0] text-[#5E6C84] cursor-default' : 'bg-[#0052CC] text-white hover:bg-[#0065FF] disabled:opacity-50'}`}
+                                                    className={`w-full py-2 rounded text-xs font-bold transition-colors ${isCurrent ? 'bg-[#EEF0F4] text-[#697180] cursor-default' : 'bg-[#3B54D6] text-white hover:bg-[#4A62E0] disabled:opacity-50'}`}
                                                 >
                                                     {isCurrent ? 'Active Plan' : `Switch to ${plan.name}`}
                                                 </button>
@@ -1044,30 +1044,30 @@ const Settings = () => {
 
                         {activeTab === 'powerups' && (
                             <div className="animate-in fade-in duration-300">
-                                <h2 className="text-lg font-bold text-[#172B4D] mb-6">Integrations & Power-Ups</h2>
+                                <h2 className="text-[15px] font-semibold text-[#1B1F27] mb-6">Integrations & Power-Ups</h2>
 
                                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                                     {powerups.map((pu) => (
                                         <div
                                             key={pu.id}
-                                            className="flex items-start gap-4 p-4 border border-[#DFE1E6] rounded-lg hover:bg-[#FAFBFC] transition-colors bg-white"
+                                            className="flex items-start gap-4 p-4 border border-[#E3E6EB] rounded-lg hover:bg-[#FBFBFC] transition-colors bg-white"
                                         >
-                                            <div className={`p-2 rounded ${pu.active ? 'bg-[#E9F2FF] text-[#0052CC]' : 'bg-[#F4F5F7] text-[#5E6C84]'}`}>
+                                            <div className={`p-2 rounded ${pu.active ? 'bg-[#E9F2FF] text-[#3B54D6]' : 'bg-[#F6F7F9] text-[#697180]'}`}>
                                                 <Zap size={20} />
                                             </div>
                                             <div className="flex-1">
                                                 <div className="flex items-center justify-between mb-1">
-                                                    <h4 className="font-semibold text-[#172B4D] text-sm">{pu.name}</h4>
+                                                    <h4 className="font-semibold text-[#1B1F27] text-sm">{pu.name}</h4>
                                                     <button
                                                         onClick={() => togglePowerUp(pu.id)}
-                                                        className={`text-xs font-semibold px-2 py-1 rounded transition-colors ${pu.active ? 'bg-[#E3FCEF] text-[#006644] hover:bg-[#D3F1DF]' : 'bg-[#F4F5F7] text-[#42526E] hover:bg-[#EBECF0]'}`}
+                                                        className={`text-xs font-semibold px-2 py-1 rounded transition-colors ${pu.active ? 'bg-[#E6F4EC] text-[#1F6B4A] hover:bg-[#D3F1DF]' : 'bg-[#F6F7F9] text-[#4B5563] hover:bg-[#EEF0F4]'}`}
                                                     >
                                                         {pu.active ? 'Enabled' : 'Enable'}
                                                     </button>
                                                 </div>
-                                                <p className="text-xs text-[#5E6C84] leading-relaxed mb-2">{pu.desc}</p>
+                                                <p className="text-xs text-[#697180] leading-relaxed mb-2">{pu.desc}</p>
                                                 {pu.active && (
-                                                    <button onClick={() => setConfigPowerUp(pu)} className="text-[10px] font-bold text-[#0052CC] hover:underline flex items-center gap-1">
+                                                    <button onClick={() => setConfigPowerUp(pu)} className="text-[10px] font-bold text-[#3B54D6] hover:underline flex items-center gap-1">
                                                         Configure <SettingsIcon size={10} />
                                                     </button>
                                                 )}
@@ -1080,18 +1080,18 @@ const Settings = () => {
 
                         {activeTab === 'security' && (
                             <div className="animate-in fade-in duration-300">
-                                <h2 className="text-lg font-bold text-[#172B4D] mb-6">Security & Privacy</h2>
+                                <h2 className="text-[15px] font-semibold text-[#1B1F27] mb-6">Security & Privacy</h2>
 
                                 <div className="space-y-6 max-w-2xl">
                                     {/* Account Lockout Status */}
                                     {securityInfo && (
-                                        <div className={`border rounded p-4 flex items-start gap-3 ${securityInfo.account_locked ? 'bg-red-50 border-red-200' : 'bg-[#E3FCEF] border-[#ABF5D1]'}`}>
-                                            {securityInfo.account_locked ? <AlertTriangle size={18} className="text-red-500 mt-0.5 shrink-0" /> : <CheckCircle2 size={18} className="text-[#006644] mt-0.5 shrink-0" />}
+                                        <div className={`border rounded p-4 flex items-start gap-3 ${securityInfo.account_locked ? 'bg-red-50 border-red-200' : 'bg-[#E6F4EC] border-[#ABF5D1]'}`}>
+                                            {securityInfo.account_locked ? <AlertTriangle size={18} className="text-red-500 mt-0.5 shrink-0" /> : <CheckCircle2 size={18} className="text-[#1F6B4A] mt-0.5 shrink-0" />}
                                             <div className="flex-1 min-w-0">
-                                                <p className={`text-sm font-bold ${securityInfo.account_locked ? 'text-red-700' : 'text-[#006644]'}`}>
+                                                <p className={`text-sm font-bold ${securityInfo.account_locked ? 'text-red-700' : 'text-[#1F6B4A]'}`}>
                                                     {securityInfo.account_locked ? 'Account Locked' : 'Account in Good Standing'}
                                                 </p>
-                                                <p className={`text-xs mt-0.5 ${securityInfo.account_locked ? 'text-red-600' : 'text-[#006644]'}`}>
+                                                <p className={`text-xs mt-0.5 ${securityInfo.account_locked ? 'text-red-600' : 'text-[#1F6B4A]'}`}>
                                                     {securityInfo.account_locked
                                                         ? `Locked until ${new Date(securityInfo.account_locked_until).toLocaleString()} due to ${securityInfo.failed_login_attempts} failed attempts.`
                                                         : `${securityInfo.failed_login_attempts} failed login attempt(s). Last login from ${securityInfo.last_login_ip || 'unknown'}. Current IP: ${securityInfo.current_ip}.`
@@ -1107,38 +1107,38 @@ const Settings = () => {
                                     )}
 
                                     {/* Change Password */}
-                                    <div className="bg-white border border-[#DFE1E6] rounded p-6">
+                                    <div className="bg-white border border-[#E3E6EB] rounded p-6">
                                         <div className="flex items-start gap-4 mb-6">
-                                            <div className="mt-1 text-[#0052CC]">
+                                            <div className="mt-1 text-[#3B54D6]">
                                                 <Lock size={20} />
                                             </div>
                                             <div className="flex-1">
-                                                <h3 className="text-sm font-bold text-[#172B4D] mb-1">Change Password</h3>
-                                                <p className="text-xs text-[#5E6C84] mb-4">Ensure you use a strong password (min 8 chars, mixed case, symbols).</p>
+                                                <h3 className="text-sm font-bold text-[#1B1F27] mb-1">Change Password</h3>
+                                                <p className="text-xs text-[#697180] mb-4">Ensure you use a strong password (min 8 chars, mixed case, symbols).</p>
 
                                                 <form className="space-y-4" onSubmit={handleSavePassword}>
                                                     <div className="space-y-1">
-                                                        <label className="block text-xs font-semibold text-[#172B4D]">Current Password</label>
+                                                        <label className="block text-xs font-semibold text-[#1B1F27]">Current Password</label>
                                                         <input
                                                             type="password"
-                                                            className="w-full px-3 py-2 border border-[#DFE1E6] rounded text-sm outline-none focus:border-[#0052CC] focus:ring-1 focus:ring-[#0052CC]"
+                                                            className="w-full px-3 py-2 border border-[#E3E6EB] rounded text-sm outline-none focus:border-[#3B54D6] focus:ring-1 focus:ring-[#3B54D6]"
                                                             value={passwords.old_password}
                                                             onChange={e => setPasswords({ ...passwords, old_password: e.target.value })}
                                                             required
                                                         />
                                                     </div>
                                                     <div className="space-y-1">
-                                                        <label className="block text-xs font-semibold text-[#172B4D]">New Password</label>
+                                                        <label className="block text-xs font-semibold text-[#1B1F27]">New Password</label>
                                                         <input
                                                             type="password"
-                                                            className="w-full px-3 py-2 border border-[#DFE1E6] rounded text-sm outline-none focus:border-[#0052CC] focus:ring-1 focus:ring-[#0052CC]"
+                                                            className="w-full px-3 py-2 border border-[#E3E6EB] rounded text-sm outline-none focus:border-[#3B54D6] focus:ring-1 focus:ring-[#3B54D6]"
                                                             value={passwords.new_password}
                                                             onChange={e => setPasswords({ ...passwords, new_password: e.target.value })}
                                                             required
                                                         />
                                                     </div>
                                                     <div className="pt-2">
-                                                        <button type="submit" disabled={loading} className="px-4 py-2 bg-[#0052CC] text-white text-sm font-bold rounded hover:bg-[#0065FF] transition-colors shadow-sm">
+                                                        <button type="submit" disabled={loading} className="px-4 py-2 bg-[#3B54D6] text-white text-sm font-bold rounded hover:bg-[#4A62E0] transition-colors shadow-sm">
                                                             {loading ? 'Updating...' : 'Update Password'}
                                                         </button>
                                                     </div>
@@ -1148,49 +1148,49 @@ const Settings = () => {
                                     </div>
 
                                     {/* 2FA */}
-                                    <div className="bg-white border border-[#DFE1E6] rounded p-6 flex items-start gap-4">
-                                        <div className="mt-1 text-[#0052CC]">
+                                    <div className="bg-white border border-[#E3E6EB] rounded p-6 flex items-start gap-4">
+                                        <div className="mt-1 text-[#3B54D6]">
                                             <Shield size={20} />
                                         </div>
                                         <div className="flex-1">
                                             <div className="flex items-center justify-between mb-2">
-                                                <h3 className="text-sm font-bold text-[#172B4D]">Two-Factor Authentication (2FA)</h3>
+                                                <h3 className="text-sm font-bold text-[#1B1F27]">Two-Factor Authentication (2FA)</h3>
                                                 {user?.is_2fa_enabled ? (
-                                                    <span className="px-2 py-0.5 bg-[#E3FCEF] text-[#006644] text-[10px] font-bold uppercase rounded flex items-center gap-1">
+                                                    <span className="px-2 py-0.5 bg-[#E6F4EC] text-[#1F6B4A] text-[10px] font-bold uppercase rounded flex items-center gap-1">
                                                         <CheckCircle2 size={12} /> Enabled
                                                     </span>
                                                 ) : (
-                                                    <span className="px-2 py-0.5 bg-[#EBECF0] text-[#5E6C84] text-[10px] font-bold uppercase rounded">Disabled</span>
+                                                    <span className="px-2 py-0.5 bg-[#EEF0F4] text-[#697180] text-[10px] font-bold uppercase rounded">Disabled</span>
                                                 )}
                                             </div>
-                                            <p className="text-xs text-[#5E6C84] mb-4">
+                                            <p className="text-xs text-[#697180] mb-4">
                                                 Add an extra layer of security to your account using a TOTP authenticator app (Google Authenticator, Authy, 1Password).
                                             </p>
 
                                             {user?.is_2fa_enabled ? (
                                                 twoFactorStep === 'disable' ? (
-                                                    <form onSubmit={handleDisable2FA} className="space-y-3 bg-[#F4F5F7] p-4 rounded border border-[#DFE1E6]">
-                                                        <p className="text-xs font-semibold text-[#172B4D]">Enter your current password to disable 2FA:</p>
+                                                    <form onSubmit={handleDisable2FA} className="space-y-3 bg-[#F6F7F9] p-4 rounded border border-[#E3E6EB]">
+                                                        <p className="text-xs font-semibold text-[#1B1F27]">Enter your current password to disable 2FA:</p>
                                                         <input
                                                             type="password"
                                                             placeholder="Current password"
                                                             value={disablePassword}
                                                             onChange={e => setDisablePassword(e.target.value)}
-                                                            className="w-full px-3 py-2 bg-white border border-[#DFE1E6] rounded text-sm outline-none focus:border-[#0052CC]"
+                                                            className="w-full px-3 py-2 bg-white border border-[#E3E6EB] rounded text-sm outline-none focus:border-[#3B54D6]"
                                                             required
                                                         />
                                                         <div className="flex items-center gap-2">
                                                             <button
                                                                 type="submit"
                                                                 disabled={twoFactorLoading}
-                                                                className="px-4 py-2 bg-[#DE350B] text-white text-xs font-bold rounded hover:bg-[#BF2600] transition-colors"
+                                                                className="px-4 py-2 bg-[#C0442E] text-white text-xs font-bold rounded hover:bg-[#9E3523] transition-colors"
                                                             >
                                                                 {twoFactorLoading ? 'Disabling...' : 'Confirm Disable 2FA'}
                                                             </button>
                                                             <button
                                                                 type="button"
                                                                 onClick={() => { setTwoFactorStep('idle'); setDisablePassword(''); }}
-                                                                className="px-4 py-2 bg-white border border-[#DFE1E6] text-[#172B4D] text-xs font-medium rounded hover:bg-[#EBECF0]"
+                                                                className="px-4 py-2 bg-white border border-[#E3E6EB] text-[#1B1F27] text-xs font-medium rounded hover:bg-[#EEF0F4]"
                                                             >
                                                                 Cancel
                                                             </button>
@@ -1200,38 +1200,38 @@ const Settings = () => {
                                                     <button
                                                         type="button"
                                                         onClick={() => setTwoFactorStep('disable')}
-                                                        className="px-4 py-2 border border-[#DE350B] text-[#DE350B] text-sm font-medium rounded hover:bg-[#FFEBE6] transition-colors"
+                                                        className="px-4 py-2 border border-[#C0442E] text-[#C0442E] text-sm font-medium rounded hover:bg-[#FBEAE7] transition-colors"
                                                     >
                                                         Disable 2FA
                                                     </button>
                                                 )
                                             ) : twoFactorStep === 'setup' ? (
-                                                <div className="space-y-4 bg-[#F4F5F7] p-4 rounded border border-[#DFE1E6]">
+                                                <div className="space-y-4 bg-[#F6F7F9] p-4 rounded border border-[#E3E6EB]">
                                                     <div className="flex flex-col sm:flex-row gap-4 items-center sm:items-start">
                                                         {qrCode && (
-                                                            <div className="bg-white p-2 rounded border border-[#DFE1E6] shrink-0">
+                                                            <div className="bg-white p-2 rounded border border-[#E3E6EB] shrink-0">
                                                                 <img src={qrCode} alt="2FA QR Code" className="w-40 h-40 object-contain" />
                                                             </div>
                                                         )}
-                                                        <div className="space-y-2 text-xs text-[#42526E]">
-                                                            <p className="font-bold text-[#172B4D]">1. Scan this QR code</p>
+                                                        <div className="space-y-2 text-xs text-[#4B5563]">
+                                                            <p className="font-bold text-[#1B1F27]">1. Scan this QR code</p>
                                                             <p>Open your authenticator app and scan the QR code, or enter this secret key manually:</p>
-                                                            <div className="px-3 py-1.5 bg-white border border-[#DFE1E6] rounded font-mono text-xs text-[#172B4D] select-all break-all">
+                                                            <div className="px-3 py-1.5 bg-white border border-[#E3E6EB] rounded font-mono text-xs text-[#1B1F27] select-all break-all">
                                                                 {otpSecret}
                                                             </div>
                                                             <button
                                                                 type="button"
                                                                 onClick={() => handleStart2FASetup(true)}
                                                                 disabled={twoFactorLoading}
-                                                                className="text-[11px] text-[#0052CC] hover:underline font-medium"
+                                                                className="text-[11px] text-[#3B54D6] hover:underline font-medium"
                                                             >
                                                                 Regenerate secret key
                                                             </button>
                                                         </div>
                                                     </div>
 
-                                                    <form onSubmit={handleVerify2FA} className="space-y-2 pt-2 border-t border-[#DFE1E6]">
-                                                        <label className="block text-xs font-bold text-[#172B4D]">2. Enter the 6-digit verification code</label>
+                                                    <form onSubmit={handleVerify2FA} className="space-y-2 pt-2 border-t border-[#E3E6EB]">
+                                                        <label className="block text-xs font-bold text-[#1B1F27]">2. Enter the 6-digit verification code</label>
                                                         <div className="flex flex-wrap items-center gap-2">
                                                             <input
                                                                 type="text"
@@ -1240,20 +1240,20 @@ const Settings = () => {
                                                                 placeholder="000000"
                                                                 value={verificationCode}
                                                                 onChange={e => setVerificationCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                                                                className="w-36 px-3 py-2 bg-white border border-[#DFE1E6] rounded text-sm font-mono tracking-widest text-center outline-none focus:border-[#0052CC]"
+                                                                className="w-36 px-3 py-2 bg-white border border-[#E3E6EB] rounded text-sm font-mono tracking-widest text-center outline-none focus:border-[#3B54D6]"
                                                                 required
                                                             />
                                                             <button
                                                                 type="submit"
                                                                 disabled={twoFactorLoading || verificationCode.length !== 6}
-                                                                className="px-4 py-2 bg-[#0052CC] text-white text-xs font-bold rounded hover:bg-[#0065FF] disabled:opacity-50 transition-colors"
+                                                                className="px-4 py-2 bg-[#3B54D6] text-white text-xs font-bold rounded hover:bg-[#4A62E0] disabled:opacity-50 transition-colors"
                                                             >
                                                                 {twoFactorLoading ? 'Verifying...' : 'Verify & Enable'}
                                                             </button>
                                                             <button
                                                                 type="button"
                                                                 onClick={() => { setTwoFactorStep('idle'); setVerificationCode(''); }}
-                                                                className="px-4 py-2 bg-white border border-[#DFE1E6] text-[#172B4D] text-xs font-medium rounded hover:bg-[#EBECF0]"
+                                                                className="px-4 py-2 bg-white border border-[#E3E6EB] text-[#1B1F27] text-xs font-medium rounded hover:bg-[#EEF0F4]"
                                                             >
                                                                 Cancel
                                                             </button>
@@ -1265,7 +1265,7 @@ const Settings = () => {
                                                     type="button"
                                                     disabled={twoFactorLoading}
                                                     onClick={() => handleStart2FASetup(false)}
-                                                    className="px-4 py-2 bg-[#0052CC] text-white text-sm font-bold rounded hover:bg-[#0065FF] transition-colors shadow-sm disabled:opacity-50"
+                                                    className="px-4 py-2 bg-[#3B54D6] text-white text-sm font-bold rounded hover:bg-[#4A62E0] transition-colors shadow-sm disabled:opacity-50"
                                                 >
                                                     {twoFactorLoading ? 'Loading...' : 'Enable 2FA'}
                                                 </button>
@@ -1274,26 +1274,26 @@ const Settings = () => {
                                     </div>
 
                                     {/* IP Whitelist */}
-                                    <div className="bg-white border border-[#DFE1E6] rounded p-6">
+                                    <div className="bg-white border border-[#E3E6EB] rounded p-6">
                                         <div className="flex items-start gap-4">
-                                            <div className="mt-1 text-[#0052CC]"><Globe size={20} /></div>
+                                            <div className="mt-1 text-[#3B54D6]"><Globe size={20} /></div>
                                             <div className="flex-1">
                                                 <div className="flex items-center justify-between mb-1">
-                                                    <h3 className="text-sm font-bold text-[#172B4D]">IP Address Whitelist</h3>
+                                                    <h3 className="text-sm font-bold text-[#1B1F27]">IP Address Whitelist</h3>
                                                     <label className="flex items-center gap-2 cursor-pointer">
-                                                        <span className="text-xs text-[#5E6C84]">Enforce</span>
+                                                        <span className="text-xs text-[#697180]">Enforce</span>
                                                         <button
                                                             type="button"
                                                             role="switch"
                                                             aria-checked={securityInfo?.enforce_ip_whitelist}
                                                             onClick={() => securityInfo && setSecurityInfo({ ...securityInfo, enforce_ip_whitelist: !securityInfo.enforce_ip_whitelist })}
-                                                            className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${securityInfo?.enforce_ip_whitelist ? 'bg-[#0052CC]' : 'bg-slate-300'}`}
+                                                            className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${securityInfo?.enforce_ip_whitelist ? 'bg-[#3B54D6]' : 'bg-slate-300'}`}
                                                         >
                                                             <span className={`pointer-events-none inline-block h-4 w-4 rounded-full bg-white shadow ring-0 transition duration-200 ${securityInfo?.enforce_ip_whitelist ? 'translate-x-4' : 'translate-x-0'}`} />
                                                         </button>
                                                     </label>
                                                 </div>
-                                                <p className="text-xs text-[#5E6C84] mb-4">When enforcement is on, only listed IPs can log in to your account. Your current IP is <code className="bg-[#F4F5F7] px-1 rounded">{securityInfo?.current_ip || '...'}</code>.</p>
+                                                <p className="text-xs text-[#697180] mb-4">When enforcement is on, only listed IPs can log in to your account. Your current IP is <code className="bg-[#F6F7F9] px-1 rounded">{securityInfo?.current_ip || '...'}</code>.</p>
 
                                                 <div className="flex gap-2 mb-3">
                                                     <input
@@ -1302,9 +1302,9 @@ const Settings = () => {
                                                         value={ipInput}
                                                         onChange={e => setIpInput(e.target.value)}
                                                         onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), handleAddIp())}
-                                                        className="flex-1 px-3 py-2 border border-[#DFE1E6] rounded text-sm outline-none focus:border-[#0052CC] font-mono"
+                                                        className="flex-1 px-3 py-2 border border-[#E3E6EB] rounded text-sm outline-none focus:border-[#3B54D6] font-mono"
                                                     />
-                                                    <button onClick={handleAddIp} className="px-3 py-2 bg-[#F4F5F7] border border-[#DFE1E6] rounded hover:bg-[#EBECF0] text-[#42526E]">
+                                                    <button onClick={handleAddIp} className="px-3 py-2 bg-[#F6F7F9] border border-[#E3E6EB] rounded hover:bg-[#EEF0F4] text-[#4B5563]">
                                                         <Plus size={14} />
                                                     </button>
                                                 </div>
@@ -1312,22 +1312,22 @@ const Settings = () => {
                                                 {securityInfo?.ip_whitelist?.length > 0 ? (
                                                     <div className="space-y-1 mb-4">
                                                         {securityInfo.ip_whitelist.map(ip => (
-                                                            <div key={ip} className="flex items-center justify-between bg-[#F4F5F7] px-3 py-1.5 rounded border border-[#DFE1E6]">
-                                                                <span className="text-xs font-mono text-[#172B4D]">{ip}</span>
-                                                                <button onClick={() => handleRemoveIp(ip)} className="text-[#DE350B] hover:text-[#BF2600] p-0.5">
+                                                            <div key={ip} className="flex items-center justify-between bg-[#F6F7F9] px-3 py-1.5 rounded border border-[#E3E6EB]">
+                                                                <span className="text-xs font-mono text-[#1B1F27]">{ip}</span>
+                                                                <button onClick={() => handleRemoveIp(ip)} className="text-[#C0442E] hover:text-[#9E3523] p-0.5">
                                                                     <X size={12} />
                                                                 </button>
                                                             </div>
                                                         ))}
                                                     </div>
                                                 ) : (
-                                                    <p className="text-xs text-[#5E6C84] italic mb-4">No IPs added yet.</p>
+                                                    <p className="text-xs text-[#697180] italic mb-4">No IPs added yet.</p>
                                                 )}
 
                                                 <button
                                                     onClick={handleSaveIpWhitelist}
                                                     disabled={securityLoading}
-                                                    className="px-4 py-2 bg-[#0052CC] text-white text-sm font-bold rounded hover:bg-[#0065FF] transition-colors disabled:opacity-50"
+                                                    className="px-4 py-2 bg-[#3B54D6] text-white text-sm font-bold rounded hover:bg-[#4A62E0] transition-colors disabled:opacity-50"
                                                 >
                                                     {securityLoading ? 'Saving...' : 'Save Whitelist'}
                                                 </button>
@@ -1336,43 +1336,43 @@ const Settings = () => {
                                     </div>
 
                                     {/* Active Sessions */}
-                                    <div className="bg-white border border-[#DFE1E6] rounded p-6">
+                                    <div className="bg-white border border-[#E3E6EB] rounded p-6">
                                         <div className="flex items-start gap-4">
-                                            <div className="mt-1 text-[#0052CC]"><Monitor size={20} /></div>
+                                            <div className="mt-1 text-[#3B54D6]"><Monitor size={20} /></div>
                                             <div className="flex-1">
                                                 <div className="flex items-center justify-between mb-1">
-                                                    <h3 className="text-sm font-bold text-[#172B4D]">Active Sessions</h3>
+                                                    <h3 className="text-sm font-bold text-[#1B1F27]">Active Sessions</h3>
                                                     <button
                                                         onClick={handleRevokeAllOtherSessions}
                                                         disabled={securityLoading || sessions.length <= 1}
-                                                        className="text-xs font-bold text-[#DE350B] hover:underline disabled:opacity-40 disabled:no-underline flex items-center gap-1"
+                                                        className="text-xs font-bold text-[#C0442E] hover:underline disabled:opacity-40 disabled:no-underline flex items-center gap-1"
                                                     >
                                                         <Ban size={12} /> Revoke All Others
                                                     </button>
                                                 </div>
-                                                <p className="text-xs text-[#5E6C84] mb-4">These are the devices currently signed into your account.</p>
+                                                <p className="text-xs text-[#697180] mb-4">These are the devices currently signed into your account.</p>
 
                                                 {sessions.length === 0 ? (
-                                                    <p className="text-xs text-[#5E6C84] italic">No active sessions found.</p>
+                                                    <p className="text-xs text-[#697180] italic">No active sessions found.</p>
                                                 ) : (
                                                     <div className="space-y-2">
                                                         {sessions.map(session => (
-                                                            <div key={session.id} className="flex items-center justify-between bg-[#F4F5F7] p-3 rounded border border-[#DFE1E6]">
+                                                            <div key={session.id} className="flex items-center justify-between bg-[#F6F7F9] p-3 rounded border border-[#E3E6EB]">
                                                                 <div className="flex items-center gap-3 min-w-0">
-                                                                    <div className="text-[#5E6C84] shrink-0">
+                                                                    <div className="text-[#697180] shrink-0">
                                                                         {session.device_type === 'mobile' ? <Smartphone size={16} /> : session.device_type === 'tablet' ? <Tablet size={16} /> : <Monitor size={16} />}
                                                                     </div>
                                                                     <div className="min-w-0">
-                                                                        <p className="text-xs font-semibold text-[#172B4D] truncate">{session.ip_address}</p>
-                                                                        <p className="text-[11px] text-[#5E6C84] truncate">{session.user_agent?.slice(0, 60)}{session.user_agent?.length > 60 ? '…' : ''}</p>
-                                                                        <p className="text-[10px] text-[#5E6C84] mt-0.5 flex items-center gap-1">
+                                                                        <p className="text-xs font-semibold text-[#1B1F27] truncate">{session.ip_address}</p>
+                                                                        <p className="text-[11px] text-[#697180] truncate">{session.user_agent?.slice(0, 60)}{session.user_agent?.length > 60 ? '…' : ''}</p>
+                                                                        <p className="text-[10px] text-[#697180] mt-0.5 flex items-center gap-1">
                                                                             <Wifi size={9} /> Last active: {new Date(session.last_activity).toLocaleString()}
                                                                         </p>
                                                                     </div>
                                                                 </div>
                                                                 <button
                                                                     onClick={() => handleRevokeSession(session.id)}
-                                                                    className="shrink-0 ml-2 px-3 py-1 text-xs font-bold border border-[#DFE1E6] text-[#42526E] rounded hover:bg-[#FFEBE6] hover:border-[#DE350B] hover:text-[#DE350B] transition-colors"
+                                                                    className="shrink-0 ml-2 px-3 py-1 text-xs font-bold border border-[#E3E6EB] text-[#4B5563] rounded hover:bg-[#FBEAE7] hover:border-[#C0442E] hover:text-[#C0442E] transition-colors"
                                                                 >
                                                                     Revoke
                                                                 </button>
@@ -1382,7 +1382,7 @@ const Settings = () => {
                                                 )}
                                                 <button
                                                     onClick={fetchSessions}
-                                                    className="mt-3 text-xs text-[#0052CC] hover:underline flex items-center gap-1"
+                                                    className="mt-3 text-xs text-[#3B54D6] hover:underline flex items-center gap-1"
                                                 >
                                                     <RefreshCw size={11} /> Refresh sessions
                                                 </button>
@@ -1395,110 +1395,110 @@ const Settings = () => {
 
                         {activeTab === 'branding' && (
                             <div className="animate-in fade-in duration-300">
-                                <h2 className="text-lg font-bold text-[#172B4D] mb-2">Branding & White-labeling</h2>
-                                <p className="text-xs text-[#5E6C84] mb-6">Customize your organization&apos;s logo, brand colors, custom domain, and SSO configuration.</p>
+                                <h2 className="text-[15px] font-semibold text-[#1B1F27] mb-2">Branding & White-labeling</h2>
+                                <p className="text-xs text-[#697180] mb-6">Customize your organization&apos;s logo, brand colors, custom domain, and SSO configuration.</p>
 
                                 {brandingLoading && !enterpriseData ? (
-                                    <p className="text-sm text-[#5E6C84]">Loading enterprise branding...</p>
+                                    <p className="text-sm text-[#697180]">Loading enterprise branding...</p>
                                 ) : brandingError ? (
-                                    <div className="p-4 bg-[#F4F5F7] border border-[#DFE1E6] rounded text-sm text-[#5E6C84]">
+                                    <div className="p-4 bg-[#F6F7F9] border border-[#E3E6EB] rounded text-sm text-[#697180]">
                                         {brandingError}
                                     </div>
                                 ) : (
                                     <form onSubmit={handleSaveBranding} className="space-y-6 max-w-2xl">
-                                        <div className="bg-white border border-[#DFE1E6] rounded p-6 space-y-4">
+                                        <div className="bg-white border border-[#E3E6EB] rounded p-6 space-y-4">
                                             <div>
-                                                <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1">Organization Name</label>
+                                                <label className="block text-xs font-bold text-[#697180] uppercase mb-1">Organization Name</label>
                                                 <input
                                                     type="text"
                                                     value={brandingForm.name}
                                                     onChange={e => setBrandingForm({ ...brandingForm, name: e.target.value })}
-                                                    className="w-full px-3 py-2 border border-[#DFE1E6] rounded text-sm focus:border-[#0052CC] outline-none"
+                                                    className="w-full px-3 py-2 border border-[#E3E6EB] rounded text-sm focus:border-[#3B54D6] outline-none"
                                                     required
                                                 />
                                             </div>
 
                                             <div>
-                                                <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-2">Brand Logo</label>
+                                                <label className="block text-xs font-bold text-[#697180] uppercase mb-2">Brand Logo</label>
                                                 <div className="flex items-center gap-4">
                                                     {enterpriseData?.logo && (
-                                                        <img src={enterpriseData.logo} alt="Enterprise Logo" className="h-12 w-12 object-contain rounded border border-[#DFE1E6] bg-[#FAFBFC] p-1" />
+                                                        <img src={enterpriseData.logo} alt="Enterprise Logo" className="h-12 w-12 object-contain rounded border border-[#E3E6EB] bg-[#FBFBFC] p-1" />
                                                     )}
                                                     <input
                                                         type="file"
                                                         accept="image/*"
                                                         onChange={e => setLogoFile(e.target.files?.[0] || null)}
-                                                        className="text-xs text-[#5E6C84] file:mr-3 file:py-1.5 file:px-3 file:rounded file:border-0 file:text-xs file:font-bold file:bg-[#EBECF0] file:text-[#172B4D] hover:file:bg-[#DFE1E6]"
+                                                        className="text-xs text-[#697180] file:mr-3 file:py-1.5 file:px-3 file:rounded file:border-0 file:text-xs file:font-bold file:bg-[#EEF0F4] file:text-[#1B1F27] hover:file:bg-[#E3E6EB]"
                                                     />
                                                 </div>
                                             </div>
 
                                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                                 <div>
-                                                    <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1">Primary Color</label>
+                                                    <label className="block text-xs font-bold text-[#697180] uppercase mb-1">Primary Color</label>
                                                     <div className="flex items-center gap-2">
                                                         <input
                                                             type="color"
                                                             value={brandingForm.primary_color}
                                                             onChange={e => setBrandingForm({ ...brandingForm, primary_color: e.target.value })}
-                                                            className="w-10 h-9 rounded border border-[#DFE1E6] cursor-pointer"
+                                                            className="w-10 h-9 rounded border border-[#E3E6EB] cursor-pointer"
                                                         />
                                                         <input
                                                             type="text"
                                                             value={brandingForm.primary_color}
                                                             onChange={e => setBrandingForm({ ...brandingForm, primary_color: e.target.value })}
-                                                            className="flex-1 px-3 py-2 border border-[#DFE1E6] rounded text-sm font-mono focus:border-[#0052CC] outline-none"
+                                                            className="flex-1 px-3 py-2 border border-[#E3E6EB] rounded text-sm font-mono focus:border-[#3B54D6] outline-none"
                                                         />
                                                     </div>
                                                 </div>
                                                 <div>
-                                                    <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1">Secondary Color</label>
+                                                    <label className="block text-xs font-bold text-[#697180] uppercase mb-1">Secondary Color</label>
                                                     <div className="flex items-center gap-2">
                                                         <input
                                                             type="color"
                                                             value={brandingForm.secondary_color}
                                                             onChange={e => setBrandingForm({ ...brandingForm, secondary_color: e.target.value })}
-                                                            className="w-10 h-9 rounded border border-[#DFE1E6] cursor-pointer"
+                                                            className="w-10 h-9 rounded border border-[#E3E6EB] cursor-pointer"
                                                         />
                                                         <input
                                                             type="text"
                                                             value={brandingForm.secondary_color}
                                                             onChange={e => setBrandingForm({ ...brandingForm, secondary_color: e.target.value })}
-                                                            className="flex-1 px-3 py-2 border border-[#DFE1E6] rounded text-sm font-mono focus:border-[#0052CC] outline-none"
+                                                            className="flex-1 px-3 py-2 border border-[#E3E6EB] rounded text-sm font-mono focus:border-[#3B54D6] outline-none"
                                                         />
                                                     </div>
                                                 </div>
                                             </div>
 
                                             <div>
-                                                <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1">Custom Domain</label>
+                                                <label className="block text-xs font-bold text-[#697180] uppercase mb-1">Custom Domain</label>
                                                 <input
                                                     type="text"
                                                     placeholder="projects.yourcompany.com"
                                                     value={brandingForm.custom_domain}
                                                     onChange={e => setBrandingForm({ ...brandingForm, custom_domain: e.target.value })}
-                                                    className="w-full px-3 py-2 border border-[#DFE1E6] rounded text-sm focus:border-[#0052CC] outline-none"
+                                                    className="w-full px-3 py-2 border border-[#E3E6EB] rounded text-sm focus:border-[#3B54D6] outline-none"
                                                 />
                                             </div>
 
-                                            <div className="pt-2 border-t border-[#DFE1E6] space-y-3">
+                                            <div className="pt-2 border-t border-[#E3E6EB] space-y-3">
                                                 <label className="flex items-center gap-2 cursor-pointer">
                                                     <input
                                                         type="checkbox"
                                                         checked={brandingForm.sso_enabled}
                                                         onChange={e => setBrandingForm({ ...brandingForm, sso_enabled: e.target.checked })}
-                                                        className="rounded border-[#DFE1E6] text-[#0052CC]"
+                                                        className="rounded border-[#E3E6EB] text-[#3B54D6]"
                                                     />
-                                                    <span className="text-sm font-bold text-[#172B4D]">Enable Single Sign-On (SSO)</span>
+                                                    <span className="text-sm font-bold text-[#1B1F27]">Enable Single Sign-On (SSO)</span>
                                                 </label>
                                                 {brandingForm.sso_enabled && (
                                                     <div className="space-y-3">
                                                         <div>
-                                                            <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1">SSO Provider</label>
+                                                            <label className="block text-xs font-bold text-[#697180] uppercase mb-1">SSO Provider</label>
                                                             <select
                                                                 value={brandingForm.sso_provider}
                                                                 onChange={e => setBrandingForm({ ...brandingForm, sso_provider: e.target.value })}
-                                                                className="w-full px-3 py-2 border border-[#DFE1E6] rounded text-sm focus:border-[#0052CC] outline-none bg-white"
+                                                                className="w-full px-3 py-2 border border-[#E3E6EB] rounded text-sm focus:border-[#3B54D6] outline-none bg-white"
                                                             >
                                                                 <option value="">Select Provider</option>
                                                                 <option value="SAML">SAML 2.0</option>
@@ -1509,36 +1509,36 @@ const Settings = () => {
                                                             </select>
                                                         </div>
                                                         <div>
-                                                            <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1">Primary Organization Domain</label>
+                                                            <label className="block text-xs font-bold text-[#697180] uppercase mb-1">Primary Organization Domain</label>
                                                             <input
                                                                 type="text"
                                                                 placeholder="company.com"
                                                                 value={brandingForm.domain}
                                                                 onChange={e => setBrandingForm({ ...brandingForm, domain: e.target.value })}
-                                                                className="w-full px-3 py-2 border border-[#DFE1E6] rounded text-sm focus:border-[#0052CC] outline-none"
+                                                                className="w-full px-3 py-2 border border-[#E3E6EB] rounded text-sm focus:border-[#3B54D6] outline-none"
                                                             />
                                                         </div>
                                                         <div>
-                                                            <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1">SSO Metadata / IdP Config (JSON)</label>
+                                                            <label className="block text-xs font-bold text-[#697180] uppercase mb-1">SSO Metadata / IdP Config (JSON)</label>
                                                             <textarea
                                                                 rows={3}
                                                                 value={brandingForm.sso_metadata}
                                                                 onChange={e => setBrandingForm({ ...brandingForm, sso_metadata: e.target.value })}
                                                                 placeholder='{"entity_id": "https://idp.example.com", "sso_url": "..."}'
-                                                                className="w-full px-3 py-2 border border-[#DFE1E6] rounded text-xs font-mono focus:border-[#0052CC] outline-none"
+                                                                className="w-full px-3 py-2 border border-[#E3E6EB] rounded text-xs font-mono focus:border-[#3B54D6] outline-none"
                                                             />
                                                         </div>
                                                     </div>
                                                 )}
                                                 {enterpriseData && (
                                                     <div className="grid grid-cols-2 gap-3 pt-2 text-xs">
-                                                        <div className="p-2.5 bg-[#F4F5F7] rounded border border-[#DFE1E6]">
-                                                            <span className="text-[#5E6C84]">Org Members:</span>{' '}
-                                                            <strong className="text-[#172B4D]">{enterpriseData.user_count ?? '-'}</strong>
+                                                        <div className="p-2.5 bg-[#F6F7F9] rounded border border-[#E3E6EB]">
+                                                            <span className="text-[#697180]">Org Members:</span>{' '}
+                                                            <strong className="text-[#1B1F27]">{enterpriseData.user_count ?? '-'}</strong>
                                                         </div>
-                                                        <div className="p-2.5 bg-[#F4F5F7] rounded border border-[#DFE1E6]">
-                                                            <span className="text-[#5E6C84]">Org Teams:</span>{' '}
-                                                            <strong className="text-[#172B4D]">{enterpriseData.team_count ?? '-'}</strong>
+                                                        <div className="p-2.5 bg-[#F6F7F9] rounded border border-[#E3E6EB]">
+                                                            <span className="text-[#697180]">Org Teams:</span>{' '}
+                                                            <strong className="text-[#1B1F27]">{enterpriseData.team_count ?? '-'}</strong>
                                                         </div>
                                                     </div>
                                                 )}
@@ -1548,7 +1548,7 @@ const Settings = () => {
                                                 <button
                                                     type="submit"
                                                     disabled={brandingLoading}
-                                                    className="px-5 py-2 bg-[#0052CC] text-white text-sm font-bold rounded hover:bg-[#0065FF] transition-colors disabled:opacity-50 flex items-center gap-2"
+                                                    className="px-5 py-2 bg-[#3B54D6] text-white text-sm font-bold rounded hover:bg-[#4A62E0] transition-colors disabled:opacity-50 flex items-center gap-2"
                                                 >
                                                     <Save size={15} /> {brandingLoading ? 'Saving...' : 'Save Branding'}
                                                 </button>
@@ -1562,15 +1562,15 @@ const Settings = () => {
                         {activeTab === 'schedule' && (
                             <div className="animate-in fade-in duration-300 space-y-6 max-w-2xl">
                                 <div>
-                                    <h2 className="text-lg font-bold text-[#172B4D] mb-1">Work Schedule & Resource Holidays</h2>
-                                    <p className="text-xs text-[#5E6C84]">Configure your daily capacity hours, working days, and planned time off.</p>
+                                    <h2 className="text-[15px] font-semibold text-[#1B1F27] mb-1">Work Schedule & Resource Holidays</h2>
+                                    <p className="text-xs text-[#697180]">Configure your daily capacity hours, working days, and planned time off.</p>
                                 </div>
 
-                                <form onSubmit={handleSaveSchedule} className="bg-white border border-[#DFE1E6] rounded p-6 space-y-4">
-                                    <h3 className="text-sm font-bold text-[#172B4D]">Working Hours & Days</h3>
+                                <form onSubmit={handleSaveSchedule} className="bg-white border border-[#E3E6EB] rounded p-6 space-y-4">
+                                    <h3 className="text-sm font-bold text-[#1B1F27]">Working Hours & Days</h3>
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                         <div>
-                                            <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1">Daily Capacity (Hours)</label>
+                                            <label className="block text-xs font-bold text-[#697180] uppercase mb-1">Daily Capacity (Hours)</label>
                                             <input
                                                 type="number"
                                                 step="0.5"
@@ -1578,17 +1578,17 @@ const Settings = () => {
                                                 max="24"
                                                 value={scheduleForm.daily_capacity_hours}
                                                 onChange={e => setScheduleForm({ ...scheduleForm, daily_capacity_hours: e.target.value })}
-                                                className="w-full px-3 py-2 border border-[#DFE1E6] rounded text-sm focus:border-[#0052CC] outline-none"
+                                                className="w-full px-3 py-2 border border-[#E3E6EB] rounded text-sm focus:border-[#3B54D6] outline-none"
                                             />
                                         </div>
                                         <div>
-                                            <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1">Work Days (0=Mon .. 6=Sun)</label>
+                                            <label className="block text-xs font-bold text-[#697180] uppercase mb-1">Work Days (0=Mon .. 6=Sun)</label>
                                             <input
                                                 type="text"
                                                 value={scheduleForm.work_days}
                                                 onChange={e => setScheduleForm({ ...scheduleForm, work_days: e.target.value })}
                                                 placeholder="1,2,3,4,5"
-                                                className="w-full px-3 py-2 border border-[#DFE1E6] rounded text-sm focus:border-[#0052CC] outline-none font-mono"
+                                                className="w-full px-3 py-2 border border-[#E3E6EB] rounded text-sm focus:border-[#3B54D6] outline-none font-mono"
                                             />
                                         </div>
                                     </div>
@@ -1596,29 +1596,29 @@ const Settings = () => {
                                         <button
                                             type="submit"
                                             disabled={scheduleLoading}
-                                            className="px-4 py-2 bg-[#0052CC] text-white text-xs font-bold rounded hover:bg-[#0065FF] disabled:opacity-50"
+                                            className="px-4 py-2 bg-[#3B54D6] text-white text-xs font-bold rounded hover:bg-[#4A62E0] disabled:opacity-50"
                                         >
                                             {scheduleLoading ? 'Saving...' : 'Save Schedule'}
                                         </button>
                                     </div>
                                 </form>
 
-                                <div className="bg-white border border-[#DFE1E6] rounded p-6 space-y-4">
-                                    <h3 className="text-sm font-bold text-[#172B4D]">Resource Holidays & Time Off</h3>
+                                <div className="bg-white border border-[#E3E6EB] rounded p-6 space-y-4">
+                                    <h3 className="text-sm font-bold text-[#1B1F27]">Resource Holidays & Time Off</h3>
                                     <form onSubmit={handleAddHoliday} className="grid grid-cols-1 sm:grid-cols-4 gap-2">
                                         <input
                                             type="text"
                                             placeholder="Holiday name..."
                                             value={newHoliday.name}
                                             onChange={e => setNewHoliday({ ...newHoliday, name: e.target.value })}
-                                            className="sm:col-span-2 px-3 py-2 border border-[#DFE1E6] rounded text-xs outline-none focus:border-[#0052CC]"
+                                            className="sm:col-span-2 px-3 py-2 border border-[#E3E6EB] rounded text-xs outline-none focus:border-[#3B54D6]"
                                             required
                                         />
                                         <input
                                             type="date"
                                             value={newHoliday.start_date}
                                             onChange={e => setNewHoliday({ ...newHoliday, start_date: e.target.value })}
-                                            className="px-2 py-2 border border-[#DFE1E6] rounded text-xs outline-none focus:border-[#0052CC]"
+                                            className="px-2 py-2 border border-[#E3E6EB] rounded text-xs outline-none focus:border-[#3B54D6]"
                                             required
                                         />
                                         <div className="flex gap-2">
@@ -1626,25 +1626,25 @@ const Settings = () => {
                                                 type="date"
                                                 value={newHoliday.end_date}
                                                 onChange={e => setNewHoliday({ ...newHoliday, end_date: e.target.value })}
-                                                className="flex-1 px-2 py-2 border border-[#DFE1E6] rounded text-xs outline-none focus:border-[#0052CC]"
+                                                className="flex-1 px-2 py-2 border border-[#E3E6EB] rounded text-xs outline-none focus:border-[#3B54D6]"
                                                 required
                                             />
-                                            <button type="submit" className="px-3 py-2 bg-[#0052CC] text-white text-xs font-bold rounded hover:bg-[#0065FF]">
+                                            <button type="submit" className="px-3 py-2 bg-[#3B54D6] text-white text-xs font-bold rounded hover:bg-[#4A62E0]">
                                                 Add
                                             </button>
                                         </div>
                                     </form>
                                     {holidays.length === 0 ? (
-                                        <p className="text-xs text-[#5E6C84] italic">No holidays scheduled.</p>
+                                        <p className="text-xs text-[#697180] italic">No holidays scheduled.</p>
                                     ) : (
                                         <div className="space-y-2">
                                             {holidays.map(h => (
-                                                <div key={h.id} className="flex items-center justify-between p-3 bg-[#F4F5F7] rounded border border-[#DFE1E6]">
+                                                <div key={h.id} className="flex items-center justify-between p-3 bg-[#F6F7F9] rounded border border-[#E3E6EB]">
                                                     <div>
-                                                        <p className="text-xs font-bold text-[#172B4D]">{h.name}</p>
-                                                        <p className="text-[11px] text-[#5E6C84]">{h.start_date} → {h.end_date}</p>
+                                                        <p className="text-xs font-bold text-[#1B1F27]">{h.name}</p>
+                                                        <p className="text-[11px] text-[#697180]">{h.start_date} → {h.end_date}</p>
                                                     </div>
-                                                    <button onClick={() => handleDeleteHoliday(h.id)} className="text-[#DE350B] hover:underline text-xs font-bold">
+                                                    <button onClick={() => handleDeleteHoliday(h.id)} className="text-[#C0442E] hover:underline text-xs font-bold">
                                                         Remove
                                                     </button>
                                                 </div>
@@ -1658,37 +1658,37 @@ const Settings = () => {
                         {activeTab === 'ai' && (
                             <div className="animate-in fade-in duration-300 space-y-6 max-w-3xl">
                                 <div>
-                                    <h2 className="text-lg font-bold text-[#172B4D] mb-1">AI Prompt Templates & Token Usage</h2>
-                                    <p className="text-xs text-[#5E6C84]">Manage reusable AI prompt templates and monitor AI assistant token consumption.</p>
+                                    <h2 className="text-[15px] font-semibold text-[#1B1F27] mb-1">AI Prompt Templates & Token Usage</h2>
+                                    <p className="text-xs text-[#697180]">Manage reusable AI prompt templates and monitor AI assistant token consumption.</p>
                                 </div>
 
                                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                                    <div className="bg-white border border-[#DFE1E6] rounded p-4">
-                                        <p className="text-[11px] font-bold text-[#5E6C84] uppercase">Total AI Requests</p>
-                                        <p className="text-2xl font-bold text-[#172B4D] mt-1">{aiLogs.length}</p>
+                                    <div className="bg-white border border-[#E3E6EB] rounded p-4">
+                                        <p className="text-[11px] font-bold text-[#697180] uppercase">Total AI Requests</p>
+                                        <p className="text-[20px] font-semibold text-[#1B1F27] mt-1">{aiLogs.length}</p>
                                     </div>
-                                    <div className="bg-white border border-[#DFE1E6] rounded p-4">
-                                        <p className="text-[11px] font-bold text-[#5E6C84] uppercase">Total Tokens Used</p>
-                                        <p className="text-2xl font-bold text-[#0052CC] mt-1">
+                                    <div className="bg-white border border-[#E3E6EB] rounded p-4">
+                                        <p className="text-[11px] font-bold text-[#697180] uppercase">Total Tokens Used</p>
+                                        <p className="text-[20px] font-semibold text-[#3B54D6] mt-1">
                                             {aiLogs.reduce((acc, l) => acc + (l.tokens_used || 0), 0).toLocaleString()}
                                         </p>
                                     </div>
-                                    <div className="bg-white border border-[#DFE1E6] rounded p-4">
-                                        <p className="text-[11px] font-bold text-[#5E6C84] uppercase">Active Templates</p>
-                                        <p className="text-2xl font-bold text-[#172B4D] mt-1">{aiTemplates.length}</p>
+                                    <div className="bg-white border border-[#E3E6EB] rounded p-4">
+                                        <p className="text-[11px] font-bold text-[#697180] uppercase">Active Templates</p>
+                                        <p className="text-[20px] font-semibold text-[#1B1F27] mt-1">{aiTemplates.length}</p>
                                     </div>
                                 </div>
 
-                                <div className="bg-white border border-[#DFE1E6] rounded p-6 space-y-4">
-                                    <h3 className="text-sm font-bold text-[#172B4D]">Prompt Templates</h3>
-                                    <form onSubmit={handleCreateAiTemplate} className="space-y-3 bg-[#F4F5F7] p-4 rounded border border-[#DFE1E6]">
+                                <div className="bg-white border border-[#E3E6EB] rounded p-6 space-y-4">
+                                    <h3 className="text-sm font-bold text-[#1B1F27]">Prompt Templates</h3>
+                                    <form onSubmit={handleCreateAiTemplate} className="space-y-3 bg-[#F6F7F9] p-4 rounded border border-[#E3E6EB]">
                                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                             <input
                                                 type="text"
                                                 placeholder="Template name (e.g. Sprint Retro)"
                                                 value={newAiTemplate.name}
                                                 onChange={e => setNewAiTemplate({ ...newAiTemplate, name: e.target.value })}
-                                                className="px-3 py-2 bg-white border border-[#DFE1E6] rounded text-xs outline-none focus:border-[#0052CC]"
+                                                className="px-3 py-2 bg-white border border-[#E3E6EB] rounded text-xs outline-none focus:border-[#3B54D6]"
                                                 required
                                             />
                                             <input
@@ -1696,7 +1696,7 @@ const Settings = () => {
                                                 placeholder="Short description..."
                                                 value={newAiTemplate.description}
                                                 onChange={e => setNewAiTemplate({ ...newAiTemplate, description: e.target.value })}
-                                                className="px-3 py-2 bg-white border border-[#DFE1E6] rounded text-xs outline-none focus:border-[#0052CC]"
+                                                className="px-3 py-2 bg-white border border-[#E3E6EB] rounded text-xs outline-none focus:border-[#3B54D6]"
                                             />
                                         </div>
                                         <textarea
@@ -1704,27 +1704,27 @@ const Settings = () => {
                                             placeholder="Prompt template text (use {{variable}} placeholders)..."
                                             value={newAiTemplate.template_text}
                                             onChange={e => setNewAiTemplate({ ...newAiTemplate, template_text: e.target.value })}
-                                            className="w-full px-3 py-2 bg-white border border-[#DFE1E6] rounded text-xs outline-none focus:border-[#0052CC]"
+                                            className="w-full px-3 py-2 bg-white border border-[#E3E6EB] rounded text-xs outline-none focus:border-[#3B54D6]"
                                             required
                                         />
                                         <div className="flex justify-end">
-                                            <button type="submit" className="px-4 py-1.5 bg-[#0052CC] text-white text-xs font-bold rounded hover:bg-[#0065FF]">
+                                            <button type="submit" className="px-4 py-1.5 bg-[#3B54D6] text-white text-xs font-bold rounded hover:bg-[#4A62E0]">
                                                 Create Template
                                             </button>
                                         </div>
                                     </form>
                                     {aiTemplates.length === 0 ? (
-                                        <p className="text-xs text-[#5E6C84] italic">No prompt templates created yet.</p>
+                                        <p className="text-xs text-[#697180] italic">No prompt templates created yet.</p>
                                     ) : (
                                         <div className="space-y-2">
                                             {aiTemplates.map(tpl => (
-                                                <div key={tpl.id} className="p-3 border border-[#DFE1E6] rounded flex items-start justify-between gap-3">
+                                                <div key={tpl.id} className="p-3 border border-[#E3E6EB] rounded flex items-start justify-between gap-3">
                                                     <div className="min-w-0">
-                                                        <p className="text-xs font-bold text-[#172B4D]">{tpl.name}</p>
-                                                        {tpl.description && <p className="text-[11px] text-[#5E6C84]">{tpl.description}</p>}
-                                                        <p className="text-[11px] text-[#42526E] font-mono bg-[#F4F5F7] p-1.5 rounded mt-1 truncate">{tpl.template_text}</p>
+                                                        <p className="text-xs font-bold text-[#1B1F27]">{tpl.name}</p>
+                                                        {tpl.description && <p className="text-[11px] text-[#697180]">{tpl.description}</p>}
+                                                        <p className="text-[11px] text-[#4B5563] font-mono bg-[#F6F7F9] p-1.5 rounded mt-1 truncate">{tpl.template_text}</p>
                                                     </div>
-                                                    <button onClick={() => handleDeleteAiTemplate(tpl.id)} className="text-xs font-bold text-[#DE350B] hover:underline shrink-0">
+                                                    <button onClick={() => handleDeleteAiTemplate(tpl.id)} className="text-xs font-bold text-[#C0442E] hover:underline shrink-0">
                                                         Delete
                                                     </button>
                                                 </div>
@@ -1733,14 +1733,14 @@ const Settings = () => {
                                     )}
                                 </div>
 
-                                <div className="bg-white border border-[#DFE1E6] rounded p-6 space-y-3">
-                                    <h3 className="text-sm font-bold text-[#172B4D]">Recent AI Request Logs</h3>
+                                <div className="bg-white border border-[#E3E6EB] rounded p-6 space-y-3">
+                                    <h3 className="text-sm font-bold text-[#1B1F27]">Recent AI Request Logs</h3>
                                     {aiLogs.length === 0 ? (
-                                        <p className="text-xs text-[#5E6C84] italic">No AI requests logged yet.</p>
+                                        <p className="text-xs text-[#697180] italic">No AI requests logged yet.</p>
                                     ) : (
                                         <div className="overflow-x-auto">
                                             <table className="w-full text-xs text-left">
-                                                <thead className="bg-[#F4F5F7] text-[#5E6C84] uppercase">
+                                                <thead className="bg-[#F6F7F9] text-[#697180] uppercase">
                                                     <tr>
                                                         <th className="p-2">Type</th>
                                                         <th className="p-2">Status</th>
@@ -1749,14 +1749,14 @@ const Settings = () => {
                                                         <th className="p-2">Date</th>
                                                     </tr>
                                                 </thead>
-                                                <tbody className="divide-y divide-[#DFE1E6]">
+                                                <tbody className="divide-y divide-[#E3E6EB]">
                                                     {aiLogs.slice(0, 15).map(log => (
                                                         <tr key={log.id}>
-                                                            <td className="p-2 font-bold text-[#172B4D]">{log.request_type}</td>
+                                                            <td className="p-2 font-bold text-[#1B1F27]">{log.request_type}</td>
                                                             <td className="p-2">{log.status}</td>
                                                             <td className="p-2 font-mono">{log.tokens_used}</td>
                                                             <td className="p-2 font-mono">{log.processing_time_ms} ms</td>
-                                                            <td className="p-2 text-[#5E6C84]">{new Date(log.created_at).toLocaleString()}</td>
+                                                            <td className="p-2 text-[#697180]">{new Date(log.created_at).toLocaleString()}</td>
                                                         </tr>
                                                     ))}
                                                 </tbody>
@@ -1770,26 +1770,26 @@ const Settings = () => {
                         {activeTab === 'scim' && (
                             <div className="animate-in fade-in duration-300 space-y-6 max-w-3xl">
                                 <div>
-                                    <h2 className="text-lg font-bold text-[#172B4D] mb-1">SCIM 2.0 User Provisioning</h2>
-                                    <p className="text-xs text-[#5E6C84]">Connect Okta, Azure AD, or custom identity providers using the SCIM 2.0 Users API.</p>
+                                    <h2 className="text-[15px] font-semibold text-[#1B1F27] mb-1">SCIM 2.0 User Provisioning</h2>
+                                    <p className="text-xs text-[#697180]">Connect Okta, Azure AD, or custom identity providers using the SCIM 2.0 Users API.</p>
                                 </div>
 
-                                <div className="bg-[#DEEBFF] border border-[#B3D4FF] rounded p-4 text-xs text-[#172B4D] space-y-1">
+                                <div className="bg-[#EAEDFB] border border-[#C5CFF5] rounded p-4 text-xs text-[#1B1F27] space-y-1">
                                     <p className="font-bold">SCIM 2.0 Base Endpoint</p>
-                                    <code className="block bg-white/80 px-2.5 py-1.5 rounded border border-[#B3D4FF] font-mono select-all">
+                                    <code className="block bg-white/80 px-2.5 py-1.5 rounded border border-[#C5CFF5] font-mono select-all">
                                         {enterpriseData?.scim_endpoint || 'http://localhost:8000/api/users/scim/v2/Users'}
                                     </code>
                                 </div>
 
-                                <form onSubmit={handleCreateScimUser} className="bg-white border border-[#DFE1E6] rounded p-5 space-y-3">
-                                    <h3 className="text-sm font-bold text-[#172B4D]">Provision SCIM User</h3>
+                                <form onSubmit={handleCreateScimUser} className="bg-white border border-[#E3E6EB] rounded p-5 space-y-3">
+                                    <h3 className="text-sm font-bold text-[#1B1F27]">Provision SCIM User</h3>
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                         <input
                                             type="text"
                                             placeholder="userName (required)"
                                             value={newScimUser.userName}
                                             onChange={e => setNewScimUser({ ...newScimUser, userName: e.target.value })}
-                                            className="px-3 py-2 border border-[#DFE1E6] rounded text-xs outline-none focus:border-[#0052CC]"
+                                            className="px-3 py-2 border border-[#E3E6EB] rounded text-xs outline-none focus:border-[#3B54D6]"
                                             required
                                         />
                                         <input
@@ -1797,49 +1797,49 @@ const Settings = () => {
                                             placeholder="Email"
                                             value={newScimUser.email}
                                             onChange={e => setNewScimUser({ ...newScimUser, email: e.target.value })}
-                                            className="px-3 py-2 border border-[#DFE1E6] rounded text-xs outline-none focus:border-[#0052CC]"
+                                            className="px-3 py-2 border border-[#E3E6EB] rounded text-xs outline-none focus:border-[#3B54D6]"
                                         />
                                         <input
                                             type="text"
                                             placeholder="First Name"
                                             value={newScimUser.givenName}
                                             onChange={e => setNewScimUser({ ...newScimUser, givenName: e.target.value })}
-                                            className="px-3 py-2 border border-[#DFE1E6] rounded text-xs outline-none focus:border-[#0052CC]"
+                                            className="px-3 py-2 border border-[#E3E6EB] rounded text-xs outline-none focus:border-[#3B54D6]"
                                         />
                                         <input
                                             type="text"
                                             placeholder="Last Name"
                                             value={newScimUser.familyName}
                                             onChange={e => setNewScimUser({ ...newScimUser, familyName: e.target.value })}
-                                            className="px-3 py-2 border border-[#DFE1E6] rounded text-xs outline-none focus:border-[#0052CC]"
+                                            className="px-3 py-2 border border-[#E3E6EB] rounded text-xs outline-none focus:border-[#3B54D6]"
                                         />
                                     </div>
                                     <div className="flex justify-end">
-                                        <button type="submit" disabled={scimLoading} className="px-4 py-2 bg-[#0052CC] text-white text-xs font-bold rounded hover:bg-[#0065FF] disabled:opacity-50">
+                                        <button type="submit" disabled={scimLoading} className="px-4 py-2 bg-[#3B54D6] text-white text-xs font-bold rounded hover:bg-[#4A62E0] disabled:opacity-50">
                                             {scimLoading ? 'Provisioning...' : 'Provision User'}
                                         </button>
                                     </div>
                                 </form>
 
-                                <div className="bg-white border border-[#DFE1E6] rounded p-5 space-y-3">
+                                <div className="bg-white border border-[#E3E6EB] rounded p-5 space-y-3">
                                     <div className="flex items-center justify-between">
-                                        <h3 className="text-sm font-bold text-[#172B4D]">Directory Users ({scimUsers.length})</h3>
-                                        <button onClick={fetchScimUsers} className="text-xs font-bold text-[#0052CC] hover:underline flex items-center gap-1">
+                                        <h3 className="text-sm font-bold text-[#1B1F27]">Directory Users ({scimUsers.length})</h3>
+                                        <button onClick={fetchScimUsers} className="text-xs font-bold text-[#3B54D6] hover:underline flex items-center gap-1">
                                             <RefreshCw size={12} /> Refresh
                                         </button>
                                     </div>
                                     {scimUsers.length === 0 ? (
-                                        <p className="text-xs text-[#5E6C84] italic">No SCIM directory users loaded (Admin access required).</p>
+                                        <p className="text-xs text-[#697180] italic">No SCIM directory users loaded (Admin access required).</p>
                                     ) : (
-                                        <div className="divide-y divide-[#DFE1E6]">
+                                        <div className="divide-y divide-[#E3E6EB]">
                                             {scimUsers.map(su => (
                                                 <div key={su.id} className="py-2.5 flex items-center justify-between text-xs">
                                                     <div>
-                                                        <p className="font-bold text-[#172B4D]">{su.userName} <span className="font-normal text-[#5E6C84]">({su.emails?.[0]?.value})</span></p>
-                                                        <p className="text-[11px] text-[#5E6C84]">SCIM ID: {su.id} · Status: {su.active ? 'Active' : 'Inactive'}</p>
+                                                        <p className="font-bold text-[#1B1F27]">{su.userName} <span className="font-normal text-[#697180]">({su.emails?.[0]?.value})</span></p>
+                                                        <p className="text-[11px] text-[#697180]">SCIM ID: {su.id} · Status: {su.active ? 'Active' : 'Inactive'}</p>
                                                     </div>
                                                     {su.active && (
-                                                        <button onClick={() => handleDeactivateScimUser(su.id)} className="text-xs font-bold text-[#DE350B] hover:underline">
+                                                        <button onClick={() => handleDeactivateScimUser(su.id)} className="text-xs font-bold text-[#C0442E] hover:underline">
                                                             Deactivate
                                                         </button>
                                                     )}
@@ -1855,35 +1855,35 @@ const Settings = () => {
             </div>
 
             {configPowerUp && (
-                <div className="fixed inset-0 z-50 bg-[#091E42]/50 flex items-center justify-center p-4" onClick={() => setConfigPowerUp(null)}>
+                <div className="fixed inset-0 z-50 bg-[#14181D]/50 flex items-center justify-center p-4" onClick={() => setConfigPowerUp(null)}>
                     <div className="bg-white w-full max-w-lg rounded shadow-lg animate-in fade-in zoom-in-95 duration-200" onClick={e => e.stopPropagation()}>
-                        <div className="p-4 border-b border-[#DFE1E6] flex justify-between items-center bg-[#F4F5F7]">
-                            <h3 className="text-sm font-bold text-[#172B4D]">Configure {configPowerUp.name}</h3>
-                            <button onClick={() => setConfigPowerUp(null)} className="text-[#5E6C84] hover:text-[#172B4D]"><X size={20} /></button>
+                        <div className="p-4 border-b border-[#E3E6EB] flex justify-between items-center bg-[#F6F7F9]">
+                            <h3 className="text-sm font-bold text-[#1B1F27]">Configure {configPowerUp.name}</h3>
+                            <button onClick={() => setConfigPowerUp(null)} className="text-[#697180] hover:text-[#1B1F27]"><X size={20} /></button>
                         </div>
                         <div className="p-6">
-                            <p className="text-sm text-[#5E6C84] mb-4">
+                            <p className="text-sm text-[#697180] mb-4">
                                 Configure settings for the <strong>{configPowerUp.name}</strong> integration.
                             </p>
                             <div className="mb-4">
-                                <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1">API Key / Webhook URL</label>
+                                <label className="block text-xs font-bold text-[#697180] uppercase mb-1">API Key / Webhook URL</label>
                                 <div className="relative">
                                     <input
                                         type="password"
                                         defaultValue={configPowerUp.config?.apiKey || ''}
                                         ref={apiKeyRef}
                                         placeholder="Enter API Key"
-                                        className="w-full px-3 py-2 border border-[#DFE1E6] rounded text-sm focus:border-[#0052CC] outline-none font-mono text-[#172B4D]"
+                                        className="w-full px-3 py-2 border border-[#E3E6EB] rounded text-sm focus:border-[#3B54D6] outline-none font-mono text-[#1B1F27]"
                                     />
-                                    <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-[#5E6C84]">
+                                    <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-[#697180]">
                                         <Lock size={12} />
                                     </div>
                                 </div>
-                                <p className="text-[10px] text-[#5E6C84] mt-1">Enter the API key provided by {configPowerUp.name}.</p>
+                                <p className="text-[10px] text-[#697180] mt-1">Enter the API key provided by {configPowerUp.name}.</p>
                             </div>
                             <div className="flex justify-end gap-3 pt-2">
-                                <button onClick={() => setConfigPowerUp(null)} className="px-4 py-2 border border-[#DFE1E6] rounded text-sm font-medium text-[#172B4D] hover:bg-[#F4F5F7]">Cancel</button>
-                                <button onClick={handleSaveConfig} className="px-4 py-2 bg-[#0052CC] text-white rounded text-sm font-bold hover:bg-[#0065FF]">Save Changes</button>
+                                <button onClick={() => setConfigPowerUp(null)} className="px-4 py-2 border border-[#E3E6EB] rounded text-sm font-medium text-[#1B1F27] hover:bg-[#F6F7F9]">Cancel</button>
+                                <button onClick={handleSaveConfig} className="px-4 py-2 bg-[#3B54D6] text-white rounded text-sm font-bold hover:bg-[#4A62E0]">Save Changes</button>
                             </div>
                         </div>
                     </div>

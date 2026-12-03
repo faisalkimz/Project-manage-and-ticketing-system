@@ -342,26 +342,26 @@ const Integrations = () => {
         <div className="p-4 md:p-8 max-w-6xl mx-auto space-y-8 pb-24 md:pb-8">
             {/* Header */}
             <div>
-                <h1 className="text-3xl font-bold text-[#172B4D]">Integrations & Ecosystem</h1>
-                <p className="text-[#5E6C84] mt-1 text-base">
+                <h1 className="text-[22px] font-semibold text-[#1B1F27]">Integrations & Ecosystem</h1>
+                <p className="text-[#697180] mt-1 text-base">
                     Configure automated outbound webhooks, connect third-party developer platforms, and explore our public REST API.
                 </p>
             </div>
 
             {/* Navigation Tabs */}
-            <div className="flex border-b border-[#DFE1E6] gap-2 overflow-x-auto">
+            <div className="flex border-b border-[#E3E6EB] gap-2 overflow-x-auto">
                 <button
                     onClick={() => setActiveTab('webhooks')}
                     className={`flex items-center gap-2 px-4 py-3 font-semibold text-sm border-b-2 transition-all shrink-0 ${
                         activeTab === 'webhooks'
-                            ? 'border-[#0052CC] text-[#0052CC]'
-                            : 'border-transparent text-[#5E6C84] hover:text-[#172B4D] hover:border-slate-300'
+                            ? 'border-[#3B54D6] text-[#3B54D6]'
+                            : 'border-transparent text-[#697180] hover:text-[#1B1F27] hover:border-slate-300'
                     }`}
                 >
                     <WebhookIcon size={18} />
                     <span>Webhooks</span>
                     <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${
-                        activeTab === 'webhooks' ? 'bg-blue-100 text-[#0052CC]' : 'bg-[#EBECF0] text-[#5E6C84]'
+                        activeTab === 'webhooks' ? 'bg-blue-100 text-[#3B54D6]' : 'bg-[#EEF0F4] text-[#697180]'
                     }`}>
                         {webhooks.length}
                     </span>
@@ -371,8 +371,8 @@ const Integrations = () => {
                     onClick={() => setActiveTab('apps')}
                     className={`flex items-center gap-2 px-4 py-3 font-semibold text-sm border-b-2 transition-all shrink-0 ${
                         activeTab === 'apps'
-                            ? 'border-[#0052CC] text-[#0052CC]'
-                            : 'border-transparent text-[#5E6C84] hover:text-[#172B4D] hover:border-slate-300'
+                            ? 'border-[#3B54D6] text-[#3B54D6]'
+                            : 'border-transparent text-[#697180] hover:text-[#1B1F27] hover:border-slate-300'
                     }`}
                 >
                     <Layers size={18} />
@@ -388,8 +388,8 @@ const Integrations = () => {
                     onClick={() => setActiveTab('api')}
                     className={`flex items-center gap-2 px-4 py-3 font-semibold text-sm border-b-2 transition-all shrink-0 ${
                         activeTab === 'api'
-                            ? 'border-[#0052CC] text-[#0052CC]'
-                            : 'border-transparent text-[#5E6C84] hover:text-[#172B4D] hover:border-slate-300'
+                            ? 'border-[#3B54D6] text-[#3B54D6]'
+                            : 'border-transparent text-[#697180] hover:text-[#1B1F27] hover:border-slate-300'
                     }`}
                 >
                     <Code size={18} />
@@ -401,26 +401,26 @@ const Integrations = () => {
             {activeTab === 'webhooks' && (
                 <div className="space-y-6">
                     {/* Top Action Bar */}
-                    <div className="bg-white p-6 rounded-xl border border-[#DFE1E6] shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                    <div className="bg-white p-6 rounded-lg border border-[#E3E6EB] shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                         <div className="flex items-center gap-3">
-                            <div className="p-2.5 rounded-lg bg-blue-50 text-[#0052CC] shrink-0">
+                            <div className="p-2.5 rounded-lg bg-blue-50 text-[#3B54D6] shrink-0">
                                 <WebhookIcon size={24} />
                             </div>
                             <div>
                                 <div className="flex items-center gap-2">
-                                    <h2 className="text-xl font-bold text-[#172B4D]">Outbound Webhooks</h2>
+                                    <h2 className="text-[16px] font-semibold text-[#1B1F27]">Outbound Webhooks</h2>
                                     <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-green-100 text-green-700">
                                         Live Delivery Engine
                                     </span>
                                 </div>
-                                <p className="text-sm text-[#5E6C84] mt-0.5">
+                                <p className="text-sm text-[#697180] mt-0.5">
                                     Trigger instant HTTP POST callbacks when project tasks, tickets, or sprints are created and updated.
                                 </p>
                             </div>
                         </div>
                         <button
                             onClick={handleOpenCreateModal}
-                            className="px-4 py-2.5 bg-[#0052CC] hover:bg-[#0747A6] text-white rounded-lg text-sm font-semibold transition-all shadow-sm flex items-center gap-1.5 shrink-0"
+                            className="px-4 py-2.5 bg-[#3B54D6] hover:bg-[#2E42B4] text-white rounded-lg text-sm font-semibold transition-all shadow-sm flex items-center gap-1.5 shrink-0"
                         >
                             <Plus size={16} /> Create Webhook
                         </button>
@@ -428,30 +428,30 @@ const Integrations = () => {
 
                     {/* Webhooks List */}
                     {loadingWebhooks ? (
-                        <div className="bg-white p-12 rounded-xl border border-[#DFE1E6] text-center text-[#5E6C84]">
-                            <RefreshCw size={24} className="animate-spin mx-auto mb-2 text-[#0052CC]" />
+                        <div className="bg-white p-12 rounded-lg border border-[#E3E6EB] text-center text-[#697180]">
+                            <RefreshCw size={24} className="animate-spin mx-auto mb-2 text-[#3B54D6]" />
                             <p className="text-sm font-medium">Loading configured webhooks...</p>
                         </div>
                     ) : webhooks.length === 0 ? (
-                        <div className="bg-white p-12 rounded-xl border-2 border-dashed border-[#DFE1E6] text-center">
+                        <div className="bg-white p-12 rounded-lg border-2 border-dashed border-[#E3E6EB] text-center">
                             <WebhookIcon size={44} className="mx-auto mb-3 text-slate-400" />
-                            <h3 className="text-lg font-bold text-[#172B4D]">No active webhooks configured</h3>
-                            <p className="text-sm text-[#5E6C84] mt-1 max-w-md mx-auto">
+                            <h3 className="text-[15px] font-semibold text-[#1B1F27]">No active webhooks configured</h3>
+                            <p className="text-sm text-[#697180] mt-1 max-w-md mx-auto">
                                 Register an endpoint URL to receive real-time JSON payloads for tasks, tickets, and automated workflow triggers.
                             </p>
                             <button
                                 onClick={handleOpenCreateModal}
-                                className="mt-5 px-4 py-2 bg-[#0052CC] hover:bg-[#0747A6] text-white rounded-lg text-sm font-semibold inline-flex items-center gap-1.5 shadow-sm"
+                                className="mt-5 px-4 py-2 bg-[#3B54D6] hover:bg-[#2E42B4] text-white rounded-lg text-sm font-semibold inline-flex items-center gap-1.5 shadow-sm"
                             >
                                 <Plus size={16} /> Create your first webhook
                             </button>
                         </div>
                     ) : (
-                        <div className="bg-white rounded-xl border border-[#DFE1E6] shadow-sm overflow-hidden">
+                        <div className="bg-white rounded-lg border border-[#E3E6EB] shadow-sm overflow-hidden">
                             <div className="overflow-x-auto">
                                 <table className="w-full text-left border-collapse">
                                     <thead>
-                                        <tr className="bg-[#F4F5F7] border-b border-[#DFE1E6] text-xs font-bold text-[#5E6C84] uppercase tracking-wider">
+                                        <tr className="bg-[#F6F7F9] border-b border-[#E3E6EB] text-xs font-bold text-[#697180] uppercase tracking-wider">
                                             <th className="py-3 px-4">Webhook & Event</th>
                                             <th className="py-3 px-4">Target URL</th>
                                             <th className="py-3 px-4">Status</th>
@@ -459,7 +459,7 @@ const Integrations = () => {
                                             <th className="py-3 px-4 text-right">Actions</th>
                                         </tr>
                                     </thead>
-                                    <tbody className="divide-y divide-[#EBECF0] text-sm">
+                                    <tbody className="divide-y divide-[#EEF0F4] text-sm">
                                         {webhooks.map(wh => {
                                             const badge = getEventBadge(wh.event);
                                             const isTesting = testingWebhookId === wh.id;
@@ -468,7 +468,7 @@ const Integrations = () => {
                                                 <tr key={wh.id} className="hover:bg-slate-50/70 transition-colors">
                                                     {/* Name & Event Badge */}
                                                     <td className="py-4 px-4 align-top">
-                                                        <div className="font-bold text-[#172B4D]">{wh.name}</div>
+                                                        <div className="font-bold text-[#1B1F27]">{wh.name}</div>
                                                         <div className="mt-1 flex items-center gap-2">
                                                             <span className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold border ${badge.color}`}>
                                                                 {badge.label}
@@ -484,7 +484,7 @@ const Integrations = () => {
                                                     {/* URL (Truncated) */}
                                                     <td className="py-4 px-4 align-top">
                                                         <div className="flex items-center gap-1.5">
-                                                            <code className="text-xs font-mono text-[#172B4D] bg-[#F4F5F7] px-2 py-1 rounded max-w-[220px] sm:max-w-xs md:max-w-sm truncate block" title={wh.url}>
+                                                            <code className="text-xs font-mono text-[#1B1F27] bg-[#F6F7F9] px-2 py-1 rounded max-w-[220px] sm:max-w-xs md:max-w-sm truncate block" title={wh.url}>
                                                                 {wh.url}
                                                             </code>
                                                             <button
@@ -496,7 +496,7 @@ const Integrations = () => {
                                                                 {copiedUrlId === wh.id ? <Check size={14} className="text-emerald-600" /> : <Copy size={14} />}
                                                             </button>
                                                         </div>
-                                                        <div className="text-[11px] text-[#5E6C84] mt-1">
+                                                        <div className="text-[11px] text-[#697180] mt-1">
                                                             Max retries: <span className="font-semibold">{wh.max_retries ?? 3}</span>
                                                         </div>
                                                     </td>
@@ -536,7 +536,7 @@ const Integrations = () => {
                                                                 <AlertCircle size={12} /> {wh.failure_count || 0}
                                                             </span>
                                                         </div>
-                                                        <div className="text-[11px] text-[#5E6C84] mt-1 flex items-center gap-1">
+                                                        <div className="text-[11px] text-[#697180] mt-1 flex items-center gap-1">
                                                             <Clock size={11} />
                                                             {wh.last_triggered ? (
                                                                 <span>Fired {new Date(wh.last_triggered).toLocaleDateString()}</span>
@@ -552,11 +552,11 @@ const Integrations = () => {
                                                             <button
                                                                 onClick={() => handleTestWebhook(wh.id)}
                                                                 disabled={isTesting}
-                                                                className="px-2.5 py-1 text-xs font-bold text-slate-700 bg-[#F4F5F7] hover:bg-[#EBECF0] rounded-md flex items-center gap-1 transition-colors"
+                                                                className="px-2.5 py-1 text-xs font-bold text-slate-700 bg-[#F6F7F9] hover:bg-[#EEF0F4] rounded-md flex items-center gap-1 transition-colors"
                                                                 title="Send test payload"
                                                             >
                                                                 {isTesting ? (
-                                                                    <RefreshCw size={13} className="animate-spin text-[#0052CC]" />
+                                                                    <RefreshCw size={13} className="animate-spin text-[#3B54D6]" />
                                                                 ) : (
                                                                     <PlayCircle size={13} className="text-emerald-600" />
                                                                 )}
@@ -565,16 +565,16 @@ const Integrations = () => {
 
                                                             <button
                                                                 onClick={() => handleOpenLogs(wh)}
-                                                                className="px-2.5 py-1 text-xs font-bold text-slate-700 bg-[#F4F5F7] hover:bg-[#EBECF0] rounded-md flex items-center gap-1 transition-colors"
+                                                                className="px-2.5 py-1 text-xs font-bold text-slate-700 bg-[#F6F7F9] hover:bg-[#EEF0F4] rounded-md flex items-center gap-1 transition-colors"
                                                                 title="View delivery logs"
                                                             >
-                                                                <Activity size={13} className="text-[#0052CC]" />
+                                                                <Activity size={13} className="text-[#3B54D6]" />
                                                                 <span>Logs</span>
                                                             </button>
 
                                                             <button
                                                                 onClick={() => handleOpenEditModal(wh)}
-                                                                className="p-1.5 text-slate-600 hover:text-[#0052CC] hover:bg-[#EBECF0] rounded-md transition-colors"
+                                                                className="p-1.5 text-slate-600 hover:text-[#3B54D6] hover:bg-[#EEF0F4] rounded-md transition-colors"
                                                                 title="Edit webhook configuration"
                                                             >
                                                                 <Edit2 size={14} />
@@ -603,8 +603,8 @@ const Integrations = () => {
             {/* TAB 2: CONNECTED APPS */}
             {activeTab === 'apps' && (
                 <div className="space-y-6">
-                    <div className="p-4 bg-blue-50 rounded-xl border border-blue-200 text-blue-900 flex items-start gap-3">
-                        <Info size={20} className="text-[#0052CC] shrink-0 mt-0.5" />
+                    <div className="p-4 bg-blue-50 rounded-lg border border-blue-200 text-blue-900 flex items-start gap-3">
+                        <Info size={20} className="text-[#3B54D6] shrink-0 mt-0.5" />
                         <div>
                             <h3 className="font-bold text-sm">Direct OAuth & Personal Access Token Connections</h3>
                             <p className="text-xs text-blue-800 mt-1 leading-relaxed">
@@ -619,14 +619,14 @@ const Integrations = () => {
                             const isConnected = Boolean(connection);
 
                             return (
-                                <div key={tool.id} className="bg-white p-6 rounded-xl border border-[#DFE1E6] shadow-sm flex flex-col justify-between">
+                                <div key={tool.id} className="bg-white p-6 rounded-lg border border-[#E3E6EB] shadow-sm flex flex-col justify-between">
                                     <div className="flex gap-4">
-                                        <div className="w-12 h-12 bg-[#F4F5F7] rounded-lg flex items-center justify-center text-[#172B4D] shrink-0">
+                                        <div className="w-12 h-12 bg-[#F6F7F9] rounded-lg flex items-center justify-center text-[#1B1F27] shrink-0">
                                             {tool.icon}
                                         </div>
                                         <div className="flex-1">
                                             <div className="flex items-center gap-2">
-                                                <h3 className="font-bold text-[#172B4D] text-lg">{tool.name}</h3>
+                                                <h3 className="font-bold text-[#1B1F27] text-lg">{tool.name}</h3>
                                                 {isConnected ? (
                                                     <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 flex items-center gap-1">
                                                         <CheckCircle2 size={11} /> Connected
@@ -637,21 +637,21 @@ const Integrations = () => {
                                                     </span>
                                                 )}
                                             </div>
-                                            <p className="text-sm text-[#5E6C84] mt-1.5 leading-relaxed">{tool.desc}</p>
+                                            <p className="text-sm text-[#697180] mt-1.5 leading-relaxed">{tool.desc}</p>
                                             {isConnected && connection.created_at && (
-                                                <p className="text-[11px] text-[#5E6C84] mt-2 flex items-center gap-1">
+                                                <p className="text-[11px] text-[#697180] mt-2 flex items-center gap-1">
                                                     <Clock size={12} /> Connected on {new Date(connection.created_at).toLocaleDateString()}
                                                 </p>
                                             )}
                                         </div>
                                     </div>
 
-                                    <div className="mt-5 pt-4 border-t border-[#DFE1E6] flex items-center justify-between">
+                                    <div className="mt-5 pt-4 border-t border-[#E3E6EB] flex items-center justify-between">
                                         <a
                                             href={tool.docUrl}
                                             target="_blank"
                                             rel="noopener noreferrer"
-                                            className="text-xs text-[#0052CC] hover:underline flex items-center gap-1 font-semibold"
+                                            className="text-xs text-[#3B54D6] hover:underline flex items-center gap-1 font-semibold"
                                         >
                                             Documentation <ExternalLink size={12} />
                                         </a>
@@ -666,7 +666,7 @@ const Integrations = () => {
                                         ) : (
                                             <button
                                                 onClick={() => { setConnectAppModal(tool); setConnectToken(''); }}
-                                                className="px-3.5 py-1.5 bg-[#0052CC] hover:bg-[#0747A6] text-white rounded-lg text-xs font-bold transition flex items-center gap-1.5"
+                                                className="px-3.5 py-1.5 bg-[#3B54D6] hover:bg-[#2E42B4] text-white rounded-lg text-xs font-bold transition flex items-center gap-1.5"
                                             >
                                                 <Plus size={13} /> Connect App
                                             </button>
@@ -678,14 +678,14 @@ const Integrations = () => {
                     </div>
 
                     {/* Slack Notification Delivery Dispatcher */}
-                    <div className="bg-white p-6 rounded-xl border border-[#DFE1E6] shadow-sm space-y-4">
+                    <div className="bg-white p-6 rounded-lg border border-[#E3E6EB] shadow-sm space-y-4">
                         <div className="flex items-center gap-3">
                             <div className="w-10 h-10 bg-emerald-50 text-emerald-600 rounded-lg flex items-center justify-center shrink-0">
                                 <Slack size={20} />
                             </div>
                             <div>
-                                <h3 className="font-bold text-[#172B4D] text-sm">Slack Outbound Notification Delivery</h3>
-                                <p className="text-xs text-[#5E6C84]">Send live messages to a Slack channel via Incoming Webhook URL.</p>
+                                <h3 className="font-bold text-[#1B1F27] text-sm">Slack Outbound Notification Delivery</h3>
+                                <p className="text-xs text-[#697180]">Send live messages to a Slack channel via Incoming Webhook URL.</p>
                             </div>
                         </div>
                         <form
@@ -711,7 +711,7 @@ const Integrations = () => {
                                 placeholder="https://hooks.slack.com/services/..."
                                 value={slackWebhookUrl}
                                 onChange={e => setSlackWebhookUrl(e.target.value)}
-                                className="px-3 py-2 border border-[#DFE1E6] rounded-lg text-xs focus:border-[#0052CC] outline-none"
+                                className="px-3 py-2 border border-[#E3E6EB] rounded-lg text-xs focus:border-[#3B54D6] outline-none"
                                 required
                             />
                             <input
@@ -719,7 +719,7 @@ const Integrations = () => {
                                 placeholder="Notification message..."
                                 value={slackMessage}
                                 onChange={e => setSlackMessage(e.target.value)}
-                                className="px-3 py-2 border border-[#DFE1E6] rounded-lg text-xs focus:border-[#0052CC] outline-none"
+                                className="px-3 py-2 border border-[#E3E6EB] rounded-lg text-xs focus:border-[#3B54D6] outline-none"
                                 required
                             />
                             <button
@@ -738,13 +738,13 @@ const Integrations = () => {
             {activeTab === 'api' && (
                 <div className="space-y-8">
                     {/* Developer API Card */}
-                    <div className="p-6 bg-[#DEEBFF] rounded-xl border border-[#B3D4FF]">
+                    <div className="p-6 bg-[#EAEDFB] rounded-lg border border-[#C5CFF5]">
                         <div className="flex flex-col lg:flex-row items-start justify-between gap-6">
                             <div>
-                                <h3 className="font-bold text-[#0747A6] flex items-center gap-2 text-lg">
+                                <h3 className="font-bold text-[#2E42B4] flex items-center gap-2 text-lg">
                                     <Code size={22} /> Developer API & OpenAPI Documentation
                                 </h3>
-                                <p className="text-[#172B4D] mt-2 text-sm leading-relaxed max-w-2xl">
+                                <p className="text-[#1B1F27] mt-2 text-sm leading-relaxed max-w-2xl">
                                     Build enterprise integrations, custom dashboard sidecars, or CLI automation using our complete REST API. 
                                     Interactive Swagger and ReDoc documentation are fully generated and live.
                                 </p>
@@ -760,7 +760,7 @@ const Integrations = () => {
                                     href="http://localhost:8000/api/docs/"
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="px-4 py-2.5 bg-[#0052CC] text-white rounded-lg font-bold text-sm hover:bg-[#0065FF] flex items-center gap-2 shadow-sm"
+                                    className="px-4 py-2.5 bg-[#3B54D6] text-white rounded-lg font-bold text-sm hover:bg-[#4A62E0] flex items-center gap-2 shadow-sm"
                                 >
                                     Open Swagger UI <ExternalLink size={16} />
                                 </a>
@@ -768,7 +768,7 @@ const Integrations = () => {
                                     href="http://localhost:8000/api/redoc/"
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="px-4 py-2.5 bg-white text-[#0052CC] border border-[#0052CC] rounded-lg font-bold text-sm hover:bg-blue-50 flex items-center gap-2 shadow-sm"
+                                    className="px-4 py-2.5 bg-white text-[#3B54D6] border border-[#3B54D6] rounded-lg font-bold text-sm hover:bg-blue-50 flex items-center gap-2 shadow-sm"
                                 >
                                     ReDoc Spec <ExternalLink size={16} />
                                 </a>
@@ -784,22 +784,22 @@ const Integrations = () => {
             {/* MODAL: CREATE / EDIT WEBHOOK */}
             {showWebhookModal && (
                 <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-                    <div className="bg-white rounded-xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-200">
-                        <div className="flex items-center justify-between pb-3 border-b border-[#DFE1E6] mb-4">
+                    <div className="bg-white rounded-lg max-w-lg w-full p-6 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-200">
+                        <div className="flex items-center justify-between pb-3 border-b border-[#E3E6EB] mb-4">
                             <div className="flex items-center gap-2">
-                                <div className="p-2 bg-blue-50 text-[#0052CC] rounded-lg">
+                                <div className="p-2 bg-blue-50 text-[#3B54D6] rounded-lg">
                                     <WebhookIcon size={18} />
                                 </div>
                                 <div>
-                                    <h3 className="text-lg font-bold text-[#172B4D]">
+                                    <h3 className="text-[15px] font-semibold text-[#1B1F27]">
                                         {editingWebhookId ? 'Edit Webhook' : 'Create Webhook'}
                                     </h3>
-                                    <p className="text-xs text-[#5E6C84]">Configure target endpoint and event subscription</p>
+                                    <p className="text-xs text-[#697180]">Configure target endpoint and event subscription</p>
                                 </div>
                             </div>
                             <button
                                 onClick={() => setShowWebhookModal(false)}
-                                className="p-1.5 hover:bg-[#EBECF0] rounded-lg transition-colors text-slate-500 hover:text-slate-700"
+                                className="p-1.5 hover:bg-[#EEF0F4] rounded-lg transition-colors text-slate-500 hover:text-slate-700"
                             >
                                 <X size={18} />
                             </button>
@@ -808,7 +808,7 @@ const Integrations = () => {
                         <form onSubmit={handleSubmitWebhook} className="space-y-4">
                             {/* Name */}
                             <div>
-                                <label className="block text-xs font-bold text-[#5E6C84] uppercase tracking-wider mb-1">
+                                <label className="block text-xs font-bold text-[#697180] uppercase tracking-wider mb-1">
                                     Webhook Name <span className="text-rose-500">*</span>
                                 </label>
                                 <input
@@ -817,13 +817,13 @@ const Integrations = () => {
                                     placeholder="e.g. CI/CD Deploy Trigger"
                                     value={webhookForm.name}
                                     onChange={e => setWebhookForm({ ...webhookForm, name: e.target.value })}
-                                    className="w-full px-3 py-2 border border-[#DFE1E6] rounded-lg text-sm outline-none focus:border-[#0052CC] focus:ring-1 focus:ring-[#0052CC]"
+                                    className="w-full px-3 py-2 border border-[#E3E6EB] rounded-lg text-sm outline-none focus:border-[#3B54D6] focus:ring-1 focus:ring-[#3B54D6]"
                                 />
                             </div>
 
                             {/* URL */}
                             <div>
-                                <label className="block text-xs font-bold text-[#5E6C84] uppercase tracking-wider mb-1">
+                                <label className="block text-xs font-bold text-[#697180] uppercase tracking-wider mb-1">
                                     Target Endpoint URL <span className="text-rose-500">*</span>
                                 </label>
                                 <input
@@ -832,19 +832,19 @@ const Integrations = () => {
                                     placeholder="https://example.com/api/webhook"
                                     value={webhookForm.url}
                                     onChange={e => setWebhookForm({ ...webhookForm, url: e.target.value })}
-                                    className="w-full px-3 py-2 border border-[#DFE1E6] rounded-lg text-sm outline-none focus:border-[#0052CC] focus:ring-1 focus:ring-[#0052CC] font-mono text-xs"
+                                    className="w-full px-3 py-2 border border-[#E3E6EB] rounded-lg text-sm outline-none focus:border-[#3B54D6] focus:ring-1 focus:ring-[#3B54D6] font-mono text-xs"
                                 />
                             </div>
 
                             {/* Event Select Dropdown (all 8 event choices) */}
                             <div>
-                                <label className="block text-xs font-bold text-[#5E6C84] uppercase tracking-wider mb-1">
+                                <label className="block text-xs font-bold text-[#697180] uppercase tracking-wider mb-1">
                                     Trigger Event <span className="text-rose-500">*</span>
                                 </label>
                                 <select
                                     value={webhookForm.event}
                                     onChange={e => setWebhookForm({ ...webhookForm, event: e.target.value })}
-                                    className="w-full px-3 py-2 border border-[#DFE1E6] rounded-lg text-sm outline-none focus:border-[#0052CC] bg-white font-medium text-[#172B4D]"
+                                    className="w-full px-3 py-2 border border-[#E3E6EB] rounded-lg text-sm outline-none focus:border-[#3B54D6] bg-white font-medium text-[#1B1F27]"
                                 >
                                     {EVENT_CHOICES.map(c => (
                                         <option key={c.value} value={c.value}>
@@ -856,7 +856,7 @@ const Integrations = () => {
 
                             {/* Secret Token */}
                             <div>
-                                <label className="block text-xs font-bold text-[#5E6C84] uppercase tracking-wider mb-1">
+                                <label className="block text-xs font-bold text-[#697180] uppercase tracking-wider mb-1">
                                     Secret Token <span className="text-slate-400 font-normal lowercase">(optional)</span>
                                 </label>
                                 <div className="relative">
@@ -865,7 +865,7 @@ const Integrations = () => {
                                         placeholder="Secret for payload signature / token validation"
                                         value={webhookForm.secret_token}
                                         onChange={e => setWebhookForm({ ...webhookForm, secret_token: e.target.value })}
-                                        className="w-full pl-3 pr-10 py-2 border border-[#DFE1E6] rounded-lg text-sm outline-none focus:border-[#0052CC] font-mono text-xs"
+                                        className="w-full pl-3 pr-10 py-2 border border-[#E3E6EB] rounded-lg text-sm outline-none focus:border-[#3B54D6] font-mono text-xs"
                                     />
                                     <button
                                         type="button"
@@ -875,7 +875,7 @@ const Integrations = () => {
                                         {showSecret ? <EyeOff size={15} /> : <Eye size={15} />}
                                     </button>
                                 </div>
-                                <p className="text-[11px] text-[#5E6C84] mt-1">
+                                <p className="text-[11px] text-[#697180] mt-1">
                                     Delivered via headers for HMAC-SHA256 signature verification.
                                 </p>
                             </div>
@@ -883,7 +883,7 @@ const Integrations = () => {
                             {/* Max Retries & Is Active */}
                             <div className="grid grid-cols-2 gap-4 pt-1">
                                 <div>
-                                    <label className="block text-xs font-bold text-[#5E6C84] uppercase tracking-wider mb-1">
+                                    <label className="block text-xs font-bold text-[#697180] uppercase tracking-wider mb-1">
                                         Max Retries
                                     </label>
                                     <input
@@ -892,12 +892,12 @@ const Integrations = () => {
                                         max="10"
                                         value={webhookForm.max_retries}
                                         onChange={e => setWebhookForm({ ...webhookForm, max_retries: parseInt(e.target.value) || 0 })}
-                                        className="w-full px-3 py-2 border border-[#DFE1E6] rounded-lg text-sm outline-none focus:border-[#0052CC]"
+                                        className="w-full px-3 py-2 border border-[#E3E6EB] rounded-lg text-sm outline-none focus:border-[#3B54D6]"
                                     />
                                 </div>
 
                                 <div>
-                                    <label className="block text-xs font-bold text-[#5E6C84] uppercase tracking-wider mb-2">
+                                    <label className="block text-xs font-bold text-[#697180] uppercase tracking-wider mb-2">
                                         Active Status
                                     </label>
                                     <label className="flex items-center gap-2 cursor-pointer mt-1">
@@ -905,9 +905,9 @@ const Integrations = () => {
                                             type="checkbox"
                                             checked={webhookForm.is_active}
                                             onChange={e => setWebhookForm({ ...webhookForm, is_active: e.target.checked })}
-                                            className="w-4 h-4 text-[#0052CC] rounded border-[#DFE1E6] focus:ring-[#0052CC]"
+                                            className="w-4 h-4 text-[#3B54D6] rounded border-[#E3E6EB] focus:ring-[#3B54D6]"
                                         />
-                                        <span className="text-sm font-medium text-[#172B4D]">
+                                        <span className="text-sm font-medium text-[#1B1F27]">
                                             {webhookForm.is_active ? 'Active (Live)' : 'Paused'}
                                         </span>
                                     </label>
@@ -915,18 +915,18 @@ const Integrations = () => {
                             </div>
 
                             {/* Modal Footer */}
-                            <div className="flex justify-end gap-2 pt-4 border-t border-[#DFE1E6] mt-4">
+                            <div className="flex justify-end gap-2 pt-4 border-t border-[#E3E6EB] mt-4">
                                 <button
                                     type="button"
                                     onClick={() => setShowWebhookModal(false)}
-                                    className="px-4 py-2 border border-[#DFE1E6] rounded-lg text-sm font-bold text-[#42526E] hover:bg-[#F4F5F7] transition-colors"
+                                    className="px-4 py-2 border border-[#E3E6EB] rounded-lg text-sm font-bold text-[#4B5563] hover:bg-[#F6F7F9] transition-colors"
                                 >
                                     Cancel
                                 </button>
                                 <button
                                     type="submit"
                                     disabled={submittingWebhook}
-                                    className="px-5 py-2 bg-[#0052CC] hover:bg-[#0747A6] text-white rounded-lg text-sm font-bold transition-all shadow-sm flex items-center gap-1.5"
+                                    className="px-5 py-2 bg-[#3B54D6] hover:bg-[#2E42B4] text-white rounded-lg text-sm font-bold transition-all shadow-sm flex items-center gap-1.5"
                                 >
                                     {submittingWebhook && <RefreshCw size={14} className="animate-spin" />}
                                     <span>{editingWebhookId ? 'Update Webhook' : 'Save Webhook'}</span>
@@ -940,19 +940,19 @@ const Integrations = () => {
             {/* MODAL: WEBHOOK LOGS */}
             {selectedWebhookForLogs && (
                 <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-                    <div className="bg-white rounded-xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-200">
+                    <div className="bg-white rounded-lg max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-200">
                         {/* Header */}
-                        <div className="flex items-center justify-between p-5 border-b border-[#DFE1E6]">
+                        <div className="flex items-center justify-between p-5 border-b border-[#E3E6EB]">
                             <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-2 flex-wrap">
-                                    <h3 className="text-lg font-bold text-[#172B4D] truncate">
+                                    <h3 className="text-[15px] font-semibold text-[#1B1F27] truncate">
                                         Delivery Logs: {selectedWebhookForLogs.name}
                                     </h3>
                                     <span className="px-2 py-0.5 rounded text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
                                         {selectedWebhookForLogs.event}
                                     </span>
                                 </div>
-                                <p className="text-xs text-[#5E6C84] mt-0.5 truncate font-mono">
+                                <p className="text-xs text-[#697180] mt-0.5 truncate font-mono">
                                     {selectedWebhookForLogs.url}
                                 </p>
                             </div>
@@ -961,7 +961,7 @@ const Integrations = () => {
                                 <button
                                     onClick={() => handleTestWebhook(selectedWebhookForLogs.id)}
                                     disabled={testingWebhookId === selectedWebhookForLogs.id}
-                                    className="px-3 py-1.5 bg-[#0052CC] hover:bg-[#0747A6] text-white rounded-lg text-xs font-bold transition-all shadow-sm flex items-center gap-1"
+                                    className="px-3 py-1.5 bg-[#3B54D6] hover:bg-[#2E42B4] text-white rounded-lg text-xs font-bold transition-all shadow-sm flex items-center gap-1"
                                 >
                                     {testingWebhookId === selectedWebhookForLogs.id ? (
                                         <RefreshCw size={13} className="animate-spin" />
@@ -973,7 +973,7 @@ const Integrations = () => {
 
                                 <button
                                     onClick={() => setSelectedWebhookForLogs(null)}
-                                    className="p-1.5 hover:bg-[#EBECF0] rounded-lg transition-colors text-slate-500 hover:text-slate-700"
+                                    className="p-1.5 hover:bg-[#EEF0F4] rounded-lg transition-colors text-slate-500 hover:text-slate-700"
                                 >
                                     <X size={18} />
                                 </button>
@@ -983,15 +983,15 @@ const Integrations = () => {
                         {/* Logs Content List */}
                         <div className="p-5 overflow-y-auto space-y-3 flex-1">
                             {loadingLogs ? (
-                                <div className="py-12 text-center text-[#5E6C84]">
-                                    <RefreshCw size={24} className="animate-spin mx-auto mb-2 text-[#0052CC]" />
+                                <div className="py-12 text-center text-[#697180]">
+                                    <RefreshCw size={24} className="animate-spin mx-auto mb-2 text-[#3B54D6]" />
                                     <p className="text-sm font-medium">Fetching delivery attempts...</p>
                                 </div>
                             ) : webhookLogs.length === 0 ? (
-                                <div className="py-12 text-center border-2 border-dashed border-[#DFE1E6] rounded-xl">
+                                <div className="py-12 text-center border-2 border-dashed border-[#E3E6EB] rounded-lg">
                                     <Activity size={36} className="mx-auto mb-2 text-slate-300" />
-                                    <p className="font-bold text-[#172B4D]">No delivery attempts recorded yet</p>
-                                    <p className="text-xs text-[#5E6C84] mt-1 max-w-sm mx-auto">
+                                    <p className="font-bold text-[#1B1F27]">No delivery attempts recorded yet</p>
+                                    <p className="text-xs text-[#697180] mt-1 max-w-sm mx-auto">
                                         Click "Test Again" above to dispatch a test payload to this webhook endpoint.
                                     </p>
                                 </div>
@@ -1003,7 +1003,7 @@ const Integrations = () => {
                                     return (
                                         <div
                                             key={log.id || index}
-                                            className="p-4 rounded-xl border border-[#DFE1E6] bg-white hover:border-slate-300 transition-all space-y-2.5 shadow-sm"
+                                            className="p-4 rounded-lg border border-[#E3E6EB] bg-white hover:border-slate-300 transition-all space-y-2.5 shadow-sm"
                                         >
                                             <div className="flex items-center justify-between flex-wrap gap-2">
                                                 <div className="flex items-center gap-2">
@@ -1020,24 +1020,24 @@ const Integrations = () => {
                                                         {log.status}
                                                     </span>
 
-                                                    <span className="font-mono text-xs px-2 py-0.5 rounded bg-[#F4F5F7] text-[#172B4D] font-bold border border-[#DFE1E6]">
+                                                    <span className="font-mono text-xs px-2 py-0.5 rounded bg-[#F6F7F9] text-[#1B1F27] font-bold border border-[#E3E6EB]">
                                                         {log.status_code ? `HTTP ${log.status_code}` : 'No Status Code'}
                                                     </span>
 
-                                                    <span className="text-xs text-[#5E6C84]">
+                                                    <span className="text-xs text-[#697180]">
                                                         Attempt #{log.attempt_number || 1}
                                                     </span>
                                                 </div>
 
-                                                <div className="text-xs text-[#5E6C84] flex items-center gap-1">
+                                                <div className="text-xs text-[#697180] flex items-center gap-1">
                                                     <Clock size={12} />
                                                     {log.created_at ? new Date(log.created_at).toLocaleString() : 'Recent'}
                                                 </div>
                                             </div>
 
                                             {/* Truncated Response Box */}
-                                            <div className="bg-[#F4F5F7] rounded-lg p-3 font-mono text-xs text-[#172B4D] border border-[#DFE1E6]">
-                                                <div className="text-[10px] uppercase font-bold text-[#5E6C84] mb-1">Response Body</div>
+                                            <div className="bg-[#F6F7F9] rounded-lg p-3 font-mono text-xs text-[#1B1F27] border border-[#E3E6EB]">
+                                                <div className="text-[10px] uppercase font-bold text-[#697180] mb-1">Response Body</div>
                                                 <pre className="whitespace-pre-wrap break-all max-h-28 overflow-y-auto font-mono text-[11px] leading-relaxed">
                                                     {log.response_body || log.error_message || '(Empty response body)'}
                                                 </pre>
@@ -1046,7 +1046,7 @@ const Integrations = () => {
                                             {/* Collapsible Request Payload */}
                                             {log.request_payload && (
                                                 <details className="text-xs text-slate-600">
-                                                    <summary className="cursor-pointer text-[11px] font-bold text-[#0052CC] hover:underline select-none">
+                                                    <summary className="cursor-pointer text-[11px] font-bold text-[#3B54D6] hover:underline select-none">
                                                         Inspect Request Payload
                                                     </summary>
                                                     <pre className="mt-1.5 p-2.5 bg-slate-900 text-slate-100 rounded-lg font-mono text-[11px] overflow-x-auto max-h-36">
@@ -1061,11 +1061,11 @@ const Integrations = () => {
                         </div>
 
                         {/* Footer */}
-                        <div className="p-4 border-t border-[#DFE1E6] flex justify-between items-center text-xs text-[#5E6C84] bg-[#F4F5F7] rounded-b-xl">
+                        <div className="p-4 border-t border-[#E3E6EB] flex justify-between items-center text-xs text-[#697180] bg-[#F6F7F9] rounded-b-xl">
                             <span>Showing up to 20 most recent deliveries</span>
                             <button
                                 onClick={() => setSelectedWebhookForLogs(null)}
-                                className="px-4 py-1.5 bg-white border border-[#DFE1E6] rounded-lg text-xs font-bold text-[#42526E] hover:bg-slate-50 transition-colors"
+                                className="px-4 py-1.5 bg-white border border-[#E3E6EB] rounded-lg text-xs font-bold text-[#4B5563] hover:bg-slate-50 transition-colors"
                             >
                                 Close
                             </button>
@@ -1077,25 +1077,25 @@ const Integrations = () => {
             {/* Connect App Modal */}
             {connectAppModal && (
                 <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 animate-fade-in" onClick={() => setConnectAppModal(null)}>
-                    <div className="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden animate-scale-in border border-[#DFE1E6]" onClick={e => e.stopPropagation()}>
-                        <div className="p-4 border-b border-[#DFE1E6] flex items-center justify-between bg-[#FAFBFC]">
+                    <div className="bg-white rounded-lg shadow-2xl w-full max-w-md overflow-hidden animate-scale-in border border-[#E3E6EB]" onClick={e => e.stopPropagation()}>
+                        <div className="p-4 border-b border-[#E3E6EB] flex items-center justify-between bg-[#FBFBFC]">
                             <div className="flex items-center gap-2">
-                                <div className="w-8 h-8 rounded-lg bg-[#F4F5F7] flex items-center justify-center">{connectAppModal.icon}</div>
+                                <div className="w-8 h-8 rounded-lg bg-[#F6F7F9] flex items-center justify-center">{connectAppModal.icon}</div>
                                 <div>
-                                    <h3 className="font-bold text-[#172B4D] text-sm">Connect {connectAppModal.name}</h3>
-                                    <p className="text-[11px] text-[#5E6C84]">{connectAppModal.category}</p>
+                                    <h3 className="font-bold text-[#1B1F27] text-sm">Connect {connectAppModal.name}</h3>
+                                    <p className="text-[11px] text-[#697180]">{connectAppModal.category}</p>
                                 </div>
                             </div>
-                            <button onClick={() => setConnectAppModal(null)} className="p-1 hover:bg-[#EBECF0] rounded text-[#5E6C84]">
+                            <button onClick={() => setConnectAppModal(null)} className="p-1 hover:bg-[#EEF0F4] rounded text-[#697180]">
                                 <X size={16} />
                             </button>
                         </div>
                         <form onSubmit={handleConnectApp} className="p-6 space-y-4">
-                            <p className="text-xs text-[#5E6C84] leading-relaxed">
+                            <p className="text-xs text-[#697180] leading-relaxed">
                                 Enter your Personal Access Token or OAuth API Key for <strong>{connectAppModal.name}</strong>. Credentials are encrypted and securely stored with your profile.
                             </p>
                             <div>
-                                <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1">
+                                <label className="block text-xs font-bold text-[#697180] uppercase mb-1">
                                     Access Token / API Key <span className="text-red-500">*</span>
                                 </label>
                                 <input
@@ -1105,21 +1105,21 @@ const Integrations = () => {
                                     value={connectToken}
                                     onChange={e => setConnectToken(e.target.value)}
                                     placeholder={`Enter token for ${connectAppModal.name}...`}
-                                    className="w-full px-3 py-2 border border-[#DFE1E6] rounded text-sm focus:border-[#0052CC] outline-none font-mono text-xs"
+                                    className="w-full px-3 py-2 border border-[#E3E6EB] rounded text-sm focus:border-[#3B54D6] outline-none font-mono text-xs"
                                 />
                             </div>
                             <div className="flex justify-end gap-2 pt-2">
                                 <button
                                     type="button"
                                     onClick={() => setConnectAppModal(null)}
-                                    className="px-4 py-2 border border-[#DFE1E6] text-[#42526E] rounded text-xs font-bold hover:bg-[#F4F5F7]"
+                                    className="px-4 py-2 border border-[#E3E6EB] text-[#4B5563] rounded text-xs font-bold hover:bg-[#F6F7F9]"
                                 >
                                     Cancel
                                 </button>
                                 <button
                                     type="submit"
                                     disabled={connectingApp || !connectToken.trim()}
-                                    className="px-4 py-2 bg-[#0052CC] hover:bg-[#0747A6] text-white rounded text-xs font-bold transition disabled:opacity-50"
+                                    className="px-4 py-2 bg-[#3B54D6] hover:bg-[#2E42B4] text-white rounded text-xs font-bold transition disabled:opacity-50"
                                 >
                                     {connectingApp ? 'Connecting...' : 'Save & Connect'}
                                 </button>

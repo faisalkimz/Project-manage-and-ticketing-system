@@ -52,13 +52,13 @@ export const ConfirmProvider = ({ children }) => {
             {dialogState.isOpen && (
                 <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-fade-in">
                     <div
-                        className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 max-w-md w-full p-6 space-y-4 animate-scale-in"
+                        className="bg-white rounded-lg shadow-2xl border border-slate-200/90 max-w-md w-full p-6 space-y-4 animate-scale-in"
                         role="dialog"
                         aria-modal="true"
                     >
                         <div className="flex items-start gap-3">
                             <div
-                                className={`p-3 rounded-xl shrink-0 ${
+                                className={`p-3 rounded-lg shrink-0 ${
                                     dialogState.isDanger
                                         ? 'bg-rose-50 text-rose-600'
                                         : 'bg-indigo-50 text-indigo-600'
@@ -71,7 +71,7 @@ export const ConfirmProvider = ({ children }) => {
                                 )}
                             </div>
                             <div className="flex-1 min-w-0">
-                                <h3 className="text-lg font-bold text-slate-900 leading-snug">
+                                <h3 className="text-[15px] font-semibold text-slate-900 leading-snug">
                                     {dialogState.title}
                                 </h3>
                                 <p className="text-sm text-slate-500 mt-1.5 leading-relaxed">
@@ -90,7 +90,7 @@ export const ConfirmProvider = ({ children }) => {
                             <button
                                 type="button"
                                 onClick={handleCancel}
-                                className="px-4 py-2 text-sm font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition shadow-sm"
+                                className="px-4 py-2 text-sm font-semibold text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition shadow-sm"
                             >
                                 {dialogState.cancelText}
                             </button>
@@ -98,7 +98,7 @@ export const ConfirmProvider = ({ children }) => {
                                 type="button"
                                 onClick={handleConfirm}
                                 autoFocus
-                                className={`px-4 py-2 text-sm font-semibold text-white rounded-xl shadow-sm transition ${
+                                className={`px-4 py-2 text-sm font-semibold text-white rounded-lg shadow-sm transition ${
                                     dialogState.isDanger
                                         ? 'bg-rose-600 hover:bg-rose-700'
                                         : 'bg-indigo-600 hover:bg-indigo-700'

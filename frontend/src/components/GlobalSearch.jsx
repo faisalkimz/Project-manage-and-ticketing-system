@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
     Search, X, Briefcase, User, Layers, ArrowRight, Loader,
-    MessageSquare, BookOpen, Clock, Tag, Sparkles, Bookmark, Trash2
+    MessageSquare, BookOpen, Clock, Tag, Bookmark, Trash2
 } from 'lucide-react';
 import api from '../services/api';
 
@@ -15,39 +15,34 @@ const CATEGORIES = [
     { id: 'users', label: 'Team', icon: User },
 ];
 
-const GlobalSearch = ({ isOpen, onClose }) => {
+const GlobalSearch = ({ onClose }) => {
     const [query, setQuery] = useState('');
     const [category, setCategory] = useState('all');
     const [results, setResults] = useState([]);
-    const [recentSearches, setRecentSearches] = useState([]);
+    const [recentSearches, setRecentSearches] = useState(() => {
+        try {
+            return JSON.parse(localStorage.getItem('omni_recent_searches') || '[]');
+        } catch {
+            return [];
+        }
+    });
     const [savedSearches, setSavedSearches] = useState([]);
     const [loading, setLoading] = useState(false);
     const [activeIndex, setActiveIndex] = useState(0);
     const navigate = useNavigate();
     const inputRef = useRef(null);
 
-    // Load recent & saved searches
+    // Saved search views belong to the server, so they are fetched on open.
     useEffect(() => {
-        if (!isOpen) return;
-        try {
-            const saved = JSON.parse(localStorage.getItem('omni_recent_searches') || '[]');
-            setRecentSearches(saved);
-        } catch (e) {
-            setRecentSearches([]);
-        }
         api.get('/knowledge/saved-views/', { params: { view_type: 'search' } })
             .then(res => setSavedSearches(Array.isArray(res.data) ? res.data : (res.data?.results || [])))
             .catch(() => setSavedSearches([]));
-    }, [isOpen]);
+    }, []);
 
     useEffect(() => {
-        if (isOpen) {
-            setTimeout(() => inputRef.current?.focus(), 100);
-            setQuery('');
-            setResults([]);
-            setActiveIndex(0);
-        }
-    }, [isOpen]);
+        const timer = setTimeout(() => inputRef.current?.focus(), 40);
+        return () => clearTimeout(timer);
+    }, []);
 
     useEffect(() => {
         const fetchResults = async () => {
@@ -79,7 +74,7 @@ const GlobalSearch = ({ isOpen, onClose }) => {
             const updated = [text, ...recentSearches.filter(s => s !== text)].slice(0, 6);
             setRecentSearches(updated);
             localStorage.setItem('omni_recent_searches', JSON.stringify(updated));
-        } catch (e) { }
+        } catch { /* storage may be unavailable in private mode */ }
     };
 
     const handleSaveSearch = async () => {
@@ -139,60 +134,54 @@ const GlobalSearch = ({ isOpen, onClose }) => {
         }
     };
 
-    if (!isOpen) return null;
-
     return (
         <div
-            className="fixed inset-0 z-[100] flex items-start justify-center pt-16 sm:pt-24 p-4 animate-fade-in"
+            className="fixed inset-0 z-[120] flex items-start justify-center pt-[12vh] p-4 animate-fade-in"
             onKeyDown={handleKeyDown}
         >
             {/* Backdrop */}
-            <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={onClose}></div>
+            <div className="fixed inset-0 bg-[#14181D]/45" onClick={onClose}></div>
 
             {/* Modal Dialog */}
-            <div className="relative w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-200/80 overflow-hidden flex flex-col max-h-[80vh] animate-scale-in">
+            <div className="relative w-full max-w-xl bg-white rounded-lg shadow-[0_24px_48px_-12px_rgba(20,24,29,0.28)] border border-[#E3E6EB] overflow-hidden flex flex-col max-h-[76vh] animate-scale-in">
                 {/* Search Bar */}
-                <div className="flex items-center px-4 py-3.5 border-b border-slate-100 gap-3">
-                    <Search className="text-slate-400 shrink-0" size={20} />
+                <div className="flex items-center px-3.5 h-12 border-b border-[#E3E6EB] gap-2.5">
+                    <Search className="text-[#9AA2B1] shrink-0" size={16} />
                     <input
                         ref={inputRef}
                         type="text"
-                        placeholder="Search tasks, boards, tickets, wiki docs, or members..."
-                        className="flex-1 text-slate-800 placeholder-slate-400 outline-none text-base bg-transparent font-medium"
+                        placeholder="Search projects, tasks, tickets, docs and people"
+                        className="flex-1 text-[#1B1F27] placeholder-[#9AA2B1] outline-none text-[14px] bg-transparent"
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
                     />
-                    {loading && <Loader size={18} className="text-indigo-600 animate-spin shrink-0" />}
+                    {loading && <Loader size={15} className="text-[#9AA2B1] animate-spin shrink-0" />}
                     {query.trim().length >= 2 && (
                         <button
                             onClick={handleSaveSearch}
-                            title="Save Search"
-                            className="p-1.5 text-slate-400 hover:text-indigo-600 rounded-lg hover:bg-indigo-50 transition"
+                            title="Save this search"
+                            className="p-1 text-[#9AA2B1] hover:text-[#1B1F27] rounded hover:bg-[#F6F7F9] transition-colors"
                         >
-                            <Bookmark size={16} />
+                            <Bookmark size={14} />
                         </button>
                     )}
                     {query && (
                         <button
                             onClick={() => setQuery('')}
-                            className="p-1 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition"
+                            className="p-1 text-[#9AA2B1] hover:text-[#4B5563] rounded hover:bg-[#F6F7F9] transition-colors"
                         >
-                            <X size={16} />
+                            <X size={14} />
                         </button>
                     )}
                 </div>
 
                 {/* Category Filter Chips */}
-                <div className="flex items-center gap-1.5 px-4 py-2 bg-slate-50 border-b border-slate-100 overflow-x-auto scrollbar-hide">
+                <div className="flex items-center gap-1 px-3 h-10 bg-[#FBFBFC] border-b border-[#E3E6EB] overflow-x-auto scrollbar-hide">
                     {CATEGORIES.map((cat) => (
                         <button
                             key={cat.id}
                             onClick={() => setCategory(cat.id)}
-                            className={`px-3 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
-                                category === cat.id
-                                    ? 'bg-indigo-600 text-white shadow-sm'
-                                    : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
-                            }`}
+                            className={`chip shrink-0 border-transparent ${category === cat.id ? '!bg-[#1B1F27] !text-white' : 'bg-transparent'}`}
                         >
                             {cat.label}
                         </button>
@@ -200,10 +189,10 @@ const GlobalSearch = ({ isOpen, onClose }) => {
                 </div>
 
                 {/* Content Area */}
-                <div className="overflow-y-auto p-3 bg-white flex-1 min-h-[220px]">
+                <div className="overflow-y-auto p-2 bg-white flex-1 min-h-[220px]">
                     {/* Empty Query: Saved & Recent Searches */}
                     {query.trim().length < 2 && (
-                        <div className="p-4 space-y-4">
+                        <div className="p-2 space-y-4">
                             {savedSearches.length > 0 && (
                                 <div>
                                     <span className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-2">
@@ -261,11 +250,10 @@ const GlobalSearch = ({ isOpen, onClose }) => {
                                     </div>
                                 </div>
                             ) : (
-                                <div className="text-center py-8 text-slate-400">
-                                    <Search className="w-8 h-8 mx-auto text-slate-300 mb-2" />
-                                    <p className="text-sm font-medium text-slate-600">Quick Global Command Search</p>
-                                    <p className="text-xs text-slate-400 mt-1">
-                                        Type at least 2 characters to search across all workspaces, sprints, tickets, and docs.
+                                <div className="text-center py-10">
+                                    <Search className="w-5 h-5 mx-auto text-[#C9CFD9] mb-2" />
+                                    <p className="text-[12.5px] text-[#697180]">
+                                        Type at least two characters to search the workspace.
                                     </p>
                                 </div>
                             )}
@@ -280,32 +268,32 @@ const GlobalSearch = ({ isOpen, onClose }) => {
                                     key={`${item.type}-${item.id}-${index}`}
                                     onMouseEnter={() => setActiveIndex(index)}
                                     onClick={() => handleSelect(item)}
-                                    className={`w-full flex items-center gap-3 p-3 text-left rounded-xl transition ${
+                                    className={`w-full flex items-center gap-2.5 px-2.5 h-11 text-left rounded transition-colors ${
                                         activeIndex === index
-                                            ? 'bg-indigo-50/80 text-indigo-950 ring-1 ring-indigo-200'
-                                            : 'hover:bg-slate-50 text-slate-800'
+                                            ? 'bg-[#F6F7F9] text-[#1B1F27]'
+                                            : 'hover:bg-[#F6F7F9] text-[#4B5563]'
                                     }`}
                                 >
-                                    <div className="p-2 bg-slate-100 rounded-lg shrink-0">
+                                    <div className="w-6 h-6 bg-white border border-[#E3E6EB] rounded flex items-center justify-center shrink-0">
                                         {getTypeIcon(item.type)}
                                     </div>
                                     <div className="flex-1 min-w-0">
-                                        <div className="flex items-center justify-between gap-2 mb-0.5">
-                                            <h4 className="text-sm font-bold truncate text-slate-900">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <h4 className="text-[13px] font-medium truncate text-[#1B1F27]">
                                                 {item.title}
                                             </h4>
-                                            <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 bg-slate-100 text-slate-600 rounded">
+                                            <span className="text-[10px] font-medium uppercase tracking-[0.06em] text-[#9AA2B1]">
                                                 {item.type}
                                             </span>
                                         </div>
                                         {item.preview && (
-                                            <p className="text-xs text-slate-400 truncate">
+                                            <p className="text-[11.5px] text-[#9AA2B1] truncate">
                                                 {item.preview}
                                             </p>
                                         )}
                                     </div>
                                     {activeIndex === index && (
-                                        <ArrowRight size={16} className="text-indigo-600 shrink-0" />
+                                        <ArrowRight size={14} className="text-[#9AA2B1] shrink-0" />
                                     )}
                                 </button>
                             ))}
@@ -314,29 +302,21 @@ const GlobalSearch = ({ isOpen, onClose }) => {
 
                     {/* No Results */}
                     {query.trim().length >= 2 && results.length === 0 && !loading && (
-                        <div className="text-center py-12 text-slate-400">
-                            <p className="text-sm font-medium text-slate-600">No results found for "{query}"</p>
-                            <p className="text-xs text-slate-400 mt-1">Try selecting a different category or searching another term.</p>
+                        <div className="text-center py-12">
+                            <p className="text-[12.5px] text-[#4B5563]">No results for “{query}”</p>
+                            <p className="text-[11.5px] text-[#9AA2B1] mt-0.5">Try another category or a shorter term.</p>
                         </div>
                     )}
                 </div>
 
                 {/* Footer with Keyboard Hints */}
-                <div className="px-4 py-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500 font-medium">
-                    <div className="flex items-center gap-4">
-                        <span className="flex items-center gap-1">
-                            <kbd className="px-1.5 py-0.5 bg-white border border-slate-200 rounded text-[10px] shadow-2xs font-sans">↑↓</kbd> Navigate
-                        </span>
-                        <span className="flex items-center gap-1">
-                            <kbd className="px-1.5 py-0.5 bg-white border border-slate-200 rounded text-[10px] shadow-2xs font-sans">↵</kbd> Select
-                        </span>
-                        <span className="flex items-center gap-1">
-                            <kbd className="px-1.5 py-0.5 bg-white border border-slate-200 rounded text-[10px] shadow-2xs font-sans">ESC</kbd> Close
-                        </span>
+                <div className="px-3.5 h-9 bg-[#FBFBFC] border-t border-[#E3E6EB] flex items-center justify-between text-[11px] text-[#9AA2B1]">
+                    <div className="flex items-center gap-3">
+                        <span className="flex items-center gap-1"><kbd className="kbd">↑↓</kbd> Navigate</span>
+                        <span className="flex items-center gap-1"><kbd className="kbd">↵</kbd> Open</span>
+                        <span className="flex items-center gap-1"><kbd className="kbd">esc</kbd> Close</span>
                     </div>
-                    <span className="text-[11px] text-indigo-600 font-semibold flex items-center gap-1">
-                        <Sparkles size={12} /> Instant Indexing
-                    </span>
+                    <span className="hidden sm:inline">Searches projects, tasks, tickets, docs, people</span>
                 </div>
             </div>
         </div>

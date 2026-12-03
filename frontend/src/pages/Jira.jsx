@@ -19,10 +19,10 @@ const Jira = () => {
     const [columns, setColumns] = useState(() => {
         const saved = localStorage.getItem('jira_columns');
         return saved ? JSON.parse(saved) : [
-            { id: 'TODO', title: 'To Do', color: 'bg-[#DFE1E6] text-[#42526E]' },
-            { id: 'IN_PROGRESS', title: 'In Progress', color: 'bg-[#DEEBFF] text-[#0052CC]' },
-            { id: 'REVIEW', title: 'Ready for Review', color: 'bg-[#EAE6FF] text-[#403294]' },
-            { id: 'DONE', title: 'Done', color: 'bg-[#E3FCEF] text-[#006644]' },
+            { id: 'TODO', title: 'To Do', color: 'bg-[#E3E6EB] text-[#4B5563]' },
+            { id: 'IN_PROGRESS', title: 'In Progress', color: 'bg-[#EAEDFB] text-[#3B54D6]' },
+            { id: 'REVIEW', title: 'Ready for Review', color: 'bg-[#F0EDFB] text-[#443B8E]' },
+            { id: 'DONE', title: 'Done', color: 'bg-[#E6F4EC] text-[#1F6B4A]' },
         ];
     });
 
@@ -71,7 +71,7 @@ const Jira = () => {
                 return;
             }
 
-            setColumns([...columns, { id, title, color: 'bg-[#DFE1E6] text-[#42526E]' }]);
+            setColumns([...columns, { id, title, color: 'bg-[#E3E6EB] text-[#4B5563]' }]);
             showToast('Column added!', 'success');
             setNewColumnTitle('');
             setIsAddColumnModalOpen(false);
@@ -263,42 +263,42 @@ const Jira = () => {
     });
 
     if (loading) return (
-        <div className="flex items-center justify-center h-screen bg-[#FAFBFC]">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#0052CC]"></div>
+        <div className="flex items-center justify-center h-screen bg-[#FBFBFC]">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#3B54D6]"></div>
         </div>
     );
 
     return (
         <div className="min-h-screen bg-white flex flex-col font-sans">
             {/* Jira Header */}
-            <header className="px-4 md:px-6 py-4 border-b border-[#DFE1E6] flex items-center justify-between bg-white sticky top-0 z-10">
+            <header className="px-4 md:px-6 py-4 border-b border-[#E3E6EB] flex items-center justify-between bg-white sticky top-0 z-10">
                 <div className="flex items-center gap-4 md:gap-6">
                     <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 bg-[#0052CC] rounded flex items-center justify-center text-white shrink-0">
+                        <div className="w-8 h-8 bg-[#3B54D6] rounded flex items-center justify-center text-white shrink-0">
                             <Kanban size={20} />
                         </div>
-                        <h1 className="text-lg md:text-xl font-bold text-[#172B4D] whitespace-nowrap">Jira Software</h1>
+                        <h1 className="text-lg md:text-[16px] font-semibold text-[#1B1F27] whitespace-nowrap">Jira Software</h1>
                     </div>
                     <nav className="hidden lg:flex items-center gap-1">
                         {/* Your Work */}
                         <div className="relative">
                             <button
                                 onClick={() => setActiveDropdown(activeDropdown === 'work' ? null : 'work')}
-                                className="px-3 py-1.5 text-sm font-medium text-[#42526E] hover:bg-[#F4F5F7] rounded-sm flex items-center gap-1 whitespace-nowrap transition-colors"
+                                className="px-3 py-1.5 text-sm font-medium text-[#4B5563] hover:bg-[#F6F7F9] rounded-sm flex items-center gap-1 whitespace-nowrap transition-colors"
                             >
                                 Your work <ChevronDown size={14} />
                             </button>
                             {activeDropdown === 'work' && (
-                                <div className="absolute top-full left-0 w-64 bg-white border border-[#DFE1E6] shadow-xl rounded-sm py-2 z-50 animate-in fade-in slide-in-from-top-1 duration-200">
-                                    <div className="px-3 py-1 text-[10px] font-bold text-[#5E6C84] uppercase tracking-wider">Assigned to you</div>
+                                <div className="absolute top-full left-0 w-64 bg-white border border-[#E3E6EB] shadow-xl rounded-sm py-2 z-50 animate-in fade-in slide-in-from-top-1 duration-200">
+                                    <div className="px-3 py-1 text-[10px] font-bold text-[#697180] uppercase tracking-wider">Assigned to you</div>
                                     {tasks.filter(t => t.assigned_to === user?.id).slice(0, 5).map(task => (
-                                        <button key={task.id} onClick={() => setSelectedTask(task)} className="w-full text-left px-3 py-2 text-sm text-[#172B4D] hover:bg-[#F4F5F7] flex items-center gap-2">
-                                            <div className="w-4 h-4 rounded-sm bg-[#0052CC] shrink-0" />
+                                        <button key={task.id} onClick={() => setSelectedTask(task)} className="w-full text-left px-3 py-2 text-sm text-[#1B1F27] hover:bg-[#F6F7F9] flex items-center gap-2">
+                                            <div className="w-4 h-4 rounded-sm bg-[#3B54D6] shrink-0" />
                                             <span className="truncate">{task.title}</span>
                                         </button>
                                     ))}
                                     {tasks.filter(t => t.assigned_to === user?.id).length === 0 && (
-                                        <div className="px-3 py-2 text-xs text-[#5E6C84] italic">No active tasks</div>
+                                        <div className="px-3 py-2 text-xs text-[#697180] italic">No active tasks</div>
                                     )}
                                 </div>
                             )}
@@ -308,21 +308,21 @@ const Jira = () => {
                         <div className="relative">
                             <button
                                 onClick={() => setActiveDropdown(activeDropdown === 'projects' ? null : 'projects')}
-                                className="px-3 py-1.5 text-sm font-medium text-[#42526E] hover:bg-[#F4F5F7] rounded-sm flex items-center gap-1 whitespace-nowrap transition-colors"
+                                className="px-3 py-1.5 text-sm font-medium text-[#4B5563] hover:bg-[#F6F7F9] rounded-sm flex items-center gap-1 whitespace-nowrap transition-colors"
                             >
                                 Projects <ChevronDown size={14} />
                             </button>
                             {activeDropdown === 'projects' && (
-                                <div className="absolute top-full left-0 w-64 bg-white border border-[#DFE1E6] shadow-xl rounded-sm py-2 z-50 animate-in fade-in slide-in-from-top-1 duration-200">
-                                    <div className="px-3 py-1 text-[10px] font-bold text-[#5E6C84] uppercase tracking-wider">Recent</div>
+                                <div className="absolute top-full left-0 w-64 bg-white border border-[#E3E6EB] shadow-xl rounded-sm py-2 z-50 animate-in fade-in slide-in-from-top-1 duration-200">
+                                    <div className="px-3 py-1 text-[10px] font-bold text-[#697180] uppercase tracking-wider">Recent</div>
                                     {projects.slice(0, 5).map(p => (
-                                        <Link key={p.id} to={`/projects/${p.id}`} className="w-full text-left px-3 py-2 text-sm text-[#172B4D] hover:bg-[#F4F5F7] flex items-center gap-2">
-                                            <div className="w-6 h-6 bg-[#0052CC] rounded-[3px] flex items-center justify-center text-[10px] text-white font-bold">{p.name[0]}</div>
+                                        <Link key={p.id} to={`/projects/${p.id}`} className="w-full text-left px-3 py-2 text-sm text-[#1B1F27] hover:bg-[#F6F7F9] flex items-center gap-2">
+                                            <div className="w-6 h-6 bg-[#3B54D6] rounded-[3px] flex items-center justify-center text-[10px] text-white font-bold">{p.name[0]}</div>
                                             <span className="truncate">{p.name}</span>
                                         </Link>
                                     ))}
-                                    <div className="mx-2 my-1 border-t border-[#DFE1E6]" />
-                                    <Link to="/projects" className="w-full text-left block px-3 py-2 text-sm text-[#0052CC] font-medium hover:bg-[#F4F5F7]">View all projects</Link>
+                                    <div className="mx-2 my-1 border-t border-[#E3E6EB]" />
+                                    <Link to="/projects" className="w-full text-left block px-3 py-2 text-sm text-[#3B54D6] font-medium hover:bg-[#F6F7F9]">View all projects</Link>
                                 </div>
                             )}
                         </div>
@@ -331,42 +331,42 @@ const Jira = () => {
                         <div className="relative">
                             <button
                                 onClick={() => setActiveDropdown(activeDropdown === 'filters' ? null : 'filters')}
-                                className={`px-3 py-1.5 text-sm font-medium rounded-sm flex items-center gap-1 whitespace-nowrap transition-colors ${activeSavedViewId ? 'bg-[#DEEBFF] text-[#0052CC]' : 'text-[#42526E] hover:bg-[#F4F5F7]'}`}
+                                className={`px-3 py-1.5 text-sm font-medium rounded-sm flex items-center gap-1 whitespace-nowrap transition-colors ${activeSavedViewId ? 'bg-[#EAEDFB] text-[#3B54D6]' : 'text-[#4B5563] hover:bg-[#F6F7F9]'}`}
                             >
                                 Filters <ChevronDown size={14} />
                             </button>
                             {activeDropdown === 'filters' && (
-                                <div className="absolute top-full left-0 w-72 bg-white border border-[#DFE1E6] shadow-xl rounded-sm py-2 z-50 animate-in fade-in slide-in-from-top-1 duration-200">
-                                    <div className="px-3 py-1 text-[10px] font-bold text-[#5E6C84] uppercase tracking-wider">Quick Filters</div>
+                                <div className="absolute top-full left-0 w-72 bg-white border border-[#E3E6EB] shadow-xl rounded-sm py-2 z-50 animate-in fade-in slide-in-from-top-1 duration-200">
+                                    <div className="px-3 py-1 text-[10px] font-bold text-[#697180] uppercase tracking-wider">Quick Filters</div>
                                     <button
                                         onClick={() => { setAssignedToMeOnly(true); setStatusFilter('ALL'); setPriorityFilter('ALL'); setActiveSavedViewId(null); setActiveDropdown(null); }}
-                                        className="w-full text-left px-3 py-2 text-sm text-[#172B4D] hover:bg-[#F4F5F7]"
+                                        className="w-full text-left px-3 py-2 text-sm text-[#1B1F27] hover:bg-[#F6F7F9]"
                                     >
                                         My open issues
                                     </button>
                                     <button
                                         onClick={() => { setPriorityFilter('CRITICAL'); setStatusFilter('ALL'); setAssignedToMeOnly(false); setActiveSavedViewId(null); setActiveDropdown(null); }}
-                                        className="w-full text-left px-3 py-2 text-sm text-[#172B4D] hover:bg-[#F4F5F7]"
+                                        className="w-full text-left px-3 py-2 text-sm text-[#1B1F27] hover:bg-[#F6F7F9]"
                                     >
                                         Critical priority
                                     </button>
                                     <button
                                         onClick={resetFilters}
-                                        className="w-full text-left px-3 py-1.5 text-xs text-[#5E6C84] hover:bg-[#F4F5F7]"
+                                        className="w-full text-left px-3 py-1.5 text-xs text-[#697180] hover:bg-[#F6F7F9]"
                                     >
                                         Reset all filters
                                     </button>
 
-                                    <div className="mx-2 my-1.5 border-t border-[#DFE1E6]" />
-                                    <div className="px-3 py-1 text-[10px] font-bold text-[#5E6C84] uppercase tracking-wider">Saved Views</div>
+                                    <div className="mx-2 my-1.5 border-t border-[#E3E6EB]" />
+                                    <div className="px-3 py-1 text-[10px] font-bold text-[#697180] uppercase tracking-wider">Saved Views</div>
                                     {savedViews.length === 0 ? (
-                                        <div className="px-3 py-2 text-xs text-[#5E6C84] italic">No saved views yet</div>
+                                        <div className="px-3 py-2 text-xs text-[#697180] italic">No saved views yet</div>
                                     ) : (
                                         savedViews.map(sv => (
                                             <div
                                                 key={sv.id}
                                                 onClick={() => applySavedView(sv)}
-                                                className={`px-3 py-2 text-sm hover:bg-[#F4F5F7] flex items-center justify-between cursor-pointer ${activeSavedViewId === sv.id ? 'bg-[#DEEBFF]/50 text-[#0052CC] font-semibold' : 'text-[#172B4D]'}`}
+                                                className={`px-3 py-2 text-sm hover:bg-[#F6F7F9] flex items-center justify-between cursor-pointer ${activeSavedViewId === sv.id ? 'bg-[#EAEDFB]/50 text-[#3B54D6] font-semibold' : 'text-[#1B1F27]'}`}
                                             >
                                                 <span className="truncate flex-1">{sv.name}</span>
                                                 <div className="flex items-center gap-1 ml-2 shrink-0">
@@ -374,7 +374,7 @@ const Jira = () => {
                                                         type="button"
                                                         onClick={(e) => handleSetDefaultView(e, sv.id)}
                                                         title={sv.is_default ? 'Default view' : 'Set as default'}
-                                                        className={`p-1 rounded hover:bg-[#DFE1E6] ${sv.is_default ? 'text-[#FFAB00]' : 'text-[#5E6C84]'}`}
+                                                        className={`p-1 rounded hover:bg-[#E3E6EB] ${sv.is_default ? 'text-[#FFAB00]' : 'text-[#697180]'}`}
                                                     >
                                                         <Star size={12} className={sv.is_default ? 'fill-[#FFAB00]' : ''} />
                                                     </button>
@@ -382,7 +382,7 @@ const Jira = () => {
                                                         type="button"
                                                         onClick={(e) => handleDeleteSavedView(e, sv.id)}
                                                         title="Delete view"
-                                                        className="p-1 rounded hover:bg-[#FFEBE6] text-[#5E6C84] hover:text-[#DE350B]"
+                                                        className="p-1 rounded hover:bg-[#FBEAE7] text-[#697180] hover:text-[#C0442E]"
                                                     >
                                                         <Trash2 size={12} />
                                                     </button>
@@ -390,10 +390,10 @@ const Jira = () => {
                                             </div>
                                         ))
                                     )}
-                                    <div className="mx-2 my-1 border-t border-[#DFE1E6]" />
+                                    <div className="mx-2 my-1 border-t border-[#E3E6EB]" />
                                     <button
                                         onClick={() => { setActiveDropdown(null); setIsSaveViewModalOpen(true); }}
-                                        className="w-full text-left px-3 py-2 text-sm text-[#0052CC] font-medium hover:bg-[#F4F5F7] flex items-center gap-1.5"
+                                        className="w-full text-left px-3 py-2 text-sm text-[#3B54D6] font-medium hover:bg-[#F6F7F9] flex items-center gap-1.5"
                                     >
                                         <Bookmark size={14} /> Save current filter as view
                                     </button>
@@ -405,22 +405,22 @@ const Jira = () => {
                         <div className="relative">
                             <button
                                 onClick={() => setActiveDropdown(activeDropdown === 'dashboards' ? null : 'dashboards')}
-                                className="px-3 py-1.5 text-sm font-medium text-[#42526E] hover:bg-[#F4F5F7] rounded-sm flex items-center gap-1 whitespace-nowrap transition-colors"
+                                className="px-3 py-1.5 text-sm font-medium text-[#4B5563] hover:bg-[#F6F7F9] rounded-sm flex items-center gap-1 whitespace-nowrap transition-colors"
                             >
                                 Dashboards <ChevronDown size={14} />
                             </button>
                             {activeDropdown === 'dashboards' && (
-                                <div className="absolute top-full left-0 w-64 bg-white border border-[#DFE1E6] shadow-xl rounded-sm py-2 z-50 animate-in fade-in slide-in-from-top-1 duration-200">
-                                    <div className="px-3 py-1 text-[10px] font-bold text-[#5E6C84] uppercase tracking-wider">Recent</div>
-                                    <button className="w-full text-left px-3 py-2 text-sm text-[#172B4D] hover:bg-[#F4F5F7]">Team Performance</button>
-                                    <Link to="/dashboard" className="w-full text-left block px-3 py-2 text-sm text-[#0052CC] font-medium hover:bg-[#F4F5F7]">View all dashboards</Link>
+                                <div className="absolute top-full left-0 w-64 bg-white border border-[#E3E6EB] shadow-xl rounded-sm py-2 z-50 animate-in fade-in slide-in-from-top-1 duration-200">
+                                    <div className="px-3 py-1 text-[10px] font-bold text-[#697180] uppercase tracking-wider">Recent</div>
+                                    <button className="w-full text-left px-3 py-2 text-sm text-[#1B1F27] hover:bg-[#F6F7F9]">Team Performance</button>
+                                    <Link to="/dashboard" className="w-full text-left block px-3 py-2 text-sm text-[#3B54D6] font-medium hover:bg-[#F6F7F9]">View all dashboards</Link>
                                 </div>
                             )}
                         </div>
                     </nav>
                     <button
                         onClick={() => setIsCreateModalOpen(true)}
-                        className="px-3 py-1 bg-[#0052CC] text-white text-sm font-bold rounded-sm hover:bg-[#0747A6] transition-colors whitespace-nowrap"
+                        className="px-3 py-1 bg-[#3B54D6] text-white text-sm font-bold rounded-sm hover:bg-[#2E42B4] transition-colors whitespace-nowrap"
                     >
                         Create
                     </button>
@@ -428,34 +428,34 @@ const Jira = () => {
 
                 <div className="flex items-center gap-2 md:gap-4 ml-4">
                     <div className="relative hidden sm:block">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[#42526E]" size={16} />
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[#4B5563]" size={16} />
                         <input
                             type="text"
                             placeholder="Search Jira"
-                            className="pl-10 pr-4 py-1.5 bg-[#FAFBFC] border border-[#DFE1E6] rounded-sm text-sm focus:border-[#0052CC] focus:bg-white outline-none w-40 md:w-64 transition-all"
+                            className="pl-10 pr-4 py-1.5 bg-[#FBFBFC] border border-[#E3E6EB] rounded-sm text-sm focus:border-[#3B54D6] focus:bg-white outline-none w-40 md:w-64 transition-all"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                         />
                     </div>
-                    <button className="p-2 text-[#42526E] hover:bg-[#F4F5F7] rounded-full">
+                    <button className="p-2 text-[#4B5563] hover:bg-[#F6F7F9] rounded-full">
                         <Settings size={20} />
                     </button>
                 </div>
             </header>
 
             {/* Project Breadcrumbs */}
-            <div className="px-4 md:px-6 py-4 flex items-center justify-between bg-white border-b border-[#DFE1E6]">
+            <div className="px-4 md:px-6 py-4 flex items-center justify-between bg-white border-b border-[#E3E6EB]">
                 <div className="flex items-center gap-2 text-sm overflow-hidden">
-                    <span className="text-[#5E6C84] whitespace-nowrap">Projects</span>
-                    <ChevronRight size={14} className="text-[#5E6C84] shrink-0" />
-                    <span className="text-[#5E6C84] whitespace-nowrap">Mbabali Board (MB)</span>
-                    <ChevronRight size={14} className="text-[#5E6C84] shrink-0" />
-                    <span className="font-bold text-[#172B4D] whitespace-nowrap">Active Sprint</span>
+                    <span className="text-[#697180] whitespace-nowrap">Projects</span>
+                    <ChevronRight size={14} className="text-[#697180] shrink-0" />
+                    <span className="text-[#697180] whitespace-nowrap">Mbabali Board (MB)</span>
+                    <ChevronRight size={14} className="text-[#697180] shrink-0" />
+                    <span className="font-bold text-[#1B1F27] whitespace-nowrap">Active Sprint</span>
                 </div>
                 <div className="hidden sm:flex items-center gap-2">
                     <div className="flex -space-x-2">
                         {[1, 2, 3].map(i => (
-                            <div key={i} className="w-8 h-8 rounded-full border-2 border-white bg-[#0052CC] flex items-center justify-center text-xs font-bold text-white">
+                            <div key={i} className="w-8 h-8 rounded-full border-2 border-white bg-[#3B54D6] flex items-center justify-center text-xs font-bold text-white">
                                 {String.fromCharCode(65 + i)}
                             </div>
                         ))}
@@ -467,26 +467,26 @@ const Jira = () => {
             <div className="px-4 md:px-6 py-4 md:py-6 flex flex-col flex-1 overflow-hidden">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
                     <div className="flex items-center gap-4">
-                        <div className="bg-[#EBECF0] p-0.5 rounded-sm flex">
+                        <div className="bg-[#EEF0F4] p-0.5 rounded-sm flex">
                             <button
                                 onClick={() => setView('board')}
-                                className={`px-3 py-1 rounded-sm text-xs font-bold flex items-center gap-2 transition-all ${view === 'board' ? 'bg-white shadow-sm text-[#0052CC]' : 'text-[#42526E] hover:bg-[#DFE1E6]'}`}
+                                className={`px-3 py-1 rounded-sm text-xs font-bold flex items-center gap-2 transition-all ${view === 'board' ? 'bg-white shadow-sm text-[#3B54D6]' : 'text-[#4B5563] hover:bg-[#E3E6EB]'}`}
                             >
                                 <Kanban size={14} />
                                 Board
                             </button>
                             <button
                                 onClick={() => setView('list')}
-                                className={`px-3 py-1 rounded-sm text-xs font-bold flex items-center gap-2 transition-all ${view === 'list' ? 'bg-white shadow-sm text-[#0052CC]' : 'text-[#42526E] hover:bg-[#DFE1E6]'}`}
+                                className={`px-3 py-1 rounded-sm text-xs font-bold flex items-center gap-2 transition-all ${view === 'list' ? 'bg-white shadow-sm text-[#3B54D6]' : 'text-[#4B5563] hover:bg-[#E3E6EB]'}`}
                             >
                                 <List size={14} />
                                 Backlog
                             </button>
                         </div>
-                        <div className="h-4 w-px bg-[#DFE1E6] hidden sm:block" />
+                        <div className="h-4 w-px bg-[#E3E6EB] hidden sm:block" />
                         <div className="flex items-center gap-2 flex-wrap">
                             <select
-                                className="text-sm font-medium text-[#42526E] bg-[#FAFBFC] border border-[#DFE1E6] px-3 py-1 rounded-sm focus:border-[#0052CC] outline-none"
+                                className="text-sm font-medium text-[#4B5563] bg-[#FBFBFC] border border-[#E3E6EB] px-3 py-1 rounded-sm focus:border-[#3B54D6] outline-none"
                                 value={statusFilter}
                                 onChange={(e) => { setStatusFilter(e.target.value); setActiveSavedViewId(null); }}
                             >
@@ -494,7 +494,7 @@ const Jira = () => {
                                 {columns.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}
                             </select>
                             <select
-                                className="text-sm font-medium text-[#42526E] bg-[#FAFBFC] border border-[#DFE1E6] px-3 py-1 rounded-sm focus:border-[#0052CC] outline-none"
+                                className="text-sm font-medium text-[#4B5563] bg-[#FBFBFC] border border-[#E3E6EB] px-3 py-1 rounded-sm focus:border-[#3B54D6] outline-none"
                                 value={priorityFilter}
                                 onChange={(e) => { setPriorityFilter(e.target.value); setActiveSavedViewId(null); }}
                             >
@@ -507,22 +507,22 @@ const Jira = () => {
                             <button
                                 type="button"
                                 onClick={() => { setAssignedToMeOnly(!assignedToMeOnly); setActiveSavedViewId(null); }}
-                                className={`px-3 py-1 rounded-sm text-xs font-semibold border transition-colors ${assignedToMeOnly ? 'bg-[#DEEBFF] text-[#0052CC] border-[#0052CC]' : 'bg-[#FAFBFC] text-[#42526E] border-[#DFE1E6] hover:bg-[#EBECF0]'}`}
+                                className={`px-3 py-1 rounded-sm text-xs font-semibold border transition-colors ${assignedToMeOnly ? 'bg-[#EAEDFB] text-[#3B54D6] border-[#3B54D6]' : 'bg-[#FBFBFC] text-[#4B5563] border-[#E3E6EB] hover:bg-[#EEF0F4]'}`}
                             >
                                 Assigned to me
                             </button>
                             <button
                                 type="button"
                                 onClick={() => setIsSaveViewModalOpen(true)}
-                                className="px-3 py-1 rounded-sm text-xs font-semibold bg-[#FAFBFC] text-[#0052CC] border border-[#DFE1E6] hover:bg-[#DEEBFF] flex items-center gap-1 transition-colors"
+                                className="px-3 py-1 rounded-sm text-xs font-semibold bg-[#FBFBFC] text-[#3B54D6] border border-[#E3E6EB] hover:bg-[#EAEDFB] flex items-center gap-1 transition-colors"
                             >
                                 <Bookmark size={12} /> Save View
                             </button>
                         </div>
                     </div>
-                    <div className="flex items-center gap-2 text-xs font-bold text-[#5E6C84] uppercase tracking-wider self-end md:self-auto">
+                    <div className="flex items-center gap-2 text-xs font-bold text-[#697180] uppercase tracking-wider self-end md:self-auto">
                         Insights
-                        <Info size={14} className="text-[#0052CC]" />
+                        <Info size={14} className="text-[#3B54D6]" />
                     </div>
                 </div>
 
@@ -530,25 +530,25 @@ const Jira = () => {
                     /* Kanban Board */
                     <div className="flex flex-1 gap-4 overflow-x-auto pb-6 custom-scrollbar scroll-smooth max-w-full">
                         {columns.map(col => (
-                            <div key={col.id} className="w-[280px] md:w-[320px] min-w-[280px] md:min-w-[320px] bg-[#F4F5F7] rounded-sm flex flex-col shadow-sm">
+                            <div key={col.id} className="w-[280px] md:w-[320px] min-w-[280px] md:min-w-[320px] bg-[#F6F7F9] rounded-sm flex flex-col shadow-sm">
                                 <div className="p-3 pb-2 flex items-center justify-between">
                                     <div className="flex items-center gap-2">
-                                        <span className="text-xs font-bold text-[#5E6C84] uppercase tracking-widest">{col.title}</span>
-                                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${col.id === 'DONE' ? 'bg-[#E3FCEF] text-[#006644]' : 'bg-[#DFE1E6] text-[#42526E]'}`}>
+                                        <span className="text-xs font-bold text-[#697180] uppercase tracking-widest">{col.title}</span>
+                                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${col.id === 'DONE' ? 'bg-[#E6F4EC] text-[#1F6B4A]' : 'bg-[#E3E6EB] text-[#4B5563]'}`}>
                                             {filteredTasks.filter(t => t.status === col.id).length}
                                         </span>
                                     </div>
                                     <div className="relative">
                                         <button
                                             onClick={() => setActiveDropdown(activeDropdown === col.id ? null : col.id)}
-                                            className="p-1 hover:bg-[#DFE1E6] rounded transition-colors"
+                                            className="p-1 hover:bg-[#E3E6EB] rounded transition-colors"
                                         >
-                                            <MoreHorizontal size={14} className="text-[#5E6C84]" />
+                                            <MoreHorizontal size={14} className="text-[#697180]" />
                                         </button>
                                         {activeDropdown === col.id && (
-                                            <div className="absolute right-0 top-full mt-1 bg-white border border-[#DFE1E6] shadow-xl rounded-sm py-1 z-50 w-40">
-                                                <button onClick={() => { handleRenameColumn(col.id); setActiveDropdown(null); }} className="w-full text-left px-3 py-2 text-sm text-[#172B4D] hover:bg-[#F4F5F7]">Rename</button>
-                                                <button onClick={() => { handleDeleteColumn(col.id); setActiveDropdown(null); }} className="w-full text-left px-3 py-2 text-sm text-[#EB5A46] hover:bg-[#FFEBE6]">Delete</button>
+                                            <div className="absolute right-0 top-full mt-1 bg-white border border-[#E3E6EB] shadow-xl rounded-sm py-1 z-50 w-40">
+                                                <button onClick={() => { handleRenameColumn(col.id); setActiveDropdown(null); }} className="w-full text-left px-3 py-2 text-sm text-[#1B1F27] hover:bg-[#F6F7F9]">Rename</button>
+                                                <button onClick={() => { handleDeleteColumn(col.id); setActiveDropdown(null); }} className="w-full text-left px-3 py-2 text-sm text-[#CF4E42] hover:bg-[#FBEAE7]">Delete</button>
                                             </div>
                                         )}
                                     </div>
@@ -559,21 +559,21 @@ const Jira = () => {
                                         <div
                                             key={task.id}
                                             onClick={() => setSelectedTask(task)}
-                                            className="bg-white p-3 rounded shadow-sm border border-transparent hover:border-[#0052CC] transition-all cursor-pointer group animate-in fade-in duration-200"
+                                            className="bg-white p-3 rounded shadow-sm border border-transparent hover:border-[#3B54D6] transition-all cursor-pointer group animate-in fade-in duration-200"
                                         >
                                             <div className="flex items-start justify-between gap-2 mb-3">
-                                                <p className="text-sm text-[#172B4D] leading-snug font-medium group-hover:text-[#0052CC] transition-colors">{task.title}</p>
+                                                <p className="text-sm text-[#1B1F27] leading-snug font-medium group-hover:text-[#3B54D6] transition-colors">{task.title}</p>
                                             </div>
                                             <div className="flex items-center justify-between">
                                                 <div className="flex items-center gap-2">
-                                                    <div className={`w-3 h-3 rounded-sm ${task.priority === 'HIGH' ? 'bg-[#E54937]' : task.priority === 'MEDIUM' ? 'bg-[#FF9F1A]' : 'bg-[#0079BF]'}`} title={task.priority} />
-                                                    <span className="text-[10px] font-bold text-[#5E6C84] hover:underline">
+                                                    <div className={`w-3 h-3 rounded-sm ${task.priority === 'HIGH' ? 'bg-[#C24734]' : task.priority === 'MEDIUM' ? 'bg-[#D08A2C]' : 'bg-[#3B54D6]'}`} title={task.priority} />
+                                                    <span className="text-[10px] font-bold text-[#697180] hover:underline">
                                                         MB-{task.id}
                                                     </span>
                                                 </div>
                                                 <div className="flex items-center gap-2">
-                                                    {task.due_date && <Clock size={12} className="text-[#DE350B]" title="Due date set" />}
-                                                    <div className="w-6 h-6 rounded-full bg-[#EBECF0] flex items-center justify-center text-[10px] font-bold text-[#172B4D] border border-white">
+                                                    {task.due_date && <Clock size={12} className="text-[#C0442E]" title="Due date set" />}
+                                                    <div className="w-6 h-6 rounded-full bg-[#EEF0F4] flex items-center justify-center text-[10px] font-bold text-[#1B1F27] border border-white">
                                                         {task.assigned_to_details?.username?.[0]?.toUpperCase() || 'U'}
                                                     </div>
                                                 </div>
@@ -586,7 +586,7 @@ const Jira = () => {
                                             setNewTaskData(prev => ({ ...prev, status: col.id }));
                                             setIsCreateModalOpen(true);
                                         }}
-                                        className="w-full py-2 hover:bg-[#DFE1E6] rounded-sm text-sm text-[#42526E] flex items-center gap-2 px-2 transition-colors mt-2 font-medium"
+                                        className="w-full py-2 hover:bg-[#E3E6EB] rounded-sm text-sm text-[#4B5563] flex items-center gap-2 px-2 transition-colors mt-2 font-medium"
                                     >
                                         <Plus size={16} />
                                         Create issue
@@ -597,7 +597,7 @@ const Jira = () => {
 
                         <button
                             onClick={handleAddColumn}
-                            className="w-[280px] md:w-[320px] min-w-[280px] md:min-w-[320px] h-fit p-3 bg-transparent border-2 border-dashed border-[#DFE1E6] rounded-sm text-[#5E6C84] hover:bg-[#FAFBFC] hover:border-[#0052CC] hover:text-[#0052CC] transition-all font-bold text-sm uppercase flex items-center justify-center gap-2 mt-2"
+                            className="w-[280px] md:w-[320px] min-w-[280px] md:min-w-[320px] h-fit p-3 bg-transparent border-2 border-dashed border-[#E3E6EB] rounded-sm text-[#697180] hover:bg-[#FBFBFC] hover:border-[#3B54D6] hover:text-[#3B54D6] transition-all font-bold text-sm uppercase flex items-center justify-center gap-2 mt-2"
                         >
                             <Plus size={18} />
                             Add Column
@@ -608,43 +608,43 @@ const Jira = () => {
                     <div className="flex-1 overflow-y-auto custom-scrollbar">
                         <div className="space-y-6">
                             {columns.map(col => (
-                                <div key={col.id} className="border border-[#DFE1E6] rounded-sm bg-[#FAFBFC]">
-                                    <div className="px-4 py-2 border-b border-[#DFE1E6] flex items-center justify-between bg-white">
+                                <div key={col.id} className="border border-[#E3E6EB] rounded-sm bg-[#FBFBFC]">
+                                    <div className="px-4 py-2 border-b border-[#E3E6EB] flex items-center justify-between bg-white">
                                         <div className="flex items-center gap-3">
-                                            <ChevronDown size={14} className="text-[#5E6C84]" />
-                                            <span className="text-sm font-bold text-[#42526E]">{col.title}</span>
-                                            <span className="bg-[#DFE1E6] text-[#42526E] text-[11px] font-bold px-1.5 py-0.5 rounded-full">
+                                            <ChevronDown size={14} className="text-[#697180]" />
+                                            <span className="text-sm font-bold text-[#4B5563]">{col.title}</span>
+                                            <span className="bg-[#E3E6EB] text-[#4B5563] text-[11px] font-bold px-1.5 py-0.5 rounded-full">
                                                 {filteredTasks.filter(t => t.status === col.id).length} issues
                                             </span>
                                         </div>
-                                        <button className="text-xs text-[#0052CC] font-bold hover:underline">Select all</button>
+                                        <button className="text-xs text-[#3B54D6] font-bold hover:underline">Select all</button>
                                     </div>
-                                    <div className="divide-y divide-[#DFE1E6]">
+                                    <div className="divide-y divide-[#E3E6EB]">
                                         {filteredTasks.filter(t => t.status === col.id).map(task => (
                                             <div
                                                 key={task.id}
                                                 onClick={() => setSelectedTask(task)}
-                                                className="px-4 py-2 bg-white hover:bg-[#F4F5F7] flex items-center gap-4 cursor-pointer group transition-colors"
+                                                className="px-4 py-2 bg-white hover:bg-[#F6F7F9] flex items-center gap-4 cursor-pointer group transition-colors"
                                             >
                                                 <div className="flex items-center gap-2 min-w-[100px]">
-                                                    <CheckCircle2 size={16} className={col.id === 'DONE' ? 'text-green-500' : 'text-[#DFE1E6]'} />
-                                                    <span className="text-xs font-bold text-[#5E6C84] group-hover:underline">MB-{task.id}</span>
+                                                    <CheckCircle2 size={16} className={col.id === 'DONE' ? 'text-green-500' : 'text-[#E3E6EB]'} />
+                                                    <span className="text-xs font-bold text-[#697180] group-hover:underline">MB-{task.id}</span>
                                                 </div>
-                                                <span className="text-sm text-[#172B4D] flex-1 truncate font-medium">{task.title}</span>
+                                                <span className="text-sm text-[#1B1F27] flex-1 truncate font-medium">{task.title}</span>
                                                 <div className="flex items-center gap-3 shrink-0">
-                                                    <div className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${task.priority === 'HIGH' ? 'bg-[#FFEBE6] text-[#BF2600]' :
-                                                        task.priority === 'MEDIUM' ? 'bg-[#FFF0B3] text-[#172B4D]' : 'bg-[#E3FCEF] text-[#006644]'
+                                                    <div className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${task.priority === 'HIGH' ? 'bg-[#FBEAE7] text-[#9E3523]' :
+                                                        task.priority === 'MEDIUM' ? 'bg-[#FAF0D3] text-[#1B1F27]' : 'bg-[#E6F4EC] text-[#1F6B4A]'
                                                         }`}>
                                                         {task.priority}
                                                     </div>
-                                                    <div className="w-6 h-6 rounded-full bg-[#EBECF0] flex items-center justify-center text-[10px] font-bold text-[#172B4D]">
+                                                    <div className="w-6 h-6 rounded-full bg-[#EEF0F4] flex items-center justify-center text-[10px] font-bold text-[#1B1F27]">
                                                         {task.assigned_to_details?.username?.[0]?.toUpperCase() || 'U'}
                                                     </div>
                                                 </div>
                                             </div>
                                         ))}
                                         {tasks.filter(t => t.status === col.id).length === 0 && (
-                                            <div className="px-4 py-8 text-center text-[#5E6C84] text-sm italic">
+                                            <div className="px-4 py-8 text-center text-[#697180] text-sm italic">
                                                 No issues in {col.title}
                                             </div>
                                         )}
@@ -653,7 +653,7 @@ const Jira = () => {
                                                 setNewTaskData(prev => ({ ...prev, status: col.id }));
                                                 setIsCreateModalOpen(true);
                                             }}
-                                            className="w-full text-left px-4 py-2 text-sm text-[#42526E] hover:bg-[#F4F5F7] flex items-center gap-2 transition-colors"
+                                            className="w-full text-left px-4 py-2 text-sm text-[#4B5563] hover:bg-[#F6F7F9] flex items-center gap-2 transition-colors"
                                         >
                                             <Plus size={14} />
                                             <span>Create issue</span>
@@ -670,13 +670,13 @@ const Jira = () => {
             {isCreateModalOpen && (
                 <div className="fixed inset-0 bg-black/50 z-[200] flex items-center justify-center p-4 animate-in fade-in duration-200">
                     <div className="bg-white rounded-sm w-full max-w-xl shadow-2xl animate-in zoom-in-95 duration-200 overflow-hidden">
-                        <div className="p-6 border-b border-[#DFE1E6] flex items-center justify-between">
-                            <h2 className="text-xl font-bold text-[#172B4D]">Create Issue</h2>
-                            <button onClick={() => setIsCreateModalOpen(false)} className="text-[#5E6C84] hover:text-[#172B4D]"><X size={20} /></button>
+                        <div className="p-6 border-b border-[#E3E6EB] flex items-center justify-between">
+                            <h2 className="text-[16px] font-semibold text-[#1B1F27]">Create Issue</h2>
+                            <button onClick={() => setIsCreateModalOpen(false)} className="text-[#697180] hover:text-[#1B1F27]"><X size={20} /></button>
                         </div>
                         <form onSubmit={handleCreateTask} className="p-6 space-y-4">
                             <div>
-                                <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-2">Project</label>
+                                <label className="block text-xs font-bold text-[#697180] uppercase mb-2">Project</label>
                                 <select
                                     className="trello-input"
                                     value={newTaskData.project}
@@ -687,7 +687,7 @@ const Jira = () => {
                                 </select>
                             </div>
                             <div>
-                                <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-2">Summary</label>
+                                <label className="block text-xs font-bold text-[#697180] uppercase mb-2">Summary</label>
                                 <input
                                     type="text"
                                     className="trello-input"
@@ -698,7 +698,7 @@ const Jira = () => {
                                 />
                             </div>
                             <div>
-                                <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-2">Description</label>
+                                <label className="block text-xs font-bold text-[#697180] uppercase mb-2">Description</label>
                                 <textarea
                                     className="trello-input min-h-[100px]"
                                     value={newTaskData.description}
@@ -708,7 +708,7 @@ const Jira = () => {
                             </div>
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
-                                    <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-2">Priority</label>
+                                    <label className="block text-xs font-bold text-[#697180] uppercase mb-2">Priority</label>
                                     <select
                                         className="trello-input"
                                         value={newTaskData.priority}
@@ -720,7 +720,7 @@ const Jira = () => {
                                     </select>
                                 </div>
                                 <div>
-                                    <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-2">Status</label>
+                                    <label className="block text-xs font-bold text-[#697180] uppercase mb-2">Status</label>
                                     <select
                                         className="trello-input"
                                         value={newTaskData.status}
@@ -746,16 +746,16 @@ const Jira = () => {
             {selectedTask && (
                 <div className="fixed inset-0 bg-black/50 z-[200] flex items-center justify-center p-4 animate-in fade-in duration-200">
                     <div className="bg-white rounded-sm w-full max-w-4xl max-h-[90vh] shadow-2xl animate-in slide-in-from-bottom-4 duration-300 overflow-hidden flex flex-col">
-                        <div className="p-4 border-b border-[#DFE1E6] flex items-center justify-between flex-shrink-0">
-                            <div className="flex items-center gap-2 text-sm text-[#5E6C84]">
+                        <div className="p-4 border-b border-[#E3E6EB] flex items-center justify-between flex-shrink-0">
+                            <div className="flex items-center gap-2 text-sm text-[#697180]">
                                 <Kanban size={16} />
                                 <span>MB-{selectedTask.id}</span>
                             </div>
                             <div className="flex items-center gap-2">
-                                <button onClick={() => handleDeleteTask(selectedTask.id)} className="p-2 text-[#5E6C84] hover:text-[#EB5A46] hover:bg-[#FFEBE6] rounded-sm transition-colors" title="Delete Issue">
+                                <button onClick={() => handleDeleteTask(selectedTask.id)} className="p-2 text-[#697180] hover:text-[#CF4E42] hover:bg-[#FBEAE7] rounded-sm transition-colors" title="Delete Issue">
                                     <Trash2 size={18} />
                                 </button>
-                                <button onClick={() => setSelectedTask(null)} className="p-2 text-[#5E6C84] hover:text-[#172B4D] hover:bg-[#F4F5F7] rounded-sm transition-colors text-[#5E6C84] hover:bg-[#F4F5F7]">
+                                <button onClick={() => setSelectedTask(null)} className="p-2 text-[#697180] hover:text-[#1B1F27] hover:bg-[#F6F7F9] rounded-sm transition-colors text-[#697180] hover:bg-[#F6F7F9]">
                                     <X size={20} />
                                 </button>
                             </div>
@@ -764,24 +764,24 @@ const Jira = () => {
                         <div className="flex-1 overflow-y-auto p-8 lg:p-12">
                             <div className="grid grid-cols-1 lg:grid-cols-3 gap-12">
                                 <div className="lg:col-span-2 space-y-8">
-                                    <h1 className="text-2xl font-bold text-[#172B4D] leading-tight">{selectedTask.title}</h1>
+                                    <h1 className="text-[20px] font-semibold text-[#1B1F27] leading-tight">{selectedTask.title}</h1>
 
                                     <div>
-                                        <h3 className="text-sm font-bold text-[#172B4D] mb-3">Description</h3>
-                                        <p className="text-[#172B4D] text-[15px] leading-relaxed whitespace-pre-wrap">
+                                        <h3 className="text-sm font-bold text-[#1B1F27] mb-3">Description</h3>
+                                        <p className="text-[#1B1F27] text-[15px] leading-relaxed whitespace-pre-wrap">
                                             {selectedTask.description || "No description provided."}
                                         </p>
                                     </div>
 
                                     <div>
-                                        <h3 className="text-sm font-bold text-[#172B4D] mb-4">Activity</h3>
+                                        <h3 className="text-sm font-bold text-[#1B1F27] mb-4">Activity</h3>
                                         <div className="flex gap-3">
-                                            <div className="w-8 h-8 rounded-full bg-[#0052CC] flex items-center justify-center text-white text-xs font-bold">U</div>
+                                            <div className="w-8 h-8 rounded-full bg-[#3B54D6] flex items-center justify-center text-white text-xs font-bold">U</div>
                                             <div className="flex-1">
                                                 <input
                                                     type="text"
                                                     placeholder="Add a comment..."
-                                                    className="w-full px-4 py-2 border border-[#DFE1E6] rounded-sm text-sm focus:border-[#0052CC] outline-none"
+                                                    className="w-full px-4 py-2 border border-[#E3E6EB] rounded-sm text-sm focus:border-[#3B54D6] outline-none"
                                                 />
                                             </div>
                                         </div>
@@ -790,9 +790,9 @@ const Jira = () => {
 
                                 <div className="space-y-6">
                                     <div>
-                                        <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-2">Status</label>
+                                        <label className="block text-xs font-bold text-[#697180] uppercase mb-2">Status</label>
                                         <select
-                                            className="w-full px-3 py-2 bg-[#F4F5F7] hover:bg-[#EBECF0] border-0 rounded-sm font-bold text-sm text-[#42526E] outline-none cursor-pointer"
+                                            className="w-full px-3 py-2 bg-[#F6F7F9] hover:bg-[#EEF0F4] border-0 rounded-sm font-bold text-sm text-[#4B5563] outline-none cursor-pointer"
                                             value={selectedTask.status}
                                             onChange={e => handleUpdateStatus(selectedTask.id, e.target.value)}
                                         >
@@ -803,26 +803,26 @@ const Jira = () => {
                                         </select>
                                     </div>
 
-                                    <div className="p-4 border border-[#DFE1E6] rounded-sm space-y-4 bg-[#FAFBFC]">
+                                    <div className="p-4 border border-[#E3E6EB] rounded-sm space-y-4 bg-[#FBFBFC]">
                                         <div>
-                                            <h4 className="text-xs font-bold text-[#5E6C84] uppercase mb-2">Details</h4>
+                                            <h4 className="text-xs font-bold text-[#697180] uppercase mb-2">Details</h4>
                                             <div className="space-y-3">
                                                 <div className="flex justify-between items-center text-sm">
-                                                    <span className="text-[#5E6C84]">Assignee</span>
+                                                    <span className="text-[#697180]">Assignee</span>
                                                     <div className="flex items-center gap-2 font-medium">
-                                                        <div className="w-6 h-6 rounded-full bg-[#EBECF0] flex items-center justify-center text-[10px] font-bold">U</div>
+                                                        <div className="w-6 h-6 rounded-full bg-[#EEF0F4] flex items-center justify-center text-[10px] font-bold">U</div>
                                                         {selectedTask.assigned_to_details?.username || "Unassigned"}
                                                     </div>
                                                 </div>
                                                 <div className="flex justify-between items-center text-sm">
-                                                    <span className="text-[#5E6C84]">Priority</span>
-                                                    <span className={`font-bold ${selectedTask.priority === 'HIGH' ? 'text-[#E54937]' : selectedTask.priority === 'MEDIUM' ? 'text-[#FF9F1A]' : 'text-[#0079BF]'}`}>
+                                                    <span className="text-[#697180]">Priority</span>
+                                                    <span className={`font-bold ${selectedTask.priority === 'HIGH' ? 'text-[#C24734]' : selectedTask.priority === 'MEDIUM' ? 'text-[#D08A2C]' : 'text-[#3B54D6]'}`}>
                                                         {selectedTask.priority}
                                                     </span>
                                                 </div>
                                                 <div className="flex justify-between items-center text-sm">
-                                                    <span className="text-[#5E6C84]">Created</span>
-                                                    <span className="text-[#172B4D]">{new Date(selectedTask.created_at).toLocaleDateString()}</span>
+                                                    <span className="text-[#697180]">Created</span>
+                                                    <span className="text-[#1B1F27]">{new Date(selectedTask.created_at).toLocaleDateString()}</span>
                                                 </div>
                                             </div>
                                         </div>
@@ -839,26 +839,26 @@ const Jira = () => {
                 <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 animate-in fade-in duration-200">
                     <div className="bg-white rounded-lg shadow-2xl w-full max-w-sm" onClick={e => e.stopPropagation()}>
                         <form onSubmit={confirmAddColumn}>
-                            <div className="p-4 border-b border-[#DFE1E6] flex items-center justify-between">
-                                <h3 className="font-bold text-[#172B4D]">Add Column</h3>
-                                <button type="button" onClick={() => setIsAddColumnModalOpen(false)} className="p-1 hover:bg-[#EBECF0] rounded text-[#5E6C84]">
+                            <div className="p-4 border-b border-[#E3E6EB] flex items-center justify-between">
+                                <h3 className="font-bold text-[#1B1F27]">Add Column</h3>
+                                <button type="button" onClick={() => setIsAddColumnModalOpen(false)} className="p-1 hover:bg-[#EEF0F4] rounded text-[#697180]">
                                     <X size={20} />
                                 </button>
                             </div>
                             <div className="p-4">
-                                <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-2">Column Title</label>
+                                <label className="block text-xs font-bold text-[#697180] uppercase mb-2">Column Title</label>
                                 <input
                                     autoFocus
                                     type="text"
-                                    className="w-full px-3 py-2 bg-[#FAFBFC] border-2 border-[#DFE1E6] rounded-sm focus:bg-white focus:border-[#0052CC] outline-none transition-all text-sm font-medium"
+                                    className="w-full px-3 py-2 bg-[#FBFBFC] border-2 border-[#E3E6EB] rounded-sm focus:bg-white focus:border-[#3B54D6] outline-none transition-all text-sm font-medium"
                                     placeholder="e.g. QA Review"
                                     value={newColumnTitle}
                                     onChange={e => setNewColumnTitle(e.target.value)}
                                 />
                             </div>
-                            <div className="p-4 border-t border-[#DFE1E6] flex justify-end gap-2 bg-[#F4F5F7]">
-                                <button type="button" onClick={() => setIsAddColumnModalOpen(false)} className="px-4 py-2 hover:bg-[#EBECF0] rounded text-sm font-medium text-[#42526E]">Cancel</button>
-                                <button type="submit" className="px-4 py-2 bg-[#0052CC] text-white rounded hover:bg-[#0065FF] text-sm font-bold shadow-sm">Add Column</button>
+                            <div className="p-4 border-t border-[#E3E6EB] flex justify-end gap-2 bg-[#F6F7F9]">
+                                <button type="button" onClick={() => setIsAddColumnModalOpen(false)} className="px-4 py-2 hover:bg-[#EEF0F4] rounded text-sm font-medium text-[#4B5563]">Cancel</button>
+                                <button type="submit" className="px-4 py-2 bg-[#3B54D6] text-white rounded hover:bg-[#4A62E0] text-sm font-bold shadow-sm">Add Column</button>
                             </div>
                         </form>
                     </div>
@@ -870,41 +870,41 @@ const Jira = () => {
                 <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 animate-in fade-in duration-200" onClick={() => setIsSaveViewModalOpen(false)}>
                     <div className="bg-white rounded-lg shadow-2xl w-full max-w-sm" onClick={e => e.stopPropagation()}>
                         <form onSubmit={handleSaveCurrentView}>
-                            <div className="p-4 border-b border-[#DFE1E6] flex items-center justify-between">
-                                <h3 className="font-bold text-[#172B4D]">Save Filter View</h3>
-                                <button type="button" onClick={() => setIsSaveViewModalOpen(false)} className="p-1 hover:bg-[#EBECF0] rounded text-[#5E6C84]">
+                            <div className="p-4 border-b border-[#E3E6EB] flex items-center justify-between">
+                                <h3 className="font-bold text-[#1B1F27]">Save Filter View</h3>
+                                <button type="button" onClick={() => setIsSaveViewModalOpen(false)} className="p-1 hover:bg-[#EEF0F4] rounded text-[#697180]">
                                     <X size={20} />
                                 </button>
                             </div>
                             <div className="p-4 space-y-3">
                                 <div>
-                                    <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1.5">View Name</label>
+                                    <label className="block text-xs font-bold text-[#697180] uppercase mb-1.5">View Name</label>
                                     <input
                                         autoFocus
                                         type="text"
                                         required
-                                        className="w-full px-3 py-2 bg-[#FAFBFC] border-2 border-[#DFE1E6] rounded-sm focus:bg-white focus:border-[#0052CC] outline-none transition-all text-sm font-medium"
+                                        className="w-full px-3 py-2 bg-[#FBFBFC] border-2 border-[#E3E6EB] rounded-sm focus:bg-white focus:border-[#3B54D6] outline-none transition-all text-sm font-medium"
                                         placeholder="e.g. My High Priority Tasks"
                                         value={newViewName}
                                         onChange={e => setNewViewName(e.target.value)}
                                     />
                                 </div>
-                                <label className="flex items-center gap-2 text-xs text-[#42526E] cursor-pointer">
+                                <label className="flex items-center gap-2 text-xs text-[#4B5563] cursor-pointer">
                                     <input
                                         type="checkbox"
                                         checked={newViewShared}
                                         onChange={e => setNewViewShared(e.target.checked)}
-                                        className="rounded border-[#DFE1E6]"
+                                        className="rounded border-[#E3E6EB]"
                                     />
                                     Share this view with the team
                                 </label>
-                                <div className="text-[11px] text-[#5E6C84] bg-[#F4F5F7] p-2 rounded">
+                                <div className="text-[11px] text-[#697180] bg-[#F6F7F9] p-2 rounded">
                                     Saves: status ({statusFilter}), priority ({priorityFilter}), {assignedToMeOnly ? 'assigned to me, ' : ''}layout ({view}).
                                 </div>
                             </div>
-                            <div className="p-4 border-t border-[#DFE1E6] flex justify-end gap-2 bg-[#F4F5F7]">
-                                <button type="button" onClick={() => setIsSaveViewModalOpen(false)} className="px-4 py-2 hover:bg-[#EBECF0] rounded text-sm font-medium text-[#42526E]">Cancel</button>
-                                <button type="submit" className="px-4 py-2 bg-[#0052CC] text-white rounded hover:bg-[#0065FF] text-sm font-bold shadow-sm">Save View</button>
+                            <div className="p-4 border-t border-[#E3E6EB] flex justify-end gap-2 bg-[#F6F7F9]">
+                                <button type="button" onClick={() => setIsSaveViewModalOpen(false)} className="px-4 py-2 hover:bg-[#EEF0F4] rounded text-sm font-medium text-[#4B5563]">Cancel</button>
+                                <button type="submit" className="px-4 py-2 bg-[#3B54D6] text-white rounded hover:bg-[#4A62E0] text-sm font-bold shadow-sm">Save View</button>
                             </div>
                         </form>
                     </div>

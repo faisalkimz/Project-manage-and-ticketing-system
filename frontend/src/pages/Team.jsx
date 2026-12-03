@@ -165,28 +165,28 @@ const Team = () => {
     };
 
     return (
-        <div className="min-h-screen bg-[#F9FAFB] p-4 md:p-6 font-sans text-[#172B4D] pb-24 md:pb-6">
+        <div className="min-h-screen bg-[#F8F9FA] p-4 md:p-6 font-sans text-[#1B1F27] pb-24 md:pb-6">
             {/* Professional Header */}
             <div className="max-w-7xl mx-auto">
                 <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 md:gap-6 mb-8">
                     <div>
-                        <div className="flex items-center gap-2 text-[#5E6C84] mb-1">
+                        <div className="flex items-center gap-2 text-[#697180] mb-1">
                             <Briefcase size={16} />
                             <span className="text-sm font-medium uppercase tracking-wide">Workspace</span>
                         </div>
-                        <h1 className="text-xl md:text-2xl font-semibold text-[#172B4D]">Team Management</h1>
+                        <h1 className="text-xl md:text-2xl font-semibold text-[#1B1F27]">Team Management</h1>
                     </div>
                     <div className="flex flex-col sm:flex-row gap-3">
                         <button
                             onClick={handleSettingsClick}
-                            className="flex items-center justify-center gap-2 px-3 py-2 bg-[#EBECF0] hover:bg-[#DFE1E6] text-[#172B4D] rounded-[3px] font-medium transition-colors"
+                            className="flex items-center justify-center gap-2 px-3 py-2 bg-[#EEF0F4] hover:bg-[#E3E6EB] text-[#1B1F27] rounded-[3px] font-medium transition-colors"
                         >
                             <Settings size={16} />
                             <span>Settings</span>
                         </button>
                         <button
                             onClick={() => setIsInviteModalOpen(true)}
-                            className="flex items-center justify-center gap-2 px-3 py-2 bg-[#0079BF] hover:bg-[#026AA7] text-white rounded-[3px] font-medium transition-colors shadow-sm"
+                            className="flex items-center justify-center gap-2 px-3 py-2 bg-[#3B54D6] hover:bg-[#026AA7] text-white rounded-[3px] font-medium transition-colors shadow-sm"
                         >
                             <UserPlus size={16} />
                             <span>Invite Member</span>
@@ -195,7 +195,7 @@ const Team = () => {
                 </header>
 
                 {/* Tabs */}
-                <div className="border-b border-[#DFE1E6] mb-8">
+                <div className="border-b border-[#E3E6EB] mb-8">
                     <div className="flex gap-6">
                         {[
                             { id: 'structure', label: 'Teams & Groups' },
@@ -206,8 +206,8 @@ const Team = () => {
                                 key={tab.id}
                                 onClick={() => setActiveTab(tab.id)}
                                 className={`pb-3 text-sm font-medium border-b-2 transition-colors ${activeTab === tab.id
-                                    ? 'border-[#0079BF] text-[#0079BF]'
-                                    : 'border-transparent text-[#5E6C84] hover:text-[#172B4D] hover:border-[#DFE1E6]'
+                                    ? 'border-[#3B54D6] text-[#3B54D6]'
+                                    : 'border-transparent text-[#697180] hover:text-[#1B1F27] hover:border-[#E3E6EB]'
                                     }`}
                             >
                                 {tab.label}
@@ -224,45 +224,45 @@ const Team = () => {
                             {/* Create Team Card */}
                             <button
                                 onClick={() => setIsCreateTeamModalOpen(true)}
-                                className="group h-48 border-2 border-dashed border-[#DFE1E6] rounded-[3px] flex flex-col items-center justify-center gap-3 text-[#5E6C84] hover:border-[#0079BF] hover:text-[#0079BF] hover:bg-[#F4F5F7] transition-all"
+                                className="group h-48 border-2 border-dashed border-[#E3E6EB] rounded-[3px] flex flex-col items-center justify-center gap-3 text-[#697180] hover:border-[#3B54D6] hover:text-[#3B54D6] hover:bg-[#F6F7F9] transition-all"
                             >
-                                <div className="p-3 bg-[#EBECF0] rounded-full group-hover:bg-[#0079BF] group-hover:text-white transition-colors">
+                                <div className="p-3 bg-[#EEF0F4] rounded-full group-hover:bg-[#3B54D6] group-hover:text-white transition-colors">
                                     <Plus size={24} />
                                 </div>
                                 <span className="font-medium text-sm">Create a new team</span>
                             </button>
 
                             {teams.map(team => (
-                                <div key={team.id} className="bg-white border border-[#DFE1E6] rounded-[3px] p-5 hover:shadow-md transition-shadow group relative">
+                                <div key={team.id} className="bg-white border border-[#E3E6EB] rounded-[3px] p-5 hover:shadow-md transition-shadow group relative">
                                     <div className="flex justify-between items-start mb-3">
-                                        <h3 className="text-lg font-semibold text-[#172B4D]">{team.name}</h3>
+                                        <h3 className="text-lg font-semibold text-[#1B1F27]">{team.name}</h3>
                                         <button
                                             onClick={() => {
                                                 setSelectedTeam(team);
                                                 setEditingTeamForm({ name: team.name, description: team.description });
                                                 setIsManageTeamModalOpen(true);
                                             }}
-                                            className="p-1.5 hover:bg-[#EBECF0] rounded text-[#5E6C84] transition-colors"
+                                            className="p-1.5 hover:bg-[#EEF0F4] rounded text-[#697180] transition-colors"
                                         >
                                             <Edit2 size={16} />
                                         </button>
                                     </div>
-                                    <p className="text-[#5E6C84] text-sm mb-6 h-10 line-clamp-2">{team.description || "No description provided."}</p>
+                                    <p className="text-[#697180] text-sm mb-6 h-10 line-clamp-2">{team.description || "No description provided."}</p>
 
-                                    <div className="flex items-center justify-between pt-4 border-t border-[#DFE1E6]">
+                                    <div className="flex items-center justify-between pt-4 border-t border-[#E3E6EB]">
                                         <div className="flex -space-x-1">
                                             {team.members_details?.slice(0, 4).map((m, i) => (
-                                                <div key={i} title={m.username} className="w-7 h-7 rounded-full bg-[#DFE1E6] border border-white flex items-center justify-center text-[10px] font-bold text-[#172B4D]">
+                                                <div key={i} title={m.username} className="w-7 h-7 rounded-full bg-[#E3E6EB] border border-white flex items-center justify-center text-[10px] font-bold text-[#1B1F27]">
                                                     {m.username?.[0]?.toUpperCase()}
                                                 </div>
                                             ))}
                                             {(team.members_details?.length || 0) > 4 && (
-                                                <div className="w-7 h-7 rounded-full bg-[#FAFBFC] border border-[#DFE1E6] flex items-center justify-center text-[10px] font-medium text-[#5E6C84]">
+                                                <div className="w-7 h-7 rounded-full bg-[#FBFBFC] border border-[#E3E6EB] flex items-center justify-center text-[10px] font-medium text-[#697180]">
                                                     +{team.members_details.length - 4}
                                                 </div>
                                             )}
                                         </div>
-                                        <span className="text-xs font-semibold text-[#5E6C84] uppercase">{team.member_count} Members</span>
+                                        <span className="text-xs font-semibold text-[#697180] uppercase">{team.member_count} Members</span>
                                     </div>
                                 </div>
                             ))}
@@ -274,19 +274,19 @@ const Team = () => {
                         <div className="space-y-6">
                             <div className="flex flex-wrap gap-3 items-center">
                                 <div className="max-w-md flex-1 min-w-[220px] relative">
-                                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[#5E6C84]" size={16} />
+                                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[#697180]" size={16} />
                                     <input
                                         type="text"
                                         placeholder="Search members..."
                                         value={search}
                                         onChange={(e) => setSearch(e.target.value)}
-                                        className="w-full pl-9 pr-4 py-2 bg-white border border-[#DFE1E6] rounded-[3px] text-sm focus:border-[#0079BF] outline-none transition-colors"
+                                        className="w-full pl-9 pr-4 py-2 bg-white border border-[#E3E6EB] rounded-[3px] text-sm focus:border-[#3B54D6] outline-none transition-colors"
                                     />
                                 </div>
                                 <select
                                     value={departmentFilter}
                                     onChange={(e) => setDepartmentFilter(e.target.value)}
-                                    className="px-3 py-2 bg-white border border-[#DFE1E6] rounded-[3px] text-sm text-[#172B4D] outline-none focus:border-[#0079BF]"
+                                    className="px-3 py-2 bg-white border border-[#E3E6EB] rounded-[3px] text-sm text-[#1B1F27] outline-none focus:border-[#3B54D6]"
                                 >
                                     <option value="ALL">All Departments</option>
                                     <option value="GENERAL">General</option>
@@ -298,30 +298,30 @@ const Team = () => {
                                 </select>
                             </div>
 
-                            <div className="bg-white border border-[#DFE1E6] rounded-[3px] overflow-x-auto custom-scrollbar shadow-sm">
+                            <div className="bg-white border border-[#E3E6EB] rounded-[3px] overflow-x-auto custom-scrollbar shadow-sm">
                                 <table className="w-full min-w-[760px]">
-                                    <thead className="bg-[#FAFBFC] border-b border-[#DFE1E6]">
+                                    <thead className="bg-[#FBFBFC] border-b border-[#E3E6EB]">
                                         <tr>
-                                            <th className="px-6 py-3 text-left text-xs font-semibold text-[#5E6C84] uppercase tracking-wider">User</th>
-                                            <th className="px-6 py-3 text-left text-xs font-semibold text-[#5E6C84] uppercase tracking-wider">Role</th>
-                                            <th className="px-6 py-3 text-left text-xs font-semibold text-[#5E6C84] uppercase tracking-wider">Department</th>
-                                            <th className="px-6 py-3 text-left text-xs font-semibold text-[#5E6C84] uppercase tracking-wider">Status</th>
-                                            <th className="px-6 py-3 text-left text-xs font-semibold text-[#5E6C84] uppercase tracking-wider">Actions</th>
+                                            <th className="px-6 py-3 text-left text-xs font-semibold text-[#697180] uppercase tracking-wider">User</th>
+                                            <th className="px-6 py-3 text-left text-xs font-semibold text-[#697180] uppercase tracking-wider">Role</th>
+                                            <th className="px-6 py-3 text-left text-xs font-semibold text-[#697180] uppercase tracking-wider">Department</th>
+                                            <th className="px-6 py-3 text-left text-xs font-semibold text-[#697180] uppercase tracking-wider">Status</th>
+                                            <th className="px-6 py-3 text-left text-xs font-semibold text-[#697180] uppercase tracking-wider">Actions</th>
                                         </tr>
                                     </thead>
-                                    <tbody className="divide-y divide-[#DFE1E6]">
+                                    <tbody className="divide-y divide-[#E3E6EB]">
                                         {filteredUsers.map(user => {
                                             const roleStyle = getRoleParams(user.role);
                                             return (
-                                                <tr key={user.id} className="hover:bg-[#F4F5F7] transition-colors">
+                                                <tr key={user.id} className="hover:bg-[#F6F7F9] transition-colors">
                                                     <td className="px-6 py-4">
                                                         <div className="flex items-center gap-3">
-                                                            <div className="w-8 h-8 rounded-full bg-[#DFE1E6] flex items-center justify-center text-xs font-bold text-[#172B4D]">
+                                                            <div className="w-8 h-8 rounded-full bg-[#E3E6EB] flex items-center justify-center text-xs font-bold text-[#1B1F27]">
                                                                 {user.username?.[0]?.toUpperCase()}
                                                             </div>
                                                             <div>
-                                                                <p className="text-sm font-medium text-[#172B4D]">{user.username}</p>
-                                                                <p className="text-xs text-[#5E6C84]">{user.email}</p>
+                                                                <p className="text-sm font-medium text-[#1B1F27]">{user.username}</p>
+                                                                <p className="text-xs text-[#697180]">{user.email}</p>
                                                             </div>
                                                         </div>
                                                     </td>
@@ -334,7 +334,7 @@ const Team = () => {
                                                         <select
                                                             value={user.department || 'GENERAL'}
                                                             onChange={(e) => handleUpdateUserDepartment(user.id, e.target.value)}
-                                                            className="px-2 py-1 border border-[#DFE1E6] rounded text-xs bg-white text-[#172B4D] outline-none focus:border-[#0079BF]"
+                                                            className="px-2 py-1 border border-[#E3E6EB] rounded text-xs bg-white text-[#1B1F27] outline-none focus:border-[#3B54D6]"
                                                         >
                                                             <option value="GENERAL">General</option>
                                                             <option value="ENGINEERING">Engineering</option>
@@ -350,27 +350,27 @@ const Team = () => {
                                                                 <span className="w-2 h-2 rounded-full bg-green-500"></span> Active
                                                             </span>
                                                         ) : (
-                                                            <span className="flex items-center gap-1.5 text-xs font-medium text-[#5E6C84]">
-                                                                <span className="w-2 h-2 rounded-full bg-[#DFE1E6]"></span> Inactive
+                                                            <span className="flex items-center gap-1.5 text-xs font-medium text-[#697180]">
+                                                                <span className="w-2 h-2 rounded-full bg-[#E3E6EB]"></span> Inactive
                                                             </span>
                                                         )}
                                                     </td>
                                                     <td className="px-6 py-4 relative">
                                                         <button
                                                             onClick={(e) => { e.stopPropagation(); setActiveUserMenu(activeUserMenu === user.id ? null : user.id); }}
-                                                            className="p-1 hover:bg-[#EBECF0] rounded text-[#5E6C84]"
+                                                            className="p-1 hover:bg-[#EEF0F4] rounded text-[#697180]"
                                                         >
                                                             <MoreHorizontal size={16} />
                                                         </button>
                                                         {activeUserMenu === user.id && (
-                                                            <div className="absolute right-8 top-8 w-56 bg-white border border-[#DFE1E6] rounded-[3px] shadow-xl z-20 animate-scale-in" onClick={e => e.stopPropagation()}>
-                                                                <div className="p-2 border-b border-[#DFE1E6]">
-                                                                    <p className="text-xs font-bold text-[#5E6C84] px-2 mb-2 uppercase">Change Role</p>
+                                                            <div className="absolute right-8 top-8 w-56 bg-white border border-[#E3E6EB] rounded-[3px] shadow-xl z-20 animate-scale-in" onClick={e => e.stopPropagation()}>
+                                                                <div className="p-2 border-b border-[#E3E6EB]">
+                                                                    <p className="text-xs font-bold text-[#697180] px-2 mb-2 uppercase">Change Role</p>
                                                                     {['EMPLOYEE', 'DEVELOPER', 'PROJECT_MANAGER', 'ADMIN', 'GUEST'].map(role => (
                                                                         <button
                                                                             key={role}
                                                                             onClick={() => handleUpdateUserRole(user.id, role)}
-                                                                            className={`w-full text-left px-2 py-1.5 text-xs rounded-[3px] mb-0.5 ${user.role === role ? 'bg-blue-50 text-[#0079BF] font-semibold' : 'text-[#172B4D] hover:bg-[#F4F5F7]'}`}
+                                                                            className={`w-full text-left px-2 py-1.5 text-xs rounded-[3px] mb-0.5 ${user.role === role ? 'bg-blue-50 text-[#3B54D6] font-semibold' : 'text-[#1B1F27] hover:bg-[#F6F7F9]'}`}
                                                                         >
                                                                             {role}
                                                                         </button>
@@ -379,7 +379,7 @@ const Team = () => {
                                                                 <div className="p-2">
                                                                     <button
                                                                         onClick={() => handleToggleUserStatus(user.id, user.is_active)}
-                                                                        className="w-full text-left px-2 py-1.5 text-xs text-[#EB5A46] hover:bg-[#FFF0B3] rounded-[3px] font-medium"
+                                                                        className="w-full text-left px-2 py-1.5 text-xs text-[#CF4E42] hover:bg-[#FAF0D3] rounded-[3px] font-medium"
                                                                     >
                                                                         {user.is_active ? 'Deactivate User' : 'Activate User'}
                                                                     </button>
@@ -400,24 +400,24 @@ const Team = () => {
                     {activeTab === 'invites' && (
                         <div className="max-w-3xl">
                             {invites.length === 0 ? (
-                                <div className="text-center py-12 border-2 border-dashed border-[#DFE1E6] rounded-[3px] bg-[#FAFBFC]">
-                                    <Mail className="mx-auto mb-3 text-[#DFE1E6]" size={48} />
-                                    <p className="text-[#5E6C84] font-medium">No pending invitations</p>
+                                <div className="text-center py-12 border-2 border-dashed border-[#E3E6EB] rounded-[3px] bg-[#FBFBFC]">
+                                    <Mail className="mx-auto mb-3 text-[#E3E6EB]" size={48} />
+                                    <p className="text-[#697180] font-medium">No pending invitations</p>
                                 </div>
                             ) : (
                                 <div className="space-y-3">
                                     {invites.map(invite => (
-                                        <div key={invite.id} className="bg-white border border-[#DFE1E6] rounded-[3px] p-4 flex items-center justify-between">
+                                        <div key={invite.id} className="bg-white border border-[#E3E6EB] rounded-[3px] p-4 flex items-center justify-between">
                                             <div className="flex items-center gap-4">
-                                                <div className="w-10 h-10 rounded-full bg-[#EBECF0] flex items-center justify-center text-[#5E6C84]">
+                                                <div className="w-10 h-10 rounded-full bg-[#EEF0F4] flex items-center justify-center text-[#697180]">
                                                     <Mail size={20} />
                                                 </div>
                                                 <div>
-                                                    <p className="text-sm font-semibold text-[#172B4D]">{invite.email}</p>
-                                                    <p className="text-xs text-[#5E6C84]">Role: {invite.role_name}</p>
+                                                    <p className="text-sm font-semibold text-[#1B1F27]">{invite.email}</p>
+                                                    <p className="text-xs text-[#697180]">Role: {invite.role_name}</p>
                                                 </div>
                                             </div>
-                                            <span className="px-2 py-1 bg-[#FFF0B3] text-[#172B4D] text-xs font-bold uppercase rounded-[3px]">Pending</span>
+                                            <span className="px-2 py-1 bg-[#FAF0D3] text-[#1B1F27] text-xs font-bold uppercase rounded-[3px]">Pending</span>
                                         </div>
                                     ))}
                                 </div>
@@ -431,33 +431,33 @@ const Team = () => {
 
             {/* Create Team Modal */}
             {isCreateTeamModalOpen && (
-                <div className="fixed inset-0 z-50 bg-[#091E42]/50 flex items-center justify-center p-4" onClick={() => setIsCreateTeamModalOpen(false)}>
+                <div className="fixed inset-0 z-50 bg-[#14181D]/50 flex items-center justify-center p-4" onClick={() => setIsCreateTeamModalOpen(false)}>
                     <div className="bg-white w-full max-w-md rounded-[3px] shadow-lg animate-scale-in" onClick={e => e.stopPropagation()}>
-                        <div className="p-4 border-b border-[#DFE1E6] flex justify-between items-center">
-                            <h3 className="text-lg font-semibold text-[#172B4D]">Create Team</h3>
-                            <button onClick={() => setIsCreateTeamModalOpen(false)} className="p-1 hover:bg-[#EBECF0] rounded text-[#5E6C84]"><X size={20} /></button>
+                        <div className="p-4 border-b border-[#E3E6EB] flex justify-between items-center">
+                            <h3 className="text-lg font-semibold text-[#1B1F27]">Create Team</h3>
+                            <button onClick={() => setIsCreateTeamModalOpen(false)} className="p-1 hover:bg-[#EEF0F4] rounded text-[#697180]"><X size={20} /></button>
                         </div>
                         <form onSubmit={handleCreateTeam} className="p-6 space-y-4">
                             <div>
-                                <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1">Team Name</label>
+                                <label className="block text-xs font-bold text-[#697180] uppercase mb-1">Team Name</label>
                                 <input
                                     autoFocus
                                     required
-                                    className="w-full px-3 py-2 border-2 border-[#DFE1E6] rounded-[3px] text-sm focus:border-[#0079BF] outline-none"
+                                    className="w-full px-3 py-2 border-2 border-[#E3E6EB] rounded-[3px] text-sm focus:border-[#3B54D6] outline-none"
                                     value={newTeam.name}
                                     onChange={e => setNewTeam({ ...newTeam, name: e.target.value })}
                                 />
                             </div>
                             <div>
-                                <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1">Description</label>
+                                <label className="block text-xs font-bold text-[#697180] uppercase mb-1">Description</label>
                                 <textarea
-                                    className="w-full px-3 py-2 border-2 border-[#DFE1E6] rounded-[3px] text-sm focus:border-[#0079BF] outline-none min-h-[100px] resize-none"
+                                    className="w-full px-3 py-2 border-2 border-[#E3E6EB] rounded-[3px] text-sm focus:border-[#3B54D6] outline-none min-h-[100px] resize-none"
                                     value={newTeam.description}
                                     onChange={e => setNewTeam({ ...newTeam, description: e.target.value })}
                                 />
                             </div>
                             <div className="flex justify-end pt-2">
-                                <button type="submit" className="px-6 py-2 bg-[#0079BF] text-white font-bold rounded-[3px] hover:bg-[#026AA7] transition-colors text-sm">
+                                <button type="submit" className="px-6 py-2 bg-[#3B54D6] text-white font-bold rounded-[3px] hover:bg-[#026AA7] transition-colors text-sm">
                                     Create
                                 </button>
                             </div>
@@ -468,42 +468,42 @@ const Team = () => {
 
             {/* Manage Team Modal */}
             {isManageTeamModalOpen && selectedTeam && (
-                <div className="fixed inset-0 z-50 bg-[#091E42]/50 flex items-center justify-center p-4" onClick={() => setIsManageTeamModalOpen(false)}>
+                <div className="fixed inset-0 z-50 bg-[#14181D]/50 flex items-center justify-center p-4" onClick={() => setIsManageTeamModalOpen(false)}>
                     <div className="bg-white w-full max-w-2xl h-[80vh] rounded-[3px] flex flex-col shadow-lg animate-scale-in" onClick={e => e.stopPropagation()}>
-                        <div className="p-4 border-b border-[#DFE1E6] flex justify-between items-center">
-                            <h3 className="text-lg font-semibold text-[#172B4D]">{selectedTeam.name}</h3>
-                            <button onClick={() => setIsManageTeamModalOpen(false)} className="p-1 hover:bg-[#EBECF0] rounded text-[#5E6C84]"><X size={20} /></button>
+                        <div className="p-4 border-b border-[#E3E6EB] flex justify-between items-center">
+                            <h3 className="text-lg font-semibold text-[#1B1F27]">{selectedTeam.name}</h3>
+                            <button onClick={() => setIsManageTeamModalOpen(false)} className="p-1 hover:bg-[#EEF0F4] rounded text-[#697180]"><X size={20} /></button>
                         </div>
 
-                        <div className="flex-1 overflow-y-auto p-6 bg-[#F9FAFB]">
+                        <div className="flex-1 overflow-y-auto p-6 bg-[#F8F9FA]">
                             {/* Team Details Form */}
-                            <form onSubmit={handleUpdateTeamDetails} className="mb-8 p-4 bg-white border border-[#DFE1E6] rounded-[3px]">
-                                <h4 className="text-xs font-bold text-[#5E6C84] uppercase mb-3">Team Details</h4>
+                            <form onSubmit={handleUpdateTeamDetails} className="mb-8 p-4 bg-white border border-[#E3E6EB] rounded-[3px]">
+                                <h4 className="text-xs font-bold text-[#697180] uppercase mb-3">Team Details</h4>
                                 <div className="space-y-3">
                                     <div>
-                                        <label className="block text-xs font-semibold text-[#5E6C84] mb-1">Name</label>
+                                        <label className="block text-xs font-semibold text-[#697180] mb-1">Name</label>
                                         <input
-                                            className="w-full px-2 py-1.5 border border-[#DFE1E6] rounded-[3px] text-sm focus:border-[#0079BF] outline-none"
+                                            className="w-full px-2 py-1.5 border border-[#E3E6EB] rounded-[3px] text-sm focus:border-[#3B54D6] outline-none"
                                             value={editingTeamForm.name}
                                             onChange={e => setEditingTeamForm({ ...editingTeamForm, name: e.target.value })}
                                         />
                                     </div>
                                     <div>
-                                        <label className="block text-xs font-semibold text-[#5E6C84] mb-1">Description</label>
+                                        <label className="block text-xs font-semibold text-[#697180] mb-1">Description</label>
                                         <textarea
-                                            className="w-full px-2 py-1.5 border border-[#DFE1E6] rounded-[3px] text-sm focus:border-[#0079BF] outline-none resize-none h-20"
+                                            className="w-full px-2 py-1.5 border border-[#E3E6EB] rounded-[3px] text-sm focus:border-[#3B54D6] outline-none resize-none h-20"
                                             value={editingTeamForm.description}
                                             onChange={e => setEditingTeamForm({ ...editingTeamForm, description: e.target.value })}
                                         />
                                     </div>
                                     <div className="flex justify-end">
-                                        <button type="submit" className="px-3 py-1.5 bg-[#0079BF] text-white text-xs font-bold rounded-[3px] hover:bg-[#026AA7]">Save Details</button>
+                                        <button type="submit" className="px-3 py-1.5 bg-[#3B54D6] text-white text-xs font-bold rounded-[3px] hover:bg-[#026AA7]">Save Details</button>
                                     </div>
                                 </div>
                             </form>
 
                             <div className="flex justify-between items-center mb-4">
-                                <h4 className="text-xs font-bold text-[#5E6C84] uppercase">Members</h4>
+                                <h4 className="text-xs font-bold text-[#697180] uppercase">Members</h4>
                                 <button onClick={() => handleDeleteTeam(selectedTeam.id)} className="text-xs text-red-600 hover:underline font-medium">Delete Team</button>
                             </div>
 
@@ -515,26 +515,26 @@ const Team = () => {
                                             key={u.id}
                                             onClick={() => toggleTeamMember(u.id)}
                                             className={`flex items-center gap-3 p-2 rounded-[3px] border cursor-pointer transition-colors ${isMember
-                                                ? 'bg-blue-50 border-[#0079BF]'
-                                                : 'bg-white border-[#DFE1E6] hover:border-[#b3bac5]'
+                                                ? 'bg-blue-50 border-[#3B54D6]'
+                                                : 'bg-white border-[#E3E6EB] hover:border-[#b3bac5]'
                                                 }`}
                                         >
-                                            <div className="w-8 h-8 rounded-full bg-[#EBECF0] flex items-center justify-center text-xs font-bold text-[#172B4D]">
+                                            <div className="w-8 h-8 rounded-full bg-[#EEF0F4] flex items-center justify-center text-xs font-bold text-[#1B1F27]">
                                                 {u.username?.[0]?.toUpperCase()}
                                             </div>
                                             <div className="flex-1">
-                                                <p className="text-sm font-semibold text-[#172B4D]">{u.username}</p>
-                                                <p className="text-xs text-[#5E6C84]">{u.role}</p>
+                                                <p className="text-sm font-semibold text-[#1B1F27]">{u.username}</p>
+                                                <p className="text-xs text-[#697180]">{u.role}</p>
                                             </div>
-                                            {isMember && <Check size={16} className="text-[#0079BF]" />}
+                                            {isMember && <Check size={16} className="text-[#3B54D6]" />}
                                         </div>
                                     )
                                 })}
                             </div>
                         </div>
 
-                        <div className="p-4 border-t border-[#DFE1E6] bg-white flex justify-end">
-                            <button onClick={() => setIsManageTeamModalOpen(false)} className="px-4 py-2 bg-[#091E42] text-white rounded-[3px] font-medium hover:bg-[#253858] transition-colors text-sm">
+                        <div className="p-4 border-t border-[#E3E6EB] bg-white flex justify-end">
+                            <button onClick={() => setIsManageTeamModalOpen(false)} className="px-4 py-2 bg-[#14181D] text-white rounded-[3px] font-medium hover:bg-[#253858] transition-colors text-sm">
                                 Close
                             </button>
                         </div>
@@ -544,31 +544,31 @@ const Team = () => {
 
             {/* Invite Modal */}
             {isInviteModalOpen && (
-                <div className="fixed inset-0 z-50 bg-[#091E42]/50 flex items-center justify-center p-4" onClick={() => setIsInviteModalOpen(false)}>
+                <div className="fixed inset-0 z-50 bg-[#14181D]/50 flex items-center justify-center p-4" onClick={() => setIsInviteModalOpen(false)}>
                     <div className="bg-white w-full max-w-md rounded-[3px] shadow-lg animate-scale-in" onClick={e => e.stopPropagation()}>
-                        <div className="p-4 border-b border-[#DFE1E6] flex justify-between items-center bg-[#F4F5F7]">
-                            <h3 className="text-lg font-semibold text-[#172B4D]">Invite to Workspace</h3>
-                            <button onClick={() => setIsInviteModalOpen(false)} className="p-1 hover:bg-[#EBECF0] rounded text-[#5E6C84]"><X size={20} /></button>
+                        <div className="p-4 border-b border-[#E3E6EB] flex justify-between items-center bg-[#F6F7F9]">
+                            <h3 className="text-lg font-semibold text-[#1B1F27]">Invite to Workspace</h3>
+                            <button onClick={() => setIsInviteModalOpen(false)} className="p-1 hover:bg-[#EEF0F4] rounded text-[#697180]"><X size={20} /></button>
                         </div>
 
                         <form onSubmit={handleInvite} className="p-6 space-y-4">
                             <div>
-                                <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1">Email Address</label>
+                                <label className="block text-xs font-bold text-[#697180] uppercase mb-1">Email Address</label>
                                 <input
                                     type="email"
                                     required
-                                    className="w-full px-3 py-2 border-2 border-[#DFE1E6] rounded-[3px] text-sm focus:border-[#0079BF] outline-none"
+                                    className="w-full px-3 py-2 border-2 border-[#E3E6EB] rounded-[3px] text-sm focus:border-[#3B54D6] outline-none"
                                     value={inviteEmail}
                                     onChange={e => setInviteEmail(e.target.value)}
                                 />
                             </div>
 
                             <div>
-                                <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1">Role</label>
+                                <label className="block text-xs font-bold text-[#697180] uppercase mb-1">Role</label>
                                 <select
                                     value={inviteRole}
                                     onChange={e => setInviteRole(e.target.value)}
-                                    className="w-full px-3 py-2 border-2 border-[#DFE1E6] rounded-[3px] text-sm focus:border-[#0079BF] outline-none bg-white"
+                                    className="w-full px-3 py-2 border-2 border-[#E3E6EB] rounded-[3px] text-sm focus:border-[#3B54D6] outline-none bg-white"
                                 >
                                     <option value="EMPLOYEE">Employee</option>
                                     <option value="DEVELOPER">Developer</option>
@@ -578,7 +578,7 @@ const Team = () => {
                                 </select>
                             </div>
 
-                            <button type="submit" disabled={loading} className="w-full mt-2 py-2 bg-[#0079BF] text-white font-bold rounded-[3px] hover:bg-[#026AA7] transition-colors text-sm disabled:opacity-50">
+                            <button type="submit" disabled={loading} className="w-full mt-2 py-2 bg-[#3B54D6] text-white font-bold rounded-[3px] hover:bg-[#026AA7] transition-colors text-sm disabled:opacity-50">
                                 {loading ? 'Sending...' : 'Send Invitation'}
                             </button>
                         </form>

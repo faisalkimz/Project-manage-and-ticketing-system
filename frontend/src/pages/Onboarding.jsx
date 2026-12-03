@@ -152,11 +152,11 @@ const Onboarding = () => {
 
             {/* Main Stage */}
             <div className="flex-1 flex items-center justify-center p-6">
-                <div className="w-full max-w-xl bg-white p-8 md:p-10 rounded-2xl shadow-xl border border-slate-200/90 animate-scale-in">
+                <div className="w-full max-w-xl bg-white p-8 md:p-10 rounded-lg shadow-xl border border-slate-200/90 animate-scale-in">
                     {/* Step 0: Welcome & Purpose */}
                     {step === 0 && (
                         <div className="space-y-6 text-center">
-                            <div className="w-14 h-14 bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center mx-auto shadow-sm">
+                            <div className="w-14 h-14 bg-indigo-50 text-indigo-600 rounded-lg flex items-center justify-center mx-auto shadow-sm">
                                 <Sparkles className="w-7 h-7" />
                             </div>
                             <div>
@@ -171,7 +171,7 @@ const Onboarding = () => {
                             <div className="pt-4">
                                 <button
                                     onClick={() => setStep(1)}
-                                    className="w-full py-3.5 bg-indigo-600 text-white font-bold rounded-xl hover:bg-indigo-700 transition shadow-md shadow-indigo-600/20 flex items-center justify-center gap-2"
+                                    className="w-full py-3.5 bg-indigo-600 text-white font-bold rounded-lg hover:bg-indigo-700 transition shadow-md shadow-indigo-600/20 flex items-center justify-center gap-2"
                                 >
                                     <span>Let's Set Up Your Workspace</span>
                                     <ArrowRight size={18} />
@@ -187,7 +187,7 @@ const Onboarding = () => {
                                 <span className="text-xs font-bold uppercase tracking-wider text-indigo-600">
                                     Step 1 of 3
                                 </span>
-                                <h2 className="text-2xl font-bold text-slate-900 mt-1">
+                                <h2 className="text-[20px] font-semibold text-slate-900 mt-1">
                                     Name your Workspace
                                 </h2>
                                 <p className="text-sm text-slate-500 mt-1">
@@ -199,7 +199,7 @@ const Onboarding = () => {
                                 <label className="text-xs font-bold uppercase tracking-wider text-slate-600">
                                     Workspace / Team Name
                                 </label>
-                                <div className="flex items-center gap-3 border-2 border-slate-200 rounded-xl px-4 py-3 focus-within:border-indigo-600 transition bg-slate-50 focus-within:bg-white">
+                                <div className="flex items-center gap-3 border-2 border-slate-200 rounded-lg px-4 py-3 focus-within:border-indigo-600 transition bg-slate-50 focus-within:bg-white">
                                     <Briefcase className="text-slate-400 shrink-0" size={20} />
                                     <input
                                         autoFocus
@@ -223,7 +223,7 @@ const Onboarding = () => {
                                 <button
                                     onClick={() => setStep(2)}
                                     disabled={!workspaceName.trim()}
-                                    className="flex-1 py-3 bg-indigo-600 text-white font-bold rounded-xl hover:bg-indigo-700 disabled:opacity-50 transition shadow-sm"
+                                    className="flex-1 py-3 bg-indigo-600 text-white font-bold rounded-lg hover:bg-indigo-700 disabled:opacity-50 transition shadow-sm"
                                 >
                                     Continue
                                 </button>
@@ -238,7 +238,7 @@ const Onboarding = () => {
                                 <span className="text-xs font-bold uppercase tracking-wider text-indigo-600">
                                     Step 2 of 3
                                 </span>
-                                <h2 className="text-2xl font-bold text-slate-900 mt-1">
+                                <h2 className="text-[20px] font-semibold text-slate-900 mt-1">
                                     Choose Your Project Template
                                 </h2>
                                 <p className="text-sm text-slate-500 mt-1">
@@ -250,7 +250,7 @@ const Onboarding = () => {
                                 <label className="text-xs font-bold uppercase tracking-wider text-slate-600">
                                     First Board Name
                                 </label>
-                                <div className="flex items-center gap-3 border-2 border-slate-200 rounded-xl px-4 py-2.5 focus-within:border-indigo-600 transition bg-slate-50 focus-within:bg-white">
+                                <div className="flex items-center gap-3 border-2 border-slate-200 rounded-lg px-4 py-2.5 focus-within:border-indigo-600 transition bg-slate-50 focus-within:bg-white">
                                     <Layout className="text-slate-400 shrink-0" size={18} />
                                     <input
                                         type="text"
@@ -272,7 +272,7 @@ const Onboarding = () => {
                                             key={tpl.id}
                                             type="button"
                                             onClick={() => setSelectedTemplate(tpl.id)}
-                                            className={`p-3.5 text-left rounded-xl border-2 transition relative flex flex-col justify-between ${
+                                            className={`p-3.5 text-left rounded-lg border-2 transition relative flex flex-col justify-between ${
                                                 isSelected
                                                     ? 'border-indigo-600 bg-indigo-50/50 shadow-sm'
                                                     : 'border-slate-200 hover:border-slate-300 bg-white'
@@ -307,7 +307,7 @@ const Onboarding = () => {
                                 <button
                                     onClick={() => setStep(3)}
                                     disabled={!boardName.trim()}
-                                    className="flex-1 py-3 bg-indigo-600 text-white font-bold rounded-xl hover:bg-indigo-700 disabled:opacity-50 transition shadow-sm"
+                                    className="flex-1 py-3 bg-indigo-600 text-white font-bold rounded-lg hover:bg-indigo-700 disabled:opacity-50 transition shadow-sm"
                                 >
                                     Continue
                                 </button>
@@ -322,7 +322,7 @@ const Onboarding = () => {
                                 <span className="text-xs font-bold uppercase tracking-wider text-indigo-600">
                                     Step 3 of 3
                                 </span>
-                                <h2 className="text-2xl font-bold text-slate-900 mt-1">
+                                <h2 className="text-[20px] font-semibold text-slate-900 mt-1">
                                     Invite Teammates
                                 </h2>
                                 <p className="text-sm text-slate-500 mt-1">
@@ -349,7 +349,7 @@ const Onboarding = () => {
                                     </div>
                                 </div>
 
-                                <div className="border-2 border-slate-200 rounded-xl p-3 focus-within:border-indigo-600 transition bg-slate-50 focus-within:bg-white">
+                                <div className="border-2 border-slate-200 rounded-lg p-3 focus-within:border-indigo-600 transition bg-slate-50 focus-within:bg-white">
                                     <textarea
                                         autoFocus
                                         className="w-full outline-none text-slate-900 bg-transparent text-sm min-h-[90px] resize-none"
@@ -365,7 +365,7 @@ const Onboarding = () => {
                                 <button
                                     onClick={finishOnboarding}
                                     disabled={loading}
-                                    className="w-full py-3.5 bg-indigo-600 text-white font-bold rounded-xl hover:bg-indigo-700 transition shadow-md shadow-indigo-600/20 flex items-center justify-center gap-2"
+                                    className="w-full py-3.5 bg-indigo-600 text-white font-bold rounded-lg hover:bg-indigo-700 transition shadow-md shadow-indigo-600/20 flex items-center justify-center gap-2"
                                 >
                                     {loading ? (
                                         <span>Setting Up Workspace...</span>

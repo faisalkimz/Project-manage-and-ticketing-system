@@ -69,19 +69,19 @@ const Notifications = () => {
         <div className="p-8 max-w-6xl mx-auto space-y-8">
             <div className="flex items-center justify-between">
                 <div>
-                    <h1 className="text-3xl font-bold text-[#172B4D]">Notifications</h1>
-                    <p className="text-[#5E6C84] mt-1">Manage your alerts and preferences</p>
+                    <h1 className="text-[22px] font-semibold text-[#1B1F27]">Notifications</h1>
+                    <p className="text-[#697180] mt-1">Manage your alerts and preferences</p>
                 </div>
-                <div className="flex gap-2 bg-white p-1 rounded-lg border border-[#DFE1E6]">
+                <div className="flex gap-2 bg-white p-1 rounded-lg border border-[#E3E6EB]">
                     <button
                         onClick={() => setActiveTab('alerts')}
-                        className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${activeTab === 'alerts' ? 'bg-[#E6EFFC] text-[#0052CC]' : 'text-[#42526E] hover:bg-[#F4F5F7]'}`}
+                        className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${activeTab === 'alerts' ? 'bg-[#EDF0FB] text-[#3B54D6]' : 'text-[#4B5563] hover:bg-[#F6F7F9]'}`}
                     >
                         Alerts
                     </button>
                     <button
                         onClick={() => setActiveTab('rules')}
-                        className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${activeTab === 'rules' ? 'bg-[#E6EFFC] text-[#0052CC]' : 'text-[#42526E] hover:bg-[#F4F5F7]'}`}
+                        className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${activeTab === 'rules' ? 'bg-[#EDF0FB] text-[#3B54D6]' : 'text-[#4B5563] hover:bg-[#F6F7F9]'}`}
                     >
                         Preferences
                     </button>
@@ -89,38 +89,38 @@ const Notifications = () => {
             </div>
 
             {activeTab === 'alerts' && (
-                <div className="bg-white rounded-lg border border-[#DFE1E6] shadow-sm overflow-hidden">
-                    <div className="p-4 border-b border-[#DFE1E6] flex justify-between items-center bg-[#FAFBFC]">
-                        <h3 className="font-bold text-[#172B4D]">Recent Activity</h3>
-                        <button onClick={markAllRead} className="text-sm text-[#0052CC] font-medium hover:underline">
+                <div className="bg-white rounded-lg border border-[#E3E6EB] shadow-sm overflow-hidden">
+                    <div className="p-4 border-b border-[#E3E6EB] flex justify-between items-center bg-[#FBFBFC]">
+                        <h3 className="font-bold text-[#1B1F27]">Recent Activity</h3>
+                        <button onClick={markAllRead} className="text-sm text-[#3B54D6] font-medium hover:underline">
                             Mark all as read
                         </button>
                     </div>
                     {isLoading ? (
-                        <div className="p-8 text-center text-[#5E6C84]">Loading...</div>
+                        <div className="p-8 text-center text-[#697180]">Loading...</div>
                     ) : notifications.length === 0 ? (
-                        <div className="p-12 text-center text-[#5E6C84] italic">
+                        <div className="p-12 text-center text-[#697180] italic">
                             No notifications yet.
                         </div>
                     ) : (
-                        <div className="divide-y divide-[#DFE1E6]">
+                        <div className="divide-y divide-[#E3E6EB]">
                             {notifications.map(n => (
-                                <div key={n.id} className={`p-4 flex gap-4 hover:bg-[#FAFBFC] transition-colors ${!n.is_read ? 'bg-[#E6EFFC]/30' : ''}`}>
+                                <div key={n.id} className={`p-4 flex gap-4 hover:bg-[#FBFBFC] transition-colors ${!n.is_read ? 'bg-[#EDF0FB]/30' : ''}`}>
                                     <div className="mt-1 shrink-0">
                                         {getIcon(n.activity_type)}
                                     </div>
                                     <div className="flex-1">
                                         <div className="flex items-center justify-between mb-1">
-                                            <p className="font-semibold text-[#172B4D]">{n.title}</p>
-                                            <span className="text-xs text-[#5E6C84] whitespace-nowrap">
+                                            <p className="font-semibold text-[#1B1F27]">{n.title}</p>
+                                            <span className="text-xs text-[#697180] whitespace-nowrap">
                                                 {new Date(n.created_at).toLocaleDateString()}
                                             </span>
                                         </div>
-                                        <p className="text-sm text-[#42526E]">{n.message}</p>
+                                        <p className="text-sm text-[#4B5563]">{n.message}</p>
                                         {!n.is_read && (
                                             <button
                                                 onClick={() => markAsRead(n.id)}
-                                                className="mt-2 text-xs text-[#0052CC] font-medium flex items-center gap-1 hover:underline"
+                                                className="mt-2 text-xs text-[#3B54D6] font-medium flex items-center gap-1 hover:underline"
                                             >
                                                 <Check size={12} /> Mark as read
                                             </button>
@@ -134,10 +134,10 @@ const Notifications = () => {
             )}
 
             {activeTab === 'rules' && (
-                <div className="bg-white rounded-lg border border-[#DFE1E6] shadow-sm">
-                    <div className="p-6 text-center text-[#5E6C84]">
-                        <Settings size={48} className="mx-auto text-[#DFE1E6] mb-4" />
-                        <h3 className="text-lg font-bold text-[#172B4D]">Notification Rules</h3>
+                <div className="bg-white rounded-lg border border-[#E3E6EB] shadow-sm">
+                    <div className="p-6 text-center text-[#697180]">
+                        <Settings size={48} className="mx-auto text-[#E3E6EB] mb-4" />
+                        <h3 className="text-[15px] font-semibold text-[#1B1F27]">Notification Rules</h3>
                         <p className="max-w-md mx-auto mt-2">
                             Configure how and when you want to be notified.
                             (Implementation of rule creation form pending)

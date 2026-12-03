@@ -119,7 +119,7 @@ const GanttChart = ({ tasks, onTaskClick, onUpdateTask }) => {
                                 key={`${depId}-${task.id}`}
                                 d={`M ${startXpx.toFixed(2)} ${startY} L ${midXpx.toFixed(2)} ${startY} L ${midXpx.toFixed(2)} ${endY} L ${endXpx.toFixed(2)} ${endY}`}
                                 fill="none"
-                                stroke="#A5ADBA"
+                                stroke="#B0B7C3"
                                 strokeWidth="1.5"
                                 markerEnd="url(#arrowhead)"
                                 className="opacity-40"
@@ -134,7 +134,7 @@ const GanttChart = ({ tasks, onTaskClick, onUpdateTask }) => {
             <svg className="absolute inset-0 pointer-events-none w-full h-full z-15">
                 <defs>
                     <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto">
-                        <polygon points="0 0, 10 3.5, 0 7" fill="#A5ADBA" />
+                        <polygon points="0 0, 10 3.5, 0 7" fill="#B0B7C3" />
                     </marker>
                 </defs>
                 {lines}
@@ -210,50 +210,50 @@ const GanttChart = ({ tasks, onTaskClick, onUpdateTask }) => {
     const daysHeader = getDaysHeader();
 
     return (
-        <div className="bg-white border border-[#DFE1E6] flex flex-col h-full rounded-sm overflow-hidden select-none" ref={containerRef}>
-            <header className="px-6 py-4 flex items-center justify-between border-b border-[#DFE1E6] bg-white z-40">
+        <div className="bg-white border border-[#E3E6EB] flex flex-col h-full rounded-sm overflow-hidden select-none" ref={containerRef}>
+            <header className="px-6 py-4 flex items-center justify-between border-b border-[#E3E6EB] bg-white z-40">
                 <div className="flex items-center gap-6">
-                    <h2 className="text-lg font-bold text-[#172B4D]">Timeline</h2>
-                    <div className="flex items-center bg-[#EBECF0] h-8 rounded-sm p-0.5">
-                        <button onClick={handlePrev} className="px-2 h-full hover:bg-white rounded-sm text-[#42526E] transition-colors"><ChevronLeft size={16} /></button>
+                    <h2 className="text-[15px] font-semibold text-[#1B1F27]">Timeline</h2>
+                    <div className="flex items-center bg-[#EEF0F4] h-8 rounded-sm p-0.5">
+                        <button onClick={handlePrev} className="px-2 h-full hover:bg-white rounded-sm text-[#4B5563] transition-colors"><ChevronLeft size={16} /></button>
                         <button
                             onClick={() => setCurrentDate(new Date())}
-                            className="px-3 h-full hover:bg-white rounded-sm text-[10px] font-bold text-[#42526E] transition-colors border-x border-[#DFE1E6]/50"
+                            className="px-3 h-full hover:bg-white rounded-sm text-[10px] font-bold text-[#4B5563] transition-colors border-x border-[#E3E6EB]/50"
                         >
                             TODAY
                         </button>
-                        <span className="px-4 text-xs font-bold text-[#172B4D] min-w-[140px] text-center">
+                        <span className="px-4 text-xs font-bold text-[#1B1F27] min-w-[140px] text-center">
                             {viewMode === 'month' ? startDate.toLocaleDateString('default', { month: 'long', year: 'numeric' }) :
                                 viewMode === 'week' ? `Week of ${startDate.toLocaleDateString('default', { month: 'short', day: 'numeric' })}` :
                                     startDate.toLocaleDateString('default', { month: 'short', day: 'numeric', year: 'numeric' })}
                         </span>
-                        <button onClick={handleNext} className="px-2 h-full hover:bg-white rounded-sm text-[#42526E] transition-colors"><ChevronRight size={16} /></button>
+                        <button onClick={handleNext} className="px-2 h-full hover:bg-white rounded-sm text-[#4B5563] transition-colors"><ChevronRight size={16} /></button>
                     </div>
-                    <div className="flex items-center bg-[#EBECF0] h-8 rounded-sm p-0.5">
+                    <div className="flex items-center bg-[#EEF0F4] h-8 rounded-sm p-0.5">
                         {['day', 'week', 'month'].map(m => (
                             <button
                                 key={m}
                                 onClick={() => setViewMode(m)}
-                                className={`px-3 h-full rounded-sm text-[10px] font-bold uppercase transition-all ${viewMode === m ? 'bg-white text-[#0052CC] shadow-sm' : 'text-[#42526E] hover:bg-white/50'}`}
+                                className={`px-3 h-full rounded-sm text-[10px] font-bold uppercase transition-all ${viewMode === m ? 'bg-white text-[#3B54D6] shadow-sm' : 'text-[#4B5563] hover:bg-white/50'}`}
                             >
                                 {m}
                             </button>
                         ))}
                     </div>
                 </div>
-                <div className="flex items-center gap-4 text-[10px] font-bold text-[#5E6C84] uppercase tracking-wider">
-                    <div className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-[#A5ADBA]" /> Dependencies</div>
-                    <div className="flex items-center gap-1.5"><AlertCircle size={14} className="text-[#0052CC]" /> Drag bars to reschedule</div>
+                <div className="flex items-center gap-4 text-[10px] font-bold text-[#697180] uppercase tracking-wider">
+                    <div className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-[#B0B7C3]" /> Dependencies</div>
+                    <div className="flex items-center gap-1.5"><AlertCircle size={14} className="text-[#3B54D6]" /> Drag bars to reschedule</div>
                 </div>
             </header>
 
-            <div className="flex-1 overflow-auto relative custom-scrollbar flex flex-col min-h-0 bg-[#FAFBFC]">
+            <div className="flex-1 overflow-auto relative custom-scrollbar flex flex-col min-h-0 bg-[#FBFBFC]">
                 {/* Timeline Header */}
-                <div className="flex bg-[#F4F5F7] sticky top-0 z-40 min-w-max border-b border-[#DFE1E6]">
-                    <div className="w-[300px] p-3 border-r border-[#DFE1E6] font-bold text-[11px] text-[#5E6C84] uppercase tracking-widest bg-[#F4F5F7] sticky left-0 z-50">Issue</div>
+                <div className="flex bg-[#F6F7F9] sticky top-0 z-40 min-w-max border-b border-[#E3E6EB]">
+                    <div className="w-[300px] p-3 border-r border-[#E3E6EB] font-bold text-[11px] text-[#697180] uppercase tracking-widest bg-[#F6F7F9] sticky left-0 z-50">Issue</div>
                     <div className="flex-1 flex min-w-[1200px]">
                         {daysHeader.map((date, i) => (
-                            <div key={i} className={`flex-1 min-w-[40px] border-r border-[#DFE1E6]/50 text-center py-2 text-[10px] font-bold ${[0, 6].includes(date.getDay()) ? 'bg-[#EBECF0] text-[#5E6C84]' : 'text-[#5E6C84]'}`}>
+                            <div key={i} className={`flex-1 min-w-[40px] border-r border-[#E3E6EB]/50 text-center py-2 text-[10px] font-bold ${[0, 6].includes(date.getDay()) ? 'bg-[#EEF0F4] text-[#697180]' : 'text-[#697180]'}`}>
                                 {viewMode === 'month' ? date.getDate() : date.toLocaleDateString('default', { weekday: 'short', day: 'numeric' })}
                             </div>
                         ))}
@@ -264,21 +264,21 @@ const GanttChart = ({ tasks, onTaskClick, onUpdateTask }) => {
                 <div className="min-w-max relative flex-1">
                     <div className="absolute inset-0 pointer-events-none timeline-grid min-w-[1200px] ml-[300px]">
                         {daysHeader.map((date, i) => (
-                            <div key={i} className={`absolute top-0 bottom-0 border-r border-[#DFE1E6]/30 ${[0, 6].includes(date.getDay()) ? 'bg-[#EBECF0]/20' : ''}`} style={{ left: `${(i / daysHeader.length) * 100}%`, width: `${(1 / daysHeader.length) * 100}%` }} />
+                            <div key={i} className={`absolute top-0 bottom-0 border-r border-[#E3E6EB]/30 ${[0, 6].includes(date.getDay()) ? 'bg-[#EEF0F4]/20' : ''}`} style={{ left: `${(i / daysHeader.length) * 100}%`, width: `${(1 / daysHeader.length) * 100}%` }} />
                         ))}
                     </div>
 
                     <div className="relative z-10 min-w-max">
                         {renderDependencies()}
-                        <div className="divide-y divide-[#DFE1E6]">
+                        <div className="divide-y divide-[#E3E6EB]">
                             {visibleTasks.map((task) => {
                                 const isDragged = draggedTask?.id === task.id;
                                 return (
-                                    <div key={task.id} className="flex hover:bg-[#F4F5F7]/50 transition-colors group h-12">
-                                        <div className="w-[300px] p-3 border-r border-[#DFE1E6] text-sm font-medium text-[#172B4D] truncate sticky left-0 bg-white group-hover:bg-[#F4F5F7] z-30 flex items-center gap-3 shadow-[2px_0_5px_rgba(0,0,0,0.02)]">
-                                            <div className={`w-3 h-3 rounded-[2px] shrink-0 ${task.priority === 'HIGH' ? 'bg-[#E54937]' : task.priority === 'MEDIUM' ? 'bg-[#FF9F1A]' : 'bg-[#0052CC]'}`} />
-                                            <span className="truncate cursor-pointer hover:text-[#0052CC] font-bold" onClick={() => onTaskClick?.(task)}>
-                                                <span className="text-[#5E6C84] mr-2 text-xs">TASK-{task.id}</span>
+                                    <div key={task.id} className="flex hover:bg-[#F6F7F9]/50 transition-colors group h-12">
+                                        <div className="w-[300px] p-3 border-r border-[#E3E6EB] text-sm font-medium text-[#1B1F27] truncate sticky left-0 bg-white group-hover:bg-[#F6F7F9] z-30 flex items-center gap-3 shadow-[2px_0_5px_rgba(0,0,0,0.02)]">
+                                            <div className={`w-3 h-3 rounded-[2px] shrink-0 ${task.priority === 'HIGH' ? 'bg-[#C24734]' : task.priority === 'MEDIUM' ? 'bg-[#D08A2C]' : 'bg-[#3B54D6]'}`} />
+                                            <span className="truncate cursor-pointer hover:text-[#3B54D6] font-bold" onClick={() => onTaskClick?.(task)}>
+                                                <span className="text-[#697180] mr-2 text-xs">TASK-{task.id}</span>
                                                 {task.title}
                                             </span>
                                         </div>
@@ -289,9 +289,9 @@ const GanttChart = ({ tasks, onTaskClick, onUpdateTask }) => {
                                                     if (!draggedTask) onTaskClick?.(task);
                                                 }}
                                                 className={`absolute top-2 bottom-2 rounded-[3px] shadow-sm border cursor-move hover:brightness-110 transition-shadow text-[10px] font-bold text-white flex items-center px-3 truncate z-20
-                                                    ${task.status === 'DONE' ? 'bg-[#00875A] border-[#006644]' :
-                                                        task.priority === 'CRITICAL' || task.priority === 'HIGH' ? 'bg-[#E54937] border-[#BF2600]' :
-                                                            'bg-[#0052CC] border-[#0747A6]'}
+                                                    ${task.status === 'DONE' ? 'bg-[#00875A] border-[#1F6B4A]' :
+                                                        task.priority === 'CRITICAL' || task.priority === 'HIGH' ? 'bg-[#C24734] border-[#9E3523]' :
+                                                            'bg-[#3B54D6] border-[#2E42B4]'}
                                                     ${isDragged ? 'opacity-50 scale-[1.02] shadow-xl z-50 transition-none' : 'transition-all'}`}
                                                 style={{
                                                     left: `${task.pos.left + (isDragged ? dragOffset : 0)}%`,
@@ -309,9 +309,9 @@ const GanttChart = ({ tasks, onTaskClick, onUpdateTask }) => {
                     </div>
                     {visibleTasks.length === 0 && (
                         <div className="p-20 text-center flex flex-col items-center justify-center bg-white">
-                            <Info size={48} className="text-[#DFE1E6] mb-4" />
-                            <p className="text-[#5E6C84] font-medium">No active tasks in this time period.</p>
-                            <button onClick={() => setViewMode('month')} className="mt-4 text-xs font-bold text-[#0052CC] hover:underline">Reset to Month View</button>
+                            <Info size={48} className="text-[#E3E6EB] mb-4" />
+                            <p className="text-[#697180] font-medium">No active tasks in this time period.</p>
+                            <button onClick={() => setViewMode('month')} className="mt-4 text-xs font-bold text-[#3B54D6] hover:underline">Reset to Month View</button>
                         </div>
                     )}
                 </div>

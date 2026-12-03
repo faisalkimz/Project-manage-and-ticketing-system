@@ -1,39 +1,35 @@
-import { useState, useEffect } from 'react';
-import { useNavigate, Link, useLocation } from 'react-router-dom';
+import { useState } from 'react';
+import { useNavigate, Link } from 'react-router-dom';
 import useAuthStore from '../store/authStore';
-import { Loader, AlertCircle, CheckCircle, ShieldCheck, Eye, EyeOff } from 'lucide-react';
+import { Loader, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import SocialLoginButtons from '../components/SocialLoginButtons';
+import AuthShell from '../components/AuthShell';
 
 const Signup = () => {
-    const [formData, setFormData] = useState({ username: '', email: '', password: '', token: '' });
+    const [formData, setFormData] = useState(() => ({
+        username: '',
+        email: '',
+        password: '',
+        token: new URLSearchParams(window.location.search).get('token') || '',
+    }));
     const [termsAccepted, setTermsAccepted] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
     const [error, setError] = useState('');
     const { register, login, loading } = useAuthStore();
     const navigate = useNavigate();
-    const location = useLocation();
 
-    useEffect(() => {
-        const params = new URLSearchParams(location.search);
-        const token = params.get('token');
-        if (token) {
-            setFormData(prev => ({ ...prev, token }));
-        }
-    }, [location]);
-
-    // Password strength calculation
     const getPasswordStrength = (pass) => {
-        if (!pass) return { score: 0, text: '', color: 'bg-slate-200' };
+        if (!pass) return { score: 0, text: '', color: 'bg-[#E3E6EB]' };
         let score = 0;
         if (pass.length >= 8) score++;
         if (/[A-Z]/.test(pass)) score++;
         if (/[0-9]/.test(pass)) score++;
         if (/[^A-Za-z0-9]/.test(pass)) score++;
 
-        if (score <= 1) return { score: 1, text: 'Weak', color: 'bg-rose-500' };
-        if (score === 2) return { score: 2, text: 'Fair', color: 'bg-amber-500' };
-        if (score === 3) return { score: 3, text: 'Good', color: 'bg-blue-500' };
-        return { score: 4, text: 'Strong', color: 'bg-emerald-500' };
+        if (score <= 1) return { score: 1, text: 'Weak', color: 'bg-[#CF4E42]' };
+        if (score === 2) return { score: 2, text: 'Fair', color: 'bg-[#D08A2C]' };
+        if (score === 3) return { score: 3, text: 'Good', color: 'bg-[#3B54D6]' };
+        return { score: 4, text: 'Strong', color: 'bg-[#2F9E63]' };
     };
 
     const strength = getPasswordStrength(formData.password);
@@ -46,183 +42,122 @@ const Signup = () => {
             setError('Please accept the Terms of Service and Privacy Policy to continue.');
             return;
         }
-
         if (formData.password.length < 6) {
-            setError('Password must be at least 6 characters long.');
+            setError('Choose a password with at least 6 characters.');
             return;
         }
 
-        // 1. Register
         const success = await register(formData);
         if (success) {
-            // 2. Auto-login
             const loginSuccess = await login(formData.username, formData.password);
-            if (loginSuccess) {
-                // 3. Go to Onboarding
-                navigate('/onboarding');
-            } else {
-                navigate('/login');
-            }
+            navigate(loginSuccess ? '/onboarding' : '/login');
         } else {
-            setError('Registration failed. Username or Email may already be taken.');
+            setError('That username or email is already in use.');
         }
     };
 
     return (
-        <div className="min-h-screen bg-[#F9FAFB] flex flex-col items-center justify-center py-12 px-4 font-sans text-[#172B4D] relative overflow-hidden">
-            {/* Background Art */}
-            <img
-                src="/auth-art/left.png"
-                alt=""
-                className="fixed bottom-0 left-0 w-[350px] lg:w-[450px] max-w-[30vw] hidden md:block z-0 pointer-events-none animate-fade-in-up"
-            />
-            <img
-                src="/auth-art/right.png"
-                alt=""
-                className="fixed bottom-0 right-0 w-[350px] lg:w-[450px] max-w-[30vw] hidden md:block z-0 pointer-events-none animate-fade-in-up"
-            />
+        <AuthShell>
+            <h1 className="text-[20px] font-semibold tracking-[-0.02em] text-[#1B1F27]">Create your account</h1>
+            <p className="mt-1 text-[13px] text-[#697180]">Set up a workspace and invite your team later.</p>
 
-            <div className="relative z-10 w-full flex flex-col items-center">
-                <div className="flex items-center gap-2 mb-6">
-                    <div className="w-8 h-8 bg-[#0079BF] rounded-[3px] flex items-center justify-center font-bold text-white text-xl shadow-sm">M</div>
-                    <h1 className="text-3xl font-bold tracking-tight text-[#172B4D]">Omni-PMS</h1>
+            {error && (
+                <div className="mt-5 flex items-start gap-2 rounded border border-[#F0C9C4] bg-[#FBEAE7] px-3 py-2.5">
+                    <AlertCircle size={14} className="text-[#CF4E42] mt-0.5 shrink-0" />
+                    <p className="text-[12.5px] text-[#8F3A31]">{error}</p>
+                </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="mt-5 space-y-3.5">
+                <div>
+                    <label htmlFor="email" className="field-label">Work email</label>
+                    <input
+                        id="email" type="email" autoComplete="email" className="field"
+                        placeholder="you@company.com"
+                        value={formData.email}
+                        onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                        required
+                    />
                 </div>
 
-                <div className="w-full max-w-[420px] bg-white rounded-xl shadow-[0_4px_25px_rgba(0,0,0,0.08)] border border-[#DFE1E6] overflow-hidden">
-                    <div className="p-8 pb-6">
-                        <h2 className="text-lg font-bold text-[#172B4D] text-center mb-1">Create your account</h2>
-                        <p className="text-xs text-[#5E6C84] text-center mb-6">Get started with free unlimited boards & ticketing</p>
+                <div>
+                    <label htmlFor="username" className="field-label">Username</label>
+                    <input
+                        id="username" type="text" autoComplete="username" className="field"
+                        value={formData.username}
+                        onChange={(e) => setFormData({ ...formData, username: e.target.value })}
+                        required
+                    />
+                </div>
 
-                        {error && (
-                            <div className="mb-4 p-3 bg-[#FFEBE6] border border-[#EB5A46] rounded-lg flex items-start gap-2">
-                                <AlertCircle size={16} className="text-[#EB5A46] mt-0.5 shrink-0" />
-                                <p className="text-xs font-medium text-[#BF2600]">{error}</p>
-                            </div>
+                <div>
+                    <div className="flex items-center justify-between">
+                        <label htmlFor="password" className="field-label">Password</label>
+                        {strength.text && (
+                            <span className="text-[11px] font-medium text-[#697180] mb-1.5">{strength.text}</span>
                         )}
-
-                        <form onSubmit={handleSubmit} className="space-y-4">
-                            <div>
-                                <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1">Work Email</label>
-                                <input
-                                    type="email"
-                                    placeholder="name@company.com"
-                                    className="w-full px-3 py-2 bg-[#FAFBFC] border border-[#DFE1E6] rounded-lg text-sm focus:border-[#0079BF] focus:bg-white outline-none transition"
-                                    value={formData.email}
-                                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                                    required
-                                />
-                            </div>
-
-                            <div>
-                                <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1">Username</label>
-                                <input
-                                    type="text"
-                                    placeholder="Choose username"
-                                    className="w-full px-3 py-2 bg-[#FAFBFC] border border-[#DFE1E6] rounded-lg text-sm focus:border-[#0079BF] focus:bg-white outline-none transition"
-                                    value={formData.username}
-                                    onChange={(e) => setFormData({ ...formData, username: e.target.value })}
-                                    required
-                                />
-                            </div>
-
-                            <div>
-                                <div className="flex items-center justify-between mb-1">
-                                    <label className="block text-xs font-bold text-[#5E6C84] uppercase">Password</label>
-                                    {strength.text && (
-                                        <span className={`text-[10px] font-bold ${
-                                            strength.score >= 3 ? 'text-emerald-600' : strength.score === 2 ? 'text-amber-600' : 'text-rose-600'
-                                        }`}>
-                                            {strength.text}
-                                        </span>
-                                    )}
-                                </div>
-                                <div className="relative">
-                                    <input
-                                        type={showPassword ? "text" : "password"}
-                                        placeholder="Min 6 characters"
-                                        className="w-full px-3 py-2 pr-10 bg-[#FAFBFC] border border-[#DFE1E6] rounded-lg text-sm focus:border-[#0079BF] focus:bg-white outline-none transition"
-                                        value={formData.password}
-                                        onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                                        required
-                                    />
-                                    <button
-                                        type="button"
-                                        onClick={() => setShowPassword(!showPassword)}
-                                        className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600"
-                                    >
-                                        {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                                    </button>
-                                </div>
-
-                                {/* Password Strength Bar */}
-                                {formData.password && (
-                                    <div className="grid grid-cols-4 gap-1 mt-1.5">
-                                        {[1, 2, 3, 4].map(idx => (
-                                            <div
-                                                key={idx}
-                                                className={`h-1 rounded-full transition-colors ${
-                                                    idx <= strength.score ? strength.color : 'bg-slate-200'
-                                                }`}
-                                            />
-                                        ))}
-                                    </div>
-                                )}
-                            </div>
-
-                            {/* Terms Checkbox */}
-                            <label className="flex items-start gap-2 pt-1 cursor-pointer select-none">
-                                <input
-                                    type="checkbox"
-                                    checked={termsAccepted}
-                                    onChange={(e) => setTermsAccepted(e.target.checked)}
-                                    className="mt-0.5 rounded border-slate-300 text-[#0052CC] focus:ring-[#0052CC]"
-                                />
-                                <span className="text-xs text-[#5E6C84] leading-relaxed">
-                                    I agree to the <a href="#" className="text-[#0052CC] hover:underline">Terms of Service</a> and <a href="#" className="text-[#0052CC] hover:underline">Privacy Policy</a>
-                                </span>
-                            </label>
-
-                            <button
-                                type="submit"
-                                disabled={loading}
-                                className="w-full py-2.5 bg-[#0052CC] hover:bg-[#0065FF] text-white font-bold rounded-lg transition-colors shadow-sm disabled:opacity-50 text-sm mt-2"
-                            >
-                                {loading ? <Loader size={18} className="animate-spin mx-auto" /> : 'Create Free Account'}
-                            </button>
-                        </form>
-
-                        <div className="my-5 text-center text-xs font-semibold text-[#5E6C84] relative">
-                            <span className="bg-white px-2 relative z-10 text-[11px] uppercase tracking-wider">or continue with</span>
-                            <div className="absolute top-1/2 left-0 w-full border-t border-[#DFE1E6] -z-0"></div>
-                        </div>
-
-                        <SocialLoginButtons />
-
-                        <div className="mt-6 border-t border-[#DFE1E6] pt-4 text-center">
-                            <Link to="/login" className="text-xs font-semibold text-[#0052CC] hover:underline">
-                                Already have an account? Log In
-                            </Link>
-                        </div>
                     </div>
+                    <div className="relative">
+                        <input
+                            id="password"
+                            type={showPassword ? 'text' : 'password'}
+                            autoComplete="new-password"
+                            className="field pr-9"
+                            placeholder="At least 6 characters"
+                            value={formData.password}
+                            onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                            required
+                        />
+                        <button
+                            type="button"
+                            onClick={() => setShowPassword(v => !v)}
+                            className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[#9AA2B1] hover:text-[#4B5563]"
+                            aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        >
+                            {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
+                        </button>
+                    </div>
+                    {formData.password && (
+                        <div className="grid grid-cols-4 gap-1 mt-2">
+                            {[1, 2, 3, 4].map(idx => (
+                                <div key={idx}
+                                    className={`h-0.5 rounded-full transition-colors ${idx <= strength.score ? strength.color : 'bg-[#E3E6EB]'}`} />
+                            ))}
+                        </div>
+                    )}
                 </div>
 
-                <div className="mt-6 flex gap-4 text-xs text-[#5E6C84]">
-                    <a href="#" className="hover:underline">Privacy Policy</a>
-                    <span>•</span>
-                    <a href="#" className="hover:underline">Terms of Service</a>
-                </div>
+                <label className="flex items-start gap-2 pt-1 cursor-pointer select-none">
+                    <input
+                        type="checkbox"
+                        checked={termsAccepted}
+                        onChange={(e) => setTermsAccepted(e.target.checked)}
+                        className="mt-0.5 w-3.5 h-3.5 rounded border-[#D5D9E0] text-[#3B54D6] focus:ring-[#3B54D6]"
+                    />
+                    <span className="text-[12px] leading-relaxed text-[#697180]">
+                        I agree to the <a href="#" className="text-[#3B54D6] hover:underline">Terms of Service</a> and{' '}
+                        <a href="#" className="text-[#3B54D6] hover:underline">Privacy Policy</a>.
+                    </span>
+                </label>
+
+                <button type="submit" disabled={loading} className="btn btn-primary w-full h-9">
+                    {loading ? <Loader size={15} className="animate-spin" /> : 'Create account'}
+                </button>
+            </form>
+
+            <div className="my-5 flex items-center gap-3">
+                <div className="h-px flex-1 bg-[#E3E6EB]" />
+                <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#9AA2B1]">or</span>
+                <div className="h-px flex-1 bg-[#E3E6EB]" />
             </div>
 
-            <style jsx="true">{`
-                @keyframes fade-in-up {
-                    from { opacity: 0; transform: translateY(20px); }
-                    to { opacity: 1; transform: translateY(0); }
-                }
-                .animate-fade-in-up {
-                    animation: fade-in-up 0.8s ease-out forwards;
-                }
-            `}</style>
-        </div>
+            <SocialLoginButtons />
+
+            <p className="mt-6 text-[12.5px] text-[#697180]">
+                Already have an account?{' '}
+                <Link to="/login" className="font-medium text-[#3B54D6] hover:underline">Log in</Link>
+            </p>
+        </AuthShell>
     );
 };
 

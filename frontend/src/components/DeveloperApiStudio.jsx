@@ -154,14 +154,14 @@ createTask();`
     return (
         <div className="space-y-8">
             {/* API Keys Header & List */}
-            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+            <div className="bg-white rounded-lg border border-slate-200 shadow-sm p-6">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-100">
                     <div className="flex items-center gap-3">
-                        <div className="p-2.5 bg-indigo-50 text-indigo-600 rounded-xl border border-indigo-100">
+                        <div className="p-2.5 bg-indigo-50 text-indigo-600 rounded-lg border border-indigo-100">
                             <Key size={22} />
                         </div>
                         <div>
-                            <h2 className="text-xl font-bold text-slate-900">API Key Management</h2>
+                            <h2 className="text-[16px] font-semibold text-slate-900">API Key Management</h2>
                             <p className="text-xs text-slate-500">Generate and manage developer tokens to access projects, tasks, and support tickets via REST.</p>
                         </div>
                     </div>
@@ -175,7 +175,7 @@ createTask();`
 
                 <div className="mt-6 space-y-4">
                     {apiKeys.map(k => (
-                        <div key={k.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:border-indigo-200 transition">
+                        <div key={k.id} className="p-4 rounded-lg border border-slate-200 bg-slate-50/50 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:border-indigo-200 transition">
                             <div className="space-y-1">
                                 <div className="flex items-center gap-2">
                                     <span className="font-bold text-slate-900 text-sm">{k.name}</span>
@@ -215,7 +215,7 @@ createTask();`
             </div>
 
             {/* Interactive Code Playground / SDK Studio */}
-            <div className="bg-slate-900 rounded-2xl p-6 text-white shadow-xl border border-slate-800">
+            <div className="bg-slate-900 rounded-lg p-6 text-white shadow-xl border border-slate-800">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
                     <div className="flex items-center gap-3">
                         <div className="p-2 bg-indigo-500/20 text-indigo-400 rounded-lg border border-indigo-500/30">
@@ -256,7 +256,7 @@ createTask();`
                     </div>
                 </div>
 
-                <div className="bg-black/50 rounded-xl p-4 border border-slate-800 font-mono text-xs overflow-x-auto text-emerald-300 leading-relaxed">
+                <div className="bg-black/50 rounded-lg p-4 border border-slate-800 font-mono text-xs overflow-x-auto text-emerald-300 leading-relaxed">
                     <pre>{snippets[activeTab]}</pre>
                 </div>
             </div>
@@ -264,7 +264,7 @@ createTask();`
             {/* Create API Key Modal */}
             {showCreateModal && (
                 <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-                    <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+                    <div className="bg-white rounded-lg max-w-md w-full p-6 shadow-2xl border border-slate-200">
                         <div className="flex items-center justify-between pb-4 border-b border-slate-100">
                             <div className="flex items-center gap-2">
                                 <Key size={18} className="text-indigo-600" />

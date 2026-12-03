@@ -117,7 +117,7 @@ const TicketDetails = () => {
     };
 
     if (!ticket) return (
-        <div className="h-screen w-full flex items-center justify-center bg-white text-[#5E6C84]">
+        <div className="h-screen w-full flex items-center justify-center bg-white text-[#697180]">
             Loading ticket...
         </div>
     );
@@ -131,23 +131,23 @@ const TicketDetails = () => {
     const canEdit = user?.role !== 'EMPLOYEE';
 
     return (
-        <div className="min-h-screen bg-[#F9FAFB] text-[#172B4D] font-sans flex flex-col">
+        <div className="min-h-screen bg-[#F8F9FA] text-[#1B1F27] font-sans flex flex-col">
             {/* Header */}
-            <header className="h-14 bg-white border-b border-[#DFE1E6] flex items-center justify-between px-6 shrink-0 sticky top-0 z-40">
+            <header className="h-14 bg-white border-b border-[#E3E6EB] flex items-center justify-between px-6 shrink-0 sticky top-0 z-40">
                 <div className="flex items-center gap-4">
                     <button
                         onClick={() => navigate('/tickets')}
-                        className="p-2 hover:bg-[#EBECF0] rounded text-[#5E6C84] transition-colors"
+                        className="p-2 hover:bg-[#EEF0F4] rounded text-[#697180] transition-colors"
                     >
                         <ChevronLeft size={20} />
                     </button>
                     <div>
-                        <div className="flex items-center gap-2 text-xs font-semibold text-[#5E6C84] uppercase tracking-wider mb-0.5">
+                        <div className="flex items-center gap-2 text-xs font-semibold text-[#697180] uppercase tracking-wider mb-0.5">
                             <span>{ticket.ticket_number}</span>
-                            <span className="w-1 h-1 rounded-full bg-[#DFE1E6]" />
+                            <span className="w-1 h-1 rounded-full bg-[#E3E6EB]" />
                             <span>{ticket.category}</span>
                         </div>
-                        <h1 className="text-sm font-bold text-[#172B4D] truncate max-w-md">{ticket.title}</h1>
+                        <h1 className="text-sm font-bold text-[#1B1F27] truncate max-w-md">{ticket.title}</h1>
                     </div>
                 </div>
 
@@ -155,12 +155,12 @@ const TicketDetails = () => {
                     {ticket.status !== 'RESOLVED' && canEdit && (
                         <button
                             onClick={() => handleUpdateField('status', 'RESOLVED')}
-                            className="px-3 h-8 bg-[#0079BF] text-white rounded text-sm font-semibold hover:bg-[#026AA7] transition-colors flex items-center gap-2 shadow-sm"
+                            className="px-3 h-8 bg-[#3B54D6] text-white rounded text-sm font-semibold hover:bg-[#026AA7] transition-colors flex items-center gap-2 shadow-sm"
                         >
                             <Check size={14} /> Resolve
                         </button>
                     )}
-                    <button className="p-2 hover:bg-[#EBECF0] rounded text-[#5E6C84]">
+                    <button className="p-2 hover:bg-[#EEF0F4] rounded text-[#697180]">
                         <MoreHorizontal size={18} />
                     </button>
                 </div>
@@ -172,15 +172,15 @@ const TicketDetails = () => {
                 <div className="flex-1 overflow-y-auto custom-scrollbar p-8">
                     <div className="max-w-3xl mx-auto space-y-8">
                         {/* Description Card */}
-                        <div className="bg-white rounded-lg shadow-sm border border-[#DFE1E6] overflow-hidden">
-                            <div className="p-4 bg-[#F4F5F7] border-b border-[#DFE1E6] flex justify-between items-center">
+                        <div className="bg-white rounded-lg shadow-sm border border-[#E3E6EB] overflow-hidden">
+                            <div className="p-4 bg-[#F6F7F9] border-b border-[#E3E6EB] flex justify-between items-center">
                                 <div className="flex items-center gap-3">
-                                    <div className="w-8 h-8 rounded-full bg-[#DFE1E6] flex items-center justify-center text-[#172B4D] font-bold text-xs ring-2 ring-white">
+                                    <div className="w-8 h-8 rounded-full bg-[#E3E6EB] flex items-center justify-center text-[#1B1F27] font-bold text-xs ring-2 ring-white">
                                         {ticket.submitted_by_username[0].toUpperCase()}
                                     </div>
                                     <div>
-                                        <p className="text-sm font-bold text-[#172B4D]">{ticket.submitted_by_username}</p>
-                                        <p className="text-xs text-[#5E6C84]">{new Date(ticket.created_at).toLocaleString()}</p>
+                                        <p className="text-sm font-bold text-[#1B1F27]">{ticket.submitted_by_username}</p>
+                                        <p className="text-xs text-[#697180]">{new Date(ticket.created_at).toLocaleString()}</p>
                                     </div>
                                 </div>
                                 <div className="flex items-center gap-2">
@@ -192,7 +192,7 @@ const TicketDetails = () => {
                                 </div>
                             </div>
                             <div className="p-6">
-                                <p className="text-sm text-[#172B4D] leading-relaxed whitespace-pre-wrap">
+                                <p className="text-sm text-[#1B1F27] leading-relaxed whitespace-pre-wrap">
                                     {ticket.description}
                                 </p>
                             </div>
@@ -203,11 +203,11 @@ const TicketDetails = () => {
                                             key={file.id}
                                             href={file.file}
                                             target="_blank"
-                                            className="flex items-center gap-2 px-3 py-2 bg-[#F4F5F7] rounded hover:bg-[#EBECF0] text-sm text-[#172B4D] border border-transparent hover:border-[#DFE1E6] transition-all"
+                                            className="flex items-center gap-2 px-3 py-2 bg-[#F6F7F9] rounded hover:bg-[#EEF0F4] text-sm text-[#1B1F27] border border-transparent hover:border-[#E3E6EB] transition-all"
                                         >
-                                            <FileText size={14} className="text-[#5E6C84]" />
+                                            <FileText size={14} className="text-[#697180]" />
                                             <span className="truncate max-w-[120px]">{file.file.split('/').pop()}</span>
-                                            <Download size={12} className="text-[#5E6C84]" />
+                                            <Download size={12} className="text-[#697180]" />
                                         </a>
                                     ))}
                                 </div>
@@ -262,7 +262,7 @@ const TicketDetails = () => {
                         </div>
 
                         {/* Activity Feed */}
-                        <div className="relative pl-6 space-y-6 before:absolute before:left-2 before:top-2 before:bottom-0 before:w-0.5 before:bg-[#EBECF0]">
+                        <div className="relative pl-6 space-y-6 before:absolute before:left-2 before:top-2 before:bottom-0 before:w-0.5 before:bg-[#EEF0F4]">
                             {combinedFeed.map((item, i) => {
                                 const replies = item.type === 'comment'
                                     ? allComments.filter(r => r.parent === item.id).sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
@@ -272,29 +272,29 @@ const TicketDetails = () => {
                                     {item.type === 'comment' ? (
                                         <div>
                                             <div className={`p-4 rounded-lg border shadow-sm ${item.is_internal
-                                                    ? 'bg-[#FFF0B3]/20 border-[#FFFAE6]'
-                                                    : 'bg-white border-[#DFE1E6]'
+                                                    ? 'bg-[#FAF0D3]/20 border-[#FBF6E7]'
+                                                    : 'bg-white border-[#E3E6EB]'
                                                 }`}>
                                                 <div className="flex items-center justify-between mb-2">
                                                     <div className="flex items-center gap-2">
-                                                        <span className="font-bold text-sm text-[#172B4D]">{item.user_details.username}</span>
-                                                        <span className="text-xs text-[#5E6C84]">{new Date(item.created_at).toLocaleString()}</span>
+                                                        <span className="font-bold text-sm text-[#1B1F27]">{item.user_details.username}</span>
+                                                        <span className="text-xs text-[#697180]">{new Date(item.created_at).toLocaleString()}</span>
                                                     </div>
                                                     {item.is_internal && (
-                                                        <div className="px-1.5 py-0.5 rounded bg-[#FFFAE6] text-[#FF991F] text-[10px] font-bold border border-[#FFF0B3] flex items-center gap-1">
+                                                        <div className="px-1.5 py-0.5 rounded bg-[#FBF6E7] text-[#FF991F] text-[10px] font-bold border border-[#FAF0D3] flex items-center gap-1">
                                                             <Lock size={10} /> Internal
                                                         </div>
                                                     )}
                                                 </div>
-                                                <p className="text-sm text-[#172B4D] whitespace-pre-wrap">{item.text}</p>
-                                                <div className="mt-2 pt-2 border-t border-[#F4F5F7] flex items-center gap-3">
+                                                <p className="text-sm text-[#1B1F27] whitespace-pre-wrap">{item.text}</p>
+                                                <div className="mt-2 pt-2 border-t border-[#F6F7F9] flex items-center gap-3">
                                                     <button
                                                         type="button"
                                                         onClick={() => {
                                                             setReplyingTo(replyingTo === item.id ? null : item.id);
                                                             setReplyText('');
                                                         }}
-                                                        className="text-xs font-semibold text-[#5E6C84] hover:text-[#0052CC]"
+                                                        className="text-xs font-semibold text-[#697180] hover:text-[#3B54D6]"
                                                     >
                                                         {replyingTo === item.id ? 'Cancel' : `Reply${replies.length > 0 ? ` (${replies.length})` : ''}`}
                                                     </button>
@@ -302,25 +302,25 @@ const TicketDetails = () => {
                                             </div>
 
                                             {replies.length > 0 && (
-                                                <div className="mt-2 ml-6 pl-4 border-l-2 border-[#DFE1E6] space-y-2">
+                                                <div className="mt-2 ml-6 pl-4 border-l-2 border-[#E3E6EB] space-y-2">
                                                     {replies.map(reply => (
-                                                        <div key={reply.id} className="p-3 rounded-lg border border-[#DFE1E6] bg-[#F9FAFB]">
+                                                        <div key={reply.id} className="p-3 rounded-lg border border-[#E3E6EB] bg-[#F8F9FA]">
                                                             <div className="flex items-center gap-2 mb-1">
-                                                                <span className="font-bold text-xs text-[#172B4D]">{reply.user_details?.username}</span>
-                                                                <span className="text-[11px] text-[#5E6C84]">{new Date(reply.created_at).toLocaleString()}</span>
+                                                                <span className="font-bold text-xs text-[#1B1F27]">{reply.user_details?.username}</span>
+                                                                <span className="text-[11px] text-[#697180]">{new Date(reply.created_at).toLocaleString()}</span>
                                                             </div>
-                                                            <p className="text-xs text-[#172B4D] whitespace-pre-wrap">{reply.text}</p>
+                                                            <p className="text-xs text-[#1B1F27] whitespace-pre-wrap">{reply.text}</p>
                                                         </div>
                                                     ))}
                                                 </div>
                                             )}
 
                                             {replyingTo === item.id && (
-                                                <div className="mt-2 ml-6 pl-4 border-l-2 border-[#0052CC] flex gap-2">
+                                                <div className="mt-2 ml-6 pl-4 border-l-2 border-[#3B54D6] flex gap-2">
                                                     <input
                                                         type="text"
                                                         placeholder={`Reply to ${item.user_details?.username}...`}
-                                                        className="flex-1 px-3 py-1.5 bg-white border border-[#DFE1E6] rounded text-xs outline-none focus:border-[#0052CC]"
+                                                        className="flex-1 px-3 py-1.5 bg-white border border-[#E3E6EB] rounded text-xs outline-none focus:border-[#3B54D6]"
                                                         value={replyText}
                                                         onChange={e => setReplyText(e.target.value)}
                                                         onKeyDown={e => e.key === 'Enter' && handlePostComment(item.id)}
@@ -330,7 +330,7 @@ const TicketDetails = () => {
                                                         type="button"
                                                         onClick={() => handlePostComment(item.id)}
                                                         disabled={!replyText.trim()}
-                                                        className="px-3 py-1.5 bg-[#0079BF] text-white rounded text-xs font-semibold hover:bg-[#026AA7] disabled:opacity-50"
+                                                        className="px-3 py-1.5 bg-[#3B54D6] text-white rounded text-xs font-semibold hover:bg-[#026AA7] disabled:opacity-50"
                                                     >
                                                         Reply
                                                     </button>
@@ -339,9 +339,9 @@ const TicketDetails = () => {
                                         </div>
                                     ) : (
                                         <div className="flex items-center gap-3 ml-2">
-                                            <div className="w-2 h-2 rounded-full bg-[#DFE1E6] -ml-[1.4rem] ring-4 ring-[#F9FAFB]" />
-                                            <p className="text-xs text-[#5E6C84]">
-                                                <span className="font-semibold text-[#172B4D]">{item.user_details?.username}</span> {item.action}
+                                            <div className="w-2 h-2 rounded-full bg-[#E3E6EB] -ml-[1.4rem] ring-4 ring-[#F8F9FA]" />
+                                            <p className="text-xs text-[#697180]">
+                                                <span className="font-semibold text-[#1B1F27]">{item.user_details?.username}</span> {item.action}
                                             </p>
                                         </div>
                                     )}
@@ -353,34 +353,34 @@ const TicketDetails = () => {
                 </div>
 
                 {/* Sidebar */}
-                <aside className="w-80 bg-white border-l border-[#DFE1E6] p-6 space-y-8 overflow-y-auto">
+                <aside className="w-80 bg-white border-l border-[#E3E6EB] p-6 space-y-8 overflow-y-auto">
                     {/* Input Area */}
                     <div className="space-y-3">
-                        <h3 className="text-xs font-bold text-[#5E6C84] uppercase">Reply</h3>
-                        <div className="border border-[#DFE1E6] rounded-lg overflow-hidden focus-within:ring-2 focus-within:ring-[#0079BF] focus-within:border-transparent transition-shadow">
+                        <h3 className="text-xs font-bold text-[#697180] uppercase">Reply</h3>
+                        <div className="border border-[#E3E6EB] rounded-lg overflow-hidden focus-within:ring-2 focus-within:ring-[#3B54D6] focus-within:border-transparent transition-shadow">
                             <textarea
                                 placeholder={isInternal ? "Add an internal note..." : "Reply to customer..."}
-                                className={`w-full min-h-[100px] p-3 text-sm outline-none resize-none ${isInternal ? 'bg-[#FFF0B3]/10' : 'bg-white'}`}
+                                className={`w-full min-h-[100px] p-3 text-sm outline-none resize-none ${isInternal ? 'bg-[#FAF0D3]/10' : 'bg-white'}`}
                                 value={newComment}
                                 onChange={e => setNewComment(e.target.value)}
                             />
-                            <div className={`px-2 py-2 border-t border-[#DFE1E6] bg-[#F4F5F7] flex items-center justify-between ${isInternal ? 'bg-[#FFF0B3]/20' : ''}`}>
+                            <div className={`px-2 py-2 border-t border-[#E3E6EB] bg-[#F6F7F9] flex items-center justify-between ${isInternal ? 'bg-[#FAF0D3]/20' : ''}`}>
                                 <div className="flex items-center gap-1">
                                     <button
                                         onClick={() => setIsInternal(!isInternal)}
-                                        className={`p-1.5 rounded transition-colors ${isInternal ? 'bg-[#FFFAE6] text-[#FF991F]' : 'hover:bg-[#EBECF0] text-[#5E6C84]'}`}
+                                        className={`p-1.5 rounded transition-colors ${isInternal ? 'bg-[#FBF6E7] text-[#FF991F]' : 'hover:bg-[#EEF0F4] text-[#697180]'}`}
                                         title="Toggle Internal Note"
                                     >
                                         {isInternal ? <Lock size={16} /> : <Globe size={16} />}
                                     </button>
-                                    <button className="p-1.5 hover:bg-[#EBECF0] rounded text-[#5E6C84]">
+                                    <button className="p-1.5 hover:bg-[#EEF0F4] rounded text-[#697180]">
                                         <Paperclip size={16} />
                                     </button>
                                 </div>
                                 <button
                                     onClick={handlePostComment}
                                     disabled={!newComment.trim()}
-                                    className="px-3 py-1.5 bg-[#0079BF] text-white rounded text-xs font-semibold hover:bg-[#026AA7] disabled:opacity-50 transition-colors"
+                                    className="px-3 py-1.5 bg-[#3B54D6] text-white rounded text-xs font-semibold hover:bg-[#026AA7] disabled:opacity-50 transition-colors"
                                 >
                                     Send
                                 </button>
@@ -388,17 +388,17 @@ const TicketDetails = () => {
                         </div>
                     </div>
 
-                    <div className="h-px bg-[#DFE1E6]" />
+                    <div className="h-px bg-[#E3E6EB]" />
 
                     {/* Metadata */}
                     <div className="space-y-4">
-                        <h3 className="text-xs font-bold text-[#5E6C84] uppercase">Details</h3>
+                        <h3 className="text-xs font-bold text-[#697180] uppercase">Details</h3>
 
                         <div className="space-y-1">
-                            <label className="text-xs text-[#5E6C84]">Status</label>
+                            <label className="text-xs text-[#697180]">Status</label>
                             {canEdit ? (
                                 <select
-                                    className="w-full h-9 px-2 bg-[#F4F5F7] border border-[#DFE1E6] rounded text-sm font-medium text-[#172B4D] outline-none focus:border-[#0079BF]"
+                                    className="w-full h-9 px-2 bg-[#F6F7F9] border border-[#E3E6EB] rounded text-sm font-medium text-[#1B1F27] outline-none focus:border-[#3B54D6]"
                                     value={ticket.status}
                                     onChange={e => handleUpdateField('status', e.target.value)}
                                 >
@@ -408,15 +408,15 @@ const TicketDetails = () => {
                                     <option value="CLOSED">Closed</option>
                                 </select>
                             ) : (
-                                <div className="text-sm font-medium text-[#172B4D]">{ticket.status.replace('_', ' ')}</div>
+                                <div className="text-sm font-medium text-[#1B1F27]">{ticket.status.replace('_', ' ')}</div>
                             )}
                         </div>
 
                         <div className="space-y-1">
-                            <label className="text-xs text-[#5E6C84]">Priority</label>
+                            <label className="text-xs text-[#697180]">Priority</label>
                             {canEdit ? (
                                 <select
-                                    className="w-full h-9 px-2 bg-[#F4F5F7] border border-[#DFE1E6] rounded text-sm font-medium text-[#172B4D] outline-none focus:border-[#0079BF]"
+                                    className="w-full h-9 px-2 bg-[#F6F7F9] border border-[#E3E6EB] rounded text-sm font-medium text-[#1B1F27] outline-none focus:border-[#3B54D6]"
                                     value={ticket.priority}
                                     onChange={e => handleUpdateField('priority', e.target.value)}
                                 >
@@ -426,15 +426,15 @@ const TicketDetails = () => {
                                     <option value="CRITICAL">Critical</option>
                                 </select>
                             ) : (
-                                <div className="text-sm font-medium text-[#172B4D]">{ticket.priority}</div>
+                                <div className="text-sm font-medium text-[#1B1F27]">{ticket.priority}</div>
                             )}
                         </div>
 
                         <div className="space-y-1">
-                            <label className="text-xs text-[#5E6C84]">Assignee</label>
+                            <label className="text-xs text-[#697180]">Assignee</label>
                             {canEdit ? (
                                 <select
-                                    className="w-full h-9 px-2 bg-[#F4F5F7] border border-[#DFE1E6] rounded text-sm font-medium text-[#172B4D] outline-none focus:border-[#0079BF]"
+                                    className="w-full h-9 px-2 bg-[#F6F7F9] border border-[#E3E6EB] rounded text-sm font-medium text-[#1B1F27] outline-none focus:border-[#3B54D6]"
                                     value={ticket.assigned_to || ''}
                                     onChange={e => handleUpdateField('assigned_to', e.target.value)}
                                 >
@@ -444,22 +444,22 @@ const TicketDetails = () => {
                                     ))}
                                 </select>
                             ) : (
-                                <div className="text-sm font-medium text-[#172B4D]">{ticket.assigned_to_details?.username || 'Unassigned'}</div>
+                                <div className="text-sm font-medium text-[#1B1F27]">{ticket.assigned_to_details?.username || 'Unassigned'}</div>
                             )}
                         </div>
                     </div>
 
                     {/* Developer Tools */}
                     {canEdit && (
-                        <div className="bg-[#EBECF0]/50 p-4 rounded-lg border border-[#DFE1E6]">
-                            <h4 className="text-xs font-bold text-[#172B4D] uppercase mb-3 flex items-center gap-2">
+                        <div className="bg-[#EEF0F4]/50 p-4 rounded-lg border border-[#E3E6EB]">
+                            <h4 className="text-xs font-bold text-[#1B1F27] uppercase mb-3 flex items-center gap-2">
                                 <LayoutGrid size={14} /> Developer Actions
                             </h4>
                             {!ticket.project_task ? (
                                 <div className="space-y-2">
-                                    <p className="text-xs text-[#5E6C84] mb-2">Convert this ticket to a task to start tracking work.</p>
+                                    <p className="text-xs text-[#697180] mb-2">Convert this ticket to a task to start tracking work.</p>
                                     <select
-                                        className="w-full h-9 px-2 bg-white border border-[#DFE1E6] rounded text-xs outline-none focus:border-[#0079BF]"
+                                        className="w-full h-9 px-2 bg-white border border-[#E3E6EB] rounded text-xs outline-none focus:border-[#3B54D6]"
                                         value={selectedProject}
                                         onChange={e => setSelectedProject(e.target.value)}
                                     >
@@ -471,17 +471,17 @@ const TicketDetails = () => {
                                     <button
                                         onClick={handleConvert}
                                         disabled={!selectedProject || isConverting}
-                                        className="w-full h-8 bg-[#172B4D] text-white rounded text-xs font-bold hover:bg-[#253858] disabled:opacity-50 transition-colors flex items-center justify-center gap-2"
+                                        className="w-full h-8 bg-[#1B1F27] text-white rounded text-xs font-bold hover:bg-[#253858] disabled:opacity-50 transition-colors flex items-center justify-center gap-2"
                                     >
                                         {isConverting ? 'Linking...' : 'Convert to Task'}
                                     </button>
                                 </div>
                             ) : (
                                 <Link to={`/projects/${ticket.project_task_details?.project}`} className="block group">
-                                    <p className="text-xs text-[#5E6C84] mb-1">Linked Task</p>
-                                    <div className="flex items-center justify-between p-2 bg-white rounded border border-[#DFE1E6] group-hover:border-[#0079BF] transition-colors">
-                                        <span className="text-xs font-medium text-[#172B4D] truncate">{ticket.project_task_details?.title}</span>
-                                        <ArrowUpRight size={14} className="text-[#5E6C84]" />
+                                    <p className="text-xs text-[#697180] mb-1">Linked Task</p>
+                                    <div className="flex items-center justify-between p-2 bg-white rounded border border-[#E3E6EB] group-hover:border-[#3B54D6] transition-colors">
+                                        <span className="text-xs font-medium text-[#1B1F27] truncate">{ticket.project_task_details?.title}</span>
+                                        <ArrowUpRight size={14} className="text-[#697180]" />
                                     </div>
                                 </Link>
                             )}

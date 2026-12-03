@@ -1,33 +1,147 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-    Plus, Search, Star, Users, X, Briefcase, CheckCircle2,
-    Clock, Tag, Copy, Archive, Layers, Shield, RotateCcw,
-    Eye, EyeOff, Bell, BellOff, ChevronDown, ChevronRight, GitBranch, Globe
+    Plus, Search, Star, Users, X, Tag, Copy, Archive, Shield, RotateCcw,
+    Bell, GitBranch, Globe, LayoutGrid
 } from 'lucide-react';
 import api from '../services/api';
 import useAuthStore from '../store/authStore';
 import { useToast } from '../components/Toast';
 
-const VISIBILITY_CONFIG = {
-    PRIVATE:   { icon: <Shield size={11} />,  label: 'Private',   color: 'text-red-400',   bg: 'bg-red-900/30'    },
-    TEAM_ONLY: { icon: <Users size={11} />,   label: 'Team Only', color: 'text-blue-200',  bg: 'bg-blue-900/30'   },
-    PUBLIC:    { icon: <Globe size={11} />,   label: 'Public',    color: 'text-green-300', bg: 'bg-green-900/30'  },
+const VISIBILITY = {
+    PRIVATE: { icon: Shield, label: 'Private' },
+    TEAM_ONLY: { icon: Users, label: 'Team only' },
+    PUBLIC: { icon: Globe, label: 'Public' },
 };
+
+const HEALTH = {
+    HEALTHY: { label: 'On track', dot: 'bg-[#2F9E63]' },
+    AT_RISK: { label: 'At risk', dot: 'bg-[#D08A2C]' },
+    OFF_TRACK: { label: 'Off track', dot: 'bg-[#CF4E42]' },
+};
+
+const ProjectCard = ({ project, muted = false, allProjects, onToggleStar, onToggleWatch, onRestore }) => {
+    const visible = VISIBILITY[project.visibility] || VISIBILITY.TEAM_ONLY;
+    const VisIcon = visible.icon;
+    const health = HEALTH[project.health_status] || HEALTH.HEALTHY;
+    const stats = project.task_stats || {};
+    const pct = Math.round(stats.percentage || 0);
+    const subCount = allProjects.filter(p => p.parent_project === project.id).length;
+    const endDate = project.end_date
+        ? new Date(project.end_date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+        : null;
+
+    return (
+        <Link
+            to={`/projects/${project.id}`}
+            className={`group panel p-4 flex flex-col transition-colors hover:border-[#D5D9E0] ${muted ? 'opacity-70 hover:opacity-100' : ''}`}
+        >
+            <div className="flex items-start gap-2.5">
+                <span className="w-7 h-7 rounded bg-[#F6F7F9] border border-[#E3E6EB] text-[10px] font-semibold text-[#4B5563] flex items-center justify-center shrink-0">
+                    {(project.key || project.name?.[0] || '?').slice(0, 3).toUpperCase()}
+                </span>
+                <div className="min-w-0 flex-1">
+                    <h3 className="text-[13.5px] font-semibold text-[#1B1F27] truncate leading-tight group-hover:text-[#3B54D6] transition-colors">
+                        {project.name}
+                    </h3>
+                    <p className="text-[11.5px] text-[#9AA2B1] truncate mt-0.5 flex items-center gap-1">
+                        <VisIcon size={10} className="shrink-0" />
+                        <span>{visible.label}</span>
+                        {project.category_details && <><span>·</span><span className="truncate">{project.category_details.name}</span></>}
+                        {subCount > 0 && <><span>·</span><span className="flex items-center gap-0.5"><GitBranch size={9} />{subCount}</span></>}
+                    </p>
+                </div>
+                <div className="flex items-center -mr-1 shrink-0">
+                    <button
+                        onClick={(e) => onToggleWatch(e, project.id)}
+                        className={`p-1 rounded transition-colors hover:bg-[#F6F7F9] ${project.is_watching ? 'text-[#D08A2C]' : 'text-[#C9CFD9] opacity-0 group-hover:opacity-100'}`}
+                        title={project.is_watching ? 'Stop watching' : 'Watch project'}
+                    >
+                        <Bell size={12} fill={project.is_watching ? 'currentColor' : 'none'} />
+                    </button>
+                    <button
+                        onClick={(e) => onToggleStar(e, project.id)}
+                        className={`p-1 rounded hover:bg-[#F6F7F9] transition-colors ${project.is_starred ? 'text-[#E8B33A]' : 'text-[#C9CFD9] opacity-0 group-hover:opacity-100'}`}
+                        title={project.is_starred ? 'Remove from starred' : 'Star project'}
+                    >
+                        <Star size={12} fill={project.is_starred ? 'currentColor' : 'none'} />
+                    </button>
+                </div>
+            </div>
+
+            {project.description && (
+                <p className="text-[12px] text-[#697180] line-clamp-2 mt-2">{project.description}</p>
+            )}
+
+            <div className="mt-3">
+                <div className="flex items-center justify-between mb-1.5 text-[11px] text-[#697180] tabular">
+                    <span>{stats.done || 0} of {stats.total || 0} tasks</span>
+                    <span>{pct}%</span>
+                </div>
+                <div className="progress-track">
+                    <div className="progress-fill" style={{ width: `${pct}%` }} />
+                </div>
+            </div>
+
+            <div className="mt-3 pt-2.5 border-t border-[#E3E6EB] flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 text-[11px] text-[#697180]">
+                    <span className={`w-1.5 h-1.5 rounded-full ${health.dot}`} />
+                    {health.label}
+                    {endDate && <><span className="text-[#C9CFD9]">·</span>{endDate}</>}
+                </span>
+                <span className="flex -space-x-1">
+                    {(project.members_details || []).slice(0, 3).map((m, i) => (
+                        <span key={i}
+                            className="w-5 h-5 rounded-full bg-[#EEF0F4] border-2 border-white text-[8px] font-semibold text-[#4B5563] flex items-center justify-center"
+                            title={m.username}>
+                            {m.username?.[0]?.toUpperCase()}
+                        </span>
+                    ))}
+                    {(project.members_details?.length || 0) > 3 && (
+                        <span className="w-5 h-5 rounded-full bg-[#F6F7F9] border-2 border-white text-[8px] font-semibold text-[#9AA2B1] flex items-center justify-center tabular">
+                            +{project.members_details.length - 3}
+                        </span>
+                    )}
+                </span>
+            </div>
+
+            {muted && project.is_archived && (
+                <div className="mt-2 flex items-center justify-between">
+                    <span className="badge bg-[#FBF6E7] text-[#8A6218]">Archived</span>
+                    <button
+                        type="button"
+                        onClick={(e) => onRestore(e, project.id)}
+                        className="text-[11px] font-medium text-[#3B54D6] hover:underline flex items-center gap-1"
+                    >
+                        <RotateCcw size={10} /> Restore
+                    </button>
+                </div>
+            )}
+        </Link>
+    );
+};
+
+const EmptyProjects = ({ title, hint }) => (
+    <div className="panel empty-state col-span-full">
+        <LayoutGrid size={20} className="text-[#C9CFD9] mb-2" />
+        <p className="text-[13px] font-medium text-[#1B1F27]">{title}</p>
+        <p className="meta mt-0.5">{hint}</p>
+    </div>
+);
 
 const Projects = () => {
     const navigate = useNavigate();
     const { showToast } = useToast();
     const { user } = useAuthStore();
 
-    const [projects, setProjects]           = useState([]);
-    const [categories, setCategories]       = useState([]);
-    const [search, setSearch]               = useState('');
+    const [projects, setProjects] = useState([]);
+    const [categories, setCategories] = useState([]);
+    const [search, setSearch] = useState('');
     const [filterCategory, setFilterCategory] = useState('');
     const [filterVisibility, setFilterVisibility] = useState('');
-    const [watchedOnly, setWatchedOnly]     = useState(false);
+    const [watchedOnly, setWatchedOnly] = useState(false);
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-    const [newProject, setNewProject]       = useState({
+    const [newProject, setNewProject] = useState({
         name: '', description: '', start_date: '', end_date: '',
         category: '', visibility: 'TEAM_ONLY', is_template: false, parent_project: ''
     });
@@ -39,12 +153,28 @@ const Projects = () => {
                 api.get('/projects/projects/'),
                 api.get('/projects/categories/')
             ]);
-            setProjects(projRes.data);
-            setCategories(catRes.data);
+            setProjects(Array.isArray(projRes.data) ? projRes.data : (projRes.data?.results || []));
+            setCategories(Array.isArray(catRes.data) ? catRes.data : (catRes.data?.results || []));
         } catch (err) { console.error(err); }
     };
 
-    useEffect(() => { fetchData(); }, []);
+    useEffect(() => {
+        let active = true;
+        Promise.allSettled([
+            api.get('/projects/projects/'),
+            api.get('/projects/categories/'),
+        ]).then(([projRes, catRes]) => {
+            if (!active) return;
+            const unwrap = (res) => {
+                if (res.status !== 'fulfilled') return [];
+                const data = res.value.data;
+                return Array.isArray(data) ? data : (data?.results || []);
+            };
+            setProjects(unwrap(projRes));
+            setCategories(unwrap(catRes));
+        });
+        return () => { active = false; };
+    }, []);
 
     const handleCreateProject = async (e) => {
         e.preventDefault();
@@ -55,7 +185,7 @@ const Projects = () => {
                 });
                 setIsCreateModalOpen(false);
                 setSelectedTemplateId('');
-                showToast('Project created from template!', 'success');
+                showToast('Project created from template', 'success');
                 navigate(`/projects/${res.data.id}`);
                 return;
             } catch (err) {
@@ -71,7 +201,7 @@ const Projects = () => {
                 name: '', description: '', start_date: '', end_date: '',
                 category: '', visibility: 'TEAM_ONLY', is_template: false, parent_project: ''
             });
-            showToast('Project created successfully!', 'success');
+            showToast('Project created', 'success');
             navigate(`/projects/${res.data.id}`);
         } catch (err) {
             console.error(err);
@@ -84,9 +214,7 @@ const Projects = () => {
         e.stopPropagation();
         try {
             const res = await api.post(`/projects/projects/${projectId}/toggle_star/`);
-            setProjects(projects.map(p =>
-                p.id === projectId ? { ...p, is_starred: res.data.is_starred } : p
-            ));
+            setProjects(prev => prev.map(p => p.id === projectId ? { ...p, is_starred: res.data.is_starred } : p));
             window.dispatchEvent(new Event('projectStarred'));
         } catch (err) { console.error('Failed to toggle star', err); }
     };
@@ -96,10 +224,8 @@ const Projects = () => {
         e.stopPropagation();
         try {
             const res = await api.post(`/projects/projects/${projectId}/toggle_watch/`);
-            setProjects(projects.map(p =>
-                p.id === projectId ? { ...p, is_watching: res.data.is_watching } : p
-            ));
-            showToast(res.data.is_watching ? 'Watching project' : 'Unwatched project', 'info');
+            setProjects(prev => prev.map(p => p.id === projectId ? { ...p, is_watching: res.data.is_watching } : p));
+            showToast(res.data.is_watching ? 'Watching project' : 'Stopped watching', 'info');
         } catch (err) { console.error('Failed to toggle watch', err); }
     };
 
@@ -108,11 +234,11 @@ const Projects = () => {
         e.stopPropagation();
         try {
             await api.post(`/projects/projects/${projectId}/unarchive/`);
-            showToast('Project restored from archive!', 'success');
+            showToast('Project restored', 'success');
             fetchData();
         } catch (err) {
             console.error(err);
-            showToast('Failed to unarchive project', 'error');
+            showToast('Failed to restore project', 'error');
         }
     };
 
@@ -126,373 +252,270 @@ const Projects = () => {
     });
 
     const templates = projects.filter(p => p.is_template);
-    const archived  = projects.filter(p => p.is_archived || p.status === 'COMPLETED');
-
-    const boardColors = [
-        { from: '#0079BF', to: '#026AA7' },
-        { from: '#61BD4F', to: '#519839' },
-        { from: '#FF9F1A', to: '#E79015' },
-        { from: '#EB5A46', to: '#CF513D' },
-        { from: '#C377E0', to: '#A86CC1' },
-    ];
-
-    const ProjectCard = ({ project, index }) => {
-        const color = boardColors[index % boardColors.length];
-        const vis = VISIBILITY_CONFIG[project.visibility] || VISIBILITY_CONFIG.TEAM_ONLY;
-        const subCount = projects.filter(p => p.parent_project === project.id).length;
-        return (
-            <Link
-                key={project.id}
-                to={`/projects/${project.id}`}
-                className="group relative rounded-sm shadow-sm hover:shadow-md transition-all min-h-[96px] p-4 flex flex-col justify-between overflow-hidden"
-                style={{
-                    background: project.background_color ? project.background_color : `linear-gradient(135deg, ${color.from} 0%, ${color.to} 100%)`
-                }}
-            >
-                <div className="relative z-10">
-                    <div className="flex items-center justify-between mb-1">
-                        <h3 className="text-white font-semibold text-base truncate pr-6">{project.name}</h3>
-                        <div className="flex items-center gap-1">
-                            {/* Visibility badge */}
-                            <span className={`flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold ${vis.color} ${vis.bg}`} title={vis.label}>
-                                {vis.icon}
-                            </span>
-                            {/* Watch button */}
-                            <button
-                                onClick={(e) => handleToggleWatch(e, project.id)}
-                                className="p-1 hover:bg-white/20 rounded transition-all"
-                                title={project.is_watching ? 'Stop watching' : 'Watch project'}
-                            >
-                                {project.is_watching
-                                    ? <Bell size={12} className="text-amber-300 fill-amber-300" />
-                                    : <Bell size={12} className="text-white/50 hover:text-white" />
-                                }
-                            </button>
-                            {/* Star button */}
-                            <button
-                                onClick={(e) => handleToggleStar(e, project.id)}
-                                className="p-1 hover:bg-white/20 rounded transition-all"
-                                title={project.is_starred ? 'Unstar' : 'Star'}
-                            >
-                                <Star
-                                    size={14}
-                                    className={project.is_starred ? 'fill-amber-300 text-amber-300' : 'text-white/60 hover:text-white'}
-                                />
-                            </button>
-                        </div>
-                    </div>
-                    <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-1.5">
-                            <span className="text-xs text-white/80">{project.key}</span>
-                            {project.parent_project_details && (
-                                <span className="flex items-center gap-0.5 text-[10px] text-white/60 bg-black/20 px-1 rounded">
-                                    <GitBranch size={9} /> Sub
-                                </span>
-                            )}
-                            {subCount > 0 && (
-                                <span className="text-[10px] text-white/60 bg-black/20 px-1 rounded">{subCount} sub</span>
-                            )}
-                            {project.health && (
-                                <span className={`text-[9px] font-bold uppercase px-1.5 py-0.5 rounded ${
-                                    project.health === 'AT_RISK' ? 'bg-amber-500/80 text-white' :
-                                    project.health === 'OFF_TRACK' || project.health === 'CRITICAL' ? 'bg-red-500/80 text-white' :
-                                    'bg-emerald-500/80 text-white'
-                                }`}>
-                                    {project.health.replace('_', ' ')}
-                                </span>
-                            )}
-                        </div>
-                        <div className="flex -space-x-1">
-                            {project.members_details?.slice(0, 3).map((m, i) => (
-                                <div
-                                    key={i}
-                                    className="w-5 h-5 rounded-full bg-white/20 backdrop-blur-md text-white border border-white/30 flex items-center justify-center text-[10px] font-semibold"
-                                    title={m.username}
-                                >
-                                    {m.username[0].toUpperCase()}
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                </div>
-                {project.category_details && (
-                    <div className="mt-2 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-black/20 text-white text-[10px] font-medium w-fit">
-                        <Tag size={10} />
-                        {project.category_details.name}
-                    </div>
-                )}
-                {project.is_archived && (
-                    <div className="mt-2 flex items-center justify-between">
-                        <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-black/40 text-amber-200">
-                            Archived
-                        </span>
-                        <button
-                            type="button"
-                            onClick={(e) => handleUnarchiveProject(e, project.id)}
-                            className="px-2 py-0.5 rounded bg-white/30 hover:bg-white/50 text-white text-[10px] font-bold transition flex items-center gap-1"
-                            title="Restore project from archive"
-                        >
-                            <RotateCcw size={10} /> Restore
-                        </button>
-                    </div>
-                )}
-                {project.task_stats?.percentage > 0 && (
-                    <div className="absolute bottom-0 left-0 right-0 h-1 bg-black/10">
-                        <div
-                            className="h-full bg-white/60 transition-all duration-500"
-                            style={{ width: `${project.task_stats.percentage}%` }}
-                        />
-                    </div>
-                )}
-            </Link>
-        );
-    };
+    const archived = projects.filter(p => p.is_archived || p.status === 'COMPLETED');
 
     return (
-        <div className="min-h-screen bg-[#FAFBFC] p-4 md:p-6 pb-24 md:pb-6">
-            {/* Header */}
-            <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+        <div className="page">
+            <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
                 <div>
-                    <h1 className="text-xl md:text-2xl font-semibold text-[#172B4D] mb-1">Workspace Boards</h1>
-                    <p className="text-sm text-[#5E6C84]">Manage projects, templates and portfolios</p>
+                    <h1 className="page-title">Projects</h1>
+                    <p className="meta mt-0.5">
+                        {filteredProjects.length} active
+                        {templates.length > 0 && ` · ${templates.length} template${templates.length > 1 ? 's' : ''}`}
+                        {archived.length > 0 && ` · ${archived.length} archived`}
+                    </p>
                 </div>
-                <div className="flex gap-2">
-                    {user?.role !== 'EMPLOYEE' && (
-                        <button
-                            onClick={() => setIsCreateModalOpen(true)}
-                            className="trello-btn trello-btn-primary w-full sm:w-auto"
-                        >
-                            <Plus size={16} />
-                            <span>Create board</span>
-                        </button>
-                    )}
-                </div>
+                {user?.role !== 'EMPLOYEE' && (
+                    <button onClick={() => setIsCreateModalOpen(true)} className="btn btn-primary">
+                        <Plus size={15} />
+                        New project
+                    </button>
+                )}
             </header>
 
-            {/* Search Bar */}
-            <div className="mb-4 max-w-md">
-                <div className="relative">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[#5E6C84]" size={16} />
+            {/* Toolbar */}
+            <div className="flex flex-col lg:flex-row lg:items-center gap-3 mb-6">
+                <div className="relative w-full lg:max-w-xs">
+                    <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#9AA2B1]" />
                     <input
                         type="text"
-                        placeholder="Search workspace..."
-                        className="trello-input pl-10"
+                        placeholder="Filter by name or key"
+                        className="field pl-8"
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
                     />
                 </div>
-            </div>
 
-            {/* Category + Visibility + Watched filter bar */}
-            <div className="flex flex-wrap gap-2 mb-8 items-center">
-                <button
-                    onClick={() => setFilterCategory('')}
-                    className={`px-3 py-1 rounded-full text-xs font-bold border transition-colors ${!filterCategory ? 'bg-[#0052CC] text-white border-[#0052CC]' : 'bg-white text-[#42526E] border-[#DFE1E6] hover:bg-[#EBECF0]'}`}
-                >All</button>
-                {categories.map(c => (
+                <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide">
                     <button
-                        key={c.id}
-                        onClick={() => setFilterCategory(filterCategory === String(c.id) ? '' : String(c.id))}
-                        className={`px-3 py-1 rounded-full text-xs font-bold border transition-colors ${filterCategory === String(c.id) ? 'bg-[#0052CC] text-white border-[#0052CC]' : 'bg-white text-[#42526E] border-[#DFE1E6] hover:bg-[#EBECF0]'}`}
-                    >{c.name}</button>
-                ))}
-                <select
-                    value={filterVisibility}
-                    onChange={e => setFilterVisibility(e.target.value)}
-                    className="border border-[#DFE1E6] rounded-full text-xs px-3 py-1 bg-white text-[#42526E] focus:outline-none focus:border-[#0052CC]"
-                >
-                    <option value="">All Visibility</option>
-                    <option value="PRIVATE">Private</option>
-                    <option value="TEAM_ONLY">Team Only</option>
-                    <option value="PUBLIC">Public</option>
-                </select>
-                <button
-                    onClick={() => setWatchedOnly(w => !w)}
-                    className={`px-3 py-1 rounded-full text-xs font-bold border flex items-center gap-1 transition-colors ${watchedOnly ? 'bg-amber-500 text-white border-amber-500' : 'bg-white text-[#42526E] border-[#DFE1E6] hover:bg-[#EBECF0]'}`}
-                >
-                    <Bell size={11} /> Watched
-                </button>
+                        onClick={() => setFilterCategory('')}
+                        className="chip shrink-0"
+                        data-active={!filterCategory}
+                    >
+                        All
+                    </button>
+                    {categories.map(c => (
+                        <button
+                            key={c.id}
+                            onClick={() => setFilterCategory(filterCategory === String(c.id) ? '' : String(c.id))}
+                            className="chip shrink-0"
+                            data-active={filterCategory === String(c.id)}
+                        >
+                            {c.name}
+                        </button>
+                    ))}
+                </div>
+
+                <div className="flex items-center gap-1.5 lg:ml-auto">
+                    <select
+                        value={filterVisibility}
+                        onChange={e => setFilterVisibility(e.target.value)}
+                        className="h-6 pl-2 pr-6 text-[12px] font-medium text-[#4B5563] border border-[#E3E6EB] rounded bg-white focus:border-[#3B54D6]"
+                    >
+                        <option value="">Any visibility</option>
+                        <option value="PRIVATE">Private</option>
+                        <option value="TEAM_ONLY">Team only</option>
+                        <option value="PUBLIC">Public</option>
+                    </select>
+                    <button
+                        onClick={() => setWatchedOnly(w => !w)}
+                        className="chip shrink-0"
+                        data-active={watchedOnly}
+                    >
+                        <Bell size={11} /> Watching
+                    </button>
+                </div>
             </div>
 
-            {/* Active Boards Section */}
-            <section className="mb-10">
-                <div className="flex items-center gap-2 mb-4">
-                    <Layers size={18} className="text-[#0052CC]" />
-                    <h2 className="text-base font-bold text-[#172B4D]">Active Projects</h2>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                    {filteredProjects.map((project, index) => (
-                        <ProjectCard key={project.id} project={project} index={index} />
+            <section className="mb-8">
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+                    {filteredProjects.map(project => (
+                        <ProjectCard
+                            key={project.id}
+                            project={project}
+                            allProjects={projects}
+                            onToggleStar={handleToggleStar}
+                            onToggleWatch={handleToggleWatch}
+                            onRestore={handleUnarchiveProject}
+                        />
                     ))}
-
-                    {/* Create New Board Card */}
-                    {user?.role !== 'EMPLOYEE' && !search && (
-                        <button
-                            onClick={() => setIsCreateModalOpen(true)}
-                            className="border-2 border-dashed border-[#DFE1E6] rounded-sm p-4 hover:bg-[#F4F5F7] transition-colors min-h-[96px] flex flex-col items-center justify-center gap-2 group"
-                        >
-                            <Plus size={24} className="text-[#5E6C84] group-hover:text-[#172B4D]" />
-                            <span className="text-sm font-medium text-[#5E6C84] group-hover:text-[#172B4D]">
-                                Create board
-                            </span>
-                        </button>
+                    {filteredProjects.length === 0 && (
+                        <EmptyProjects
+                            title={search || filterCategory || filterVisibility || watchedOnly
+                                ? 'No projects match these filters'
+                                : 'No active projects yet'}
+                            hint={search || filterCategory || filterVisibility || watchedOnly
+                                ? 'Clear a filter to see more of the workspace.'
+                                : 'Create a project to start planning work.'}
+                        />
                     )}
                 </div>
-                {filteredProjects.length === 0 && search && (
-                    <p className="text-sm text-[#5E6C84] italic">No active projects match your search.</p>
-                )}
             </section>
 
-            {/* Templates Section */}
             {templates.length > 0 && (
-                <section className="mb-10">
-                    <div className="flex items-center gap-2 mb-4">
-                        <Copy size={18} className="text-[#0052CC]" />
-                        <h2 className="text-base font-bold text-[#172B4D]">Templates</h2>
+                <section className="mb-8">
+                    <div className="flex items-center gap-2 mb-3">
+                        <h2 className="text-[13px] font-semibold text-[#4B5563]">Templates</h2>
+                        <span className="text-[11px] text-[#9AA2B1] tabular">{templates.length}</span>
                     </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 opacity-80 hover:opacity-100 transition-opacity">
-                        {templates.map((tpl, index) => (
-                            <ProjectCard key={tpl.id} project={tpl} index={index + 10} />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+                        {templates.map(tpl => (
+                            <ProjectCard
+                                key={tpl.id}
+                                project={tpl}
+                                allProjects={projects}
+                                onToggleStar={handleToggleStar}
+                                onToggleWatch={handleToggleWatch}
+                                onRestore={handleUnarchiveProject}
+                            />
                         ))}
                     </div>
                 </section>
             )}
 
-            {/* Archived Boards */}
             {archived.length > 0 && (
-                <section className="mb-10">
-                    <div className="flex items-center gap-2 mb-4">
-                        <Archive size={18} className="text-[#5E6C84]" />
-                        <h2 className="text-base font-bold text-[#5E6C84]">Archived</h2>
+                <section>
+                    <div className="flex items-center gap-2 mb-3">
+                        <Archive size={13} className="text-[#9AA2B1]" />
+                        <h2 className="text-[13px] font-semibold text-[#4B5563]">Archived</h2>
+                        <span className="text-[11px] text-[#9AA2B1] tabular">{archived.length}</span>
                     </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 grayscale opacity-60 hover:grayscale-0 hover:opacity-100 transition-all">
-                        {archived.map((arc, index) => (
-                            <ProjectCard key={arc.id} project={arc} index={index + 20} />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+                        {archived.map(project => (
+                            <ProjectCard
+                                key={project.id}
+                                project={project}
+                                allProjects={projects}
+                                onToggleStar={handleToggleStar}
+                                onToggleWatch={handleToggleWatch}
+                                onRestore={handleUnarchiveProject}
+                                muted
+                            />
                         ))}
                     </div>
                 </section>
             )}
 
-            {/* Create Project Modal */}
             {isCreateModalOpen && (
-                <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 md:p-6 animate-fade-in" onClick={() => setIsCreateModalOpen(false)}>
-                    <div className="bg-white rounded-lg shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+                <div className="fixed inset-0 z-50 bg-[#14181D]/40 flex items-center justify-center p-4" onClick={() => setIsCreateModalOpen(false)}>
+                    <div className="trello-modal w-full max-w-xl max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
                         <form onSubmit={handleCreateProject}>
-                            <div className="p-6 border-b border-[#DFE1E6] flex items-center justify-between sticky top-0 bg-white z-10">
-                                <h3 className="text-xl font-bold text-[#172B4D]">New Project</h3>
-                                <button type="button" onClick={() => setIsCreateModalOpen(false)} className="p-1 hover:bg-[#EBECF0] rounded"><X size={20} /></button>
+                            <div className="px-5 h-12 border-b border-[#E3E6EB] flex items-center justify-between">
+                                <div>
+                                    <h3 className="text-[14px] font-semibold">New project</h3>
+                                    <p className="text-[11px] text-[#9AA2B1] -mt-0.5">You can change everything later in settings.</p>
+                                </div>
+                                <button type="button" onClick={() => setIsCreateModalOpen(false)}
+                                    className="p-1 rounded hover:bg-[#F6F7F9] text-[#697180]">
+                                    <X size={16} />
+                                </button>
                             </div>
 
-                            <div className="p-6 space-y-6">
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                    <div className="space-y-4">
-                                        <div>
-                                            <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1">Title</label>
-                                            <input
-                                                type="text" required autoFocus className="trello-input"
-                                                placeholder="e.g. Q1 Marketing Campaign"
-                                                value={newProject.name}
-                                                onChange={(e) => setNewProject({ ...newProject, name: e.target.value })}
-                                            />
-                                        </div>
-                                        <div>
-                                            <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1">Category</label>
-                                            <select
-                                                className="trello-input h-10 px-2"
-                                                value={newProject.category}
-                                                onChange={e => setNewProject({ ...newProject, category: e.target.value })}
-                                            >
-                                                <option value="">No Category</option>
-                                                {categories.map(cat => <option key={cat.id} value={cat.id}>{cat.name}</option>)}
-                                            </select>
-                                        </div>
-                                    </div>
-
-                                    <div className="space-y-4">
-                                        <div>
-                                            <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1">Visibility</label>
-                                            <select
-                                                className="trello-input h-10 px-2"
-                                                value={newProject.visibility}
-                                                onChange={e => setNewProject({ ...newProject, visibility: e.target.value })}
-                                            >
-                                                <option value="TEAM_ONLY">Team Only</option>
-                                                <option value="PUBLIC">Public</option>
-                                                <option value="PRIVATE">Private</option>
-                                            </select>
-                                        </div>
-                                        <div className="flex items-center gap-3 pt-6">
-                                            <input
-                                                type="checkbox" id="is_template" className="w-4 h-4 rounded border-[#DFE1E6]"
-                                                checked={newProject.is_template}
-                                                onChange={e => setNewProject({ ...newProject, is_template: e.target.checked })}
-                                            />
-                                            <label htmlFor="is_template" className="text-sm font-medium text-[#172B4D]">Save as template</label>
-                                        </div>
-                                    </div>
+                            <div className="p-5 space-y-4">
+                                <div>
+                                    <label className="field-label" htmlFor="project-name">Name</label>
+                                    <input
+                                        id="project-name"
+                                        type="text" required autoFocus className="field"
+                                        placeholder="e.g. Mobile app relaunch"
+                                        value={newProject.name}
+                                        onChange={(e) => setNewProject({ ...newProject, name: e.target.value })}
+                                    />
                                 </div>
 
                                 <div>
-                                    <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1">Description</label>
+                                    <label className="field-label" htmlFor="project-description">Description</label>
                                     <textarea
-                                        className="trello-input min-h-[100px] py-2"
-                                        placeholder="Outline the project goals and scope..."
+                                        id="project-description"
+                                        className="field min-h-[76px]"
+                                        placeholder="What is this project for?"
                                         value={newProject.description}
                                         onChange={(e) => setNewProject({ ...newProject, description: e.target.value })}
                                     />
                                 </div>
 
-                                <div className="grid grid-cols-2 gap-4">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <div>
-                                        <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1">Start Date</label>
+                                        <label className="field-label" htmlFor="project-category">Category</label>
+                                        <select
+                                            id="project-category" className="field"
+                                            value={newProject.category}
+                                            onChange={e => setNewProject({ ...newProject, category: e.target.value })}
+                                        >
+                                            <option value="">No category</option>
+                                            {categories.map(cat => <option key={cat.id} value={cat.id}>{cat.name}</option>)}
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label className="field-label" htmlFor="project-visibility">Visibility</label>
+                                        <select
+                                            id="project-visibility" className="field"
+                                            value={newProject.visibility}
+                                            onChange={e => setNewProject({ ...newProject, visibility: e.target.value })}
+                                        >
+                                            <option value="TEAM_ONLY">Team only</option>
+                                            <option value="PUBLIC">Public</option>
+                                            <option value="PRIVATE">Private</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label className="field-label" htmlFor="project-start">Start date</label>
                                         <input
-                                            type="date" className="trello-input"
+                                            id="project-start" type="date" className="field"
                                             value={newProject.start_date}
                                             onChange={(e) => setNewProject({ ...newProject, start_date: e.target.value })}
                                         />
                                     </div>
                                     <div>
-                                        <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1">End Date</label>
+                                        <label className="field-label" htmlFor="project-end">Target date</label>
                                         <input
-                                            type="date" className="trello-input"
+                                            id="project-end" type="date" className="field"
                                             value={newProject.end_date}
                                             onChange={(e) => setNewProject({ ...newProject, end_date: e.target.value })}
                                         />
                                     </div>
+                                    <div>
+                                        <label className="field-label" htmlFor="project-template">Start from</label>
+                                        <select
+                                            id="project-template" className="field"
+                                            value={selectedTemplateId}
+                                            onChange={e => setSelectedTemplateId(e.target.value)}
+                                        >
+                                            <option value="">Blank project</option>
+                                            {templates.map(t => (
+                                                <option key={t.id} value={t.id}>{t.name}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label className="field-label" htmlFor="project-parent">Parent project</label>
+                                        <select
+                                            id="project-parent" className="field"
+                                            value={newProject.parent_project}
+                                            onChange={e => setNewProject({ ...newProject, parent_project: e.target.value })}
+                                        >
+                                            <option value="">None</option>
+                                            {projects.filter(p => !p.is_template).map(p => (
+                                                <option key={p.id} value={p.id}>{p.name}</option>
+                                            ))}
+                                        </select>
+                                    </div>
                                 </div>
 
-                                <div>
-                                    <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1">Start from Template (Optional)</label>
-                                    <select
-                                        className="trello-input h-10 px-2"
-                                        value={selectedTemplateId}
-                                        onChange={e => setSelectedTemplateId(e.target.value)}
-                                    >
-                                        <option value="">Blank Project (Default)</option>
-                                        {templates.map(t => (
-                                            <option key={t.id} value={t.id}>{t.name} (Template)</option>
-                                        ))}
-                                    </select>
-                                </div>
-
-                                <div>
-                                    <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1">Parent Project (Optional)</label>
-                                    <select
-                                        className="trello-input h-10 px-2"
-                                        value={newProject.parent_project}
-                                        onChange={e => setNewProject({ ...newProject, parent_project: e.target.value })}
-                                    >
-                                        <option value="">None (Top-level Project)</option>
-                                        {projects.filter(p => !p.is_template).map(p => (
-                                            <option key={p.id} value={p.id}>{p.name}</option>
-                                        ))}
-                                    </select>
-                                </div>
+                                <label className="flex items-center gap-2 text-[12.5px] text-[#4B5563] cursor-pointer select-none">
+                                    <input
+                                        type="checkbox"
+                                        checked={newProject.is_template}
+                                        onChange={e => setNewProject({ ...newProject, is_template: e.target.checked })}
+                                        className="w-3.5 h-3.5 rounded border-[#D5D9E0] text-[#3B54D6] focus:ring-[#3B54D6]"
+                                    />
+                                    Save as a template
+                                </label>
                             </div>
 
-                            <div className="p-6 border-t border-[#DFE1E6] flex justify-end gap-3 bg-[#FAFBFC]">
-                                <button type="button" onClick={() => setIsCreateModalOpen(false)} className="trello-btn trello-btn-subtle px-6">Cancel</button>
-                                <button type="submit" className="trello-btn trello-btn-primary px-8">Create Project</button>
+                            <div className="px-5 h-14 border-t border-[#E3E6EB] flex items-center justify-end gap-2">
+                                <button type="button" onClick={() => setIsCreateModalOpen(false)} className="btn btn-ghost">Cancel</button>
+                                <button type="submit" className="btn btn-primary">Create project</button>
                             </div>
                         </form>
                     </div>

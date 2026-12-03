@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, createElement } from 'react';
 import { BrowserRouter as Router, Routes, Route, Outlet, Link } from 'react-router-dom';
-import { Menu, Layout, Briefcase, MessageSquare, Search } from 'lucide-react';
+import { Menu, Home, Briefcase, MessageSquare, Search, Inbox } from 'lucide-react';
 import Sidebar from './components/Sidebar';
+import TopBar from './components/TopBar';
 import Dashboard from './pages/Dashboard';
 import Projects from './pages/Projects';
 import ProjectDetails from './pages/ProjectDetails';
@@ -11,6 +12,7 @@ import TicketDetails from './pages/TicketDetails';
 import Team from './pages/Team';
 import Settings from './pages/Settings';
 import Jira from './pages/Jira';
+import Landing from './pages/Landing';
 import Login from './pages/Login';
 import Signup from './pages/Signup';
 import Onboarding from './pages/Onboarding';
@@ -38,12 +40,12 @@ const MainLayout = () => {
   const { isAuthenticated } = useAuthStore();
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
+  const [isMobile, setIsMobile] = useState(window.innerWidth < 1024);
 
   useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth < 768);
+    const handleResize = () => setIsMobile(window.innerWidth < 1024);
     const handleKeyDown = (e) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setIsSearchOpen(true);
       }
@@ -56,66 +58,85 @@ const MainLayout = () => {
     };
   }, []);
 
+  const mobileNavItem = (to, label, Icon) => {
+    const active = to === '/' ? window.location.pathname === '/' : window.location.pathname.startsWith(to);
+    return (
+      <Link
+        key={to}
+        to={to}
+        className={`flex flex-col items-center justify-center gap-0.5 flex-1 h-full text-[10px] font-medium transition-colors ${
+          active ? 'text-[#3B54D6]' : 'text-[#9AA2B1] hover:text-[#4B5563]'
+        }`}
+      >
+        {createElement(Icon, { size: 18, strokeWidth: active ? 2.2 : 1.9 })}
+        <span>{label}</span>
+      </Link>
+    );
+  };
+
   return (
-    <div className="flex min-h-screen bg-[#FAFBFC]">
+    <div className="min-h-screen bg-[#FBFBFC]">
       {isAuthenticated && (
         <Sidebar
           isOpen={isSidebarOpen}
           onClose={() => setIsSidebarOpen(false)}
           isMobile={isMobile}
+          onOpenSearch={() => { setIsSearchOpen(true); setIsSidebarOpen(false); }}
         />
       )}
 
-      {/* Mobile Bottom Navigation Bar */}
       {isAuthenticated && isMobile && (
-        <div className="fixed bottom-0 left-0 right-0 h-16 bg-white/95 backdrop-blur-md border-t border-slate-200 z-[70] flex items-center justify-around px-2 shadow-lg md:hidden">
-          <Link
-            to="/"
-            className="flex flex-col items-center justify-center flex-1 py-1 text-slate-500 hover:text-indigo-600 transition"
-          >
-            <Layout size={20} />
-            <span className="text-[10px] font-semibold mt-0.5">Boards</span>
-          </Link>
-          <Link
-            to="/projects"
-            className="flex flex-col items-center justify-center flex-1 py-1 text-slate-500 hover:text-indigo-600 transition"
-          >
-            <Briefcase size={20} />
-            <span className="text-[10px] font-semibold mt-0.5">Projects</span>
-          </Link>
+        <nav className="fixed bottom-0 left-0 right-0 h-14 bg-white border-t border-[#E3E6EB] z-[70] flex items-stretch pb-[env(safe-area-inset-bottom)]">
+          {mobileNavItem('/', 'Home', Home)}
+          {mobileNavItem('/projects', 'Projects', Briefcase)}
           <button
             onClick={() => setIsSearchOpen(true)}
-            className="flex flex-col items-center justify-center flex-1 py-1 text-slate-500 hover:text-indigo-600 transition"
+            className="flex flex-col items-center justify-center gap-0.5 flex-1 h-full text-[10px] font-medium text-[#9AA2B1] hover:text-[#4B5563] transition-colors"
           >
-            <div className="p-2.5 bg-indigo-600 text-white rounded-full shadow-md -mt-5 mb-0.5">
-              <Search size={18} />
-            </div>
-            <span className="text-[10px] font-semibold">Search</span>
+            <Search size={18} strokeWidth={1.9} />
+            <span>Search</span>
           </button>
-          <Link
-            to="/tickets"
-            className="flex flex-col items-center justify-center flex-1 py-1 text-slate-500 hover:text-indigo-600 transition"
-          >
-            <MessageSquare size={20} />
-            <span className="text-[10px] font-semibold mt-0.5">Tickets</span>
-          </Link>
+          {mobileNavItem('/tickets', 'Tickets', MessageSquare)}
           <button
             onClick={() => setIsSidebarOpen(true)}
-            className="flex flex-col items-center justify-center flex-1 py-1 text-slate-500 hover:text-indigo-600 transition"
+            className="flex flex-col items-center justify-center gap-0.5 flex-1 h-full text-[10px] font-medium text-[#9AA2B1] hover:text-[#4B5563] transition-colors"
           >
-            <Menu size={20} />
-            <span className="text-[10px] font-semibold mt-0.5">Menu</span>
+            <Menu size={18} strokeWidth={1.9} />
+            <span>More</span>
           </button>
-        </div>
+        </nav>
       )}
 
-      <GlobalSearch isOpen={isSearchOpen} onClose={() => setIsSearchOpen(false)} />
+      {isSearchOpen && <GlobalSearch onClose={() => setIsSearchOpen(false)} />}
 
-      <main className={`flex-1 transition-all duration-300 min-w-0 overflow-x-hidden ${isAuthenticated && !isMobile ? 'pl-64' : 'pl-0'} ${isAuthenticated && isMobile ? 'pb-20' : ''}`}>
+      <div
+        className={`min-w-0 transition-[padding] duration-200 ${
+          isAuthenticated ? 'lg:pl-[var(--sidebar-width,15rem)]' : ''
+        } ${isAuthenticated && isMobile ? 'pb-14' : ''}`}
+      >
+        {isAuthenticated && !isMobile && <TopBar onOpenSearch={() => setIsSearchOpen(true)} />}
         <Outlet />
-      </main>
+      </div>
     </div>
   );
+};
+
+/**
+ * Default page: signed-in users land on their home view, visitors get the
+ * marketing site.
+ */
+const RootPage = () => {
+  const { isAuthenticated, loading } = useAuthStore();
+
+  if (loading) {
+    return (
+      <div className="h-screen w-full flex items-center justify-center bg-white">
+        <div className="w-6 h-6 border-2 border-[#E3E6EB] border-t-[#3B54D6] rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  return isAuthenticated ? <Dashboard /> : <Landing />;
 };
 
 function App() {
@@ -139,7 +160,7 @@ function App() {
 
           {/* Protected Main App Routes */}
           <Route path="/" element={<MainLayout />}>
-            <Route index element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+            <Route index element={<RootPage />} />
             <Route path="dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
             <Route path="projects" element={<ProtectedRoute><Projects /></ProtectedRoute>} />
             <Route path="projects/:id" element={<ProtectedRoute><ProjectDetails /></ProtectedRoute>} />

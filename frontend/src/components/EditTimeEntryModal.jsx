@@ -48,12 +48,12 @@ const EditTimeEntryModal = ({ isOpen, onClose, entry, onSaved }) => {
     return (
         <div className="fixed inset-0 z-[120] bg-black/50 flex items-center justify-center p-4" onClick={onClose}>
             <div className="bg-white rounded-lg shadow-xl w-full max-w-md overflow-hidden animate-scale-in" onClick={e => e.stopPropagation()}>
-                <div className="p-4 border-b border-[#DFE1E6] flex items-center justify-between bg-[#FAFBFC]">
+                <div className="p-4 border-b border-[#E3E6EB] flex items-center justify-between bg-[#FBFBFC]">
                     <div className="flex items-center gap-2">
-                        <Clock size={16} className="text-[#0052CC]" />
-                        <h3 className="font-bold text-[#172B4D] text-sm">Edit Time Entry</h3>
+                        <Clock size={16} className="text-[#3B54D6]" />
+                        <h3 className="font-bold text-[#1B1F27] text-sm">Edit Time Entry</h3>
                     </div>
-                    <button onClick={onClose} className="p-1 hover:bg-[#EBECF0] rounded text-[#5E6C84]">
+                    <button onClick={onClose} className="p-1 hover:bg-[#EEF0F4] rounded text-[#697180]">
                         <X size={16} />
                     </button>
                 </div>
@@ -67,7 +67,7 @@ const EditTimeEntryModal = ({ isOpen, onClose, entry, onSaved }) => {
                     )}
 
                     <div>
-                        <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1">
+                        <label className="block text-xs font-bold text-[#697180] uppercase mb-1">
                             Duration (Minutes) <span className="text-red-500">*</span>
                         </label>
                         <div className="flex items-center gap-2">
@@ -77,32 +77,32 @@ const EditTimeEntryModal = ({ isOpen, onClose, entry, onSaved }) => {
                                 required
                                 value={duration}
                                 onChange={(e) => setDuration(e.target.value)}
-                                className="w-full px-3 py-2 border border-[#DFE1E6] rounded text-sm focus:border-[#0052CC] outline-none"
+                                className="w-full px-3 py-2 border border-[#E3E6EB] rounded text-sm focus:border-[#3B54D6] outline-none"
                                 placeholder="e.g. 60"
                             />
-                            <span className="text-xs text-[#5E6C84] shrink-0 font-medium">
+                            <span className="text-xs text-[#697180] shrink-0 font-medium">
                                 {duration ? `(${Math.floor(duration / 60)}h ${duration % 60}m)` : ''}
                             </span>
                         </div>
                     </div>
 
                     <div>
-                        <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1">
+                        <label className="block text-xs font-bold text-[#697180] uppercase mb-1">
                             Description / Notes
                         </label>
                         <textarea
                             rows={3}
                             value={description}
                             onChange={(e) => setDescription(e.target.value)}
-                            className="w-full px-3 py-2 border border-[#DFE1E6] rounded text-sm focus:border-[#0052CC] outline-none resize-none"
+                            className="w-full px-3 py-2 border border-[#E3E6EB] rounded text-sm focus:border-[#3B54D6] outline-none resize-none"
                             placeholder="What did you work on?"
                         />
                     </div>
 
                     <div className="flex items-center justify-between pt-1">
                         <div>
-                            <span className="text-xs font-bold text-[#172B4D] block">Billable Hours</span>
-                            <span className="text-[11px] text-[#5E6C84]">Mark whether this entry is billable to clients</span>
+                            <span className="text-xs font-bold text-[#1B1F27] block">Billable Hours</span>
+                            <span className="text-[11px] text-[#697180]">Mark whether this entry is billable to clients</span>
                         </div>
                         <label className="relative inline-flex items-center cursor-pointer">
                             <input
@@ -111,7 +111,7 @@ const EditTimeEntryModal = ({ isOpen, onClose, entry, onSaved }) => {
                                 checked={isBillable}
                                 onChange={() => setIsBillable(!isBillable)}
                             />
-                            <div className="w-9 h-5 bg-gray-200 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#0052CC]"></div>
+                            <div className="w-9 h-5 bg-gray-200 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#3B54D6]"></div>
                         </label>
                     </div>
 
@@ -119,14 +119,14 @@ const EditTimeEntryModal = ({ isOpen, onClose, entry, onSaved }) => {
                         <button
                             type="button"
                             onClick={onClose}
-                            className="px-4 py-2 border border-[#DFE1E6] text-[#42526E] rounded text-xs font-bold hover:bg-[#F4F5F7] transition-colors"
+                            className="px-4 py-2 border border-[#E3E6EB] text-[#4B5563] rounded text-xs font-bold hover:bg-[#F6F7F9] transition-colors"
                         >
                             Cancel
                         </button>
                         <button
                             type="submit"
                             disabled={saving}
-                            className="px-4 py-2 bg-[#0052CC] hover:bg-[#0747A6] text-white rounded text-xs font-bold flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                            className="px-4 py-2 bg-[#3B54D6] hover:bg-[#2E42B4] text-white rounded text-xs font-bold flex items-center gap-1.5 transition-colors disabled:opacity-50"
                         >
                             <Save size={13} /> {saving ? 'Saving...' : 'Save Changes'}
                         </button>

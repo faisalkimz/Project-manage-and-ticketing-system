@@ -98,23 +98,23 @@ const TimerWidget = () => {
     return (
         <div className="space-y-3">
             {currentEntry ? (
-                <div className="bg-white border border-[#DFE1E6] rounded-sm p-4">
+                <div className="bg-white border border-[#E3E6EB] rounded-sm p-4">
                     <div className="flex items-center justify-between mb-3">
                         <div className="flex items-center gap-2">
-                            <div className="w-2 h-2 rounded-full bg-[#61BD4F] animate-pulse" />
-                            <span className="text-xs font-semibold text-[#5E6C84] uppercase">Active</span>
+                            <div className="w-2 h-2 rounded-full bg-[#2F9E63] animate-pulse" />
+                            <span className="text-xs font-semibold text-[#697180] uppercase">Active</span>
                         </div>
                     </div>
-                    <div className="text-3xl font-mono font-semibold text-[#172B4D] mb-3 tabular-nums">
+                    <div className="text-3xl font-mono font-semibold text-[#1B1F27] mb-3 tabular-nums">
                         {formatTime(elapsed)}
                     </div>
-                    <p className="text-sm text-[#172B4D] font-medium mb-3 truncate">
+                    <p className="text-sm text-[#1B1F27] font-medium mb-3 truncate">
                         {currentEntry.task_details?.title || 'Untitled Task'}
                     </p>
                     <button
                         onClick={stopTimer}
                         disabled={loading}
-                        className="w-full trello-btn bg-[#EB5A46] text-white hover:bg-[#CF513D] disabled:opacity-50"
+                        className="w-full trello-btn bg-[#CF4E42] text-white hover:bg-[#CF513D] disabled:opacity-50"
                     >
                         <Square size={14} />
                         <span>Stop</span>
@@ -122,25 +122,25 @@ const TimerWidget = () => {
                 </div>
             ) : (
                 <div>
-                    <div className="bg-[#F4F5F7] border border-[#DFE1E6] rounded-sm p-4 mb-3">
-                        <div className="text-3xl font-mono font-semibold text-[#DFE1E6] mb-2 tabular-nums">
+                    <div className="bg-[#F6F7F9] border border-[#E3E6EB] rounded-sm p-4 mb-3">
+                        <div className="text-3xl font-mono font-semibold text-[#E3E6EB] mb-2 tabular-nums">
                             00:00:00
                         </div>
-                        <p className="text-xs text-[#5E6C84]">No active timer</p>
+                        <p className="text-xs text-[#697180]">No active timer</p>
                     </div>
 
                     {recentTasks.length > 0 && (
                         <div className="space-y-2">
-                            <p className="text-xs font-semibold text-[#5E6C84] uppercase mb-2">Quick Start</p>
+                            <p className="text-xs font-semibold text-[#697180] uppercase mb-2">Quick Start</p>
                             {recentTasks.map(task => (
                                 <button
                                     key={task.id}
                                     onClick={() => startTimer(task.id)}
                                     disabled={loading}
-                                    className="w-full text-left p-2 bg-white border border-[#DFE1E6] rounded-sm hover:bg-[#F4F5F7] transition-colors disabled:opacity-50 group"
+                                    className="w-full text-left p-2 bg-white border border-[#E3E6EB] rounded-sm hover:bg-[#F6F7F9] transition-colors disabled:opacity-50 group"
                                 >
                                     <div className="flex items-center justify-between gap-2">
-                                        <span className="text-sm text-[#172B4D] truncate">{task.title}</span>
+                                        <span className="text-sm text-[#1B1F27] truncate">{task.title}</span>
                                         <Play size={12} className="text-[var(--trello-primary)] opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
                                     </div>
                                 </button>
@@ -152,25 +152,25 @@ const TimerWidget = () => {
 
             <button
                 onClick={handleExportCsv}
-                className="w-full py-1.5 px-2 bg-gray-50 hover:bg-gray-100 border border-[#DFE1E6] rounded text-xs font-semibold text-[#172B4D] flex items-center justify-center gap-1.5 transition"
+                className="w-full py-1.5 px-2 bg-gray-50 hover:bg-gray-100 border border-[#E3E6EB] rounded text-xs font-semibold text-[#1B1F27] flex items-center justify-center gap-1.5 transition"
                 title="Export Timesheet CSV"
             >
-                <Download size={13} className="text-[#5E6C84]" />
+                <Download size={13} className="text-[#697180]" />
                 <span>Export Timesheet CSV</span>
             </button>
 
             {recentEntries.length > 0 && (
                 <div className="space-y-1.5 pt-1">
-                    <p className="text-[11px] font-bold text-[#5E6C84] uppercase">Recent Logs</p>
+                    <p className="text-[11px] font-bold text-[#697180] uppercase">Recent Logs</p>
                     {recentEntries.map(entry => (
-                        <div key={entry.id} className="p-2 bg-white border border-[#DFE1E6] rounded-sm flex items-center justify-between text-xs">
+                        <div key={entry.id} className="p-2 bg-white border border-[#E3E6EB] rounded-sm flex items-center justify-between text-xs">
                             <div className="min-w-0 flex-1 pr-2">
-                                <p className="font-medium text-[#172B4D] truncate">{entry.description || entry.task_details?.title || 'Log'}</p>
-                                <p className="text-[10px] text-[#5E6C84]">{entry.duration_minutes}m • {entry.is_billable ? 'Billable' : 'Non-billable'}</p>
+                                <p className="font-medium text-[#1B1F27] truncate">{entry.description || entry.task_details?.title || 'Log'}</p>
+                                <p className="text-[10px] text-[#697180]">{entry.duration_minutes}m • {entry.is_billable ? 'Billable' : 'Non-billable'}</p>
                             </div>
                             <button
                                 onClick={() => setEditingEntry(entry)}
-                                className="p-1 hover:bg-[#EBECF0] rounded text-[#5E6C84] hover:text-[#0052CC]"
+                                className="p-1 hover:bg-[#EEF0F4] rounded text-[#697180] hover:text-[#3B54D6]"
                                 title="Edit Time Entry"
                             >
                                 <Edit2 size={12} />

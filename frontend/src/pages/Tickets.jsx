@@ -155,18 +155,18 @@ const Tickets = () => {
 
     const getPriorityColor = (p) => {
         switch (p) {
-            case 'CRITICAL': return 'bg-[#EB5A46]';
-            case 'HIGH': return 'bg-[#FF9F1A]';
-            case 'MEDIUM': return 'bg-[#F2D600]';
-            default: return 'bg-[#61BD4F]';
+            case 'CRITICAL': return 'bg-[#CF4E42]';
+            case 'HIGH': return 'bg-[#D08A2C]';
+            case 'MEDIUM': return 'bg-[#E8B33A]';
+            default: return 'bg-[#2F9E63]';
         }
     };
 
     const getStatusColor = (s) => {
         switch (s) {
-            case 'RESOLVED': return 'bg-[#61BD4F] text-white';
-            case 'IN_PROGRESS': return 'bg-[#0079BF] text-white';
-            default: return 'bg-[#EBECF0] text-[#172B4D]';
+            case 'RESOLVED': return 'bg-[#2F9E63] text-white';
+            case 'IN_PROGRESS': return 'bg-[#3B54D6] text-white';
+            default: return 'bg-[#EEF0F4] text-[#1B1F27]';
         }
     };
 
@@ -196,58 +196,58 @@ const Tickets = () => {
     const priorityDist = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'].map(p => ({
         label: p,
         count: tickets.filter(t => t.priority === p).length,
-        color: { CRITICAL: '#EB5A46', HIGH: '#FF9F1A', MEDIUM: '#F2D600', LOW: '#61BD4F' }[p]
+        color: { CRITICAL: '#CF4E42', HIGH: '#D08A2C', MEDIUM: '#E8B33A', LOW: '#2F9E63' }[p]
     }));
 
     // Status distribution
     const statusDist = [
-        { label: 'Open', count: tickets.filter(t => t.status === 'OPEN').length, color: '#DFE1E6' },
-        { label: 'In Progress', count: tickets.filter(t => t.status === 'IN_PROGRESS').length, color: '#0079BF' },
-        { label: 'Resolved', count: tickets.filter(t => t.status === 'RESOLVED').length, color: '#61BD4F' },
-        { label: 'Closed', count: tickets.filter(t => t.status === 'CLOSED').length, color: '#42526E' },
+        { label: 'Open', count: tickets.filter(t => t.status === 'OPEN').length, color: '#E3E6EB' },
+        { label: 'In Progress', count: tickets.filter(t => t.status === 'IN_PROGRESS').length, color: '#3B54D6' },
+        { label: 'Resolved', count: tickets.filter(t => t.status === 'RESOLVED').length, color: '#2F9E63' },
+        { label: 'Closed', count: tickets.filter(t => t.status === 'CLOSED').length, color: '#4B5563' },
     ];
 
     return (
-        <div className="min-h-screen bg-[#FAFBFC] p-4 md:p-6 pb-24 md:pb-6">
+        <div className="page">
             {/* Header */}
-            <header className="flex flex-wrap items-center justify-between gap-4 mb-6">
+            <header className="flex flex-wrap items-end justify-between gap-4 mb-5">
                 <div>
-                    <h1 className="text-2xl font-bold text-[#172B4D] mb-0.5">Support Tickets</h1>
-                    <p className="text-sm text-[#5E6C84]">
-                        Manage support requests with SLA compliance • Inbound Email: <code className="bg-[#EBECF0] px-1.5 py-0.5 rounded text-xs">tickets@omni-pms.local</code>
+                    <h1 className="page-title">Tickets</h1>
+                    <p className="meta mt-1">
+                        Inbound email to <code className="bg-[#F6F7F9] border border-[#E3E6EB] px-1 py-0.5 rounded text-[11.5px]">tickets@omni-pms.local</code>
                     </p>
                 </div>
                 <div className="flex items-center gap-2">
-                    <a
-                        href="/portal"
-                        target="_blank"
-                        rel="noreferrer"
-                        className="flex items-center gap-1.5 px-3 py-2 bg-white border border-[#DFE1E6] hover:bg-[#F4F5F7] text-[#172B4D] rounded-md text-sm font-semibold transition-all"
-                    >
-                        Customer Portal
+                    <a href="/portal" target="_blank" rel="noreferrer" className="btn btn-secondary">
+                        Customer portal
                     </a>
-                    <button onClick={() => setIsCreateModalOpen(true)} className="flex items-center gap-2 px-4 py-2 bg-[#0052CC] hover:bg-[#0747A6] text-white rounded-md text-sm font-bold shadow-sm transition-all">
-                        <Plus size={16} /> Create Ticket
+                    <button onClick={() => setIsCreateModalOpen(true)} className="btn btn-primary">
+                        <Plus size={14} /> New ticket
                     </button>
                 </div>
             </header>
 
             {/* Tabs */}
-            <div className="flex items-center gap-1 bg-white p-1 rounded-lg border border-[#DFE1E6] w-fit mb-6 shadow-sm">
-                <button onClick={() => setActiveTab('tickets')} className={`px-4 py-1.5 rounded text-sm font-bold transition-all flex items-center gap-2 ${activeTab === 'tickets' ? 'bg-[#0052CC] text-white' : 'text-[#5E6C84] hover:bg-[#F4F5F7]'}`}>
-                    <MessageSquare size={14} /> Tickets
-                    <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${activeTab === 'tickets' ? 'bg-white/20' : 'bg-[#EBECF0]'}`}>{tickets.length}</span>
-                </button>
-                <button onClick={() => setActiveTab('sla')} className={`px-4 py-1.5 rounded text-sm font-bold transition-all flex items-center gap-2 ${activeTab === 'sla' ? 'bg-[#0052CC] text-white' : 'text-[#5E6C84] hover:bg-[#F4F5F7]'}`}>
-                    <Shield size={14} /> SLA Dashboard
-                    {sla.breached.length > 0 && (
-                        <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${activeTab === 'sla' ? 'bg-white/20' : 'bg-red-100 text-red-600'}`}>{sla.breached.length}</span>
-                    )}
-                </button>
-                <button onClick={() => setActiveTab('queues')} className={`px-4 py-1.5 rounded text-sm font-bold transition-all flex items-center gap-2 ${activeTab === 'queues' ? 'bg-[#0052CC] text-white' : 'text-[#5E6C84] hover:bg-[#F4F5F7]'}`}>
-                    <Inbox size={14} /> Queues & Routing
-                    <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${activeTab === 'queues' ? 'bg-white/20' : 'bg-[#EBECF0]'}`}>{queues.length}</span>
-                </button>
+            <div className="flex items-center gap-0.5 border-b border-[#E3E6EB] mb-5 -mt-1">
+                {[
+                    { id: 'tickets', label: 'All tickets', icon: MessageSquare, count: tickets.length },
+                    { id: 'sla', label: 'SLA', icon: Shield, count: sla.breached.length, alert: true },
+                    { id: 'queues', label: 'Queues', icon: Inbox, count: queues.length },
+                ].map(tab => (
+                    <button
+                        key={tab.id}
+                        onClick={() => setActiveTab(tab.id)}
+                        className={`flex items-center gap-1.5 h-9 px-2.5 border-b-2 text-[13px] font-medium transition-colors ${activeTab === tab.id
+                            ? 'border-[#1B1F27] text-[#1B1F27]'
+                            : 'border-transparent text-[#697180] hover:text-[#1B1F27]'}`}
+                    >
+                        <tab.icon size={13} />
+                        {tab.label}
+                        {tab.count > 0 && (
+                            <span className={`text-[11px] tabular ${tab.alert ? 'text-[#CF4E42]' : 'text-[#9AA2B1]'}`}>{tab.count}</span>
+                        )}
+                    </button>
+                ))}
             </div>
 
             {/* ── TICKET LIST TAB ── */}
@@ -255,31 +255,32 @@ const Tickets = () => {
                 <>
                     {/* Controls */}
                     <div className="flex flex-col md:flex-row gap-3 mb-5">
-                        <div className="relative flex-1 max-w-sm">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[#5E6C84]" size={15} />
+                        <div className="relative flex-1 max-w-xs">
+                            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#9AA2B1]" size={14} />
                             <input
                                 type="text"
-                                placeholder="Search tickets..."
-                                className="w-full pl-9 pr-3 py-2 border border-[#DFE1E6] rounded-md text-sm outline-none focus:border-[#0052CC] bg-white"
+                                placeholder="Search tickets"
+                                className="field pl-8"
                                 value={search}
                                 onChange={(e) => setSearch(e.target.value)}
                             />
                         </div>
-                        <div className="flex gap-2 flex-wrap items-center">
+                        <div className="flex gap-1.5 flex-wrap items-center">
                             {['ALL', 'OPEN', 'IN_PROGRESS', 'RESOLVED'].map(status => (
                                 <button
                                     key={status}
                                     onClick={() => setFilterStatus(status)}
-                                    className={`px-3 py-1.5 rounded text-sm font-bold transition-all border ${filterStatus === status ? 'bg-[#0052CC] text-white border-[#0052CC]' : 'bg-white text-[#42526E] border-[#DFE1E6] hover:border-[#0052CC]'}`}
+                                    className="chip capitalize"
+                                    data-active={filterStatus === status}
                                 >
-                                    {status === 'ALL' ? 'All' : status.replace('_', ' ')}
+                                    {status === 'ALL' ? 'All' : status.replace('_', ' ').toLowerCase()}
                                 </button>
                             ))}
                             {queues.length > 0 && (
                                 <select
                                     value={filterQueue}
                                     onChange={(e) => setFilterQueue(e.target.value)}
-                                    className="px-3 py-1.5 rounded text-sm font-medium border border-[#DFE1E6] bg-white text-[#42526E] outline-none focus:border-[#0052CC]"
+                                    className="h-6 pl-2 pr-6 text-[12px] text-[#4B5563] border border-[#E3E6EB] rounded bg-white outline-none focus:border-[#3B54D6]"
                                 >
                                     <option value="ALL">All Queues</option>
                                     {queues.map(q => (
@@ -291,37 +292,37 @@ const Tickets = () => {
                     </div>
 
                     {/* Table */}
-                    <div className="bg-white border border-[#DFE1E6] rounded-md overflow-hidden">
+                    <div className="panel overflow-hidden">
                         <table className="w-full text-left">
-                            <thead className="bg-[#F4F5F7] border-b border-[#DFE1E6]">
+                            <thead className="border-b border-[#E3E6EB]">
                                 <tr>
-                                    <th className="px-4 py-3 text-xs font-bold text-[#5E6C84] uppercase">Ticket</th>
-                                    <th className="px-4 py-3 text-xs font-bold text-[#5E6C84] uppercase">Title</th>
-                                    <th className="px-4 py-3 text-xs font-bold text-[#5E6C84] uppercase">Priority</th>
-                                    <th className="px-4 py-3 text-xs font-bold text-[#5E6C84] uppercase">Status</th>
-                                    <th className="px-4 py-3 text-xs font-bold text-[#5E6C84] uppercase">SLA</th>
-                                    <th className="px-4 py-3 text-xs font-bold text-[#5E6C84] uppercase">Category</th>
-                                    <th className="px-4 py-3 text-xs font-bold text-[#5E6C84] uppercase">Submitted By</th>
+                                    <th className="px-4 h-9 text-[11px] font-medium text-[#9AA2B1]">Ticket</th>
+                                    <th className="px-4 h-9 text-[11px] font-medium text-[#9AA2B1]">Title</th>
+                                    <th className="px-4 h-9 text-[11px] font-medium text-[#9AA2B1]">Priority</th>
+                                    <th className="px-4 h-9 text-[11px] font-medium text-[#9AA2B1]">Status</th>
+                                    <th className="px-4 h-9 text-[11px] font-medium text-[#9AA2B1]">SLA</th>
+                                    <th className="px-4 h-9 text-[11px] font-medium text-[#9AA2B1]">Category</th>
+                                    <th className="px-4 h-9 text-[11px] font-medium text-[#9AA2B1]">Submitted by</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-[#DFE1E6]">
+                            <tbody className="divide-y divide-[#E3E6EB]">
                                 {filteredTickets.map(ticket => (
                                     <tr
                                         key={ticket.id}
                                         onClick={() => navigate(`/tickets/${ticket.id}`)}
-                                        className="hover:bg-[#F4F5F7] cursor-pointer transition-colors"
+                                        className="hover:bg-[#F6F7F9] cursor-pointer transition-colors"
                                     >
-                                        <td className="px-4 py-3 text-sm font-bold text-[#0079BF]">{ticket.ticket_number}</td>
+                                        <td className="px-4 py-3 text-sm font-bold text-[#3B54D6]">{ticket.ticket_number}</td>
                                         <td className="px-4 py-3">
                                             <div className="flex items-center gap-2">
-                                                <MessageSquare size={13} className="text-[#5E6C84] flex-shrink-0" />
-                                                <span className="text-sm text-[#172B4D] font-medium line-clamp-1">{ticket.title}</span>
+                                                <MessageSquare size={13} className="text-[#697180] flex-shrink-0" />
+                                                <span className="text-sm text-[#1B1F27] font-medium line-clamp-1">{ticket.title}</span>
                                             </div>
                                         </td>
                                         <td className="px-4 py-3">
                                             <div className="flex items-center gap-1.5">
                                                 <div className={`w-2.5 h-2.5 rounded-sm ${getPriorityColor(ticket.priority)}`} />
-                                                <span className="text-xs text-[#5E6C84]">{ticket.priority}</span>
+                                                <span className="text-xs text-[#697180]">{ticket.priority}</span>
                                             </div>
                                         </td>
                                         <td className="px-4 py-3">
@@ -335,20 +336,20 @@ const Tickets = () => {
                                             ) : ticket.status === 'RESOLVED' ? (
                                                 <span className="flex items-center gap-1 text-xs text-green-600 font-bold"><CheckCircle2 size={12} /> Met</span>
                                             ) : (
-                                                <span className="flex items-center gap-1 text-xs text-[#5E6C84]"><Timer size={12} /> Active</span>
+                                                <span className="flex items-center gap-1 text-xs text-[#697180]"><Timer size={12} /> Active</span>
                                             )}
                                         </td>
-                                        <td className="px-4 py-3 text-sm text-[#5E6C84]">{ticket.category}</td>
-                                        <td className="px-4 py-3 text-sm text-[#5E6C84]">{ticket.submitted_by_username || '—'}</td>
+                                        <td className="px-4 py-3 text-sm text-[#697180]">{ticket.category}</td>
+                                        <td className="px-4 py-3 text-sm text-[#697180]">{ticket.submitted_by_username || '—'}</td>
                                     </tr>
                                 ))}
                             </tbody>
                         </table>
                         {filteredTickets.length === 0 && (
                             <div className="py-16 text-center">
-                                <AlertCircle size={48} className="mx-auto text-[#DFE1E6] mb-4" />
-                                <p className="text-[#5E6C84] font-medium">No tickets found</p>
-                                <p className="text-xs text-[#5E6C84] mt-1">Try adjusting your search or filter</p>
+                                <AlertCircle size={48} className="mx-auto text-[#E3E6EB] mb-4" />
+                                <p className="text-[#697180] font-medium">No tickets found</p>
+                                <p className="text-xs text-[#697180] mt-1">Try adjusting your search or filter</p>
                             </div>
                         )}
                     </div>
@@ -360,61 +361,61 @@ const Tickets = () => {
                 <div className="space-y-6">
                     {/* KPI Row */}
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                        <div className="bg-white rounded-xl border border-[#DFE1E6] p-5 shadow-sm">
+                        <div className="bg-white rounded-lg border border-[#E3E6EB] p-5 shadow-sm">
                             <div className="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center mb-3">
                                 <MessageSquare size={18} />
                             </div>
-                            <p className="text-2xl font-bold text-[#172B4D]">{tickets.length}</p>
-                            <p className="text-xs text-[#5E6C84] font-medium mt-0.5">Total Tickets</p>
+                            <p className="text-[20px] font-semibold text-[#1B1F27]">{tickets.length}</p>
+                            <p className="text-xs text-[#697180] font-medium mt-0.5">Total Tickets</p>
                         </div>
-                        <div className="bg-white rounded-xl border border-[#DFE1E6] p-5 shadow-sm">
+                        <div className="bg-white rounded-lg border border-[#E3E6EB] p-5 shadow-sm">
                             <div className="w-9 h-9 rounded-lg bg-green-50 text-green-600 flex items-center justify-center mb-3">
                                 <CheckCircle2 size={18} />
                             </div>
-                            <p className="text-2xl font-bold text-[#172B4D]">{sla.resolved.length}</p>
-                            <p className="text-xs text-[#5E6C84] font-medium mt-0.5">Resolved</p>
+                            <p className="text-[20px] font-semibold text-[#1B1F27]">{sla.resolved.length}</p>
+                            <p className="text-xs text-[#697180] font-medium mt-0.5">Resolved</p>
                         </div>
-                        <div className={`rounded-xl border p-5 shadow-sm ${sla.breached.length > 0 ? 'bg-red-50 border-red-200' : 'bg-white border-[#DFE1E6]'}`}>
+                        <div className={`rounded-lg border p-5 shadow-sm ${sla.breached.length > 0 ? 'bg-red-50 border-red-200' : 'bg-white border-[#E3E6EB]'}`}>
                             <div className={`w-9 h-9 rounded-lg flex items-center justify-center mb-3 ${sla.breached.length > 0 ? 'bg-red-100 text-red-600' : 'bg-gray-50 text-gray-400'}`}>
                                 <AlertTriangle size={18} />
                             </div>
-                            <p className={`text-2xl font-bold ${sla.breached.length > 0 ? 'text-red-600' : 'text-[#172B4D]'}`}>{sla.breached.length}</p>
-                            <p className="text-xs text-[#5E6C84] font-medium mt-0.5">SLA Breaches</p>
+                            <p className={`text-[20px] font-semibold ${sla.breached.length > 0 ? 'text-red-600' : 'text-[#1B1F27]'}`}>{sla.breached.length}</p>
+                            <p className="text-xs text-[#697180] font-medium mt-0.5">SLA Breaches</p>
                         </div>
-                        <div className="bg-white rounded-xl border border-[#DFE1E6] p-5 shadow-sm">
+                        <div className="bg-white rounded-lg border border-[#E3E6EB] p-5 shadow-sm">
                             <div className="w-9 h-9 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center mb-3">
                                 <Clock size={18} />
                             </div>
-                            <p className="text-2xl font-bold text-[#172B4D]">
+                            <p className="text-[20px] font-semibold text-[#1B1F27]">
                                 {sla.avgResolutionHrs !== null ? `${sla.avgResolutionHrs.toFixed(1)}h` : '—'}
                             </p>
-                            <p className="text-xs text-[#5E6C84] font-medium mt-0.5">Avg. Resolution Time</p>
+                            <p className="text-xs text-[#697180] font-medium mt-0.5">Avg. Resolution Time</p>
                         </div>
                     </div>
 
                     {/* SLA Compliance Meter */}
-                    <div className="bg-white rounded-xl border border-[#DFE1E6] shadow-sm p-6">
+                    <div className="bg-white rounded-lg border border-[#E3E6EB] shadow-sm p-6">
                         <div className="flex items-center gap-3 mb-5">
-                            <Shield size={18} className="text-[#0052CC]" />
+                            <Shield size={18} className="text-[#3B54D6]" />
                             <div>
-                                <h3 className="font-bold text-[#172B4D]">SLA Compliance Rate</h3>
-                                <p className="text-xs text-[#5E6C84]">Percentage of tickets resolved within SLA targets</p>
+                                <h3 className="font-bold text-[#1B1F27]">SLA Compliance Rate</h3>
+                                <p className="text-xs text-[#697180]">Percentage of tickets resolved within SLA targets</p>
                             </div>
                         </div>
                         <div className="flex items-center gap-6">
                             <div className="flex-1">
-                                <div className="flex justify-between text-xs font-bold text-[#5E6C84] mb-2">
+                                <div className="flex justify-between text-xs font-bold text-[#697180] mb-2">
                                     <span>Compliance</span>
                                     <span>{100 - sla.breachRate}%</span>
                                 </div>
-                                <div className="w-full bg-[#EBECF0] rounded-full h-4 overflow-hidden">
+                                <div className="w-full bg-[#EEF0F4] rounded-full h-4 overflow-hidden">
                                     <div
                                         className={`h-4 rounded-full transition-all ${sla.breachRate > 20 ? 'bg-red-500' : sla.breachRate > 10 ? 'bg-amber-500' : 'bg-green-500'}`}
                                         style={{ width: `${100 - sla.breachRate}%` }}
                                     ></div>
                                 </div>
                                 <div className="flex justify-between mt-2">
-                                    <span className="text-xs text-[#5E6C84]">{sla.breached.length} breached of {tickets.length} total</span>
+                                    <span className="text-xs text-[#697180]">{sla.breached.length} breached of {tickets.length} total</span>
                                     <span className={`text-xs font-bold ${sla.breachRate > 20 ? 'text-red-600' : sla.breachRate > 10 ? 'text-amber-600' : 'text-green-600'}`}>
                                         {sla.breachRate > 20 ? '⚠ Needs Attention' : sla.breachRate > 10 ? '~ Improving' : '✓ On Target'}
                                     </span>
@@ -424,25 +425,25 @@ const Tickets = () => {
                                 <div className={`text-5xl font-black ${sla.breachRate > 20 ? 'text-red-500' : sla.breachRate > 10 ? 'text-amber-500' : 'text-green-500'}`}>
                                     {100 - sla.breachRate}%
                                 </div>
-                                <p className="text-xs text-[#5E6C84] font-medium">SLA Met</p>
+                                <p className="text-xs text-[#697180] font-medium">SLA Met</p>
                             </div>
                         </div>
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         {/* Priority Distribution */}
-                        <div className="bg-white rounded-xl border border-[#DFE1E6] shadow-sm p-5">
-                            <h3 className="font-bold text-[#172B4D] mb-4 flex items-center gap-2"><BarChart2 size={16} className="text-[#0052CC]" /> Priority Breakdown</h3>
+                        <div className="bg-white rounded-lg border border-[#E3E6EB] shadow-sm p-5">
+                            <h3 className="font-bold text-[#1B1F27] mb-4 flex items-center gap-2"><BarChart2 size={16} className="text-[#3B54D6]" /> Priority Breakdown</h3>
                             <div className="space-y-3">
                                 {priorityDist.map(({ label, count, color }) => {
                                     const pct = tickets.length > 0 ? Math.round((count / tickets.length) * 100) : 0;
                                     return (
                                         <div key={label}>
-                                            <div className="flex justify-between text-xs font-bold text-[#5E6C84] mb-1">
+                                            <div className="flex justify-between text-xs font-bold text-[#697180] mb-1">
                                                 <span>{label}</span>
                                                 <span>{count} ({pct}%)</span>
                                             </div>
-                                            <div className="w-full bg-[#EBECF0] rounded-full h-2">
+                                            <div className="w-full bg-[#EEF0F4] rounded-full h-2">
                                                 <div className="h-2 rounded-full" style={{ width: `${pct}%`, backgroundColor: color }}></div>
                                             </div>
                                         </div>
@@ -452,18 +453,18 @@ const Tickets = () => {
                         </div>
 
                         {/* Status Distribution */}
-                        <div className="bg-white rounded-xl border border-[#DFE1E6] shadow-sm p-5">
-                            <h3 className="font-bold text-[#172B4D] mb-4 flex items-center gap-2"><Activity size={16} className="text-[#0052CC]" /> Status Distribution</h3>
+                        <div className="bg-white rounded-lg border border-[#E3E6EB] shadow-sm p-5">
+                            <h3 className="font-bold text-[#1B1F27] mb-4 flex items-center gap-2"><Activity size={16} className="text-[#3B54D6]" /> Status Distribution</h3>
                             <div className="space-y-3">
                                 {statusDist.map(({ label, count, color }) => {
                                     const pct = tickets.length > 0 ? Math.round((count / tickets.length) * 100) : 0;
                                     return (
                                         <div key={label}>
-                                            <div className="flex justify-between text-xs font-bold text-[#5E6C84] mb-1">
+                                            <div className="flex justify-between text-xs font-bold text-[#697180] mb-1">
                                                 <span>{label}</span>
                                                 <span>{count} ({pct}%)</span>
                                             </div>
-                                            <div className="w-full bg-[#EBECF0] rounded-full h-2">
+                                            <div className="w-full bg-[#EEF0F4] rounded-full h-2">
                                                 <div className="h-2 rounded-full" style={{ width: `${pct}%`, backgroundColor: color }}></div>
                                             </div>
                                         </div>
@@ -474,7 +475,7 @@ const Tickets = () => {
                     </div>
 
                     {/* Cross-System SLA Intelligence & Auto-Escalation Engine (Roadmap 5.1) */}
-                    <div className="bg-gradient-to-r from-red-950 via-slate-900 to-indigo-950 border border-red-500/30 rounded-xl p-5 text-white shadow-md flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                    <div className="bg-gradient-to-r from-red-950 via-slate-900 to-indigo-950 border border-red-500/30 rounded-lg p-5 text-white shadow-md flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                         <div className="flex items-start gap-3">
                             <div className="p-2.5 bg-red-500/20 text-red-400 rounded-lg border border-red-500/30 shrink-0">
                                 <Zap size={22} />
@@ -503,7 +504,7 @@ const Tickets = () => {
 
                     {/* Breached Tickets List */}
                     {sla.breached.length > 0 && (
-                        <div className="bg-white rounded-xl border border-red-200 shadow-sm overflow-hidden">
+                        <div className="bg-white rounded-lg border border-red-200 shadow-sm overflow-hidden">
                             <div className="p-5 bg-red-50 border-b border-red-200 flex items-center gap-3">
                                 <AlertTriangle size={18} className="text-red-600" />
                                 <div>
@@ -512,14 +513,14 @@ const Tickets = () => {
                                 </div>
                             </div>
                             <table className="w-full">
-                                <thead className="bg-[#FAFBFC] border-b border-[#DFE1E6]">
+                                <thead className="bg-[#FBFBFC] border-b border-[#E3E6EB]">
                                     <tr>
                                         {['Ticket', 'Title', 'Priority', 'Status', 'Created'].map(h => (
-                                            <th key={h} className="px-4 py-3 text-left text-[10px] font-bold text-[#5E6C84] uppercase">{h}</th>
+                                            <th key={h} className="px-4 py-3 text-left text-[10px] font-bold text-[#697180] uppercase">{h}</th>
                                         ))}
                                     </tr>
                                 </thead>
-                                <tbody className="divide-y divide-[#DFE1E6]">
+                                <tbody className="divide-y divide-[#E3E6EB]">
                                     {sla.breached.map(ticket => (
                                         <tr
                                             key={ticket.id}
@@ -527,7 +528,7 @@ const Tickets = () => {
                                             className="hover:bg-red-50 cursor-pointer transition-colors"
                                         >
                                             <td className="px-4 py-3 text-sm font-bold text-red-600">{ticket.ticket_number}</td>
-                                            <td className="px-4 py-3 text-sm text-[#172B4D] font-medium">{ticket.title}</td>
+                                            <td className="px-4 py-3 text-sm text-[#1B1F27] font-medium">{ticket.title}</td>
                                             <td className="px-4 py-3">
                                                 <div className={`inline-block w-2.5 h-2.5 rounded-sm ${getPriorityColor(ticket.priority)}`} />
                                             </td>
@@ -536,7 +537,7 @@ const Tickets = () => {
                                                     {ticket.status?.replace('_', ' ')}
                                                 </span>
                                             </td>
-                                            <td className="px-4 py-3 text-xs text-[#5E6C84]">
+                                            <td className="px-4 py-3 text-xs text-[#697180]">
                                                 {ticket.created_at ? new Date(ticket.created_at).toLocaleDateString() : '—'}
                                             </td>
                                         </tr>
@@ -548,7 +549,7 @@ const Tickets = () => {
 
                     {/* Critical Open Tickets */}
                     {sla.critical.length > 0 && (
-                        <div className="bg-white rounded-xl border border-orange-200 shadow-sm overflow-hidden">
+                        <div className="bg-white rounded-lg border border-orange-200 shadow-sm overflow-hidden">
                             <div className="p-5 bg-orange-50 border-b border-orange-200 flex items-center gap-3">
                                 <AlertCircle size={18} className="text-orange-600" />
                                 <div>
@@ -556,7 +557,7 @@ const Tickets = () => {
                                     <p className="text-xs text-orange-600">{sla.critical.length} critical ticket{sla.critical.length > 1 ? 's' : ''} awaiting resolution</p>
                                 </div>
                             </div>
-                            <div className="divide-y divide-[#DFE1E6]">
+                            <div className="divide-y divide-[#E3E6EB]">
                                 {sla.critical.map(ticket => (
                                     <div
                                         key={ticket.id}
@@ -565,7 +566,7 @@ const Tickets = () => {
                                     >
                                         <div className="flex items-center gap-3">
                                             <span className="text-sm font-bold text-orange-600">{ticket.ticket_number}</span>
-                                            <span className="text-sm text-[#172B4D]">{ticket.title}</span>
+                                            <span className="text-sm text-[#1B1F27]">{ticket.title}</span>
                                         </div>
                                         <span className={`px-2 py-0.5 rounded text-xs font-bold ${getStatusColor(ticket.status)}`}>
                                             {ticket.status?.replace('_', ' ')}
@@ -577,10 +578,10 @@ const Tickets = () => {
                     )}
 
                     {tickets.length === 0 && (
-                        <div className="bg-white rounded-xl border border-[#DFE1E6] py-16 text-center">
-                            <Shield size={48} className="mx-auto text-[#DFE1E6] mb-4" />
-                            <p className="text-[#5E6C84] font-medium">No ticket data yet</p>
-                            <p className="text-xs text-[#5E6C84] mt-1">SLA metrics will appear once tickets are created</p>
+                        <div className="bg-white rounded-lg border border-[#E3E6EB] py-16 text-center">
+                            <Shield size={48} className="mx-auto text-[#E3E6EB] mb-4" />
+                            <p className="text-[#697180] font-medium">No ticket data yet</p>
+                            <p className="text-xs text-[#697180] mt-1">SLA metrics will appear once tickets are created</p>
                         </div>
                     )}
                 </div>
@@ -589,29 +590,29 @@ const Tickets = () => {
             {/* ── QUEUES TAB ── */}
             {activeTab === 'queues' && (
                 <div className="space-y-6">
-                    <div className="flex items-center justify-between bg-white p-5 rounded-xl border border-[#DFE1E6] shadow-sm">
+                    <div className="flex items-center justify-between bg-white p-5 rounded-lg border border-[#E3E6EB] shadow-sm">
                         <div>
-                            <h2 className="text-base font-bold text-[#172B4D]">Ticket Queues & Auto-Assignment</h2>
-                            <p className="text-xs text-[#5E6C84] mt-0.5">
+                            <h2 className="text-base font-bold text-[#1B1F27]">Ticket Queues & Auto-Assignment</h2>
+                            <p className="text-xs text-[#697180] mt-0.5">
                                 Route incoming tickets to specialized queues and automatically balance workload across assigned agents.
                             </p>
                         </div>
                         <button
                             onClick={() => setShowQueueModal(true)}
-                            className="px-4 py-2 bg-[#0052CC] hover:bg-[#0747A6] text-white rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-sm"
+                            className="px-4 py-2 bg-[#3B54D6] hover:bg-[#2E42B4] text-white rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-sm"
                         >
                             <Plus size={14} /> New Queue
                         </button>
                     </div>
 
                     {queues.length === 0 ? (
-                        <div className="bg-white border-2 border-dashed border-[#DFE1E6] rounded-xl p-10 text-center">
-                            <Inbox size={32} className="mx-auto text-[#0052CC] mb-3" />
-                            <h3 className="text-sm font-bold text-[#172B4D]">No Ticket Queues Configured</h3>
-                            <p className="text-xs text-[#5E6C84] mt-1">Create a queue like "Tier 1 Support" or "Billing" and enable round-robin auto-assignment.</p>
+                        <div className="bg-white border-2 border-dashed border-[#E3E6EB] rounded-lg p-10 text-center">
+                            <Inbox size={32} className="mx-auto text-[#3B54D6] mb-3" />
+                            <h3 className="text-sm font-bold text-[#1B1F27]">No Ticket Queues Configured</h3>
+                            <p className="text-xs text-[#697180] mt-1">Create a queue like "Tier 1 Support" or "Billing" and enable round-robin auto-assignment.</p>
                             <button
                                 onClick={() => setShowQueueModal(true)}
-                                className="mt-4 px-4 py-2 bg-[#0052CC] text-white rounded-lg text-xs font-bold"
+                                className="mt-4 px-4 py-2 bg-[#3B54D6] text-white rounded-lg text-xs font-bold"
                             >
                                 Create First Queue
                             </button>
@@ -619,34 +620,34 @@ const Tickets = () => {
                     ) : (
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                             {queues.map(q => (
-                                <div key={q.id} className="bg-white border border-[#DFE1E6] rounded-xl p-5 shadow-sm flex flex-col justify-between space-y-4">
+                                <div key={q.id} className="bg-white border border-[#E3E6EB] rounded-lg p-5 shadow-sm flex flex-col justify-between space-y-4">
                                     <div className="space-y-2">
                                         <div className="flex items-start justify-between gap-2">
                                             <div className="flex items-center gap-2">
-                                                <h3 className="font-bold text-[#172B4D] text-sm">{q.name}</h3>
+                                                <h3 className="font-bold text-[#1B1F27] text-sm">{q.name}</h3>
                                                 {q.is_default && (
-                                                    <span className="px-1.5 py-0.5 bg-[#DEEBFF] text-[#0052CC] text-[10px] font-bold rounded uppercase">Default</span>
+                                                    <span className="px-1.5 py-0.5 bg-[#EAEDFB] text-[#3B54D6] text-[10px] font-bold rounded uppercase">Default</span>
                                                 )}
                                             </div>
                                             <button
                                                 onClick={() => handleDeleteQueue(q.id)}
-                                                className="p-1 text-[#5E6C84] hover:text-[#DE350B] rounded"
+                                                className="p-1 text-[#697180] hover:text-[#C0442E] rounded"
                                                 title="Delete queue"
                                             >
                                                 <Trash2 size={14} />
                                             </button>
                                         </div>
-                                        <p className="text-xs text-[#5E6C84]">{q.description || 'No description provided.'}</p>
+                                        <p className="text-xs text-[#697180]">{q.description || 'No description provided.'}</p>
                                         <div className="flex items-center justify-between pt-2 text-xs">
-                                            <span className="text-[#5E6C84] font-medium">{q.ticket_count || 0} tickets</span>
-                                            <span className="text-[#5E6C84] flex items-center gap-1">
+                                            <span className="text-[#697180] font-medium">{q.ticket_count || 0} tickets</span>
+                                            <span className="text-[#697180] flex items-center gap-1">
                                                 <Users size={12} /> {q.assigned_users_details?.length || 0} agents
                                             </span>
                                         </div>
                                         {q.assigned_users_details?.length > 0 && (
                                             <div className="flex flex-wrap gap-1 pt-1">
                                                 {q.assigned_users_details.map(u => (
-                                                    <span key={u.id} className="px-2 py-0.5 bg-[#F4F5F7] text-[#172B4D] rounded-full text-[10px] font-semibold">
+                                                    <span key={u.id} className="px-2 py-0.5 bg-[#F6F7F9] text-[#1B1F27] rounded-full text-[10px] font-semibold">
                                                         {u.username}
                                                     </span>
                                                 ))}
@@ -654,12 +655,12 @@ const Tickets = () => {
                                         )}
                                     </div>
 
-                                    <div className="pt-3 border-t border-[#F4F5F7] flex items-center justify-between">
-                                        <span className="text-xs font-semibold text-[#172B4D]">Auto-Assign (Round-Robin)</span>
+                                    <div className="pt-3 border-t border-[#F6F7F9] flex items-center justify-between">
+                                        <span className="text-xs font-semibold text-[#1B1F27]">Auto-Assign (Round-Robin)</span>
                                         <button
                                             type="button"
                                             onClick={() => handleToggleQueueAutoAssign(q)}
-                                            className={`px-2.5 py-1 rounded text-[11px] font-bold transition-colors ${q.auto_assign ? 'bg-[#E3FCEF] text-[#006644]' : 'bg-[#EBECF0] text-[#5E6C84]'}`}
+                                            className={`px-2.5 py-1 rounded text-[11px] font-bold transition-colors ${q.auto_assign ? 'bg-[#E6F4EC] text-[#1F6B4A]' : 'bg-[#EEF0F4] text-[#697180]'}`}
                                         >
                                             {q.auto_assign ? 'ON' : 'OFF'}
                                         </button>
@@ -677,30 +678,30 @@ const Tickets = () => {
                     className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-6"
                     onClick={() => setIsCreateModalOpen(false)}
                 >
-                    <div className="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden" onClick={e => e.stopPropagation()}>
+                    <div className="bg-white rounded-lg shadow-2xl w-full max-w-md overflow-hidden" onClick={e => e.stopPropagation()}>
                         <form onSubmit={handleCreateTicket}>
-                            <div className="p-5 border-b border-[#DFE1E6] flex items-center justify-between bg-[#FAFBFC]">
-                                <h3 className="text-lg font-bold text-[#172B4D]">Create Ticket</h3>
-                                <button type="button" onClick={() => setIsCreateModalOpen(false)} className="p-1 hover:bg-[#EBECF0] rounded-sm text-[#5E6C84]">
+                            <div className="p-5 border-b border-[#E3E6EB] flex items-center justify-between bg-[#FBFBFC]">
+                                <h3 className="text-[15px] font-semibold text-[#1B1F27]">Create Ticket</h3>
+                                <button type="button" onClick={() => setIsCreateModalOpen(false)} className="p-1 hover:bg-[#EEF0F4] rounded-sm text-[#697180]">
                                     <X size={20} />
                                 </button>
                             </div>
                             <div className="p-5 space-y-4">
                                 <div>
-                                    <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1">Title</label>
+                                    <label className="block text-xs font-bold text-[#697180] uppercase mb-1">Title</label>
                                     <input
                                         type="text" required autoFocus
-                                        className="w-full px-3 py-2 border border-[#DFE1E6] rounded text-sm outline-none focus:border-[#0052CC]"
+                                        className="w-full px-3 py-2 border border-[#E3E6EB] rounded text-sm outline-none focus:border-[#3B54D6]"
                                         placeholder="Brief description of the issue..."
                                         value={newTicket.title}
                                         onChange={(e) => setNewTicket({ ...newTicket, title: e.target.value })}
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1">Description</label>
+                                    <label className="block text-xs font-bold text-[#697180] uppercase mb-1">Description</label>
                                     <textarea
                                         required
-                                        className="w-full px-3 py-2 border border-[#DFE1E6] rounded text-sm outline-none focus:border-[#0052CC] min-h-[90px] resize-none"
+                                        className="w-full px-3 py-2 border border-[#E3E6EB] rounded text-sm outline-none focus:border-[#3B54D6] min-h-[90px] resize-none"
                                         placeholder="Provide more details..."
                                         value={newTicket.description}
                                         onChange={(e) => setNewTicket({ ...newTicket, description: e.target.value })}
@@ -727,16 +728,16 @@ const Tickets = () => {
                                 )}
                                 <div className="grid grid-cols-2 gap-4">
                                     <div>
-                                        <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1">Category</label>
-                                        <select className="w-full px-3 py-2 border border-[#DFE1E6] rounded text-sm outline-none focus:border-[#0052CC] bg-white" value={newTicket.category} onChange={(e) => setNewTicket({ ...newTicket, category: e.target.value })}>
+                                        <label className="block text-xs font-bold text-[#697180] uppercase mb-1">Category</label>
+                                        <select className="w-full px-3 py-2 border border-[#E3E6EB] rounded text-sm outline-none focus:border-[#3B54D6] bg-white" value={newTicket.category} onChange={(e) => setNewTicket({ ...newTicket, category: e.target.value })}>
                                             <option value="BUG">Bug</option>
                                             <option value="FEATURE">Feature Request</option>
                                             <option value="IT_SUPPORT">IT Support</option>
                                         </select>
                                     </div>
                                     <div>
-                                        <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1">Priority</label>
-                                        <select className="w-full px-3 py-2 border border-[#DFE1E6] rounded text-sm outline-none focus:border-[#0052CC] bg-white" value={newTicket.priority} onChange={(e) => setNewTicket({ ...newTicket, priority: e.target.value })}>
+                                        <label className="block text-xs font-bold text-[#697180] uppercase mb-1">Priority</label>
+                                        <select className="w-full px-3 py-2 border border-[#E3E6EB] rounded text-sm outline-none focus:border-[#3B54D6] bg-white" value={newTicket.priority} onChange={(e) => setNewTicket({ ...newTicket, priority: e.target.value })}>
                                             <option value="LOW">Low</option>
                                             <option value="MEDIUM">Medium</option>
                                             <option value="HIGH">High</option>
@@ -746,9 +747,9 @@ const Tickets = () => {
                                 </div>
                                 {queues.length > 0 && (
                                     <div>
-                                        <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1">Queue</label>
+                                        <label className="block text-xs font-bold text-[#697180] uppercase mb-1">Queue</label>
                                         <select
-                                            className="w-full px-3 py-2 border border-[#DFE1E6] rounded text-sm outline-none focus:border-[#0052CC] bg-white"
+                                            className="w-full px-3 py-2 border border-[#E3E6EB] rounded text-sm outline-none focus:border-[#3B54D6] bg-white"
                                             value={newTicket.queue}
                                             onChange={(e) => setNewTicket({ ...newTicket, queue: e.target.value })}
                                         >
@@ -762,9 +763,9 @@ const Tickets = () => {
                                     </div>
                                 )}
                             </div>
-                            <div className="p-5 border-t border-[#DFE1E6] flex justify-end gap-2">
-                                <button type="button" onClick={() => setIsCreateModalOpen(false)} className="px-4 py-2 text-sm font-bold text-[#42526E] hover:bg-[#EBECF0] rounded transition-colors">Cancel</button>
-                                <button type="submit" className="px-4 py-2 bg-[#0052CC] hover:bg-[#0747A6] text-white rounded text-sm font-bold transition-colors">Create Ticket</button>
+                            <div className="p-5 border-t border-[#E3E6EB] flex justify-end gap-2">
+                                <button type="button" onClick={() => setIsCreateModalOpen(false)} className="px-4 py-2 text-sm font-bold text-[#4B5563] hover:bg-[#EEF0F4] rounded transition-colors">Cancel</button>
+                                <button type="submit" className="px-4 py-2 bg-[#3B54D6] hover:bg-[#2E42B4] text-white rounded text-sm font-bold transition-colors">Create Ticket</button>
                             </div>
                         </form>
                     </div>
@@ -774,37 +775,37 @@ const Tickets = () => {
             {/* ── Create Queue Modal ── */}
             {showQueueModal && (
                 <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-6" onClick={() => setShowQueueModal(false)}>
-                    <div className="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden" onClick={e => e.stopPropagation()}>
+                    <div className="bg-white rounded-lg shadow-2xl w-full max-w-md overflow-hidden" onClick={e => e.stopPropagation()}>
                         <form onSubmit={handleCreateQueue}>
-                            <div className="p-5 border-b border-[#DFE1E6] flex items-center justify-between bg-[#FAFBFC]">
-                                <h3 className="text-lg font-bold text-[#172B4D]">New Ticket Queue</h3>
-                                <button type="button" onClick={() => setShowQueueModal(false)} className="p-1 hover:bg-[#EBECF0] rounded-sm text-[#5E6C84]">
+                            <div className="p-5 border-b border-[#E3E6EB] flex items-center justify-between bg-[#FBFBFC]">
+                                <h3 className="text-[15px] font-semibold text-[#1B1F27]">New Ticket Queue</h3>
+                                <button type="button" onClick={() => setShowQueueModal(false)} className="p-1 hover:bg-[#EEF0F4] rounded-sm text-[#697180]">
                                     <X size={20} />
                                 </button>
                             </div>
                             <div className="p-5 space-y-4">
                                 <div>
-                                    <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1">Queue Name</label>
+                                    <label className="block text-xs font-bold text-[#697180] uppercase mb-1">Queue Name</label>
                                     <input
                                         type="text" required autoFocus
                                         placeholder="e.g. Tier 1 Support"
-                                        className="w-full px-3 py-2 border border-[#DFE1E6] rounded text-sm outline-none focus:border-[#0052CC]"
+                                        className="w-full px-3 py-2 border border-[#E3E6EB] rounded text-sm outline-none focus:border-[#3B54D6]"
                                         value={newQueue.name}
                                         onChange={e => setNewQueue({ ...newQueue, name: e.target.value })}
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1">Description</label>
+                                    <label className="block text-xs font-bold text-[#697180] uppercase mb-1">Description</label>
                                     <input
                                         type="text"
                                         placeholder="Optional routing notes..."
-                                        className="w-full px-3 py-2 border border-[#DFE1E6] rounded text-sm outline-none focus:border-[#0052CC]"
+                                        className="w-full px-3 py-2 border border-[#E3E6EB] rounded text-sm outline-none focus:border-[#3B54D6]"
                                         value={newQueue.description}
                                         onChange={e => setNewQueue({ ...newQueue, description: e.target.value })}
                                     />
                                 </div>
                                 <div className="flex items-center gap-4">
-                                    <label className="flex items-center gap-2 text-xs font-semibold text-[#172B4D] cursor-pointer">
+                                    <label className="flex items-center gap-2 text-xs font-semibold text-[#1B1F27] cursor-pointer">
                                         <input
                                             type="checkbox"
                                             checked={newQueue.auto_assign}
@@ -812,7 +813,7 @@ const Tickets = () => {
                                         />
                                         Enable Auto-Assign
                                     </label>
-                                    <label className="flex items-center gap-2 text-xs font-semibold text-[#172B4D] cursor-pointer">
+                                    <label className="flex items-center gap-2 text-xs font-semibold text-[#1B1F27] cursor-pointer">
                                         <input
                                             type="checkbox"
                                             checked={newQueue.is_default}
@@ -822,12 +823,12 @@ const Tickets = () => {
                                     </label>
                                 </div>
                                 <div>
-                                    <label className="block text-xs font-bold text-[#5E6C84] uppercase mb-1">Assign Agents</label>
-                                    <div className="max-h-36 overflow-y-auto border border-[#DFE1E6] rounded p-2 space-y-1">
+                                    <label className="block text-xs font-bold text-[#697180] uppercase mb-1">Assign Agents</label>
+                                    <div className="max-h-36 overflow-y-auto border border-[#E3E6EB] rounded p-2 space-y-1">
                                         {users.map(u => {
                                             const checked = newQueue.assigned_users.includes(u.id);
                                             return (
-                                                <label key={u.id} className="flex items-center gap-2 text-xs text-[#172B4D] cursor-pointer p-1 hover:bg-[#F4F5F7] rounded">
+                                                <label key={u.id} className="flex items-center gap-2 text-xs text-[#1B1F27] cursor-pointer p-1 hover:bg-[#F6F7F9] rounded">
                                                     <input
                                                         type="checkbox"
                                                         checked={checked}
@@ -839,16 +840,16 @@ const Tickets = () => {
                                                         }}
                                                     />
                                                     <span>{u.username}</span>
-                                                    <span className="text-[10px] text-[#5E6C84] ml-auto">{u.role}</span>
+                                                    <span className="text-[10px] text-[#697180] ml-auto">{u.role}</span>
                                                 </label>
                                             );
                                         })}
                                     </div>
                                 </div>
                             </div>
-                            <div className="p-5 border-t border-[#DFE1E6] flex justify-end gap-2">
-                                <button type="button" onClick={() => setShowQueueModal(false)} className="px-4 py-2 text-sm font-bold text-[#42526E] hover:bg-[#EBECF0] rounded">Cancel</button>
-                                <button type="submit" className="px-4 py-2 bg-[#0052CC] hover:bg-[#0747A6] text-white rounded text-sm font-bold">Create Queue</button>
+                            <div className="p-5 border-t border-[#E3E6EB] flex justify-end gap-2">
+                                <button type="button" onClick={() => setShowQueueModal(false)} className="px-4 py-2 text-sm font-bold text-[#4B5563] hover:bg-[#EEF0F4] rounded">Cancel</button>
+                                <button type="submit" className="px-4 py-2 bg-[#3B54D6] hover:bg-[#2E42B4] text-white rounded text-sm font-bold">Create Queue</button>
                             </div>
                         </form>
                     </div>

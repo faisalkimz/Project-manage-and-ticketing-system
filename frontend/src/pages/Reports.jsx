@@ -249,7 +249,7 @@ const Reports = () => {
     const renderBurndownChart = () => {
         if (!burndownData || !burndownData.ideal || burndownData.ideal.length === 0) {
             return (
-                <div className="flex flex-col items-center justify-center p-12 text-slate-400 bg-slate-50/50 rounded-xl border border-dashed border-slate-200">
+                <div className="flex flex-col items-center justify-center p-12 text-slate-400 bg-slate-50/50 rounded-lg border border-dashed border-slate-200">
                     <Flame className="w-10 h-10 text-slate-300 mb-3" />
                     <p className="font-medium text-slate-600">No Burndown Data for this Sprint</p>
                     <p className="text-xs text-slate-400 mt-1">Make sure tasks have story points assigned and sprint has defined dates.</p>
@@ -360,11 +360,11 @@ const Reports = () => {
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200/80 pb-6">
                 <div>
                     <div className="flex items-center gap-3">
-                        <div className="p-2.5 bg-indigo-50 text-indigo-600 rounded-xl">
+                        <div className="p-2.5 bg-indigo-50 text-indigo-600 rounded-lg">
                             <BarChart3 className="w-6 h-6" />
                         </div>
                         <div>
-                            <h1 className="text-2xl font-bold text-slate-900">Analytics & Velocity Studio</h1>
+                            <h1 className="text-[20px] font-semibold text-slate-900">Analytics & Velocity Studio</h1>
                             <p className="text-sm text-slate-500">
                                 Real-time sprint tracking, burndown projections, project health diagnostics, and team workload insights.
                             </p>
@@ -424,7 +424,7 @@ const Reports = () => {
 
             {/* Top KPI Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="bg-white p-5 rounded-xl border border-slate-200/80 shadow-sm flex flex-col justify-between">
+                <div className="bg-white p-5 rounded-lg border border-slate-200/80 shadow-sm flex flex-col justify-between">
                     <div className="flex items-center justify-between">
                         <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Completion Rate</span>
                         <div className="p-2 rounded-lg bg-emerald-50 text-emerald-600">
@@ -432,7 +432,7 @@ const Reports = () => {
                         </div>
                     </div>
                     <div className="mt-4">
-                        <div className="text-2xl font-bold text-slate-900">
+                        <div className="text-[20px] font-semibold text-slate-900">
                             {kpis?.task_completion_rate?.value ?? stats?.completion_rate_monthly ?? '0%'}
                             {kpis?.task_completion_rate?.unit && !stats?.completion_rate_monthly ? kpis.task_completion_rate.unit : ''}
                         </div>
@@ -446,7 +446,7 @@ const Reports = () => {
                     </div>
                 </div>
 
-                <div className="bg-white p-5 rounded-xl border border-slate-200/80 shadow-sm flex flex-col justify-between">
+                <div className="bg-white p-5 rounded-lg border border-slate-200/80 shadow-sm flex flex-col justify-between">
                     <div className="flex items-center justify-between">
                         <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Average Velocity</span>
                         <div className="p-2 rounded-lg bg-indigo-50 text-indigo-600">
@@ -454,7 +454,7 @@ const Reports = () => {
                         </div>
                     </div>
                     <div className="mt-4">
-                        <div className="text-2xl font-bold text-slate-900">
+                        <div className="text-[20px] font-semibold text-slate-900">
                             {kpis?.average_velocity?.value ?? 0} <span className="text-xs font-normal text-slate-500">pts / sprint</span>
                         </div>
                         <p className="text-xs text-slate-400 mt-1">Rolling historical completed story points</p>
@@ -464,7 +464,7 @@ const Reports = () => {
                     </div>
                 </div>
 
-                <div className="bg-white p-5 rounded-xl border border-slate-200/80 shadow-sm flex flex-col justify-between">
+                <div className="bg-white p-5 rounded-lg border border-slate-200/80 shadow-sm flex flex-col justify-between">
                     <div className="flex items-center justify-between">
                         <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">On-Time Delivery</span>
                         <div className="p-2 rounded-lg bg-amber-50 text-amber-600">
@@ -472,7 +472,7 @@ const Reports = () => {
                         </div>
                     </div>
                     <div className="mt-4">
-                        <div className="text-2xl font-bold text-slate-900">
+                        <div className="text-[20px] font-semibold text-slate-900">
                             {kpis?.on_time_delivery?.value ?? 100}%
                         </div>
                         <p className="text-xs text-slate-400 mt-1">Tasks resolved within schedule</p>
@@ -485,7 +485,7 @@ const Reports = () => {
                     </div>
                 </div>
 
-                <div className="bg-white p-5 rounded-xl border border-slate-200/80 shadow-sm flex flex-col justify-between">
+                <div className="bg-white p-5 rounded-lg border border-slate-200/80 shadow-sm flex flex-col justify-between">
                     <div className="flex items-center justify-between">
                         <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Active Scope</span>
                         <div className="p-2 rounded-lg bg-purple-50 text-purple-600">
@@ -493,7 +493,7 @@ const Reports = () => {
                         </div>
                     </div>
                     <div className="mt-4">
-                        <div className="text-2xl font-bold text-slate-900">
+                        <div className="text-[20px] font-semibold text-slate-900">
                             {stats?.total_tasks ?? 0} <span className="text-xs font-normal text-slate-500">Tasks</span>
                         </div>
                         <p className="text-xs text-slate-400 mt-1">
@@ -587,7 +587,7 @@ const Reports = () => {
                     </div>
 
                     {projectHealth.length === 0 ? (
-                        <div className="bg-white p-12 text-center rounded-xl border border-slate-200 text-slate-500">
+                        <div className="bg-white p-12 text-center rounded-lg border border-slate-200 text-slate-500">
                             No active projects found. Create a project to start tracking health metrics.
                         </div>
                     ) : (
@@ -604,7 +604,7 @@ const Reports = () => {
                                 return (
                                     <div
                                         key={proj.id}
-                                        className="bg-white p-5 rounded-xl border border-slate-200/90 shadow-sm hover:shadow-md transition space-y-4"
+                                        className="bg-white p-5 rounded-lg border border-slate-200/90 shadow-sm hover:shadow-md transition space-y-4"
                                     >
                                         <div className="flex items-start justify-between gap-3">
                                             <div>
@@ -659,7 +659,7 @@ const Reports = () => {
 
             {/* Tab 2: Sprint Burndown & Burnup */}
             {activeTab === 'burndown' && (
-                <div className="bg-white p-6 rounded-xl border border-slate-200/90 shadow-sm space-y-6">
+                <div className="bg-white p-6 rounded-lg border border-slate-200/90 shadow-sm space-y-6">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div>
                             <h2 className="text-base font-bold text-slate-900">Sprint Burndown Projection</h2>
@@ -708,14 +708,14 @@ const Reports = () => {
 
             {/* Tab 3: Sprint Velocity */}
             {activeTab === 'velocity' && (
-                <div className="bg-white p-6 rounded-xl border border-slate-200/90 shadow-sm space-y-6">
+                <div className="bg-white p-6 rounded-lg border border-slate-200/90 shadow-sm space-y-6">
                     <div>
                         <h2 className="text-base font-bold text-slate-900">Sprint Velocity History</h2>
                         <p className="text-xs text-slate-500">Completed story points per finalized sprint for predictability.</p>
                     </div>
 
                     {velocityData.length === 0 ? (
-                        <div className="p-12 text-center text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                        <div className="p-12 text-center text-slate-400 bg-slate-50 rounded-lg border border-dashed border-slate-200">
                             <BarChart3 className="w-10 h-10 mx-auto text-slate-300 mb-2" />
                             <p className="font-semibold text-slate-600">No Completed Sprints Recorded Yet</p>
                             <p className="text-xs text-slate-400 mt-1">Velocity will calibrate automatically as sprints are marked as COMPLETED.</p>
@@ -724,10 +724,10 @@ const Reports = () => {
                         <div className="space-y-4">
                             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
                                 {Array.isArray(velocityData) && velocityData.map((v, i) => (
-                                    <div key={i} className="p-4 bg-slate-50 border border-slate-200/80 rounded-xl flex items-center justify-between">
+                                    <div key={i} className="p-4 bg-slate-50 border border-slate-200/80 rounded-lg flex items-center justify-between">
                                         <div>
                                             <div className="text-xs font-semibold text-slate-500">{v.sprint}</div>
-                                            <div className="text-xl font-bold text-slate-900 mt-1">{v.points} <span className="text-xs font-medium text-slate-400">pts</span></div>
+                                            <div className="text-[16px] font-semibold text-slate-900 mt-1">{v.points} <span className="text-xs font-medium text-slate-400">pts</span></div>
                                         </div>
                                         <div className="p-2 bg-indigo-50 text-indigo-600 rounded-lg">
                                             <CheckCircle2 className="w-4 h-4" />
@@ -742,7 +742,7 @@ const Reports = () => {
 
             {/* Tab 4: Team Workload */}
             {activeTab === 'workload' && (
-                <div className="bg-white p-6 rounded-xl border border-slate-200/90 shadow-sm space-y-6">
+                <div className="bg-white p-6 rounded-lg border border-slate-200/90 shadow-sm space-y-6">
                     <div className="flex items-center justify-between">
                         <div>
                             <h2 className="text-base font-bold text-slate-900">Team Workload Distribution</h2>
@@ -757,7 +757,7 @@ const Reports = () => {
                     </div>
 
                     {workload.length === 0 ? (
-                        <div className="p-12 text-center text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                        <div className="p-12 text-center text-slate-400 bg-slate-50 rounded-lg border border-dashed border-slate-200">
                             <Users className="w-10 h-10 mx-auto text-slate-300 mb-2" />
                             <p className="font-semibold text-slate-600">No Assigned Tasks Found</p>
                             <p className="text-xs text-slate-400 mt-1">Assign tasks to team members to visualize work distribution.</p>
@@ -842,7 +842,7 @@ const Reports = () => {
             {/* Tab 5: Custom Report Builder & Scheduled Reports */}
             {activeTab === 'custom' && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+                    <div className="bg-white border border-slate-200 rounded-lg p-6 space-y-4">
                         <h3 className="font-bold text-slate-900">Custom Report Builder</h3>
                         <p className="text-xs text-slate-500">Save a custom metric report configuration or schedule recurring delivery.</p>
                         <form
@@ -896,7 +896,7 @@ const Reports = () => {
                             </button>
                         </form>
                     </div>
-                    <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+                    <div className="bg-white border border-slate-200 rounded-lg p-6 space-y-4">
                         <h3 className="font-bold text-slate-900">AI Executive Report Generator</h3>
                         <p className="text-xs text-slate-500">Generate an executive summary of current KPIs using the AI assistant.</p>
                         <button
@@ -922,25 +922,25 @@ const Reports = () => {
             {activeTab === 'time' && (
                 <div className="space-y-6">
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        <div className="bg-white p-5 rounded-xl border border-slate-200">
+                        <div className="bg-white p-5 rounded-lg border border-slate-200">
                             <p className="text-xs font-semibold text-slate-500 uppercase">Total Logged Hours</p>
-                            <p className="text-2xl font-bold text-slate-900 mt-1">
+                            <p className="text-[20px] font-semibold text-slate-900 mt-1">
                                 {Number(timeStats?.total_hours || timeEntries.reduce((s, e) => s + Number(e.hours || 0), 0)).toFixed(1)} hrs
                             </p>
                         </div>
-                        <div className="bg-white p-5 rounded-xl border border-slate-200">
+                        <div className="bg-white p-5 rounded-lg border border-slate-200">
                             <p className="text-xs font-semibold text-slate-500 uppercase">Billable Hours</p>
-                            <p className="text-2xl font-bold text-emerald-600 mt-1">
+                            <p className="text-[20px] font-semibold text-emerald-600 mt-1">
                                 {Number(timeStats?.billable_hours || timeEntries.filter(e => e.is_billable).reduce((s, e) => s + Number(e.hours || 0), 0)).toFixed(1)} hrs
                             </p>
                         </div>
-                        <div className="bg-white p-5 rounded-xl border border-slate-200">
+                        <div className="bg-white p-5 rounded-lg border border-slate-200">
                             <p className="text-xs font-semibold text-slate-500 uppercase">Time Entries</p>
-                            <p className="text-2xl font-bold text-indigo-600 mt-1">{timeEntries.length}</p>
+                            <p className="text-[20px] font-semibold text-indigo-600 mt-1">{timeEntries.length}</p>
                         </div>
                     </div>
 
-                    <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+                    <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
                         <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
                             <h3 className="font-bold text-slate-900 text-sm">Logged Time Breakdown</h3>
                             <span className="text-xs text-slate-500">Showing latest {Math.min(timeEntries.length, 30)} entries</span>

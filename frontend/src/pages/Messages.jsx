@@ -88,21 +88,21 @@ const Messages = () => {
     };
 
     return (
-        <div className="h-[calc(100vh-2rem)] m-4 bg-white border border-[#DFE1E6] rounded-lg flex overflow-hidden font-sans text-[#172B4D]">
+        <div className="h-[calc(100vh-2rem)] m-4 bg-white border border-[#E3E6EB] rounded-lg flex overflow-hidden font-sans text-[#1B1F27]">
             {/* Left Sidebar */}
-            <div className="w-64 border-r border-[#DFE1E6] bg-[#F4F5F7] flex flex-col">
-                <div className="p-4 border-b border-[#DFE1E6]">
-                    <h2 className="font-bold text-sm uppercase tracking-wider text-[#5E6C84]">Channels & DMs</h2>
+            <div className="w-64 border-r border-[#E3E6EB] bg-[#F6F7F9] flex flex-col">
+                <div className="p-4 border-b border-[#E3E6EB]">
+                    <h2 className="font-bold text-sm uppercase tracking-wider text-[#697180]">Channels & DMs</h2>
                 </div>
                 <div className="p-2 space-y-1">
                     <button
                         onClick={() => { setMode('workspace'); setSelectedPeer(null); }}
-                        className={`w-full flex items-center gap-2 px-3 py-2 rounded text-sm font-medium ${mode === 'workspace' ? 'bg-[#0079BF] text-white' : 'hover:bg-[#EBECF0] text-[#172B4D]'}`}
+                        className={`w-full flex items-center gap-2 px-3 py-2 rounded text-sm font-medium ${mode === 'workspace' ? 'bg-[#3B54D6] text-white' : 'hover:bg-[#EEF0F4] text-[#1B1F27]'}`}
                     >
                         <Hash size={15} /> # general-workspace
                     </button>
                 </div>
-                <div className="px-4 pt-3 pb-1 text-[11px] font-bold uppercase text-[#5E6C84] flex items-center gap-1">
+                <div className="px-4 pt-3 pb-1 text-[11px] font-bold uppercase text-[#697180] flex items-center gap-1">
                     <Users size={12} /> Direct Messages
                 </div>
                 <div className="flex-1 overflow-y-auto p-2 space-y-1">
@@ -110,7 +110,7 @@ const Messages = () => {
                         <button
                             key={u.id}
                             onClick={() => { setMode('dm'); setSelectedPeer(u); }}
-                            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded text-sm ${mode === 'dm' && selectedPeer?.id === u.id ? 'bg-[#0079BF] text-white font-semibold' : 'hover:bg-[#EBECF0] text-[#172B4D]'}`}
+                            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded text-sm ${mode === 'dm' && selectedPeer?.id === u.id ? 'bg-[#3B54D6] text-white font-semibold' : 'hover:bg-[#EEF0F4] text-[#1B1F27]'}`}
                         >
                             <div className="w-6 h-6 rounded-full bg-indigo-500 text-white text-xs flex items-center justify-center font-bold">
                                 {u.username?.[0]?.toUpperCase()}
@@ -123,25 +123,25 @@ const Messages = () => {
 
             {/* Chat Panel */}
             <div className="flex-1 flex flex-col">
-                <div className="px-6 py-4 border-b border-[#DFE1E6] flex items-center gap-2">
-                    <MessageSquare size={18} className="text-[#0079BF]" />
+                <div className="px-6 py-4 border-b border-[#E3E6EB] flex items-center gap-2">
+                    <MessageSquare size={18} className="text-[#3B54D6]" />
                     <h3 className="font-bold text-base">
                         {mode === 'workspace' ? '# general-workspace (Org Chat)' : (selectedPeer ? `Direct Message with ${selectedPeer.username}` : 'Select a teammate')}
                     </h3>
                 </div>
 
-                <div className="flex-1 overflow-y-auto p-6 space-y-3 bg-[#FAFBFC]">
+                <div className="flex-1 overflow-y-auto p-6 space-y-3 bg-[#FBFBFC]">
                     {messages.length === 0 ? (
-                        <p className="text-center text-sm text-[#5E6C84] py-12">No messages yet. Start the conversation!</p>
+                        <p className="text-center text-sm text-[#697180] py-12">No messages yet. Start the conversation!</p>
                     ) : (
                         messages.map(m => {
                             const isMe = m.sender === user?.id || m.sender_details?.id === user?.id;
                             return (
                                 <div key={m.id} className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
-                                    <span className="text-[11px] text-[#5E6C84] mb-0.5">
+                                    <span className="text-[11px] text-[#697180] mb-0.5">
                                         {m.sender_details?.username || 'User'} • {new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                     </span>
-                                    <div className={`px-3.5 py-2 rounded-lg text-sm max-w-md ${isMe ? 'bg-[#0079BF] text-white' : 'bg-white border border-[#DFE1E6] text-[#172B4D]'}`}>
+                                    <div className={`px-3.5 py-2 rounded-lg text-sm max-w-md ${isMe ? 'bg-[#3B54D6] text-white' : 'bg-white border border-[#E3E6EB] text-[#1B1F27]'}`}>
                                         {m.text}
                                     </div>
                                 </div>
@@ -151,19 +151,19 @@ const Messages = () => {
                     <div ref={bottomRef} />
                 </div>
 
-                <form onSubmit={handleSend} className="p-4 border-t border-[#DFE1E6] bg-white flex gap-2">
+                <form onSubmit={handleSend} className="p-4 border-t border-[#E3E6EB] bg-white flex gap-2">
                     <input
                         type="text"
                         value={text}
                         onChange={(e) => setText(e.target.value)}
                         placeholder={mode === 'workspace' ? 'Message #general-workspace...' : `Message ${selectedPeer?.username || ''}...`}
                         disabled={mode === 'dm' && !selectedPeer}
-                        className="flex-1 px-3 py-2 border border-[#DFE1E6] rounded text-sm focus:border-[#0079BF] outline-none"
+                        className="flex-1 px-3 py-2 border border-[#E3E6EB] rounded text-sm focus:border-[#3B54D6] outline-none"
                     />
                     <button
                         type="submit"
                         disabled={!text.trim() || (mode === 'dm' && !selectedPeer)}
-                        className="px-4 py-2 bg-[#0079BF] hover:bg-[#026AA7] text-white rounded text-sm font-semibold flex items-center gap-1.5 disabled:opacity-50"
+                        className="px-4 py-2 bg-[#3B54D6] hover:bg-[#026AA7] text-white rounded text-sm font-semibold flex items-center gap-1.5 disabled:opacity-50"
                     >
                         <Send size={14} /> Send
                     </button>

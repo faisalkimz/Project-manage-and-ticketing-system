@@ -111,7 +111,7 @@ const UniversalTimeline = () => {
                             <Activity size={24} />
                         </div>
                         <div>
-                            <h1 className="text-2xl font-bold text-slate-900">Universal Activity Timeline</h1>
+                            <h1 className="text-[20px] font-semibold text-slate-900">Universal Activity Timeline</h1>
                             <p className="text-sm text-slate-500">Cross-system audit stream spanning projects, tasks, sprints, and support tickets</p>
                         </div>
                     </div>
@@ -140,7 +140,7 @@ const UniversalTimeline = () => {
 
             {/* AI Executive Daily Digest Banner */}
             {digest && (
-                <div className="bg-gradient-to-br from-indigo-900 via-slate-900 to-purple-950 text-white rounded-2xl p-6 shadow-xl border border-indigo-500/30 relative overflow-hidden">
+                <div className="bg-gradient-to-br from-indigo-900 via-slate-900 to-purple-950 text-white rounded-lg p-6 shadow-xl border border-indigo-500/30 relative overflow-hidden">
                     <div className="absolute top-0 right-0 -mt-10 -mr-10 w-48 h-48 bg-purple-500/10 rounded-full blur-3xl pointer-events-none" />
                     <div className="flex items-start justify-between gap-4 relative z-10 mb-3">
                         <div className="flex items-center gap-2">
@@ -155,14 +155,14 @@ const UniversalTimeline = () => {
                             </span>
                         )}
                     </div>
-                    <div className="prose prose-invert max-w-none text-slate-200 text-sm whitespace-pre-wrap leading-relaxed relative z-10 bg-black/20 p-4 rounded-xl border border-white/5">
+                    <div className="prose prose-invert max-w-none text-slate-200 text-sm whitespace-pre-wrap leading-relaxed relative z-10 bg-black/20 p-4 rounded-lg border border-white/5">
                         {digest}
                     </div>
                 </div>
             )}
 
             {/* Filter Bar */}
-            <div className="flex items-center justify-between bg-white border border-slate-200 rounded-xl p-3 shadow-sm">
+            <div className="flex items-center justify-between bg-white border border-slate-200 rounded-lg p-3 shadow-sm">
                 <div className="flex items-center gap-2 overflow-x-auto pb-1 md:pb-0">
                     <span className="text-xs font-bold text-slate-400 uppercase tracking-wider px-2 flex items-center gap-1">
                         <Filter size={12} /> Filter:
@@ -193,7 +193,7 @@ const UniversalTimeline = () => {
             </div>
 
             {/* Timeline Stream */}
-            <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-6">
+            <div className="bg-white border border-slate-200 rounded-lg shadow-sm p-6">
                 {loading ? (
                     <div className="space-y-4 py-8">
                         {[1, 2, 3, 4, 5].map(i => (
@@ -231,7 +231,7 @@ const UniversalTimeline = () => {
                                     {/* Timeline Dot */}
                                     <div className="absolute -left-[31px] top-1.5 w-4 h-4 rounded-full bg-white border-2 border-indigo-500 shadow-sm group-hover:scale-125 transition-transform" />
 
-                                    <div className="bg-slate-50/70 hover:bg-slate-50 border border-slate-200/80 rounded-xl p-4 transition-all hover:shadow-sm">
+                                    <div className="bg-slate-50/70 hover:bg-slate-50 border border-slate-200/80 rounded-lg p-4 transition-all hover:shadow-sm">
                                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
                                             <div className="flex items-center gap-2">
                                                 <div className="w-7 h-7 rounded-full bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center justify-center shrink-0">

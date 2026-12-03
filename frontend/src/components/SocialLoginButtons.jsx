@@ -96,7 +96,7 @@ const SocialLoginButtons = () => {
                         type="button"
                         onClick={() => handleSocialLogin(provider.name)}
                         disabled={loadingProvider !== null}
-                        className="w-full flex items-center justify-center gap-3 px-4 py-2 border-2 border-[#DFE1E6] rounded-[3px] bg-white hover:bg-[#F4F5F7] transition-all group shadow-sm hover:shadow-md disabled:opacity-50"
+                        className="w-full flex items-center justify-center gap-3 px-4 py-2 border-2 border-[#E3E6EB] rounded-[3px] bg-white hover:bg-[#F6F7F9] transition-all group shadow-sm hover:shadow-md disabled:opacity-50"
                     >
                         {loadingProvider === provider.name ? (
                             <div className="w-5 h-5 border-2 border-[var(--trello-primary)] border-t-transparent rounded-full animate-spin" />
@@ -105,7 +105,7 @@ const SocialLoginButtons = () => {
                                 {provider.icon}
                             </div>
                         )}
-                        <span className="text-[#172B4D] font-bold text-sm">
+                        <span className="text-[#1B1F27] font-bold text-sm">
                             {loadingProvider === provider.name ? `Connecting to ${provider.name}...` : `Continue with ${provider.name}`}
                         </span>
                     </button>
@@ -115,10 +115,10 @@ const SocialLoginButtons = () => {
             {tokenModal && (
                 <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={() => setTokenModal(null)}>
                     <div className="bg-white rounded-lg shadow-xl w-full max-w-md p-6" onClick={(e) => e.stopPropagation()}>
-                        <h3 className="text-base font-bold text-[#172B4D] mb-1">
+                        <h3 className="text-base font-bold text-[#1B1F27] mb-1">
                             Sign in with {tokenModal.provider}
                         </h3>
-                        <p className="text-xs text-[#5E6C84] mb-4">
+                        <p className="text-xs text-[#697180] mb-4">
                             Paste your {tokenModal.provider} OAuth access token to verify and sign in.
                         </p>
                         {errorMsg && (
@@ -132,7 +132,7 @@ const SocialLoginButtons = () => {
                                 value={accessToken}
                                 onChange={(e) => setAccessToken(e.target.value)}
                                 placeholder={`Enter ${tokenModal.provider} OAuth access token`}
-                                className="w-full px-3 py-2 border border-[#DFE1E6] rounded text-sm focus:border-[#0052CC] outline-none"
+                                className="w-full px-3 py-2 border border-[#E3E6EB] rounded text-sm focus:border-[#3B54D6] outline-none"
                                 required
                                 autoFocus
                             />
@@ -140,14 +140,14 @@ const SocialLoginButtons = () => {
                                 <button
                                     type="button"
                                     onClick={() => setTokenModal(null)}
-                                    className="px-4 py-2 border border-[#DFE1E6] rounded text-xs font-bold text-[#42526E] hover:bg-[#F4F5F7]"
+                                    className="px-4 py-2 border border-[#E3E6EB] rounded text-xs font-bold text-[#4B5563] hover:bg-[#F6F7F9]"
                                 >
                                     Cancel
                                 </button>
                                 <button
                                     type="submit"
                                     disabled={loadingProvider !== null}
-                                    className="px-4 py-2 bg-[#0052CC] text-white rounded text-xs font-bold hover:bg-[#0065FF] disabled:opacity-50"
+                                    className="px-4 py-2 bg-[#3B54D6] text-white rounded text-xs font-bold hover:bg-[#4A62E0] disabled:opacity-50"
                                 >
                                     {loadingProvider ? 'Verifying...' : 'Sign In'}
                                 </button>
