@@ -2,127 +2,136 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
     ArrowRight,
-    BarChart3,
-    BookOpen,
-    CheckCircle2,
-    Clock,
-    GanttChartSquare,
-    KanbanSquare,
-    Layers,
+    Check,
+    ChevronRight,
     Menu,
-    MessageSquare,
-    Play,
-    Search,
-    ShieldCheck,
-    Sparkles,
-    Star,
-    Users,
     X,
-    Zap,
 } from 'lucide-react';
 
-/* ------------------------------------------------------------------ */
-/* Small building blocks                                               */
-/* ------------------------------------------------------------------ */
+/* --------------------------------------------------------------------------
+   Brand mark
+-------------------------------------------------------------------------- */
 
-const Logo = ({ dark = false }) => (
-    <div className="flex items-center gap-2.5">
-        <div className={`w-8 h-8 rounded-[5px] flex items-center justify-center font-black text-base shadow-sm ${dark ? 'bg-[#1B1F27] text-white' : 'bg-[#3B54D6] text-white'}`}>
-            M
-        </div>
-        <span className={`font-display text-[19px] font-bold tracking-tight ${dark ? 'text-[#1B1F27]' : 'text-white'}`}>
-            Mbabali
-        </span>
-    </div>
-);
-
-const Pill = ({ children, className = '' }) => (
-    <span className={`inline-flex items-center gap-1.5 rounded-full text-[11px] font-semibold px-2.5 py-1 ${className}`}>
-        {children}
+const Mark = ({ className = '' }) => (
+    <span
+        className={`inline-flex items-center justify-center bg-[#1B1F27] text-white text-[13px] font-semibold rounded-[4px] ${className}`}
+        aria-hidden="true"
+    >
+        M
     </span>
 );
 
-const SectionLabel = ({ children }) => (
-    <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#3B54D6] mb-3">{children}</p>
+const Wordmark = ({ href = '/' }) => (
+    <Link to={href} className="flex items-center gap-2" aria-label="Mbabali home">
+        <Mark className="w-7 h-7" />
+        <span className="text-[15px] font-semibold tracking-[-0.015em] text-[#1B1F27]">Mbabali</span>
+    </Link>
 );
 
-/* ------------------------------------------------------------------ */
-/* Hero product mock                                                   */
-/* ------------------------------------------------------------------ */
+/* --------------------------------------------------------------------------
+   Product mocks — flat, drawn from the real screens
+-------------------------------------------------------------------------- */
 
-const boardColumns = [
-    {
-        title: 'To do',
-        tone: 'bg-[#E3E6EB]',
-        cards: [
-            { label: 'Design', tone: 'bg-[#2F9E63]', text: 'Polish board filters & saved views', meta: '3 pts' },
-            { label: 'API', tone: 'bg-[#3B54D6]', text: 'Webhook retry policy for 5xx', meta: '2 pts' },
-        ],
-    },
-    {
-        title: 'In progress',
-        tone: 'bg-[#E3E6EB]',
-        cards: [
-            { label: 'Sprint 14', tone: 'bg-[#7E6BC4]', text: 'SLA escalation rules engine', meta: '5 pts' },
-            { label: 'AI', tone: 'bg-[#D08A2C]', text: 'Auto-triage incoming tickets', meta: '3 pts' },
-        ],
-    },
-    {
-        title: 'Done',
-        tone: 'bg-[#E3E6EB]',
-        cards: [
-            { label: 'Release', tone: 'bg-[#2F9E63]', text: 'Gantt drag-to-reschedule', meta: '✓' },
-        ],
-    },
+const NAV_ITEMS = [
+    ['Product', '#product'],
+    ['Workflow', '#workflow'],
+    ['Modules', '#modules'],
+    ['Support', '#support'],
+    ['Capabilities', '#capabilities'],
 ];
 
-const AppMock = () => (
-    <div className="relative">
-        <div className="relative rounded-xl overflow-hidden bg-white shadow-[0_30px_80px_-20px_rgba(3,10,24,0.75)] ring-1 ring-white/15">
-            {/* window chrome */}
-            <div className="h-9 bg-[#1B1F27] flex items-center gap-2 px-3.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#CF4E42]" />
-                <span className="w-2.5 h-2.5 rounded-full bg-[#E8B33A]" />
-                <span className="w-2.5 h-2.5 rounded-full bg-[#2F9E63]" />
-                <div className="ml-3 flex-1 h-5 rounded bg-white/10 flex items-center px-2 gap-1.5 max-w-[220px]">
-                    <Search size={10} className="text-white/50" />
-                    <span className="text-[9px] text-white/50 font-medium">Search boards, tasks, tickets</span>
+const BoardMock = () => {
+    const lanes = [
+        {
+            name: 'To do',
+            cards: [
+                { title: 'Board filters and saved views', tag: 'Design', due: 'Jun 12', priority: 'Medium', who: 'KM' },
+                { title: 'Webhook retry policy for 5xx', tag: 'API', due: 'Jun 14', priority: 'Low', who: 'YS' },
+            ],
+        },
+        {
+            name: 'In progress',
+            cards: [
+                { title: 'SLA escalation rules', tag: 'Sprint 14', due: 'Jun 09', priority: 'High', who: 'FA' },
+                { title: 'Ticket auto-triage rules', tag: 'Support', due: 'Jun 11', priority: 'Medium', who: 'KM' },
+            ],
+        },
+        {
+            name: 'Done',
+            cards: [
+                { title: 'Gantt drag-to-reschedule', tag: 'Release', due: 'Jun 02', priority: 'High', who: 'YS' },
+            ],
+        },
+    ];
+
+    return (
+        <figure className="m-0 min-w-0">
+            <div className="rounded-md border border-[#E3E6EB] bg-white overflow-hidden">
+                {/* project header */}
+                <div className="flex items-center gap-2.5 h-11 px-3 border-b border-[#E3E6EB]">
+                    <Mark className="w-5 h-5 !text-[10px]" />
+                    <div className="min-w-0">
+                        <p className="text-[12px] font-medium text-[#1B1F27] leading-tight truncate">Payments platform</p>
+                        <p className="text-[10px] text-[#9AA2B1] leading-tight">PAY · Sprint 14 · 9 days left</p>
+                    </div>
+                    <div className="ml-auto flex -space-x-1">
+                        {['KM', 'YS', 'FA'].map((initials) => (
+                            <span
+                                key={initials}
+                                className="w-5 h-5 rounded-full bg-[#F2F3F6] border border-white text-[8px] font-semibold text-[#697180] flex items-center justify-center"
+                            >
+                                {initials}
+                            </span>
+                        ))}
+                    </div>
                 </div>
-                <div className="flex -space-x-1.5">
-                    {['#3B54D6', '#2F9E63', '#7E6BC4'].map((c) => (
-                        <span key={c} className="w-5 h-5 rounded-full border-2 border-[#1B1F27]" style={{ background: c }} />
+
+                {/* view tabs */}
+                <div className="flex items-center gap-4 h-9 px-3 border-b border-[#E3E6EB] text-[11px]">
+                    {['Board', 'List', 'Timeline', 'Calendar', 'Reports'].map((view, index) => (
+                        <span
+                            key={view}
+                            className={`relative h-full flex items-center ${index === 0 ? 'text-[#1B1F27] font-medium' : 'text-[#9AA2B1]'}`}
+                        >
+                            {view}
+                            {index === 0 && <span className="absolute bottom-0 inset-x-0 h-[2px] bg-[#1B1F27]" />}
+                        </span>
                     ))}
                 </div>
-            </div>
 
-            {/* board */}
-            <div className="bg-[#F6F7F9] p-3 sm:p-4">
-                <div className="flex items-center justify-between mb-3">
-                    <div>
-                        <p className="text-[9px] font-bold uppercase tracking-widest text-[#9AA2B1]">Engineering · Sprint 14</p>
-                        <p className="font-display text-sm font-bold text-[#1B1F27] leading-tight">Payments platform</p>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                        <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-[#E6F4EC] text-[#1F6B4A]">On track</span>
-                        <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-white text-[#697180] ring-1 ring-[#E3E6EB]">9 days left</span>
-                    </div>
-                </div>
-
-                <div className="grid grid-cols-3 gap-2">
-                    {boardColumns.map((col) => (
-                        <div key={col.title} className="bg-[#EEF0F4] rounded-md p-1.5">
+                {/* lanes */}
+                <div className="p-2.5 bg-[#FBFBFC] overflow-x-auto">
+                <div className="grid grid-cols-3 gap-2 min-w-[420px]">
+                    {lanes.map((lane) => (
+                        <div key={lane.name} className="rounded bg-[#F2F3F6] p-1.5">
                             <div className="flex items-center justify-between px-1 pb-1.5">
-                                <span className="text-[9px] font-bold text-[#697180] uppercase tracking-wide">{col.title}</span>
-                                <span className="text-[9px] font-bold text-[#9AA2B1]">{col.cards.length}</span>
+                                <span className="text-[10px] font-medium text-[#697180]">{lane.name}</span>
+                                <span className="text-[10px] text-[#9AA2B1] tabular">{lane.cards.length}</span>
                             </div>
                             <div className="space-y-1.5">
-                                {col.cards.map((card) => (
-                                    <div key={card.text} className="bg-white rounded shadow-sm p-1.5">
-                                        <span className={`inline-block h-1 w-6 rounded-full ${card.tone} mb-1`} />
-                                        <p className="text-[9px] font-semibold text-[#1B1F27] leading-snug">{card.text}</p>
-                                        <div className="flex items-center justify-between mt-1">
-                                            <span className="text-[8px] text-[#9AA2B1] font-medium">{card.label}</span>
-                                            <span className="text-[8px] text-[#9AA2B1] font-bold">{card.meta}</span>
+                                {lane.cards.map((card) => (
+                                    <div key={card.title} className="rounded border border-[#E3E6EB] bg-white p-1.5">
+                                        <p className="text-[10.5px] leading-snug text-[#1B1F27]">{card.title}</p>
+                                        <div className="mt-1.5 flex items-center gap-1">
+                                            <span className="text-[9px] text-[#697180] bg-[#F6F7F9] border border-[#E3E6EB] rounded-[2px] px-1 py-px">
+                                                {card.tag}
+                                            </span>
+                                            <span className="ml-auto text-[9px] text-[#9AA2B1]">{card.due}</span>
+                                        </div>
+                                        <div className="mt-1.5 flex items-center justify-between border-t border-[#EDEFF3] pt-1">
+                                            <span
+                                                className={`text-[9px] ${card.priority === 'High'
+                                                    ? 'text-[#CF4E42]'
+                                                    : card.priority === 'Medium'
+                                                        ? 'text-[#D08A2C]'
+                                                        : 'text-[#697180]'
+                                                    }`}
+                                            >
+                                                {card.priority}
+                                            </span>
+                                            <span className="w-4 h-4 rounded-full bg-[#F2F3F6] text-[7px] font-semibold text-[#697180] flex items-center justify-center">
+                                                {card.who}
+                                            </span>
                                         </div>
                                     </div>
                                 ))}
@@ -130,221 +139,344 @@ const AppMock = () => (
                         </div>
                     ))}
                 </div>
+                </div>
             </div>
-        </div>
+            <figcaption className="mt-2 text-[11px] text-[#9AA2B1]">
+                Board view — drag a card to change its status, or switch to list, timeline or calendar on the same tasks.
+            </figcaption>
+        </figure>
+    );
+};
 
-        {/* floating ticket card */}
-        <div className="hidden sm:block absolute -left-6 bottom-8 w-[210px] bg-white rounded-lg shadow-[0_18px_40px_-12px_rgba(3,10,24,0.45)] ring-1 ring-black/5 p-3">
-            <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[9px] font-bold text-[#9AA2B1]">SUP-2041</span>
-                <Pill className="bg-[#FBEAE7] text-[#C0442E]">
-                    <Clock size={8} /> SLA 1h 12m
-                </Pill>
-            </div>
-            <p className="text-[10px] font-semibold text-[#1B1F27] leading-snug">Checkout fails on Safari 17</p>
-            <div className="flex items-center gap-1.5 mt-2">
-                <span className="w-4 h-4 rounded-full bg-[#CF4E42] text-white text-[7px] font-bold flex items-center justify-center">K</span>
-                <span className="text-[8px] text-[#697180]">Assigned to Kim</span>
-            </div>
-        </div>
+const QueueMock = () => {
+    const rows = [
+        { ref: 'SUP-2041', subject: 'Checkout fails on Safari 17', priority: 'Critical', sla: '1h 12m', owner: 'KM' },
+        { ref: 'SUP-2040', subject: 'Invoice export missing totals', priority: 'High', sla: '3h 40m', owner: 'YS' },
+        { ref: 'SUP-2038', subject: 'SSO login loop for one tenant', priority: 'High', sla: 'Breached', owner: 'FA' },
+        { ref: 'SUP-2036', subject: 'Add billing contact to receipt', priority: 'Low', sla: '18h 05m', owner: 'KM' },
+    ];
 
-        {/* floating AI card */}
-        <div className="hidden sm:block absolute -right-4 top-16 w-[190px] bg-[#1B1F27] rounded-lg shadow-[0_18px_40px_-12px_rgba(3,10,24,0.6)] p-3 ring-1 ring-white/10">
-            <div className="flex items-center gap-1.5 mb-1.5">
-                <Sparkles size={11} className="text-[#62C4DC]" />
-                <span className="text-[9px] font-bold text-[#62C4DC] uppercase tracking-wider">AI Copilot</span>
+    return (
+        <figure className="m-0 min-w-0">
+            <div className="rounded-md border border-[#E3E6EB] bg-white overflow-hidden">
+                <div className="flex items-center justify-between h-11 px-3 border-b border-[#E3E6EB]">
+                    <p className="text-[12px] font-medium text-[#1B1F27]">Support queue</p>
+                    <span className="text-[10px] text-[#697180] border border-[#E3E6EB] rounded-[3px] px-1.5 py-0.5">
+                        SLA: response 4h · resolution 24h
+                    </span>
+                </div>
+                <div className="overflow-x-auto">
+                <div className="min-w-[430px]">
+                <div className="grid grid-cols-[64px_1fr_64px_72px_32px] gap-2 px-3 h-8 items-center border-b border-[#E3E6EB] bg-[#FBFBFC] text-[9.5px] uppercase tracking-[0.08em] text-[#9AA2B1]">
+                    <span>Ref</span>
+                    <span>Subject</span>
+                    <span>Priority</span>
+                    <span>SLA left</span>
+                    <span />
+                </div>
+                {rows.map((row, index) => {
+                    const breached = row.sla === 'Breached';
+                    return (
+                        <div
+                            key={row.ref}
+                            className={`grid grid-cols-[64px_1fr_64px_72px_32px] gap-2 px-3 h-9 items-center border-b border-[#EDEFF3] last:border-b-0 ${index === 0 ? 'bg-[#FBFBFC]' : ''}`}
+                        >
+                            <span className="text-[10px] text-[#9AA2B1] tabular">{row.ref}</span>
+                            <span className="text-[11px] text-[#1B1F27] truncate">{row.subject}</span>
+                            <span
+                                className={`text-[10px] ${row.priority === 'Critical'
+                                    ? 'text-[#CF4E42]'
+                                    : row.priority === 'High'
+                                        ? 'text-[#D08A2C]'
+                                        : 'text-[#697180]'
+                                    }`}
+                            >
+                                {row.priority}
+                            </span>
+                            <span className={`text-[10px] tabular ${breached ? 'text-[#CF4E42]' : 'text-[#697180]'}`}>
+                                {row.sla}
+                            </span>
+                            <span className="w-5 h-5 rounded-full bg-[#F2F3F6] text-[8px] font-semibold text-[#697180] flex items-center justify-center">
+                                {row.owner}
+                            </span>
+                        </div>
+                    );
+                })}
+                </div>
+                </div>
             </div>
-            <p className="text-[9px] text-white/85 leading-relaxed">
-                Split “SLA engine” into 4 subtasks with estimates?
-            </p>
-            <div className="mt-2 h-1 w-full rounded-full bg-white/15 overflow-hidden">
-                <div className="h-full w-2/3 bg-[#2F9E63]" />
+            <figcaption className="mt-2 text-[11px] text-[#9AA2B1]">
+                Ticket queue — every request has an owner, a priority and a clock running against its SLA.
+            </figcaption>
+        </figure>
+    );
+};
+
+const ListMock = () => {
+    const rows = [
+        { title: 'SLA escalation rules', status: 'In progress', priority: 'High', who: 'FA', due: 'Jun 09' },
+        { title: 'Escalation policy per priority', status: 'In progress', priority: 'Medium', who: 'FA', due: 'Jun 10', subtask: true },
+        { title: 'Board filters and saved views', status: 'To do', priority: 'Medium', who: 'KM', due: 'Jun 12' },
+        { title: 'Webhook retry policy for 5xx', status: 'To do', priority: 'Low', who: 'YS', due: 'Jun 14' },
+        { title: 'Gantt drag-to-reschedule', status: 'Done', priority: 'High', who: 'YS', due: 'Jun 02' },
+    ];
+
+    const statusTone = {
+        'To do': 'text-[#697180]',
+        'In progress': 'text-[#3B54D6]',
+        Done: 'text-[#2F9E63]',
+    };
+
+    return (
+        <figure className="m-0 min-w-0">
+            <div className="rounded-md border border-[#E3E6EB] bg-white overflow-hidden">
+                <div className="flex items-center justify-between h-11 px-3 border-b border-[#E3E6EB]">
+                    <p className="text-[12px] font-medium text-[#1B1F27]">All tasks · Payments platform</p>
+                    <span className="text-[10px] text-[#697180] tabular">12 open · 4 done</span>
+                </div>
+                <div className="overflow-x-auto">
+                    <div className="min-w-[520px]">
+                        <div className="grid grid-cols-[1fr_88px_64px_88px_52px] gap-3 px-3 h-8 items-center border-b border-[#E3E6EB] bg-[#FBFBFC] text-[9.5px] uppercase tracking-[0.08em] text-[#9AA2B1]">
+                            <span>Task</span>
+                            <span>Status</span>
+                            <span>Priority</span>
+                            <span>Owner</span>
+                            <span className="text-right">Due</span>
+                        </div>
+                        {rows.map((row) => (
+                            <div
+                                key={row.title}
+                                className="grid grid-cols-[1fr_88px_64px_88px_52px] gap-3 px-3 h-9 items-center border-b border-[#EDEFF3] last:border-b-0"
+                            >
+                                <div className={`flex items-center gap-2 min-w-0 ${row.subtask ? 'pl-5' : ''}`}>
+                                    <span className={`w-2.5 h-2.5 rounded-[2px] border shrink-0 ${row.status === 'Done' ? 'bg-[#2F9E63] border-[#2F9E63]' : 'border-[#D5D9E0]'}`} />
+                                    <span className={`text-[11px] truncate ${row.subtask ? 'text-[#697180]' : 'text-[#1B1F27]'}`}>
+                                        {row.title}
+                                    </span>
+                                </div>
+                                <span className={`text-[10px] ${statusTone[row.status]}`}>{row.status}</span>
+                                <span className="text-[10px] text-[#697180]">{row.priority}</span>
+                                <span className="w-5 h-5 rounded-full bg-[#F2F3F6] text-[8px] font-semibold text-[#697180] flex items-center justify-center">
+                                    {row.who}
+                                </span>
+                                <span className="text-[10px] text-[#9AA2B1] tabular text-right">{row.due}</span>
+                            </div>
+                        ))}
+                    </div>
+                </div>
             </div>
-        </div>
-    </div>
-);
+            <figcaption className="mt-2 text-[11px] text-[#9AA2B1]">
+                List view — the same tasks, editable inline, with subtasks indented under their parent.
+            </figcaption>
+        </figure>
+    );
+};
 
-/* ------------------------------------------------------------------ */
-/* Data                                                               */
-/* ------------------------------------------------------------------ */
+const ReportMock = () => {
+    const rows = [
+        { label: 'Payments platform', done: 34, total: 42 },
+        { label: 'Support tooling', done: 18, total: 27 },
+        { label: 'Mobile release', done: 9, total: 15 },
+    ];
 
-const features = [
+    return (
+        <figure className="m-0 min-w-0">
+            <div className="rounded-md border border-[#E3E6EB] bg-white overflow-hidden">
+                <div className="h-11 px-3 flex items-center justify-between border-b border-[#E3E6EB]">
+                    <p className="text-[12px] font-medium text-[#1B1F27]">Delivery report</p>
+                    <span className="text-[10px] text-[#9AA2B1]">Last 30 days</span>
+                </div>
+                <div className="p-3 space-y-3">
+                    {rows.map((row) => {
+                        const percent = Math.round((row.done / row.total) * 100);
+                        return (
+                            <div key={row.label}>
+                                <div className="flex items-baseline justify-between">
+                                    <span className="text-[11px] text-[#1B1F27]">{row.label}</span>
+                                    <span className="text-[10px] text-[#697180] tabular">
+                                        {row.done}/{row.total} · {percent}%
+                                    </span>
+                                </div>
+                                <div className="mt-1 h-1.5 rounded-full bg-[#EDEFF3] overflow-hidden">
+                                    <div className="h-full bg-[#3B54D6]" style={{ width: `${percent}%` }} />
+                                </div>
+                            </div>
+                        );
+                    })}
+                    <div className="grid grid-cols-3 gap-2 border-t border-[#EDEFF3] pt-3">
+                        {[
+                            ['Open tasks', '23'],
+                            ['Tickets in SLA', '41 of 44'],
+                            ['Hours logged', '128.5'],
+                        ].map(([label, value]) => (
+                            <div key={label}>
+                                <p className="text-[9.5px] uppercase tracking-[0.06em] text-[#9AA2B1]">{label}</p>
+                                <p className="text-[13px] font-medium text-[#1B1F27] tabular mt-0.5">{value}</p>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            </div>
+            <figcaption className="mt-2 text-[11px] text-[#9AA2B1]">
+                Reports — completion rolls up from tasks, so the number leadership reads is the one the board shows.
+            </figcaption>
+        </figure>
+    );
+};
+
+/* --------------------------------------------------------------------------
+   Page content
+-------------------------------------------------------------------------- */
+
+const WORKFLOW = [
     {
-        icon: KanbanSquare,
-        title: 'Kanban, Gantt & Timeline',
-        body: 'Drag tasks across statuses, reschedule dependencies with a drag, and see every project on one timeline.',
-        accent: 'bg-[#E6F0F9] text-[#3B54D6]',
+        title: 'Create a project',
+        body: 'Give it a name, a short key and the people who own it. Visibility and members are set once, and every task inherits them.',
+        detail: 'Projects · Portfolios · Teams',
     },
     {
-        icon: MessageSquare,
-        title: 'Ticketing with real SLAs',
-        body: 'Queues, priorities and response/resolution clocks with automatic escalation when a deadline slips.',
-        accent: 'bg-[#E6F4EC] text-[#1F6B4A]',
+        title: 'Break the work down',
+        body: 'Tasks carry status, priority, assignee, due date, estimates, tags and subtasks. Epics group the ones that belong to the same outcome.',
+        detail: 'Tasks · Subtasks · Epics',
     },
     {
-        icon: Sparkles,
-        title: 'AI Copilot built in',
-        body: 'Break epics into subtasks, draft sprint plans, summarise blockers and auto-triage incoming tickets.',
-        accent: 'bg-[#F0EDFB] text-[#5E4DB2]',
+        title: 'Run the week',
+        body: 'Move cards across the board, drag a bar on the timeline, or edit the list inline. Comments, attachments and activity stay on the task.',
+        detail: 'Board · List · Timeline · Calendar',
     },
     {
-        icon: Zap,
-        title: 'Automation & webhooks',
-        body: 'Trigger–action rules on status changes, assignments and due dates, with live delivery pings to your services.',
-        accent: 'bg-[#FAF0D3] text-[#7A5D00]',
-    },
-    {
-        icon: BarChart3,
-        title: 'Reports & portfolios',
-        body: 'Workload, velocity and timesheets rolled up from tasks to portfolios, so leadership sees the same truth.',
-        accent: 'bg-[#E6F0F9] text-[#3B54D6]',
-    },
-    {
-        icon: ShieldCheck,
-        title: 'Roles, approvals & audit',
-        body: 'Admin, manager, developer and viewer roles, approval flows, and a public portal for guest requests.',
-        accent: 'bg-[#E6F4EC] text-[#1F6B4A]',
+        title: 'Close the loop',
+        body: 'Support tickets link back to the same tasks, reports roll up completion and hours, and approvals leave an audit trail.',
+        detail: 'Tickets · Reports · Approvals · Audit',
     },
 ];
 
-const modules = [
-    { icon: KanbanSquare, name: 'Boards', copy: 'Drag-and-drop work, points and filters.' },
-    { icon: Layers, name: 'Epics', copy: 'Group work under outcomes that ship.' },
-    { icon: GanttChartSquare, name: 'Gantt', copy: 'Dependencies and rescheduling in one view.' },
-    { icon: MessageSquare, name: 'Tickets', copy: 'Support queues linked to real tasks.' },
-    { icon: Clock, name: 'SLAs', copy: 'Response and resolution clocks that escalate.' },
-    { icon: BarChart3, name: 'Reports', copy: 'Velocity, workload and delivery health.' },
-    { icon: BookOpen, name: 'Knowledge', copy: 'Runbooks and docs next to the work.' },
-    { icon: Zap, name: 'Automation', copy: 'Rules and webhooks without a script.' },
+const CAPABILITIES = [
+    ['Projects', 'Portfolios, health status, visibility, categories and starred projects', 'Projects, Portfolios'],
+    ['Tasks', 'Statuses, priorities, estimates, tags, subtasks and due dates', 'Board, List, Table'],
+    ['Views', 'Board, list, table, calendar, timeline, grid and Gantt on one data set', 'Project views'],
+    ['Support', 'Ticket queues, SLA clocks, escalation and a public request portal', 'Tickets, Portal'],
+    ['Automation', 'Trigger and action rules on status, assignee or field changes, plus scheduled runs', 'Automation'],
+    ['Reporting', 'Completion, workload, velocity, timesheets and activity across the workspace', 'Reports, Timeline'],
+    ['Collaboration', 'Comments, mentions, notifications, direct messages and live activity', 'Messages, Inbox'],
+    ['Access', 'Admin, manager, member and guest roles, approvals, 2FA and an audit log', 'Settings, Approvals'],
 ];
 
-const roles = [
+const AUDIENCE = [
     {
-        title: 'Engineering & delivery',
-        icon: KanbanSquare,
-        points: ['Sprints, backlog and capacity planning', 'Gantt dependencies that stay honest', 'Timesheets and workload signals'],
+        label: 'Delivery teams',
+        body: 'Sprints, backlog, epics and capacity in one project. The board is the plan; the timeline is the promise.',
+        points: ['Sprint and backlog views', 'Dependencies on the timeline', 'Timesheets against tasks'],
     },
     {
-        title: 'Support & success',
-        icon: MessageSquare,
-        points: ['One queue per tier and product line', 'Auto-triage by priority and category', 'Convert a ticket into a sprint task'],
+        label: 'Support',
+        body: 'A queue per product line with response and resolution clocks, and a straight line from a customer report to engineering work.',
+        points: ['Priorities and SLA status', 'Convert a ticket into a task', 'Public request portal'],
     },
     {
-        title: 'Leaders & stakeholders',
-        icon: BarChart3,
-        points: ['Portfolio rollups and release health', 'Executive briefs generated by AI', 'Approvals with a clear audit trail'],
+        label: 'Leadership',
+        body: 'Portfolio rollups, delivery health and workload, without asking anyone to fill in a spreadsheet.',
+        points: ['Portfolio reporting', 'Workload per person', 'Approvals and audit trail'],
     },
 ];
 
-/* ------------------------------------------------------------------ */
-/* Page                                                               */
-/* ------------------------------------------------------------------ */
+/* --------------------------------------------------------------------------
+   Page
+-------------------------------------------------------------------------- */
 
 const Landing = () => {
     const [mobileOpen, setMobileOpen] = useState(false);
-    const [scrolled, setScrolled] = useState(false);
 
     useEffect(() => {
-        const onScroll = () => setScrolled(window.scrollY > 12);
-        onScroll();
-        window.addEventListener('scroll', onScroll, { passive: true });
-        return () => window.removeEventListener('scroll', onScroll);
-    }, []);
+        document.body.style.overflow = mobileOpen ? 'hidden' : '';
+        return () => { document.body.style.overflow = ''; };
+    }, [mobileOpen]);
 
     return (
-        <div className="bg-white text-[#1B1F27] font-sans overflow-x-hidden">
+        <div className="bg-white text-[#1B1F27]">
             <style>{`
-                @keyframes float-y {
-                    0%, 100% { transform: translateY(0); }
-                    50% { transform: translateY(-10px); }
-                }
-                @keyframes rise {
-                    from { opacity: 0; transform: translateY(18px); }
-                    to { opacity: 1; transform: translateY(0); }
-                }
-                .lp-float { animation: float-y 7s ease-in-out infinite; }
-                .lp-rise { animation: rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; }
-                .lp-rise-2 { animation-delay: .1s; }
-                .lp-rise-3 { animation-delay: .2s; }
-                .lp-grid {
-                    background-image:
-                        linear-gradient(to right, rgba(255,255,255,0.055) 1px, transparent 1px),
-                        linear-gradient(to bottom, rgba(255,255,255,0.055) 1px, transparent 1px);
-                    background-size: 48px 48px;
-                }
-                .lp-mask {
-                    -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 30%, #000 40%, transparent 100%);
-                    mask-image: radial-gradient(ellipse 80% 70% at 50% 30%, #000 40%, transparent 100%);
-                }
+                html { scroll-behavior: smooth; }
+                section[id] { scroll-margin-top: 68px; }
                 @media (prefers-reduced-motion: reduce) {
-                    .lp-float, .lp-rise, .lp-rise-2, .lp-rise-3 { animation: none; }
+                    html { scroll-behavior: auto; }
                 }
             `}</style>
 
-            {/* ---------------- Nav ---------------- */}
-            <header
-                className={`fixed top-0 inset-x-0 z-50 transition-all duration-300 ${scrolled ? 'bg-[#101318]/90 backdrop-blur-md shadow-[0_1px_0_rgba(255,255,255,0.08)]' : 'bg-transparent'}`}
-            >
-                <div className="max-w-7xl mx-auto px-5 sm:px-8 h-16 flex items-center justify-between">
-                    <Link to="/" aria-label="Mbabali home">
-                        <Logo />
-                    </Link>
+            {/* ---------------- Header ---------------- */}
+            <header className="sticky top-0 z-40 bg-white border-b border-[#E3E6EB]">
+                <div className="mx-auto max-w-[1160px] px-5 sm:px-8 h-14 flex items-center gap-8">
+                    <Wordmark />
 
-                    <nav className="hidden md:flex items-center gap-7 text-[13px] font-medium text-white/75">
-                        <a href="#features" className="hover:text-white transition">Features</a>
-                        <a href="#modules" className="hover:text-white transition">Modules</a>
-                        <a href="#ai" className="hover:text-white transition">AI Copilot</a>
-                        <a href="#tickets" className="hover:text-white transition">Support</a>
+                    <nav className="hidden lg:flex items-center gap-6 text-[13px] text-[#697180]">
+                        {NAV_ITEMS.map(([label, href]) => (
+                            <a key={href} href={href} className="hover:text-[#1B1F27] transition-colors">
+                                {label}
+                            </a>
+                        ))}
                     </nav>
 
-                    <div className="hidden md:flex items-center gap-2">
-                        <Link
-                            to="/login"
-                            className="px-3.5 py-2 text-[13px] font-semibold text-white/90 hover:text-white hover:bg-white/10 rounded-md transition"
-                        >
+                    <div className="ml-auto hidden sm:flex items-center gap-2">
+                        <Link to="/login" className="px-2.5 h-8 inline-flex items-center text-[13px] text-[#4B5563] hover:text-[#1B1F27] transition-colors">
                             Log in
                         </Link>
                         <Link
                             to="/signup"
-                            className="inline-flex items-center gap-1.5 px-4 py-2 text-[13px] font-bold bg-[#3B54D6] hover:bg-[#026AA7] text-white rounded-md transition shadow-[0_6px_18px_-6px_rgba(0,121,191,0.9)]"
+                            className="h-8 px-3 inline-flex items-center gap-1.5 rounded bg-[#1B1F27] hover:bg-[#14181D] text-white text-[13px] font-medium transition-colors"
                         >
-                            Get started
-                            <ArrowRight size={14} />
+                            Start free
+                            <ArrowRight size={13} strokeWidth={2} />
                         </Link>
                     </div>
 
                     <button
-                        onClick={() => setMobileOpen((v) => !v)}
-                        className="md:hidden p-2 rounded-md text-white hover:bg-white/10 transition"
-                        aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
+                        type="button"
+                        onClick={() => setMobileOpen(true)}
+                        className="sm:hidden ml-auto p-1.5 -mr-1.5 rounded text-[#1B1F27] hover:bg-[#F6F7F9]"
+                        aria-label="Open menu"
+                        aria-expanded={mobileOpen}
                     >
-                        {mobileOpen ? <X size={20} /> : <Menu size={20} />}
+                        <Menu size={18} />
                     </button>
                 </div>
 
                 {mobileOpen && (
-                    <div className="md:hidden bg-[#101318] border-t border-white/10 px-5 pb-5 pt-2 space-y-1">
-                        {[
-                            ['Features', '#features'],
-                            ['Modules', '#modules'],
-                            ['AI Copilot', '#ai'],
-                            ['Support', '#tickets'],
-                        ].map(([label, href]) => (
-                            <a
-                                key={href}
-                                href={href}
+                    <div className="fixed inset-0 z-50 bg-white sm:hidden">
+                        <div className="h-14 px-5 flex items-center justify-between border-b border-[#E3E6EB]">
+                            <Wordmark />
+                            <button
+                                type="button"
                                 onClick={() => setMobileOpen(false)}
-                                className="block px-2 py-2.5 text-sm font-medium text-white/80 hover:text-white"
+                                className="p-1.5 -mr-1.5 rounded text-[#1B1F27] hover:bg-[#F6F7F9]"
+                                aria-label="Close menu"
                             >
-                                {label}
-                            </a>
-                        ))}
-                        <div className="pt-3 flex flex-col gap-2">
-                            <Link to="/login" className="px-4 py-2.5 text-sm font-semibold text-center text-white border border-white/20 rounded-md">
-                                Log in
+                                <X size={18} />
+                            </button>
+                        </div>
+                        <nav className="p-5 space-y-1">
+                            {NAV_ITEMS.map(([label, href]) => (
+                                <a
+                                    key={href}
+                                    href={href}
+                                    onClick={() => setMobileOpen(false)}
+                                    className="flex items-center justify-between h-11 px-1 text-[15px] text-[#1B1F27] border-b border-[#EDEFF3]"
+                                >
+                                    {label}
+                                    <ChevronRight size={15} className="text-[#9AA2B1]" />
+                                </a>
+                            ))}
+                        </nav>
+                        <div className="px-5 space-y-2">
+                            <Link
+                                to="/signup"
+                                className="h-10 flex items-center justify-center rounded bg-[#1B1F27] text-white text-[14px] font-medium"
+                            >
+                                Start free
                             </Link>
-                            <Link to="/signup" className="px-4 py-2.5 text-sm font-bold text-center bg-[#3B54D6] text-white rounded-md">
-                                Get started
+                            <Link
+                                to="/login"
+                                className="h-10 flex items-center justify-center rounded border border-[#D5D9E0] text-[14px] text-[#1B1F27]"
+                            >
+                                Log in
                             </Link>
                         </div>
                     </div>
@@ -352,323 +484,288 @@ const Landing = () => {
             </header>
 
             {/* ---------------- Hero ---------------- */}
-            <section className="relative bg-[#101318] pt-28 sm:pt-32 pb-20 sm:pb-28 overflow-hidden">
-                <div className="absolute inset-0 lp-grid lp-mask" aria-hidden="true" />
-
-                <div className="relative max-w-7xl mx-auto px-5 sm:px-8">
-                    <div className="grid lg:grid-cols-[1.05fr_1fr] gap-14 lg:gap-10 items-center">
-                        <div>
-                            <div className="lp-rise inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] pl-1.5 pr-3 py-1.5 mb-7">
-                                <span className="inline-flex items-center gap-1 rounded-full bg-[#2F9E63] text-[#08240C] text-[10px] font-bold px-2 py-0.5">
-                                    <Sparkles size={9} /> NEW
-                                </span>
-                                <span className="text-[12px] font-medium text-white/80">AI Copilot for sprints & support tickets</span>
-                            </div>
-
-                            <h1 className="lp-rise lp-rise-2 font-display text-[34px] leading-[1.08] sm:text-[44px] lg:text-[50px] font-bold tracking-[-0.03em] text-white">
-                                Every project, ticket
-                                <br className="hidden sm:block" /> and sprint in one place.
-                            </h1>
-
-                            <p className="lp-rise lp-rise-3 mt-6 text-[15px] sm:text-[17px] leading-relaxed text-white/65 max-w-xl">
-                                Mbabali is an open-source work management ecosystem — agile boards, Gantt
-                                planning, customer support with automated SLAs, and an AI copilot that drafts
-                                the work for you.
+            <section className="border-b border-[#E3E6EB]">
+                <div className="mx-auto max-w-[1160px] px-5 sm:px-8 py-12 sm:py-16 lg:py-20">
+                    <div className="grid lg:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)] gap-10 lg:gap-14 items-center">
+                        <div className="min-w-0">
+                            <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-[#697180]">
+                                Project management &amp; support desk
                             </p>
 
-                            <div className="lp-rise lp-rise-3 mt-8 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                            <h1 className="mt-4 text-[32px] leading-[1.08] sm:text-[40px] lg:text-[46px] font-semibold tracking-[-0.028em] text-[#1B1F27]">
+                                Projects, tickets and the work in between.
+                            </h1>
+
+                            <p className="mt-4 text-[15px] leading-relaxed text-[#4B5563] max-w-[46ch]">
+                                Mbabali keeps delivery and customer support on the same records: boards,
+                                sprints and timelines for the team, a ticketing queue with real SLAs for
+                                support, and reporting that reads straight from the data instead of someone's
+                                spreadsheet.
+                            </p>
+
+                            <div className="mt-7 flex flex-col sm:flex-row gap-2.5">
                                 <Link
                                     to="/signup"
-                                    className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-lg bg-[#3B54D6] hover:bg-[#026AA7] text-white text-[14px] font-bold transition shadow-[0_14px_30px_-10px_rgba(0,121,191,0.95)]"
+                                    className="h-10 px-4 inline-flex items-center justify-center gap-1.5 rounded bg-[#3B54D6] hover:bg-[#2E42B4] text-white text-[13.5px] font-medium transition-colors"
                                 >
-                                    Start free
-                                    <ArrowRight size={16} />
+                                    Create an account
+                                    <ArrowRight size={14} strokeWidth={2} />
                                 </Link>
-                                <Link
-                                    to="/login"
-                                    className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-white text-[14px] font-semibold border border-white/15 transition"
+                                <a
+                                    href="#product"
+                                    className="h-10 px-4 inline-flex items-center justify-center rounded border border-[#D5D9E0] hover:bg-[#F6F7F9] text-[13.5px] text-[#1B1F27] transition-colors"
                                 >
-                                    <Play size={14} /> Sign in to workspace
-                                </Link>
+                                    See the product
+                                </a>
                             </div>
 
-                            <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2 text-[12px] text-white/45">
-                                <span className="inline-flex items-center gap-1.5"><CheckCircle2 size={13} className="text-[#2F9E63]" /> Open-source & self-hostable</span>
-                                <span className="inline-flex items-center gap-1.5"><CheckCircle2 size={13} className="text-[#2F9E63]" /> SQLite or PostgreSQL</span>
-                                <span className="inline-flex items-center gap-1.5"><CheckCircle2 size={13} className="text-[#2F9E63]" /> No credit card</span>
-                            </div>
+                            <dl className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-[12px] text-[#697180]">
+                                {[
+                                    'Open source',
+                                    'Self-hosted or local',
+                                    'SQLite or PostgreSQL',
+                                    'No card required',
+                                ].map((item) => (
+                                    <div key={item} className="flex items-center gap-1.5">
+                                        <Check size={13} strokeWidth={2.4} className="text-[#2F9E63]" />
+                                        <dt className="sr-only">Included</dt>
+                                        <dd className="m-0">{item}</dd>
+                                    </div>
+                                ))}
+                            </dl>
                         </div>
 
-                        <div className="lp-rise lp-rise-3 lg:pl-4">
-                            <div className="lp-float">
-                                <AppMock />
-                            </div>
+                        <div className="min-w-0">
+                            <BoardMock />
                         </div>
                     </div>
                 </div>
             </section>
 
-            {/* ---------------- Module marquee / strip ---------------- */}
-            <section className="bg-[#1B1F27] border-t border-white/10">
-                <div className="max-w-7xl mx-auto px-5 sm:px-8 py-5 flex flex-wrap items-center justify-center gap-x-8 gap-y-3">
-                    <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-white/40">One workspace</span>
-                    {['Boards', 'Epics', 'Gantt', 'Ticketing', 'SLA', 'Automation', 'Reports', 'Timeline'].map((item) => (
-                        <span key={item} className="text-[13px] font-semibold text-white/70">{item}</span>
+            {/* ---------------- Module strip ---------------- */}
+            <div className="border-b border-[#E3E6EB] bg-[#FBFBFC]">
+                <div className="mx-auto max-w-[1160px] px-5 sm:px-8 py-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-[#697180]">
+                    <span className="uppercase tracking-[0.08em] text-[10.5px] text-[#9AA2B1] mr-2">In the box</span>
+                    {['Boards', 'Epics', 'Timeline', 'Gantt', 'Tickets', 'SLA', 'Automation', 'Reports', 'Knowledge', 'Portfolios'].map((item, index) => (
+                        <span key={item} className="flex items-center">
+                            {index > 0 && <span className="mx-2 text-[#D5D9E0]">/</span>}
+                            {item}
+                        </span>
+                    ))}
+                </div>
+            </div>
+
+            {/* ---------------- Product ---------------- */}
+            <section id="product" className="mx-auto max-w-[1160px] px-5 sm:px-8 py-14 sm:py-20">
+                <div className="max-w-[62ch]">
+                    <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-[#697180]">The product</p>
+                    <h2 className="mt-3 text-[26px] sm:text-[30px] font-semibold tracking-[-0.022em] leading-[1.18]">
+                        One set of records, several ways to look at it.
+                    </h2>
+                    <p className="mt-3 text-[14.5px] leading-relaxed text-[#4B5563]">
+                        A task is a task wherever you open it. Change the status on the board and the list,
+                        timeline and report change with it — nothing is exported, and nothing is entered twice.
+                    </p>
+                </div>
+
+                <div className="mt-10 grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] gap-10 lg:gap-14 items-start">
+                    <div className="lg:sticky lg:top-20 min-w-0">
+                        <h3 className="text-[16px] font-semibold tracking-[-0.015em]">Delivery work</h3>
+                        <p className="mt-2 text-[13.5px] leading-relaxed text-[#4B5563]">
+                            Plan at the project level, execute at the task level. Every field you need to
+                            run a week — owner, priority, estimate, due date — is on the card you drag.
+                        </p>
+                        <ul className="mt-5 space-y-2.5">
+                            {[
+                                'Board, list, table, calendar, timeline and Gantt over the same tasks',
+                                'Subtasks, tags, comments and attachments on the task itself',
+                                'Saved filters and starred projects per person',
+                                'Global search across projects, tasks, tickets and documents',
+                            ].map((line) => (
+                                <li key={line} className="flex gap-2 text-[13px] text-[#4B5563]">
+                                    <Check size={14} strokeWidth={2.4} className="mt-0.5 shrink-0 text-[#2F9E63]" />
+                                    {line}
+                                </li>
+                            ))}
+                        </ul>
+                        <Link
+                            to="/signup"
+                            className="mt-6 inline-flex items-center gap-1.5 text-[13px] font-medium text-[#3B54D6] hover:text-[#2E42B4]"
+                        >
+                            Open a board
+                            <ArrowRight size={13} />
+                        </Link>
+                    </div>
+
+                    <div className="space-y-5 min-w-0">
+                        <ListMock />
+                        <p className="text-[12px] leading-relaxed text-[#697180] border-l-2 border-[#E3E6EB] pl-3">
+                            Every view reads the same records, so a status change made inline in this list
+                            is already reflected on the board, the timeline and the report.
+                        </p>
+                    </div>
+                </div>
+            </section>
+
+            {/* ---------------- Workflow ---------------- */}
+            <section id="workflow" className="border-y border-[#E3E6EB] bg-[#FBFBFC]">
+                <div className="mx-auto max-w-[1160px] px-5 sm:px-8 py-14 sm:py-20">
+                    <div className="grid lg:grid-cols-[minmax(0,0.7fr)_minmax(0,1.3fr)] gap-10 lg:gap-16">
+                        <div className="lg:sticky lg:top-20 self-start">
+                            <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-[#697180]">How it works</p>
+                            <h2 className="mt-3 text-[26px] sm:text-[30px] font-semibold tracking-[-0.022em] leading-[1.18]">
+                                From an empty project to work you can report on.
+                            </h2>
+                            <p className="mt-3 text-[14.5px] leading-relaxed text-[#4B5563]">
+                                The same four steps whether you run a two-person studio or four delivery
+                                teams and a support desk.
+                            </p>
+                        </div>
+
+                        <ol className="space-y-0">
+                            {WORKFLOW.map((step, index) => (
+                                <li
+                                    key={step.title}
+                                    className="grid grid-cols-[40px_minmax(0,1fr)] gap-4 border-t border-[#E3E6EB] py-5 first:border-t-0 first:pt-0 lg:first:pt-5"
+                                >
+                                    <span className="text-[12px] text-[#9AA2B1] tabular pt-0.5">
+                                        {String(index + 1).padStart(2, '0')}
+                                    </span>
+                                    <div>
+                                        <h3 className="text-[15px] font-medium text-[#1B1F27]">{step.title}</h3>
+                                        <p className="mt-1.5 text-[13.5px] leading-relaxed text-[#4B5563] max-w-[62ch]">
+                                            {step.body}
+                                        </p>
+                                        <p className="mt-2 text-[11.5px] text-[#9AA2B1]">{step.detail}</p>
+                                    </div>
+                                </li>
+                            ))}
+                        </ol>
+                    </div>
+                </div>
+            </section>
+
+            {/* ---------------- Support ---------------- */}
+            <section id="support" className="mx-auto max-w-[1160px] px-5 sm:px-8 py-14 sm:py-20">
+                <div className="grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] gap-10 lg:gap-14 items-center">
+                    <div className="min-w-0">
+                        <QueueMock />
+                    </div>
+
+                    <div className="min-w-0">
+                        <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-[#697180]">Support</p>
+                        <h2 className="mt-3 text-[26px] sm:text-[30px] font-semibold tracking-[-0.022em] leading-[1.18]">
+                            A helpdesk that shares the roadmap.
+                        </h2>
+                        <p className="mt-3 text-[14.5px] leading-relaxed text-[#4B5563]">
+                            Requests arrive through the queue or the public portal. Each one has a priority,
+                            an owner and an SLA clock; when it needs engineering, it becomes a task on the
+                            project it belongs to — with the customer context attached.
+                        </p>
+                        <ul className="mt-5 space-y-2.5">
+                            {[
+                                'Response and resolution targets per priority',
+                                'Escalation when a clock runs out',
+                                'Requester, category and conversation history in one place',
+                                'A public portal for people without an account',
+                            ].map((line) => (
+                                <li key={line} className="flex gap-2 text-[13px] text-[#4B5563]">
+                                    <Check size={14} strokeWidth={2.4} className="mt-0.5 shrink-0 text-[#2F9E63]" />
+                                    {line}
+                                </li>
+                            ))}
+                        </ul>
+                        <Link
+                            to="/portal"
+                            className="mt-6 inline-flex items-center gap-1.5 text-[13px] font-medium text-[#3B54D6] hover:text-[#2E42B4]"
+                        >
+                            Open the request portal
+                            <ArrowRight size={13} />
+                        </Link>
+                    </div>
+                </div>
+            </section>
+
+            {/* ---------------- Reporting ---------------- */}
+            <section className="border-y border-[#E3E6EB] bg-[#FBFBFC]">
+                <div className="mx-auto max-w-[1160px] px-5 sm:px-8 py-14 sm:py-20 grid lg:grid-cols-2 gap-10 lg:gap-14 items-center">
+                    <div className="min-w-0">
+                        <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-[#697180]">Reporting</p>
+                        <h2 className="mt-3 text-[26px] sm:text-[30px] font-semibold tracking-[-0.022em] leading-[1.18]">
+                            Numbers that come from the work, not a slide.
+                        </h2>
+                        <p className="mt-3 text-[14.5px] leading-relaxed text-[#4B5563]">
+                            Completion, workload and logged hours are computed from the tasks and time
+                            entries your team already updates. Portfolios roll several projects into one
+                            view, and the activity timeline keeps a record of what changed and when.
+                        </p>
+                        <ul className="mt-5 space-y-2.5">
+                            {[
+                                'Project health and completion per sprint',
+                                'Workload per assignee, drawn from open tasks',
+                                'Timesheets with approvals',
+                                'Audit log for every change',
+                            ].map((line) => (
+                                <li key={line} className="flex gap-2 text-[13px] text-[#4B5563]">
+                                    <Check size={14} strokeWidth={2.4} className="mt-0.5 shrink-0 text-[#2F9E63]" />
+                                    {line}
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+
+                    <div className="min-w-0">
+                        <ReportMock />
+                    </div>
+                </div>
+            </section>
+
+            {/* ---------------- Modules ---------------- */}
+            <section id="modules" className="mx-auto max-w-[1160px] px-5 sm:px-8 py-14 sm:py-20">
+                <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+                    <div>
+                        <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-[#697180]">Modules</p>
+                        <h2 className="mt-3 text-[26px] sm:text-[30px] font-semibold tracking-[-0.022em] leading-[1.18]">
+                            What is in the workspace today.
+                        </h2>
+                    </div>
+                    <p className="text-[13px] text-[#697180] max-w-[34ch]">
+                        Each module is implemented in this application — no placeholder tiles.
+                    </p>
+                </div>
+
+                <div className="mt-8 border-t border-[#E3E6EB]">
+                    {CAPABILITIES.map(([area, detail, modules]) => (
+                        <div
+                            key={area}
+                            className="grid grid-cols-1 sm:grid-cols-[132px_minmax(0,1fr)_170px] gap-1 sm:gap-6 py-3.5 border-b border-[#EDEFF3]"
+                        >
+                            <span className="text-[13px] font-medium text-[#1B1F27]">{area}</span>
+                            <span className="text-[13px] text-[#4B5563] leading-relaxed">{detail}</span>
+                            <span className="text-[11.5px] text-[#9AA2B1] sm:text-right">{modules}</span>
+                        </div>
                     ))}
                 </div>
             </section>
 
-            {/* ---------------- Features ---------------- */}
-            <section id="features" className="py-20 sm:py-28 bg-[#FBFBFC]">
-                <div className="max-w-7xl mx-auto px-5 sm:px-8">
-                    <div className="max-w-2xl">
-                        <SectionLabel>What's inside</SectionLabel>
-                        <h2 className="font-display text-[30px] sm:text-[42px] font-extrabold tracking-[-0.02em] leading-[1.1]">
-                            The whole delivery story — not just a board.
-                        </h2>
-                        <p className="mt-4 text-[15px] leading-relaxed text-[#697180]">
-                            Plan the work, ship it, support the customers it touches, and report on all of it
-                            without stitching four tools together.
-                        </p>
-                    </div>
+            {/* ---------------- Audiences ---------------- */}
+            <section id="capabilities" className="border-t border-[#E3E6EB]">
+                <div className="mx-auto max-w-[1160px] px-5 sm:px-8 py-14 sm:py-20">
+                    <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-[#697180]">Who it is for</p>
+                    <h2 className="mt-3 text-[26px] sm:text-[30px] font-semibold tracking-[-0.022em] leading-[1.18] max-w-[24ch]">
+                        Three teams, one workspace.
+                    </h2>
 
-                    <div className="mt-12 grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                        {features.map((f) => (
-                            <div
-                                key={f.title}
-                                className="group bg-white rounded-xl border border-[#E3E6EB] p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#C9CFD9] hover:shadow-[0_18px_40px_-24px_rgba(23,43,77,0.45)]"
-                            >
-                                <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${f.accent}`}>
-                                    <f.icon size={19} />
-                                </div>
-                                <h3 className="mt-5 font-display text-[17px] font-bold tracking-tight">{f.title}</h3>
-                                <p className="mt-2 text-[13.5px] leading-relaxed text-[#697180]">{f.body}</p>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-            </section>
-
-            {/* ---------------- Modules grid ---------------- */}
-            <section id="modules" className="py-20 sm:py-24 bg-white border-y border-[#E3E6EB]">
-                <div className="max-w-7xl mx-auto px-5 sm:px-8 grid lg:grid-cols-[0.9fr_1.1fr] gap-12 lg:gap-16 items-center">
-                    <div>
-                        <SectionLabel>Nine modules, no seams</SectionLabel>
-                        <h2 className="font-display text-[30px] sm:text-[40px] font-extrabold tracking-[-0.02em] leading-[1.1]">
-                            Switch views without switching context.
-                        </h2>
-                        <p className="mt-4 text-[15px] leading-relaxed text-[#697180]">
-                            The same task appears on the board, the Gantt, the calendar and the report.
-                            Update it once and every teammate sees the change — no exports, no duplicate rows.
-                        </p>
-                        <div className="mt-7 space-y-3">
-                            {[
-                                'Convert a support ticket straight into a sprint task',
-                                'Starred boards and saved filters per person',
-                                'Global search across tasks, tickets and docs',
-                            ].map((line) => (
-                                <div key={line} className="flex items-start gap-2.5">
-                                    <CheckCircle2 size={16} className="text-[#2F9E63] mt-0.5 shrink-0" />
-                                    <span className="text-[13.5px] text-[#4B5563]">{line}</span>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3">
-                        {modules.map((m) => (
-                            <div
-                                key={m.name}
-                                className="flex items-start gap-3 rounded-lg border border-[#E3E6EB] bg-[#FBFBFC] p-4 hover:bg-white hover:shadow-sm transition"
-                            >
-                                <span className="w-8 h-8 shrink-0 rounded-md bg-white border border-[#E3E6EB] flex items-center justify-center text-[#3B54D6]">
-                                    <m.icon size={15} />
-                                </span>
-                                <div className="min-w-0">
-                                    <p className="text-[13px] font-bold">{m.name}</p>
-                                    <p className="text-[11.5px] text-[#697180] leading-snug mt-0.5">{m.copy}</p>
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-            </section>
-
-            {/* ---------------- AI ---------------- */}
-            <section id="ai" className="relative bg-[#101318] py-20 sm:py-28 overflow-hidden">
-                <div className="absolute inset-0 lp-grid opacity-60" aria-hidden="true" />
-
-                <div className="relative max-w-7xl mx-auto px-5 sm:px-8 grid lg:grid-cols-2 gap-14 items-center">
-                    <div>
-                        <div className="inline-flex items-center gap-2 rounded-full border border-[#62C4DC]/25 bg-[#62C4DC]/10 px-3 py-1.5 mb-6">
-                            <Sparkles size={12} className="text-[#62C4DC]" />
-                            <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#62C4DC]">AI Copilot</span>
-                        </div>
-                        <h2 className="font-display text-[30px] sm:text-[42px] font-extrabold tracking-[-0.02em] leading-[1.08] text-white">
-                            Less writing tickets.
-                            <br /> More shipping them.
-                        </h2>
-                        <p className="mt-4 text-[15px] leading-relaxed text-white/60 max-w-lg">
-                            The copilot reads your backlog, estimates, priorities and blockers — then drafts the
-                            next step for you to approve. Works with OpenAI, and falls back to a built-in
-                            heuristic engine when there is no key configured.
-                        </p>
-
-                        <div className="mt-8 grid sm:grid-cols-2 gap-4">
-                            {[
-                                ['Break down epics', 'Subtasks with estimates and priorities, created in one click.'],
-                                ['Plan the sprint', 'Recommendations drawn from real backlog context.'],
-                                ['Summarise for leaders', 'Executive briefs on progress and blockers.'],
-                                ['Triage tickets', 'Priority, category and an SLA target per ticket.'],
-                            ].map(([title, copy]) => (
-                                <div key={title} className="rounded-lg border border-white/10 bg-white/[0.04] p-4">
-                                    <p className="text-[13px] font-bold text-white">{title}</p>
-                                    <p className="text-[12px] text-white/55 leading-snug mt-1">{copy}</p>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-
-                    {/* copilot mock */}
-                    <div className="relative">
-                        <div className="rounded-xl bg-[#111A2B] ring-1 ring-white/10 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.9)] overflow-hidden">
-                            <div className="flex items-center justify-between px-4 py-3 border-b border-white/10">
-                                <div className="flex items-center gap-2">
-                                    <span className="w-6 h-6 rounded bg-[#3B54D6] flex items-center justify-center">
-                                        <Sparkles size={12} className="text-white" />
-                                    </span>
-                                    <span className="text-[12px] font-bold text-white">Sprint 14 planner</span>
-                                </div>
-                                <span className="text-[10px] font-semibold text-[#2F9E63] bg-[#2F9E63]/10 px-2 py-0.5 rounded-full">Ready</span>
-                            </div>
-
-                            <div className="p-4 space-y-3">
-                                <div className="ml-auto max-w-[80%] rounded-lg rounded-br-sm bg-[#3B54D6] px-3 py-2">
-                                    <p className="text-[11.5px] text-white leading-snug">Plan the next sprint for payments — we have 2 engineers for 9 days.</p>
-                                </div>
-                                <div className="max-w-[88%] rounded-lg rounded-bl-sm bg-white/[0.06] px-3 py-2.5 ring-1 ring-white/10">
-                                    <p className="text-[11.5px] text-white/80 leading-relaxed">
-                                        Based on backlog priority and capacity, I suggest 3 tasks (13 pts):
-                                    </p>
-                                    <ul className="mt-2 space-y-1.5">
-                                        {[
-                                            ['SLA escalation rules engine', '5 pts · High'],
-                                            ['Webhook retry policy for 5xx', '3 pts · Medium'],
-                                            ['Board filters & saved views', '5 pts · Medium'],
-                                        ].map(([task, meta]) => (
-                                            <li key={task} className="flex items-center justify-between gap-2 rounded bg-white/[0.05] px-2 py-1.5">
-                                                <span className="text-[11px] text-white/85 leading-snug">{task}</span>
-                                                <span className="text-[9.5px] font-semibold text-[#62C4DC] whitespace-nowrap">{meta}</span>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                    <div className="mt-3 flex items-center gap-2">
-                                        <span className="px-2.5 py-1 rounded bg-[#2F9E63] text-[#08240C] text-[10px] font-bold">Create 3 tasks</span>
-                                        <span className="px-2.5 py-1 rounded border border-white/15 text-white/60 text-[10px] font-semibold">Regenerate</span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        <p className="text-[11px] text-white/35 mt-3 text-center">Sample output — your backlog drives the suggestions.</p>
-                    </div>
-                </div>
-            </section>
-
-            {/* ---------------- Ticketing ---------------- */}
-            <section id="tickets" className="py-20 sm:py-28 bg-[#FBFBFC]">
-                <div className="max-w-7xl mx-auto px-5 sm:px-8">
-                    <div className="grid lg:grid-cols-2 gap-14 items-center">
-                        {/* queue mock */}
-                        <div className="order-2 lg:order-1">
-                            <div className="rounded-xl bg-white border border-[#E3E6EB] shadow-[0_24px_60px_-30px_rgba(23,43,77,0.4)] overflow-hidden">
-                                <div className="px-4 py-3 border-b border-[#E3E6EB] flex items-center justify-between">
-                                    <div className="flex items-center gap-2">
-                                        <MessageSquare size={14} className="text-[#3B54D6]" />
-                                        <span className="text-[12px] font-bold">Support queue · Tier 1</span>
-                                    </div>
-                                    <span className="text-[10px] font-bold text-[#697180] bg-[#EEF0F4] px-2 py-0.5 rounded">24 open</span>
-                                </div>
-                                <div className="divide-y divide-[#F0F1F4]">
-                                    {[
-                                        { id: 'SUP-2041', title: 'Checkout fails on Safari 17', pri: 'Critical', tone: 'bg-[#FBEAE7] text-[#C0442E]', sla: '1h 12m', slaTone: 'text-[#C0442E]' },
-                                        { id: 'SUP-2038', title: 'Invoice export missing VAT column', pri: 'High', tone: 'bg-[#FBF6E7] text-[#7A5D00]', sla: '4h 40m', slaTone: 'text-[#7A5D00]' },
-                                        { id: 'SUP-2035', title: 'SSO redirect loop after upgrade', pri: 'Medium', tone: 'bg-[#E6F0F9] text-[#3B54D6]', sla: '9h 05m', slaTone: 'text-[#697180]' },
-                                    ].map((t) => (
-                                        <div key={t.id} className="px-4 py-3 flex items-center gap-3 hover:bg-[#FBFBFC] transition">
-                                            <span className="w-1.5 h-8 rounded-full bg-[#E3E6EB]" />
-                                            <div className="min-w-0 flex-1">
-                                                <p className="text-[10px] font-bold text-[#9AA2B1]">{t.id}</p>
-                                                <p className="text-[12.5px] font-semibold text-[#1B1F27] truncate">{t.title}</p>
-                                            </div>
-                                            <span className={`text-[9.5px] font-bold px-2 py-0.5 rounded ${t.tone}`}>{t.pri}</span>
-                                            <span className={`text-[10px] font-bold inline-flex items-center gap-1 ${t.slaTone}`}>
-                                                <Clock size={10} /> {t.sla}
-                                            </span>
-                                        </div>
-                                    ))}
-                                </div>
-                                <div className="px-4 py-3 bg-[#FBFBFC] border-t border-[#E3E6EB] flex items-center justify-between">
-                                    <span className="text-[10.5px] text-[#697180] inline-flex items-center gap-1.5">
-                                        <Sparkles size={11} className="text-[#5E4DB2]" />
-                                        Auto-triaged: priority, category and SLA target
-                                    </span>
-                                    <span className="text-[10px] font-bold text-[#1F6B4A] bg-[#E6F4EC] px-2 py-0.5 rounded">100% routed</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div className="order-1 lg:order-2">
-                            <SectionLabel>Native helpdesk</SectionLabel>
-                            <h2 className="font-display text-[30px] sm:text-[40px] font-extrabold tracking-[-0.02em] leading-[1.1]">
-                                Support that shares the same backlog as the build.
-                            </h2>
-                            <p className="mt-4 text-[15px] leading-relaxed text-[#697180]">
-                                Customers report issues, the copilot triages them, SLA clocks start ticking, and a
-                                one-click conversion turns the worst bug into the next sprint task — with the
-                                conversation attached.
-                            </p>
-                            <div className="mt-7 grid sm:grid-cols-2 gap-3">
-                                {[
-                                    ['Multi-tier SLA policies', 'Separate response and resolution targets.'],
-                                    ['Breach escalation', 'Rules fire before the deadline does.'],
-                                    ['Public guest portal', 'No-account submissions, routed instantly.'],
-                                    ['Ticket → task link', 'No duplicate entry, no lost context.'],
-                                ].map(([title, copy]) => (
-                                    <div key={title} className="rounded-lg border border-[#E3E6EB] bg-white p-4">
-                                        <p className="text-[13px] font-bold">{title}</p>
-                                        <p className="text-[12px] text-[#697180] leading-snug mt-1">{copy}</p>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            {/* ---------------- Roles ---------------- */}
-            <section className="py-20 sm:py-24 bg-white border-y border-[#E3E6EB]">
-                <div className="max-w-7xl mx-auto px-5 sm:px-8">
-                    <div className="text-center max-w-2xl mx-auto">
-                        <SectionLabel>Built for the whole team</SectionLabel>
-                        <h2 className="font-display text-[30px] sm:text-[40px] font-extrabold tracking-[-0.02em] leading-[1.1]">
-                            Everyone starts their day in the same place.
-                        </h2>
-                    </div>
-
-                    <div className="mt-12 grid md:grid-cols-3 gap-4">
-                        {roles.map((r) => (
-                            <div key={r.title} className="rounded-xl border border-[#E3E6EB] bg-[#FBFBFC] p-6">
-                                <div className="flex items-center gap-2.5">
-                                    <span className="w-9 h-9 rounded-lg bg-white border border-[#E3E6EB] flex items-center justify-center text-[#3B54D6]">
-                                        <r.icon size={17} />
-                                    </span>
-                                    <h3 className="font-display text-[16px] font-bold tracking-tight">{r.title}</h3>
-                                </div>
-                                <ul className="mt-4 space-y-2">
-                                    {r.points.map((p) => (
-                                        <li key={p} className="flex items-start gap-2 text-[13px] text-[#4B5563]">
-                                            <CheckCircle2 size={14} className="text-[#2F9E63] mt-0.5 shrink-0" />
-                                            <span className="leading-snug">{p}</span>
+                    <div className="mt-9 grid md:grid-cols-3 gap-8 md:gap-10">
+                        {AUDIENCE.map((group) => (
+                            <div key={group.label} className="border-t-2 border-[#1B1F27] pt-4">
+                                <h3 className="text-[15px] font-medium text-[#1B1F27]">{group.label}</h3>
+                                <p className="mt-2 text-[13.5px] leading-relaxed text-[#4B5563]">{group.body}</p>
+                                <ul className="mt-4 space-y-1.5">
+                                    {group.points.map((point) => (
+                                        <li key={point} className="text-[12.5px] text-[#697180] flex gap-1.5">
+                                            <span className="text-[#D5D9E0]">—</span>
+                                            {point}
                                         </li>
                                     ))}
                                 </ul>
@@ -678,106 +775,97 @@ const Landing = () => {
                 </div>
             </section>
 
-            {/* ---------------- CTA ---------------- */}
-            <section className="relative bg-[#1B1F27] py-20 sm:py-24 overflow-hidden">
-                <div className="absolute inset-0 lp-grid opacity-70" aria-hidden="true" />
-
-                <div className="relative max-w-3xl mx-auto px-5 sm:px-8 text-center">
-                    <div className="inline-flex items-center gap-2 mb-6">
-                        <Star size={14} className="text-[#E8B33A]" fill="#E8B33A" />
-                        <span className="text-[12px] font-semibold text-white/60">Open-source, self-hosted, yours</span>
+            {/* ---------------- Closing CTA ---------------- */}
+            <section className="border-t border-[#E3E6EB] bg-[#1B1F27]">
+                <div className="mx-auto max-w-[1160px] px-5 sm:px-8 py-12 sm:py-14 flex flex-col md:flex-row md:items-center gap-6 md:gap-12">
+                    <div className="flex-1">
+                        <h2 className="text-[22px] sm:text-[26px] font-semibold tracking-[-0.02em] text-white">
+                            Start with one project and one queue.
+                        </h2>
+                        <p className="mt-2 text-[13.5px] leading-relaxed text-white/60 max-w-[52ch]">
+                            Create an account, add your first project and invite the people who need it.
+                            You can move your existing Jira backlog in later.
+                        </p>
                     </div>
-                    <h2 className="font-display text-[32px] sm:text-[46px] font-extrabold tracking-[-0.025em] leading-[1.08] text-white">
-                        Bring the board, the backlog and the helpdesk together.
-                    </h2>
-                    <p className="mt-4 text-[15px] text-white/60 max-w-xl mx-auto">
-                        Create a workspace in a minute. Invite the team, import the backlog, and let the copilot
-                        handle the first pass.
-                    </p>
-
-                    <div className="mt-8 flex flex-col sm:flex-row justify-center gap-3">
+                    <div className="flex flex-col sm:flex-row gap-2.5 shrink-0">
                         <Link
                             to="/signup"
-                            className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-lg bg-white text-[#1B1F27] text-[14px] font-bold hover:bg-[#F6F7F9] transition shadow-lg"
+                            className="h-10 px-4 inline-flex items-center justify-center gap-1.5 rounded bg-white text-[#1B1F27] text-[13.5px] font-medium hover:bg-[#F2F3F6] transition-colors"
                         >
-                            Create your workspace
-                            <ArrowRight size={16} />
+                            Create an account
+                            <ArrowRight size={14} />
                         </Link>
                         <Link
-                            to="/portal"
-                            className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-lg border border-white/20 text-white text-[14px] font-semibold hover:bg-white/10 transition"
+                            to="/login"
+                            className="h-10 px-4 inline-flex items-center justify-center rounded border border-white/20 text-white text-[13.5px] hover:bg-white/[0.06] transition-colors"
                         >
-                            <Users size={15} /> Submit a support request
-                        </Link>
-                    </div>
-
-                    <p className="mt-6 text-[11.5px] text-white/35">
-                        Already have access?{' '}
-                        <Link to="/login" className="text-white/70 underline decoration-white/30 hover:decoration-white">
                             Log in
                         </Link>
-                    </p>
+                    </div>
                 </div>
             </section>
 
             {/* ---------------- Footer ---------------- */}
-            <footer className="bg-[#101318] border-t border-white/10">
-                <div className="max-w-7xl mx-auto px-5 sm:px-8 py-14">
-                    <div className="grid md:grid-cols-[1.4fr_1fr_1fr_1fr] gap-10">
-                        <div>
-                            <Logo />
-                            <p className="mt-4 text-[12.5px] leading-relaxed text-white/45 max-w-xs">
-                                Omni-PMS by Mbabali — an intelligent project management and ticketing system
-                                for teams that ship and support.
-                            </p>
-                        </div>
-
-                        <div>
-                            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-white/35 mb-3">Product</p>
-                            <ul className="space-y-2 text-[12.5px] text-white/60">
-                                <li><a href="#features" className="hover:text-white transition">Features</a></li>
-                                <li><a href="#modules" className="hover:text-white transition">Modules</a></li>
-                                <li><a href="#ai" className="hover:text-white transition">AI Copilot</a></li>
-                                <li><a href="#tickets" className="hover:text-white transition">Ticketing</a></li>
-                            </ul>
-                        </div>
-
-                        <div>
-                            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-white/35 mb-3">Get started</p>
-                            <ul className="space-y-2 text-[12.5px] text-white/60">
-                                <li><Link to="/signup" className="hover:text-white transition">Create an account</Link></li>
-                                <li><Link to="/login" className="hover:text-white transition">Log in</Link></li>
-                                <li><Link to="/portal" className="hover:text-white transition">Support portal</Link></li>
-                                <li>
-                                    <a
-                                        href="https://github.com/faisalkimz/Project-manage-and-ticketing-system"
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className="hover:text-white transition"
-                                    >
-                                        Source on GitHub
-                                    </a>
-                                </li>
-                            </ul>
-                        </div>
-
-                        <div>
-                            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-white/35 mb-3">Developer</p>
-                            <ul className="space-y-2 text-[12.5px] text-white/60">
-                                <li><a href="http://localhost:8000/api/docs/" target="_blank" rel="noreferrer" className="hover:text-white transition">API reference</a></li>
-                                <li><a href="http://localhost:8000/api/redoc/" target="_blank" rel="noreferrer" className="hover:text-white transition">OpenAPI spec</a></li>
-                                <li><span className="text-white/35">MIT licensed</span></li>
-                            </ul>
-                        </div>
+            <footer className="bg-white">
+                <div className="mx-auto max-w-[1160px] px-5 sm:px-8 py-10 grid grid-cols-2 sm:grid-cols-4 gap-8">
+                    <div>
+                        <Wordmark />
+                        <p className="mt-3 text-[12px] leading-relaxed text-[#9AA2B1] max-w-[24ch]">
+                            Work management and support desk, built to run on your own infrastructure.
+                        </p>
                     </div>
 
-                    <div className="mt-12 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3">
-                        <p className="text-[11.5px] text-white/35">© {new Date().getFullYear()} Mbabali · Omni-PMS</p>
-                        <div className="flex items-center gap-5 text-[11.5px] text-white/35">
-                            <Link to="/portal" className="hover:text-white/70 transition">Support</Link>
-                            <a href="#features" className="hover:text-white/70 transition">Overview</a>
-                            <Link to="/login" className="hover:text-white/70 transition">Sign in</Link>
-                        </div>
+                    <div>
+                        <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-[#9AA2B1]">Product</p>
+                        <ul className="mt-3 space-y-2 text-[12.5px] text-[#4B5563]">
+                            <li><a href="#product" className="hover:text-[#1B1F27]">Boards and views</a></li>
+                            <li><a href="#support" className="hover:text-[#1B1F27]">Ticketing and SLA</a></li>
+                            <li><a href="#workflow" className="hover:text-[#1B1F27]">How it works</a></li>
+                            <li><a href="#modules" className="hover:text-[#1B1F27]">Modules</a></li>
+                        </ul>
+                    </div>
+
+                    <div>
+                        <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-[#9AA2B1]">Account</p>
+                        <ul className="mt-3 space-y-2 text-[12.5px] text-[#4B5563]">
+                            <li><Link to="/signup" className="hover:text-[#1B1F27]">Create an account</Link></li>
+                            <li><Link to="/login" className="hover:text-[#1B1F27]">Log in</Link></li>
+                            <li><Link to="/portal" className="hover:text-[#1B1F27]">Support portal</Link></li>
+                            <li><Link to="/invite/accept" className="hover:text-[#1B1F27]">Accept an invite</Link></li>
+                        </ul>
+                    </div>
+
+                    <div>
+                        <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-[#9AA2B1]">Project</p>
+                        <ul className="mt-3 space-y-2 text-[12.5px] text-[#4B5563]">
+                            <li>
+                                <a
+                                    href="https://github.com/faisalkimz/Project-manage-and-ticketing-system"
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="hover:text-[#1B1F27]"
+                                >
+                                    Source on GitHub
+                                </a>
+                            </li>
+                            <li>
+                                <a
+                                    href="https://github.com/faisalkimz/Project-manage-and-ticketing-system#readme"
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="hover:text-[#1B1F27]"
+                                >
+                                    Setup guide
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div className="border-t border-[#E3E6EB]">
+                    <div className="mx-auto max-w-[1160px] px-5 sm:px-8 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-[11.5px] text-[#9AA2B1]">
+                        <p>© {new Date().getFullYear()} Mbabali. Open-source project management and ticketing.</p>
+                        <p>Built with Django REST Framework and React.</p>
                     </div>
                 </div>
             </footer>
