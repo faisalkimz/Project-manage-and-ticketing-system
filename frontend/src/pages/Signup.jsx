@@ -39,7 +39,7 @@ const Signup = () => {
         setError('');
 
         if (!termsAccepted) {
-            setError('Please accept the Terms of Service and Privacy Policy to continue.');
+            setError('Please confirm you are setting up this workspace for your organisation.');
             return;
         }
         if (formData.password.length < 6) {
@@ -135,8 +135,8 @@ const Signup = () => {
                         className="mt-0.5 w-3.5 h-3.5 rounded border-[#D5D9E0] text-[#3B54D6] focus:ring-[#3B54D6]"
                     />
                     <span className="text-[12px] leading-relaxed text-[#697180]">
-                        I agree to the <a href="#" className="text-[#3B54D6] hover:underline">Terms of Service</a> and{' '}
-                        <a href="#" className="text-[#3B54D6] hover:underline">Privacy Policy</a>.
+                        I am setting up this workspace for my organisation and understand its projects,
+                        tickets and people will be visible to the teammates I invite.
                     </span>
                 </label>
 

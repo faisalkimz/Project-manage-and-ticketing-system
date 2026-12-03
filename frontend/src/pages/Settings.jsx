@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import useAuthStore from '../store/authStore';
 import api from '../services/api';
+import { apiUrl, mediaUrl } from '../services/urls';
 import { useToast } from '../components/Toast';
 
 const Settings = () => {
@@ -708,7 +709,7 @@ const Settings = () => {
                                             <div className="w-14 h-14 rounded-full overflow-hidden border border-[#E3E6EB] group-hover:border-[#3B54D6] transition-colors">
                                                 {user?.profile_image ? (
                                                     <img
-                                                        src={user.profile_image.startsWith('http') ? user.profile_image : `http://localhost:8000${user.profile_image}`}
+                                                        src={mediaUrl(user.profile_image)}
                                                         alt="Profile"
                                                         className="w-full h-full object-cover"
                                                     />
@@ -1765,7 +1766,7 @@ const Settings = () => {
                                 <div className="bg-[#EAEDFB] border border-[#C5CFF5] rounded p-4 text-xs text-[#1B1F27] space-y-1">
                                     <p className="font-semibold">SCIM 2.0 Base Endpoint</p>
                                     <code className="block bg-white/80 px-2.5 py-1.5 rounded border border-[#C5CFF5] font-mono select-all">
-                                        {enterpriseData?.scim_endpoint || 'http://localhost:8000/api/users/scim/v2/Users'}
+                                        {enterpriseData?.scim_endpoint || apiUrl('/users/scim/v2/Users')}
                                     </code>
                                 </div>
 

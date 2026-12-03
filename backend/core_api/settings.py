@@ -12,6 +12,7 @@ https://docs.djangoproject.com/en/6.0/ref/settings/
 
 import os
 from pathlib import Path
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -23,11 +24,16 @@ load_dotenv(BASE_DIR / '.env')
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
-# SECURITY: Secret key loaded from environment variable with development fallback
-SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-znl#fw+8%4g9l8m$3wf%dfa5&uc8m6(4z3!&2zgdps!!+_4=qb')
-
 # SECURITY: Debug toggle from environment
 DEBUG = os.getenv('DEBUG', 'True').lower() in ('true', '1', 'yes')
+
+# SECURITY: Secret key must come from the environment outside of local development.
+# A shipped fallback key would let anyone forge sessions and tokens in production.
+SECRET_KEY = os.getenv('SECRET_KEY')
+if not SECRET_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured('Set the SECRET_KEY environment variable before running with DEBUG disabled.')
+    SECRET_KEY = 'django-insecure-local-development-only'
 
 ALLOWED_HOSTS = [h.strip() for h in os.getenv('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',') if h.strip()]
 if not ALLOWED_HOSTS:

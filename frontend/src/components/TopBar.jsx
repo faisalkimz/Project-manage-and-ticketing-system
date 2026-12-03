@@ -3,6 +3,7 @@ import { Search, Bell, ChevronDown, Settings, LogOut, HelpCircle } from 'lucide-
 import { Link } from 'react-router-dom';
 import useAuthStore from '../store/authStore';
 import api from '../services/api';
+import { apiDocsUrl, mediaUrl } from '../services/urls';
 
 /**
  * Global application chrome: one persistent place for search, incoming
@@ -65,7 +66,7 @@ const TopBar = ({ onOpenSearch }) => {
                 </Link>
 
                 <a
-                    href="http://localhost:8000/api/docs/"
+                    href={apiDocsUrl('docs')}
                     target="_blank"
                     rel="noreferrer"
                     className="hidden sm:block p-1.5 rounded text-[#697180] hover:text-[#1B1F27] hover:bg-[#F6F7F9] transition-colors"
@@ -83,7 +84,7 @@ const TopBar = ({ onOpenSearch }) => {
                     >
                         {user?.profile_image ? (
                             <img
-                                src={user.profile_image.startsWith('http') ? user.profile_image : `http://localhost:8000${user.profile_image}`}
+                                src={mediaUrl(user.profile_image)}
                                 alt=""
                                 className="w-6 h-6 rounded-full object-cover"
                             />

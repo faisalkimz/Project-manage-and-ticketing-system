@@ -27,6 +27,7 @@ import {
     Lock
 } from 'lucide-react';
 import api from '../services/api';
+import { apiDocsUrl, apiUrl } from '../services/urls';
 import { useToast } from '../components/Toast';
 import { useConfirm } from '../components/ConfirmModal';
 import DeveloperApiStudio from '../components/DeveloperApiStudio';
@@ -752,12 +753,12 @@ const Integrations = () => {
                                     <span className="flex items-center gap-1 font-bold">
                                         <Shield size={14} className="text-emerald-700" /> Auth: Bearer JWT
                                     </span>
-                                    <span>Base: http://localhost:8000/api</span>
+                                    <span>Base: {apiUrl('')}</span>
                                 </div>
                             </div>
                             <div className="flex flex-col sm:flex-row gap-3">
                                 <a
-                                    href="http://localhost:8000/api/docs/"
+                                    href={apiDocsUrl('docs')}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     className="px-4 py-2.5 bg-[#3B54D6] text-white rounded-lg font-bold text-sm hover:bg-[#4A62E0] flex items-center gap-2 shadow-sm"
@@ -765,7 +766,7 @@ const Integrations = () => {
                                     Open Swagger UI <ExternalLink size={16} />
                                 </a>
                                 <a
-                                    href="http://localhost:8000/api/redoc/"
+                                    href={apiDocsUrl('redoc')}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     className="px-4 py-2.5 bg-white text-[#3B54D6] border border-[#3B54D6] rounded-lg font-bold text-sm hover:bg-blue-50 flex items-center gap-2 shadow-sm"

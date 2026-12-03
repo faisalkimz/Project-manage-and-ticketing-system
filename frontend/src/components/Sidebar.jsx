@@ -7,6 +7,7 @@ import {
 import { Link, useLocation } from 'react-router-dom';
 import useAuthStore from '../store/authStore';
 import api from '../services/api';
+import { API_BASE, mediaUrl } from '../services/urls';
 
 /**
  * Application navigation.
@@ -102,8 +103,8 @@ const Sidebar = ({ isOpen, onClose, isMobile, onOpenSearch }) => {
             let es = null;
             const token = localStorage.getItem('token');
             if (token && typeof EventSource !== 'undefined') {
-                const apiBase = api.defaults.baseURL || 'http://localhost:8000/api';
-                es = new EventSource(`${apiBase}/collaboration/stream/?token=${encodeURIComponent(token)}`);
+                const streamBase = API_BASE.replace(/\/+$/, '');
+                es = new EventSource(`${streamBase}/collaboration/stream/?token=${encodeURIComponent(token)}`);
                 es.addEventListener('pulse', (evt) => {
                     try {
                         const data = JSON.parse(evt.data);
@@ -329,7 +330,7 @@ const Sidebar = ({ isOpen, onClose, isMobile, onOpenSearch }) => {
                     <div className={`flex items-center gap-2 rounded px-1 py-1 ${collapsed ? 'justify-center' : ''}`}>
                         {user?.profile_image ? (
                             <img
-                                src={user.profile_image.startsWith('http') ? user.profile_image : `http://localhost:8000${user.profile_image}`}
+                                src={mediaUrl(user.profile_image)}
                                 alt=""
                                 className="w-6 h-6 rounded-full object-cover shrink-0"
                             />
