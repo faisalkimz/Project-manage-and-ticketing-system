@@ -24,8 +24,8 @@ load_dotenv(BASE_DIR / '.env')
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
-# SECURITY: Debug toggle from environment
-DEBUG = os.getenv('DEBUG', 'True').lower() in ('true', '1', 'yes')
+# SECURITY: Debug toggle from environment. An unset/empty value means local development.
+DEBUG = (os.getenv('DEBUG') or 'True').strip().lower() in ('true', '1', 'yes')
 
 # SECURITY: Secret key must come from the environment outside of local development.
 # A shipped fallback key would let anyone forge sessions and tokens in production.

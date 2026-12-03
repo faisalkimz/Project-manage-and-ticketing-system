@@ -162,7 +162,6 @@ class RealtimeStreamView(View):
         response = StreamingHttpResponse(event_stream(), content_type='text/event-stream')
         response['Cache-Control'] = 'no-cache, no-transform'
         response['X-Accel-Buffering'] = 'no'
-        response['Connection'] = 'keep-alive'
         response['Access-Control-Allow-Origin'] = 'http://localhost:5173'
         response['Access-Control-Allow-Credentials'] = 'true'
         response['Access-Control-Allow-Methods'] = 'GET, OPTIONS'
