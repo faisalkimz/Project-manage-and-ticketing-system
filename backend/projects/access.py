@@ -32,4 +32,16 @@ def projects_for(user):
 
 
 def can_access_project(user, project):
-    return projects_for(user).filter(pk=project.pk).exists()
+    return project is not None and projects_for(user).filter(pk=project.pk).exists()
+
+
+def scoped_to_visible_projects(queryset, user, field='project', project_id=None):
+    """Restrict a related queryset to projects the user can see.
+
+    `field` is the path from the model to its project (for checklists that is
+    'task__project'). Passing `project_id` narrows to one project.
+    """
+    scoped = queryset.filter(**{f'{field}__in': projects_for(user)})
+    if project_id:
+        scoped = scoped.filter(**{f'{field}_id': project_id})
+    return scoped

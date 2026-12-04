@@ -7,7 +7,7 @@ from users.permissions import require_project_creator, require_project_editor, r
 from django.utils import timezone
 from django.db.models import Q
 from activity.models import AuditLog
-from .access import can_access_project, projects_for
+from .access import can_access_project, projects_for, scoped_to_visible_projects
 from .models import (
     Project, Task, TaskChecklistItem, Tag, Milestone, ProjectCategory,
     Portfolio, Program, ProjectGoal, Deliverable, ProjectStatus, Sprint,
@@ -117,10 +117,22 @@ class ProjectGoalViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        project_id = self.request.query_params.get('project_id')
-        if project_id:
-            return ProjectGoal.objects.filter(project_id=project_id)
-        return ProjectGoal.objects.all()
+        # Goals carry project details, so the project's visibility applies.
+        return scoped_to_visible_projects(
+            ProjectGoal.objects.all(), self.request.user,
+            project_id=self.request.query_params.get('project_id'),
+        )
+
+    def perform_create(self, serializer):
+        if not can_access_project(self.request.user, serializer.validated_data.get('project')):
+            raise PermissionDenied('You do not have access to that project.')
+        serializer.save()
+
+    def perform_update(self, serializer):
+        project = serializer.validated_data.get('project')
+        if project is not None and not can_access_project(self.request.user, project):
+            raise PermissionDenied('You do not have access to that project.')
+        serializer.save()
 
 class DeliverableViewSet(viewsets.ModelViewSet):
     queryset = Deliverable.objects.all()
@@ -128,10 +140,21 @@ class DeliverableViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        project_id = self.request.query_params.get('project_id')
-        if project_id:
-            return Deliverable.objects.filter(project_id=project_id)
-        return Deliverable.objects.all()
+        return scoped_to_visible_projects(
+            Deliverable.objects.all(), self.request.user,
+            project_id=self.request.query_params.get('project_id'),
+        )
+
+    def perform_create(self, serializer):
+        if not can_access_project(self.request.user, serializer.validated_data.get('project')):
+            raise PermissionDenied('You do not have access to that project.')
+        serializer.save()
+
+    def perform_update(self, serializer):
+        project = serializer.validated_data.get('project')
+        if project is not None and not can_access_project(self.request.user, project):
+            raise PermissionDenied('You do not have access to that project.')
+        serializer.save()
 
 class ProjectStatusViewSet(viewsets.ModelViewSet):
     queryset = ProjectStatus.objects.all()
@@ -139,10 +162,21 @@ class ProjectStatusViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        project_id = self.request.query_params.get('project_id')
-        if project_id:
-            return ProjectStatus.objects.filter(project_id=project_id)
-        return ProjectStatus.objects.all()
+        return scoped_to_visible_projects(
+            ProjectStatus.objects.all(), self.request.user,
+            project_id=self.request.query_params.get('project_id'),
+        )
+
+    def perform_create(self, serializer):
+        if not can_access_project(self.request.user, serializer.validated_data.get('project')):
+            raise PermissionDenied('You do not have access to that project.')
+        serializer.save()
+
+    def perform_update(self, serializer):
+        project = serializer.validated_data.get('project')
+        if project is not None and not can_access_project(self.request.user, project):
+            raise PermissionDenied('You do not have access to that project.')
+        serializer.save()
 
 class SprintViewSet(viewsets.ModelViewSet):
     queryset = Sprint.objects.all()
@@ -150,24 +184,21 @@ class SprintViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        project_id = self.request.query_params.get('project_id')
-        user = self.request.user
-        
-        if user.is_superuser:
-            accessible_projects = Project.objects.all()
-        elif user.enterprise:
-            accessible_projects = Project.objects.filter(
-                Q(team__enterprise=user.enterprise) | Q(members=user) | Q(created_by=user)
-            ).distinct()
-        else:
-            accessible_projects = Project.objects.filter(
-                Q(members=user) | Q(team__members=user) | Q(created_by=user)
-            ).distinct()
+        return scoped_to_visible_projects(
+            Sprint.objects.all(), self.request.user,
+            project_id=self.request.query_params.get('project_id'),
+        )
 
-        qs = Sprint.objects.filter(project__in=accessible_projects)
-        if project_id:
-            return qs.filter(project_id=project_id)
-        return qs
+    def perform_create(self, serializer):
+        if not can_access_project(self.request.user, serializer.validated_data.get('project')):
+            raise PermissionDenied('You do not have access to that project.')
+        serializer.save()
+
+    def perform_update(self, serializer):
+        project = serializer.validated_data.get('project')
+        if project is not None and not can_access_project(self.request.user, project):
+            raise PermissionDenied('You do not have access to that project.')
+        serializer.save()
 
     @action(detail=True, methods=['post'])
     def start_sprint(self, request, pk=None):
@@ -764,10 +795,18 @@ class TaskChecklistItemViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
+        qs = scoped_to_visible_projects(
+            TaskChecklistItem.objects.all(), self.request.user, field='task__project',
+            project_id=self.request.query_params.get('project_id'),
+        )
         task_id = self.request.query_params.get('task_id')
-        if task_id:
-            return TaskChecklistItem.objects.filter(task_id=task_id)
-        return TaskChecklistItem.objects.all()
+        return qs.filter(task_id=task_id) if task_id else qs
+
+    def perform_create(self, serializer):
+        task = serializer.validated_data.get('task')
+        if task is None or not can_access_project(self.request.user, task.project):
+            raise PermissionDenied('You do not have access to that task\'s project.')
+        serializer.save()
 
     @action(detail=True, methods=['post', 'patch'], url_path='toggle')
     def toggle(self, request, pk=None):

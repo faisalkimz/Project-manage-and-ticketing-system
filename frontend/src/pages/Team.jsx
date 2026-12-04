@@ -13,6 +13,8 @@ import { useConfirm } from '../components/ConfirmModal';
 const Team = () => {
     const navigate = useNavigate();
     const { user: currentUser } = useAuthStore();
+    // Role and status changes are admin-only, both here and in the API.
+    const isAdmin = currentUser?.role === 'ADMIN';
     const { showToast } = useToast();
     const { confirm } = useConfirm();
     const [activeTab, setActiveTab] = useState('structure');
@@ -356,6 +358,8 @@ const Team = () => {
                                                         )}
                                                     </td>
                                                     <td className="px-6 py-4 relative">
+                                                        {isAdmin && user.id !== currentUser?.id && (
+                                                        <>
                                                         <button
                                                             onClick={(e) => { e.stopPropagation(); setActiveUserMenu(activeUserMenu === user.id ? null : user.id); }}
                                                             className="p-1 hover:bg-[#EEF0F4] rounded text-[#697180]"
@@ -366,7 +370,7 @@ const Team = () => {
                                                             <div className="absolute right-8 top-8 w-56 bg-white border border-[#E3E6EB] rounded-[3px] shadow-xl z-20 animate-scale-in" onClick={e => e.stopPropagation()}>
                                                                 <div className="p-2 border-b border-[#E3E6EB]">
                                                                     <p className="text-xs font-bold text-[#697180] px-2 mb-2 uppercase">Change Role</p>
-                                                                    {['EMPLOYEE', 'DEVELOPER', 'PROJECT_MANAGER', 'ADMIN', 'GUEST'].map(role => (
+                                                                    {['EMPLOYEE', 'MEMBER', 'MANAGER', 'ADMIN', 'GUEST'].map(role => (
                                                                         <button
                                                                             key={role}
                                                                             onClick={() => handleUpdateUserRole(user.id, role)}
@@ -385,6 +389,8 @@ const Team = () => {
                                                                     </button>
                                                                 </div>
                                                             </div>
+                                                        )}
+                                                        </>
                                                         )}
                                                     </td>
                                                 </tr>
