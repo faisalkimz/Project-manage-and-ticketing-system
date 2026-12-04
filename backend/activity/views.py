@@ -1,49 +1,12 @@
 from rest_framework import viewsets, permissions
 from rest_framework.decorators import action
-from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
-from django.db.models import Q
 from django.contrib.contenttypes.models import ContentType
 from users.utils import user_role_in
 from .models import Comment, Attachment, AuditLog
 from .serializers import CommentSerializer, AttachmentSerializer, AuditLogSerializer
+from .access import assert_content_target_visible, visible_content_filter
 import re
-
-
-def visible_content_filter(user):
-    """A comment or attachment is visible when its task or ticket is."""
-    from projects.access import projects_for
-    from projects.models import Task
-    from tickets.access import tickets_for
-    from tickets.models import Ticket
-
-    task_ct = ContentType.objects.get_for_model(Task)
-    ticket_ct = ContentType.objects.get_for_model(Ticket)
-    return (
-        Q(content_type=task_ct, object_id__in=Task.objects.filter(
-            project__in=projects_for(user)).values('id')) |
-        Q(content_type=ticket_ct, object_id__in=tickets_for(user).values('id'))
-    )
-
-
-def assert_content_target_visible(user, content_type, object_id):
-    """Reject comments/attachments aimed at a task or ticket you cannot see."""
-    from projects.access import can_access_project
-    from projects.models import Task
-    from tickets.access import tickets_for
-
-    model = getattr(content_type, 'model', None)
-    if model is None or not object_id:
-        raise PermissionDenied('A content type and object id are required.')
-    if model == 'task':
-        task = Task.objects.filter(pk=object_id).select_related('project').first()
-        if task is None or not can_access_project(user, task.project):
-            raise PermissionDenied('You do not have access to that task.')
-    elif model == 'ticket':
-        if not tickets_for(user).filter(pk=object_id).exists():
-            raise PermissionDenied('You do not have access to that ticket.')
-    else:
-        raise PermissionDenied('Comments and attachments are only supported on tasks and tickets.')
 
 def _assert_create_target_visible(user, serializer):
     """Resolve the target model (from `content_type` or `content_type_name`)."""

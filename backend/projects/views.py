@@ -975,11 +975,18 @@ class TaskTemplateViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        # Templates are personal, like saved reports; never show another
-        # person's templates, in this company or any other.
-        return TaskTemplate.objects.filter(
-            created_by=self.request.user
-        ).order_by('-created_at')
+        # Templates are shared across your company, never with other companies.
+        user = self.request.user
+        qs = TaskTemplate.objects.all()
+        if user.is_superuser:
+            return qs.order_by('-created_at')
+        if user.enterprise_id:
+            qs = qs.filter(
+                Q(created_by=user) | Q(created_by__enterprise=user.enterprise)
+            )
+        else:
+            qs = qs.filter(created_by=user)
+        return qs.distinct().order_by('-created_at')
 
     def perform_create(self, serializer):
         serializer.save(created_by=self.request.user)
