@@ -1,10 +1,13 @@
-from rest_framework import viewsets, permissions, filters
+from rest_framework import viewsets, permissions, filters, status
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from users.utils import user_has_role, user_role_in
+from users.permissions import require_project_creator, require_project_editor, require_task_writer
 from django.utils import timezone
 from django.db.models import Q
 from activity.models import AuditLog
+from .access import can_access_project, projects_for
 from .models import (
     Project, Task, TaskChecklistItem, Tag, Milestone, ProjectCategory,
     Portfolio, Program, ProjectGoal, Deliverable, ProjectStatus, Sprint,
@@ -220,24 +223,35 @@ class ProjectViewSet(viewsets.ModelViewSet):
     search_fields = ['name', 'description']
 
     def get_queryset(self):
+        # Visibility (PRIVATE / TEAM_ONLY / PUBLIC) is enforced here, so it
+        # also covers detail, update and delete lookups.
+        return projects_for(self.request.user).select_related(
+            'created_by', 'team'
+        ).prefetch_related('members')
+
+    def _resolve_team(self, serializer):
+        """Resolve the requested team and make sure it belongs to the user."""
+        from users.models import Team
+
         user = self.request.user
-        base_query = Project.objects.select_related('created_by', 'team').prefetch_related('members')
-        if user.is_superuser:
-            return base_query.all()
-            
-        from django.db.models import Q
-        
-        # Filter by Enterprise if user belongs to one
-        if user.enterprise:
-            return base_query.filter(
-                Q(team__enterprise=user.enterprise) | Q(members=user) | Q(created_by=user)
-            ).distinct()
-            
-        return base_query.filter(
-            Q(members=user) | Q(team__members=user) | Q(created_by=user)
-        ).distinct()
+        team = serializer.validated_data.get('team')
+        team_id = self.request.data.get('team_id')
+        if team_id:
+            team = Team.objects.filter(id=team_id).first()
+        if team is None or user.is_superuser:
+            return team
+        allowed = (
+            team.lead_id == user.id
+            or team.members.filter(id=user.id).exists()
+            or (user.enterprise_id and team.enterprise_id == user.enterprise_id)
+        )
+        if not allowed:
+            raise PermissionDenied('You can only use teams from your company.')
+        return team
 
     def perform_create(self, serializer):
+        require_project_creator(self.request.user)
+
         # Generate a simple key if not provided (e.g., from first 3 letters of name)
         name = self.request.data.get('name', 'PRJ')
         key = self.request.data.get('key')
@@ -247,21 +261,29 @@ class ProjectViewSet(viewsets.ModelViewSet):
             import random, string
             suffix = ''.join(random.choices(string.digits, k=2))
             key = f"{key}{suffix}"
-        
-        team_id = self.request.data.get('team_id')
-        team = None
-        if team_id:
-            try:
-                from users.models import Team
-                team = Team.objects.get(id=team_id, members=self.request.user)
-            except Exception:
-                pass
-            
+
+        team = self._resolve_team(serializer)
         instance = serializer.save(created_by=self.request.user, key=key, team=team)
         instance.members.add(self.request.user)
 
+    def perform_update(self, serializer):
+        require_project_editor(self.request.user)
+        self._resolve_team(serializer)
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        user = self.request.user
+        if not (
+            user.is_superuser
+            or user_role_in(user, ('ADMIN', 'MANAGER'))
+            or instance.created_by_id == user.id
+        ):
+            raise PermissionDenied('Only an admin, a manager or the project creator can delete this project.')
+        instance.delete()
+
     @action(detail=True, methods=['post'])
     def create_from_template(self, request, pk=None):
+        require_project_creator(request.user)
         template = self.get_object()
         if not template.is_template:
             return Response({'error': 'Selected project is not marked as a template.'}, status=400)
@@ -308,6 +330,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
         """
         US-014: Save an existing project structure as a reusable organization template.
         """
+        require_project_creator(request.user)
         project = self.get_object()
         template_name = request.data.get('name') or f"{project.name} Template"
         template_desc = request.data.get('description') or f"Reusable template based on {project.name}"
@@ -344,6 +367,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['post'])
     def add_member(self, request, pk=None):
+        require_project_editor(request.user)
         project = self.get_object()
         user_id = request.data.get('user_id')
         if not user_id:
@@ -351,10 +375,18 @@ class ProjectViewSet(viewsets.ModelViewSet):
         from users.models import CustomUser
         try:
             user_to_add = CustomUser.objects.get(id=user_id)
-            project.members.add(user_to_add)
-            return Response({'status': 'member added'})
         except CustomUser.DoesNotExist:
             return Response({'error': 'user not found'}, status=404)
+        actor = request.user
+        target_company = user_to_add.enterprise_id
+        project_company = project.team.enterprise_id if project.team_id else None
+        if not actor.is_superuser:
+            if actor.enterprise_id and actor.enterprise_id != target_company:
+                return Response({'error': 'You can only add people from your company.'}, status=403)
+            if project_company and target_company != project_company:
+                return Response({'error': 'You can only add people from the project company.'}, status=403)
+        project.members.add(user_to_add)
+        return Response({'status': 'member added'})
 
     @action(detail=True, methods=['post'], url_path='archive')
     def archive(self, request, pk=None):
@@ -508,21 +540,12 @@ class TaskViewSet(viewsets.ModelViewSet):
         project_id = self.request.query_params.get('project_id')
         user = self.request.user
         
-        if user.is_superuser:
-            accessible_projects = Project.objects.all()
-        elif user.enterprise:
-            accessible_projects = Project.objects.filter(
-                Q(team__enterprise=user.enterprise) | Q(members=user) | Q(created_by=user)
-            ).distinct()
-        else:
-            accessible_projects = Project.objects.filter(
-                Q(members=user) | Q(team__members=user) | Q(created_by=user)
-            ).distinct()
+        accessible_projects = projects_for(user)
 
         qs = Task.objects.select_related(
             'project', 'assigned_to', 'sprint'
         ).prefetch_related('tags', 'dependencies').filter(
-            Q(project__in=accessible_projects) | Q(assigned_to=user)
+            project__in=accessible_projects
         ).distinct()
             
         if project_id:
@@ -555,7 +578,14 @@ class TaskViewSet(viewsets.ModelViewSet):
         resp['Content-Disposition'] = 'attachment; filename="omni_pms_tasks.ics"'
         return resp
 
+    def _assert_project_writable(self, project):
+        """A task may only be created or moved into a project you can reach."""
+        if project is None or not can_access_project(self.request.user, project):
+            raise PermissionDenied('You do not have access to that project.')
+
     def perform_create(self, serializer):
+        require_task_writer(self.request.user)
+        self._assert_project_writable(serializer.validated_data.get('project'))
         instance = serializer.save()
         TaskHistory.objects.create(
             task=instance,
@@ -563,6 +593,10 @@ class TaskViewSet(viewsets.ModelViewSet):
             story_points=instance.story_points,
             changed_by=self.request.user
         )
+
+    def perform_destroy(self, instance):
+        require_task_writer(self.request.user)
+        instance.delete()
 
     @action(detail=True, methods=['post'])
     def toggle_watch(self, request, pk=None):
@@ -578,7 +612,11 @@ class TaskViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         from activity.models import AuditLog
         from django.contrib.contenttypes.models import ContentType
-        
+
+        require_task_writer(self.request.user)
+        if 'project' in serializer.validated_data:
+            self._assert_project_writable(serializer.validated_data['project'])
+
         old_instance = self.get_object()
         new_instance = serializer.save()
         

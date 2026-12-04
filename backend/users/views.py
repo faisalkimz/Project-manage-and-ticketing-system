@@ -1,10 +1,13 @@
 from rest_framework import generics, permissions, status, filters, viewsets
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
+from django.db.models import Q
 from rest_framework_simplejwt.views import TokenObtainPairView
 from .serializers import UserSerializer, RegisterSerializer, TeamInviteSerializer, TeamSerializer, UserUpdateSerializer, OAuthConnectionSerializer, UserSessionSerializer
 from .models import User, TeamInvite, Team, OAuthConnection, UserSession
+from .permissions import is_admin
 from django.core.mail import send_mail
 
 # Role model removed, using CharField
@@ -204,6 +207,14 @@ class UserProfileView(generics.RetrieveUpdateAPIView):
     permission_classes = (permissions.IsAuthenticated,)
     parser_classes = (MultiPartParser, FormParser, JSONParser)
 
+    def update(self, request, *args, **kwargs):
+        # Profile editing must not become a self-promotion path.
+        if {'role', 'is_active'} & set(request.data) and not request.user.is_superuser:
+            raise PermissionDenied(
+                'Your role and active status can only be changed by an administrator.'
+            )
+        return super().update(request, *args, **kwargs)
+
     def get_serializer_class(self):
         if self.request.method in ['PUT', 'PATCH']:
             return UserUpdateSerializer
@@ -227,13 +238,89 @@ class UserListView(generics.ListAPIView):
         return User.objects.filter(is_active=True)
 
 class UserDetailView(generics.RetrieveUpdateDestroyAPIView):
+    """Account management for the owner and company admins only.
+
+    A user may read and edit their own profile. Changing somebody else's role,
+    active status or existence requires an ADMIN in the same company (or a
+    superuser). Admins never reach across company boundaries, and the last
+    active admin cannot be demoted, deactivated or deleted.
+    """
+
     queryset = User.objects.all()
     permission_classes = (permissions.IsAuthenticated,)
+
+    def get_queryset(self):
+        user = self.request.user
+        if user.is_superuser:
+            return User.objects.all()
+        if is_admin(user):
+            if user.enterprise_id:
+                return User.objects.filter(
+                    Q(enterprise_id=user.enterprise_id) | Q(id=user.id)
+                ).distinct()
+            return User.objects.filter(
+                Q(enterprise__isnull=True) | Q(id=user.id)
+            ).distinct()
+        return User.objects.filter(id=user.id)
 
     def get_serializer_class(self):
         if self.request.method in ['PUT', 'PATCH']:
             return UserUpdateSerializer
         return UserSerializer
+
+    def _assert_can_manage(self, target):
+        actor = self.request.user
+        if target.id == actor.id:
+            return
+        if not is_admin(actor):
+            raise PermissionDenied('Only administrators can manage other accounts.')
+        if actor.enterprise_id and target.enterprise_id != actor.enterprise_id:
+            raise PermissionDenied('You can only manage accounts in your company.')
+        if not actor.enterprise_id and target.enterprise_id:
+            raise PermissionDenied('You can only manage accounts in your company.')
+
+    def _assert_role_is_valid(self, data):
+        if 'role' not in data:
+            return
+        valid = {choice[0] for choice in User.ROLE_CHOICES}
+        if data['role'] not in valid:
+            raise ValidationError({'role': f"Role must be one of {sorted(valid)}."})
+
+    def _assert_admin_remains(self, target, role, is_active):
+        """Refuse a change that would leave a company without an active admin."""
+        if target.role != 'ADMIN' or (role == 'ADMIN' and is_active):
+            return
+        peers = User.objects.filter(role='ADMIN', is_active=True).exclude(id=target.id)
+        if target.enterprise_id:
+            peers = peers.filter(enterprise_id=target.enterprise_id)
+        else:
+            peers = peers.filter(enterprise__isnull=True)
+        if not peers.exists():
+            raise ValidationError(
+                {'role': 'At least one active admin must remain in the company.'}
+            )
+
+    def update(self, request, *args, **kwargs):
+        target = self.get_object()
+        self._assert_can_manage(target)
+        if target.id == request.user.id and not request.user.is_superuser:
+            if 'role' in request.data or 'is_active' in request.data:
+                raise PermissionDenied('You cannot change your own role or active status.')
+        self._assert_role_is_valid(request.data)
+        self._assert_admin_remains(
+            target,
+            request.data.get('role', target.role),
+            request.data.get('is_active', target.is_active),
+        )
+        return super().update(request, *args, **kwargs)
+
+    def destroy(self, request, *args, **kwargs):
+        target = self.get_object()
+        if target.id == request.user.id:
+            raise PermissionDenied('You cannot delete your own account.')
+        self._assert_can_manage(target)
+        self._assert_admin_remains(target, 'DELETED', False)
+        return super().destroy(request, *args, **kwargs)
 
 class ChangePasswordView(generics.UpdateAPIView):
     permission_classes = (permissions.IsAuthenticated,)
