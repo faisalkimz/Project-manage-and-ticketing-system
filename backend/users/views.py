@@ -8,6 +8,7 @@ from rest_framework_simplejwt.views import TokenObtainPairView
 from .serializers import UserSerializer, RegisterSerializer, TeamInviteSerializer, TeamSerializer, UserUpdateSerializer, OAuthConnectionSerializer, UserSessionSerializer
 from .models import User, TeamInvite, Team, OAuthConnection, UserSession
 from .permissions import is_admin
+from django.conf import settings
 from django.core.mail import send_mail
 
 # Role model removed, using CharField
@@ -168,11 +169,12 @@ class TeamInviteViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         role_name = self.request.data.get('role_name', 'EMPLOYEE')
-        # Role is just a string now
-        invite = serializer.save(invited_by=self.request.user, role=role_name)
+        import uuid
+        # Token is read-only on the serializer, so generate it here.
+        invite = serializer.save(invited_by=self.request.user, role=role_name, token=str(uuid.uuid4()))
         
         # Send invitation email
-        join_link = f"http://localhost:5173/register?token={invite.token}"
+        join_link = f"{settings.FRONTEND_URL}/invite/accept?token={invite.token}"
         send_mail(
             subject='Invitation to Join Mbabali PMS',
             message=f'You have been invited to join Mbabali PMS.\n\nRole: {role_name}\n\nClick the link to join:\n{join_link}',

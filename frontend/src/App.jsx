@@ -40,20 +40,31 @@ const MainLayout = () => {
   const { isAuthenticated } = useAuthStore();
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [isMobile, setIsMobile] = useState(window.innerWidth < 1024);
+  const [isMobile, setIsMobile] = useState(
+    () => window.matchMedia('(max-width: 1023px)').matches
+  );
 
   useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth < 1024);
+    const media = window.matchMedia('(max-width: 1023px)');
+    const syncLayout = () => {
+      setIsMobile(media.matches);
+      // The drawer only exists on mobile; leaving it open over a desktop
+      // layout would leave a stray overlay behind.
+      if (!media.matches) setIsSidebarOpen(false);
+    };
     const handleKeyDown = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setIsSearchOpen(true);
       }
     };
-    window.addEventListener('resize', handleResize);
+    syncLayout();
+    media.addEventListener('change', syncLayout);
+    window.addEventListener('resize', syncLayout);
     window.addEventListener('keydown', handleKeyDown);
     return () => {
-      window.removeEventListener('resize', handleResize);
+      media.removeEventListener('change', syncLayout);
+      window.removeEventListener('resize', syncLayout);
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, []);

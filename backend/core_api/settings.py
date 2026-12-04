@@ -185,6 +185,10 @@ CORS_ALLOWED_ORIGINS = [
     if origin.strip()
 ]
 
+# Public URL of the web app. Emails and invites are built from this, so a
+# deployment only has to set FRONTEND_URL instead of patching link strings.
+FRONTEND_URL = os.getenv('FRONTEND_URL', 'http://localhost:5173').rstrip('/')
+
 # Email Configuration
 EMAIL_BACKEND = os.getenv('EMAIL_BACKEND', 'django.core.mail.backends.console.EmailBackend')
 EMAIL_HOST = os.getenv('EMAIL_HOST', 'smtp.gmail.com')

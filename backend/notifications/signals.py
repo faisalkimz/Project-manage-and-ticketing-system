@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 from projects.models import Task
@@ -26,7 +27,7 @@ def task_notification(sender, instance, created, **kwargs):
                 recipient=instance.assigned_to,
                 event='TASK_ASSIGNED',
                 title=f"Task Assigned: {instance.title}",
-                body=f"You have been assigned to task '{instance.title}' in project '{instance.project.name}'.\n\nPriority: {instance.priority}\nDue Date: {due_str}\nStatus: {instance.status}\nLink: http://localhost:5173/projects/{instance.project.id}",
+                body=f"You have been assigned to task '{instance.title}' in project '{instance.project.name}'.\n\nPriority: {instance.priority}\nDue Date: {due_str}\nStatus: {instance.status}\nLink: {settings.FRONTEND_URL}/projects/{instance.project.id}/tasks/{instance.id}",
                 related_object=instance
             )
     elif not created and instance.assigned_to:
