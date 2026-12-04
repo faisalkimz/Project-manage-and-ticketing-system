@@ -85,30 +85,26 @@ const RemindersCard = () => {
             ) : (
                 <div className="space-y-2">
                     {items.map(item => (
-                        <div key={`${item.type}-${item.id}`} className="flex items-start justify-between gap-3">
-                            <div className="flex-1">
-                                <div className="flex items-center gap-2">
-                                    <div className="w-8 h-8 rounded bg-[#F8FAFC] flex items-center justify-center text-[12px] font-semibold text-[#1B1F27]">
-                                        {item.type === 'ticket' ? <Ticket size={14} /> : <AlertCircle size={14} />}
-                                    </div>
-                                    <div className="flex-1">
-                                        <Link to={item.link} className="text-sm font-medium text-[#1B1F27] hover:text-[var(--trello-primary)] transition-colors">
-                                            {item.title}
-                                        </Link>
-                                        <div className="text-xs text-[#697180]">{item.type.toUpperCase()} • {item.priority}</div>
-                                    </div>
+                        <div key={`${item.type}-${item.id}`} className="rounded border border-[#E3E6EB] p-2 space-y-1.5">
+                            <div className="flex items-start gap-2 min-w-0">
+                                <div className="w-8 h-8 shrink-0 rounded bg-[#F8FAFC] flex items-center justify-center text-[12px] font-semibold text-[#1B1F27]">
+                                    {item.type === 'ticket' ? <Ticket size={14} /> : <AlertCircle size={14} />}
                                 </div>
+                                <div className="min-w-0 flex-1">
+                                    <Link to={item.link} title={item.title} className="block truncate text-[13px] font-medium text-[#1B1F27] hover:text-[var(--trello-primary)] transition-colors">
+                                        {item.title}
+                                    </Link>
+                                    <div className="text-[11px] text-[#697180] truncate">{item.type.toUpperCase()} • {item.priority}</div>
+                                </div>
+                                <Link to={item.link} className="shrink-0 text-[var(--trello-primary)] text-[12px] font-medium hover:underline">View</Link>
                             </div>
-                            <div className="shrink-0 flex items-center gap-2">
-                                <Link to={item.link} className="text-[var(--trello-primary)] text-sm font-medium hover:underline">View</Link>
-                                {item.type === 'task' && (
-                                    <div className="flex gap-1">
-                                        <button onClick={() => handleAcknowledge(item)} className="text-xs px-2 py-1 bg-[#F3F4F6] rounded text-[#1B1F27]">Ack</button>
-                                        <button onClick={() => handleSnooze(item)} className="text-xs px-2 py-1 bg-[#F3F4F6] rounded text-[#1B1F27]">Snooze</button>
-                                        <button onClick={() => handleMarkDone(item)} className="text-xs px-2 py-1 bg-[var(--trello-primary)] text-white rounded">Done</button>
-                                    </div>
-                                )}
-                            </div>
+                            {item.type === 'task' && (
+                                <div className="flex flex-wrap items-center justify-end gap-1">
+                                    <button onClick={() => handleAcknowledge(item)} className="text-[11px] px-2 py-1 bg-[#F3F4F6] rounded text-[#1B1F27]">Ack</button>
+                                    <button onClick={() => handleSnooze(item)} className="text-[11px] px-2 py-1 bg-[#F3F4F6] rounded text-[#1B1F27]">Snooze</button>
+                                    <button onClick={() => handleMarkDone(item)} className="text-[11px] px-2 py-1 bg-[var(--trello-primary)] text-white rounded">Done</button>
+                                </div>
+                            )}
                         </div>
                     ))}
                 </div>

@@ -164,6 +164,7 @@ function App() {
             <Route path="dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
             <Route path="projects" element={<ProtectedRoute><Projects /></ProtectedRoute>} />
             <Route path="projects/:id" element={<ProtectedRoute><ProjectDetails /></ProtectedRoute>} />
+            <Route path="projects/:id/tasks/:taskId" element={<ProtectedRoute><ProjectDetails /></ProtectedRoute>} />
             <Route path="portfolios" element={<ProtectedRoute><Portfolios /></ProtectedRoute>} />
             <Route path="portfolios/:id" element={<ProtectedRoute><PortfolioDetails /></ProtectedRoute>} />
             <Route path="workspace/:id" element={<ProtectedRoute><Workspace /></ProtectedRoute>} />

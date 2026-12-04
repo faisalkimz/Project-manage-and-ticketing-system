@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import {
     Plus, Star, MoreHorizontal, X, Users, Share2, Clock, MessageSquare,
@@ -19,7 +19,7 @@ import RichTextEditor from '../components/RichTextEditor';
 import EditTimeEntryModal from '../components/EditTimeEntryModal';
 
 const ProjectDetails = () => {
-    const { id } = useParams();
+    const { id, taskId } = useParams();
     const navigate = useNavigate();
     const { user } = useAuthStore();
     const { showToast } = useToast();
@@ -367,6 +367,19 @@ const ProjectDetails = () => {
             if (updated) setSelectedTask(updated);
         }
     }, [tasks]);
+
+    // Deep links (/projects/:id/tasks/:taskId and ?task=) open that task once,
+    // so later renders (task edits) do not pull focus back to the linked task.
+    const linkedTaskId = taskId || searchParams.get('task');
+    const openedLinkRef = useRef(null);
+    useEffect(() => {
+        if (!linkedTaskId || tasks.length === 0) return;
+        if (openedLinkRef.current === String(linkedTaskId)) return;
+        const target = tasks.find(t => String(t.id) === String(linkedTaskId));
+        if (!target) return;
+        openedLinkRef.current = String(linkedTaskId);
+        setSelectedTask(target);
+    }, [linkedTaskId, tasks]);
 
     useEffect(() => {
         const handleClickOutside = () => {
