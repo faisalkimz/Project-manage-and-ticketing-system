@@ -23,10 +23,10 @@ from drf_yasg import openapi
 
 schema_view = get_schema_view(
     openapi.Info(
-        title="Omni-PMS API",
+        title="Kimz-PMS API",
         default_version='v1.0.0',
         description="""
-Omni-PMS is a comprehensive project management and ticketing platform with RESTful API architecture.
+Kimz-PMS is a comprehensive project management and ticketing platform with RESTful API architecture.
 
 ## Overview
 
@@ -79,7 +79,7 @@ Current API version: v1.0.0
 Version is specified in the base URL and may be updated for breaking changes.
         """,
         terms_of_service="https://github.com/faisalkimz/Project-manage-and-ticketing-system",
-        contact=openapi.Contact(email="support@omni-pms.local"),
+        contact=openapi.Contact(email="support@kimz-pms.local"),
         license=openapi.License(name="MIT License"),
     ),
     public=True,

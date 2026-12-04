@@ -1,11 +1,11 @@
 ---
-title: "Omni-PMS: Enterprise Project Management & Ticketing System"
+title: "Kimz-PMS: Enterprise Project Management & Ticketing System"
 subtitle: "Technical Architecture & Implementation Specification"
 version: "1.0.0"
 date: "2026-01-05"
 ---
 
-# 🏗️ OMNI-PMS: COMPLETE TECHNICAL ARCHITECTURE
+# 🏗️ KIMZ-PMS: COMPLETE TECHNICAL ARCHITECTURE
 
 ## 📋 TABLE OF CONTENTS
 
@@ -24,7 +24,7 @@ date: "2026-01-05"
 
 ## 1. EXECUTIVE SUMMARY
 
-**Omni-PMS** is a next-generation, unified Project Management and Internal Ticketing System designed to eliminate fragmentation between help desk operations and project execution. It combines the best aspects of industry leaders:
+**Kimz-PMS** is a next-generation, unified Project Management and Internal Ticketing System designed to eliminate fragmentation between help desk operations and project execution. It combines the best aspects of industry leaders:
 
 - **Jira**: Advanced dependencies, sprint planning, agile workflows
 - **Asana**: Task hierarchies, templates, portfolio management
@@ -244,7 +244,7 @@ CREATE TABLE projects (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     name VARCHAR(255) NOT NULL,
     description TEXT,
-    key VARCHAR(10) UNIQUE NOT NULL,  -- e.g., "OMNI" for OMNI-123
+    key VARCHAR(10) UNIQUE NOT NULL,  -- e.g., "KIMZ" for KIMZ-123
     status VARCHAR(20) DEFAULT 'ACTIVE',  -- ACTIVE, ON_HOLD, COMPLETED,ARCHIVED
     priority VARCHAR(20) DEFAULT 'MEDIUM',
     start_date DATE,
@@ -939,7 +939,7 @@ def detect_circular_dependency(task_id, new_dependency_id):
 
 ## 11. UNIQUE SELLING POINTS
 
-What makes Omni-PMS superior to competitors:
+What makes Kimz-PMS superior to competitors:
 
 1. **Unified Workflow**: Tickets → Tasks → Projects in one flow
 2. **Role Segregation**: Simplified employee view, power user dev view

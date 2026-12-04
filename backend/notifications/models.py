@@ -79,7 +79,7 @@ class EmailAlert(models.Model):
                     send_mail(
                         subject=self.subject,
                         message=self.body,
-                        from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', 'noreply@omni-pms.local'),
+                        from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', 'noreply@kimz-pms.local'),
                         recipient_list=[self.recipient.email],
                         html_message=self.html_body or None,
                         fail_silently=True

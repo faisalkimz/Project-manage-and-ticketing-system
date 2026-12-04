@@ -14,6 +14,7 @@ export default defineConfig(({ mode }) => {
         // Same-origin API + uploaded media: no CORS, and EventSource streams work.
         '/api': { target: backend, changeOrigin: true },
         '/media': { target: backend, changeOrigin: true },
+        '/static': { target: backend, changeOrigin: true },
       },
     },
     build: {

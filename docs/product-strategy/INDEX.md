@@ -1,6 +1,6 @@
-# Omni-PMS Product Strategy & Audit Index
+# Kimz-PMS Product Strategy & Audit Index
 
-Welcome to the comprehensive Product Strategy, Competitive Intelligence, and Architectural Audit documentation for **Omni-PMS**.
+Welcome to the comprehensive Product Strategy, Competitive Intelligence, and Architectural Audit documentation for **Kimz-PMS**.
 
 ---
 

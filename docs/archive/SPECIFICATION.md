@@ -1,4 +1,4 @@
-# 📘 Omni-PMS Master Specification
+# 📘 Kimz-PMS Master Specification
 
 ## 1. Vision
 A unified Project Management System that eliminates fragmentation between help desk operations and project execution. A "Best-in-Class" Enterprise Project Management System (EPM) that combines:
@@ -87,4 +87,4 @@ A unified Project Management System that eliminates fragmentation between help d
 
 ---
 
-*This document serves as the single source of truth for the Omni-PMS development.*
+*This document serves as the single source of truth for the Kimz-PMS development.*

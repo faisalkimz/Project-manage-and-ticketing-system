@@ -186,7 +186,7 @@ const Settings = () => {
         const perm = await Notification.requestPermission();
         setPushPerm(perm);
         if (perm === 'granted') {
-            new Notification('Omni PMS Push Enabled', { body: 'You will now receive real-time browser alerts.' });
+            new Notification('Kimz PMS Push Enabled', { body: 'You will now receive real-time browser alerts.' });
             setNotifData(prev => ({ ...prev, push_notifications: true }));
             showToast('Browser push notifications enabled!', 'success');
         } else {
@@ -196,7 +196,7 @@ const Settings = () => {
 
     const handleTestPushNotification = () => {
         if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-            new Notification('Omni PMS Test Alert', { body: 'Browser push notifications are active and working.' });
+            new Notification('Kimz PMS Test Alert', { body: 'Browser push notifications are active and working.' });
             showToast('Test push alert dispatched!', 'success');
         } else {
             handleRequestPushPermission();

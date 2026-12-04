@@ -549,14 +549,14 @@ class MilestoneViewSet(viewsets.ModelViewSet):
         lines = [
             "BEGIN:VCALENDAR",
             "VERSION:2.0",
-            "PRODID:-//Omni-PMS//Task Calendar//EN",
+            "PRODID:-//Kimz-PMS//Task Calendar//EN",
         ]
         for t in tasks:
             dt = t.due_date.strftime('%Y%m%d')
             summary = (t.title or '').replace('\n', ' ').replace(',', '\\,')
             lines.extend([
                 "BEGIN:VEVENT",
-                f"UID:task-{t.id}@omni-pms.local",
+                f"UID:task-{t.id}@kimz-pms.local",
                 f"DTSTART;VALUE=DATE:{dt}",
                 f"SUMMARY:{summary}",
                 f"STATUS:{t.status}",
@@ -564,7 +564,7 @@ class MilestoneViewSet(viewsets.ModelViewSet):
             ])
         lines.append("END:VCALENDAR")
         resp = HttpResponse("\r\n".join(lines), content_type='text/calendar; charset=utf-8')
-        resp['Content-Disposition'] = 'attachment; filename="omni_pms_tasks.ics"'
+        resp['Content-Disposition'] = 'attachment; filename="kimz_pms_tasks.ics"'
         return resp.filter(project__members=user)
 
 class TaskViewSet(viewsets.ModelViewSet):
@@ -598,14 +598,14 @@ class TaskViewSet(viewsets.ModelViewSet):
         lines = [
             "BEGIN:VCALENDAR",
             "VERSION:2.0",
-            "PRODID:-//Omni-PMS//Task Calendar//EN",
+            "PRODID:-//Kimz-PMS//Task Calendar//EN",
         ]
         for t in tasks:
             dt = t.due_date.strftime('%Y%m%d')
             summary = (t.title or '').replace('\n', ' ').replace(',', '\\,')
             lines.extend([
                 "BEGIN:VEVENT",
-                f"UID:task-{t.id}@omni-pms.local",
+                f"UID:task-{t.id}@kimz-pms.local",
                 f"DTSTART;VALUE=DATE:{dt}",
                 f"SUMMARY:{summary}",
                 f"STATUS:{t.status}",
@@ -613,7 +613,7 @@ class TaskViewSet(viewsets.ModelViewSet):
             ])
         lines.append("END:VCALENDAR")
         resp = HttpResponse("\r\n".join(lines), content_type='text/calendar; charset=utf-8')
-        resp['Content-Disposition'] = 'attachment; filename="omni_pms_tasks.ics"'
+        resp['Content-Disposition'] = 'attachment; filename="kimz_pms_tasks.ics"'
         return resp
 
     def _assert_project_writable(self, project):

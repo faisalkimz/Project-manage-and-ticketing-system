@@ -37,7 +37,7 @@ const PublicPortal = () => {
                     <div className="flex items-center gap-3">
                         <div className="w-9 h-9 rounded bg-[#3B54D6] flex items-center justify-center font-bold text-lg">M</div>
                         <div>
-                            <h1 className="text-[15px] font-semibold">Omni-PMS Support Portal</h1>
+                            <h1 className="text-[15px] font-semibold">Kimz-PMS Support Portal</h1>
                             <p className="text-xs text-slate-300">Submit a support request without signing in</p>
                         </div>
                     </div>

@@ -123,7 +123,7 @@ const Onboarding = () => {
                     <div className="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center font-bold text-white text-base shadow-sm">
                         M
                     </div>
-                    <span className="font-bold text-slate-900 tracking-tight text-lg">Omni-PMS</span>
+                    <span className="font-bold text-slate-900 tracking-tight text-lg">Kimz-PMS</span>
                 </div>
 
                 {/* Progress Indicators */}
@@ -161,7 +161,7 @@ const Onboarding = () => {
                             </div>
                             <div>
                                 <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
-                                    Welcome to Omni-PMS
+                                    Welcome to Kimz-PMS
                                 </h1>
                                 <p className="text-slate-500 text-sm mt-2 max-w-md mx-auto">
                                     Your unified platform for agile sprint planning, automated ticketing, AI-assisted work breakdowns, and team wikis.
@@ -390,7 +390,7 @@ const Onboarding = () => {
             </div>
 
             <footer className="py-4 text-center text-xs text-slate-400">
-                Omni-PMS • Open Source Project Management & Ticketing
+                Kimz-PMS • Open Source Project Management & Ticketing
             </footer>
         </div>
     );

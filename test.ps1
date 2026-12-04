@@ -1,8 +1,8 @@
 #!/usr/bin/env pwsh
-# Omni-PMS Local CI/CD Verification Script
+# Kimz-PMS Local CI/CD Verification Script
 
 Write-Host "================================================" -ForegroundColor Cyan
-Write-Host "     Running Omni-PMS Local CI/CD Verification  " -ForegroundColor Cyan
+Write-Host "     Running Kimz-PMS Local CI/CD Verification  " -ForegroundColor Cyan
 Write-Host "================================================" -ForegroundColor Cyan
 Write-Host ""
 

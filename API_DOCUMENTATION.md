@@ -1,4 +1,4 @@
-# Omni-PMS API Reference
+# Kimz-PMS API Reference
 
 ## Table of Contents
 

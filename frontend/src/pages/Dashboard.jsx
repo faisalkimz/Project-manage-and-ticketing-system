@@ -119,7 +119,7 @@ const Dashboard = () => {
     const [showLayout, setShowLayout] = useState(false);
     const [sections, setSections] = useState(() => {
         try {
-            const saved = JSON.parse(localStorage.getItem('omni_dashboard_widgets') || 'null');
+            const saved = JSON.parse(localStorage.getItem('kimz_dashboard_widgets') || 'null');
             return saved ? { ...defaultSections, ...saved } : defaultSections;
         } catch {
             return defaultSections;
@@ -129,14 +129,14 @@ const Dashboard = () => {
     const toggleSection = (key) => {
         setSections(prev => {
             const next = { ...prev, [key]: !prev[key] };
-            localStorage.setItem('omni_dashboard_widgets', JSON.stringify(next));
+            localStorage.setItem('kimz_dashboard_widgets', JSON.stringify(next));
             return next;
         });
     };
 
     const resetSections = () => {
         setSections(defaultSections);
-        localStorage.setItem('omni_dashboard_widgets', JSON.stringify(defaultSections));
+        localStorage.setItem('kimz_dashboard_widgets', JSON.stringify(defaultSections));
     };
 
     useEffect(() => {

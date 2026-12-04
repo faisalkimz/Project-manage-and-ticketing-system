@@ -803,7 +803,7 @@ class SubscriptionPlanView(generics.GenericAPIView):
             defaults={
                 'plan': plan,
                 'is_active': True,
-                'billing_email': request.data.get('billing_email') or request.user.email or 'billing@omni-pms.local',
+                'billing_email': request.data.get('billing_email') or request.user.email or 'billing@kimz-pms.local',
             }
         )
         return Response({

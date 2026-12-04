@@ -21,7 +21,7 @@ const GlobalSearch = ({ onClose }) => {
     const [results, setResults] = useState([]);
     const [recentSearches, setRecentSearches] = useState(() => {
         try {
-            return JSON.parse(localStorage.getItem('omni_recent_searches') || '[]');
+            return JSON.parse(localStorage.getItem('kimz_recent_searches') || '[]');
         } catch {
             return [];
         }
@@ -73,7 +73,7 @@ const GlobalSearch = ({ onClose }) => {
         try {
             const updated = [text, ...recentSearches.filter(s => s !== text)].slice(0, 6);
             setRecentSearches(updated);
-            localStorage.setItem('omni_recent_searches', JSON.stringify(updated));
+            localStorage.setItem('kimz_recent_searches', JSON.stringify(updated));
         } catch { /* storage may be unavailable in private mode */ }
     };
 
@@ -228,7 +228,7 @@ const GlobalSearch = ({ onClose }) => {
                                         </span>
                                         <button
                                             onClick={() => {
-                                                localStorage.removeItem('omni_recent_searches');
+                                                localStorage.removeItem('kimz_recent_searches');
                                                 setRecentSearches([]);
                                             }}
                                             className="text-[11px] text-slate-400 hover:text-slate-600"

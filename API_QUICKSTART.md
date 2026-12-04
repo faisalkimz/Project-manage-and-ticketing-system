@@ -1,6 +1,6 @@
 # API Quick Start Guide
 
-This guide will help you get started with the Omni-PMS API in minutes.
+This guide will help you get started with the Kimz-PMS API in minutes.
 
 ## Prerequisites
 

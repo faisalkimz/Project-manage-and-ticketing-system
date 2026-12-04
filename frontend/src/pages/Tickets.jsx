@@ -214,7 +214,7 @@ const Tickets = () => {
                 <div>
                     <h1 className="page-title">Tickets</h1>
                     <p className="meta mt-1">
-                        Inbound email to <code className="bg-[#F6F7F9] border border-[#E3E6EB] px-1 py-0.5 rounded text-[11.5px]">tickets@omni-pms.local</code>
+                        Inbound email to <code className="bg-[#F6F7F9] border border-[#E3E6EB] px-1 py-0.5 rounded text-[11.5px]">tickets@kimz-pms.local</code>
                     </p>
                 </div>
                 <div className="flex items-center gap-2">

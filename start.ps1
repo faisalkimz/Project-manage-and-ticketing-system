@@ -1,5 +1,5 @@
-# Omni-PMS Project Startup Script
-Write-Host "🚀 Starting Omni-PMS Project..." -ForegroundColor Cyan
+# Kimz-PMS Project Startup Script
+Write-Host "🚀 Starting Kimz-PMS Project..." -ForegroundColor Cyan
 Write-Host ""
 
 # Check if backend venv exists

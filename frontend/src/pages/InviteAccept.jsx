@@ -79,7 +79,7 @@ const InviteAccept = () => {
                         <Mail size={32} className="text-white" />
                     </div>
                     <h1 className="text-[16px] font-semibold text-white">You're Invited!</h1>
-                    <p className="text-blue-200 text-sm mt-1">Join your team on Omni PMS</p>
+                    <p className="text-blue-200 text-sm mt-1">Join your team on Kimz PMS</p>
                 </div>
 
                 <div className="px-8 py-6">

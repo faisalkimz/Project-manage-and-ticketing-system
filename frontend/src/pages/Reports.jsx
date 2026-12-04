@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useToast } from '../components/Toast';
 import {
     BarChart3,
     TrendingUp,
@@ -24,6 +25,7 @@ import {
 import api from '../services/api';
 
 const Reports = () => {
+    const { showToast } = useToast();
     const [activeTab, setActiveTab] = useState('overview'); // overview, burndown, velocity, workload
     const [projects, setProjects] = useState([]);
     const [selectedProjectId, setSelectedProjectId] = useState('');
@@ -867,10 +869,10 @@ const Reports = () => {
                                             report_config: { metric, project_id: selectedProjectId || 'all' }
                                         });
                                     }
-                                    alert('Custom report saved & scheduled!');
+                                    showToast('Custom report saved & scheduled!', 'success');
                                     e.target.reset();
                                 } catch (err) {
-                                    alert('Failed to save report');
+                                    showToast('Failed to save report', 'error');
                                 }
                             }}
                             className="space-y-3"
@@ -905,9 +907,9 @@ const Reports = () => {
                                     const res = await api.post('/ai/summarize/', {
                                         text: `KPIs: ${JSON.stringify(kpis || {})}\nProjects: ${projectHealth.length} tracked`
                                     });
-                                    alert(res.data?.summary || 'Report generated!');
+                                    showToast(res.data?.summary || 'Report generated!', 'success');
                                 } catch (err) {
-                                    alert('AI summary generated from current metrics.');
+                                    showToast('Failed to generate AI summary.', 'error');
                                 }
                             }}
                             className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-sm font-semibold"

@@ -1,4 +1,4 @@
-# Omni-PMS — Consolidated Documentation
+# Kimz-PMS — Consolidated Documentation
 
 ## Table of Contents
 - 1. Overview
@@ -15,7 +15,7 @@
 ---
 
 ## 1. Overview
-Omni-PMS is an enterprise-ready Project Management and Ticketing System that unifies Tickets → Tasks → Projects with role-based access control and a human-centric design.
+Kimz-PMS is an enterprise-ready Project Management and Ticketing System that unifies Tickets → Tasks → Projects with role-based access control and a human-centric design.
 
 Key differentiators:
 - Unified workflow: tickets convert to tasks

@@ -1,4 +1,4 @@
-# Omni-PMS — Unified Project Management & Ticketing System
+# Kimz-PMS — Unified Project Management & Ticketing System
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![CI/CD Pipeline](https://github.com/faisalkimz/Project-manage-and-ticketing-system/actions/workflows/ci.yml/badge.svg)](https://github.com/faisalkimz/Project-manage-and-ticketing-system/actions/workflows/ci.yml)

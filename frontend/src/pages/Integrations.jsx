@@ -93,7 +93,7 @@ const Integrations = () => {
     const [connectToken, setConnectToken] = useState('');
     const [connectingApp, setConnectingApp] = useState(false);
     const [slackWebhookUrl, setSlackWebhookUrl] = useState('');
-    const [slackMessage, setSlackMessage] = useState('Deployment & Sprint Sync from Omni PMS');
+    const [slackMessage, setSlackMessage] = useState('Deployment & Sprint Sync from Kimz PMS');
     const [sendingSlack, setSendingSlack] = useState(false);
 
     const tools = [

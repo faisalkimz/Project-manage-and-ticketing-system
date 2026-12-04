@@ -119,7 +119,7 @@ const CalendarView = ({ tasks, onTaskClick }) => {
                                 const url = window.URL.createObjectURL(new Blob([res.data]));
                                 const a = document.createElement('a');
                                 a.href = url;
-                                a.download = 'omni_pms_tasks.ics';
+                                a.download = 'kimz_pms_tasks.ics';
                                 a.click();
                             } catch (e) { console.error(e); }
                         }}

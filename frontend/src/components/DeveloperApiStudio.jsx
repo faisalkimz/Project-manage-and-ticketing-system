@@ -25,7 +25,7 @@ const DeveloperApiStudio = () => {
     const [selectedScopes, setSelectedScopes] = useState(['read:projects', 'write:tasks']);
 
     const [apiKeys, setApiKeys] = useState(() => {
-        const saved = localStorage.getItem('omni_api_keys');
+        const saved = localStorage.getItem('kimz_api_keys');
         if (saved) {
             try { return JSON.parse(saved); } catch (e) { }
         }
@@ -42,7 +42,7 @@ const DeveloperApiStudio = () => {
 
     const saveKeys = (keys) => {
         setApiKeys(keys);
-        localStorage.setItem('omni_api_keys', JSON.stringify(keys));
+        localStorage.setItem('kimz_api_keys', JSON.stringify(keys));
     };
 
     const handleCopy = (id, text) => {
@@ -93,7 +93,7 @@ const DeveloperApiStudio = () => {
     const activeToken = apiKeys[0]?.key || 'pf_live_your_api_token';
 
     const snippets = {
-        curl: `curl -X POST https://api.omni-pms.local/api/projects/tasks/ \\
+        curl: `curl -X POST https://api.kimz-pms.local/api/projects/tasks/ \\
   -H "Authorization: Bearer ${activeToken}" \\
   -H "Content-Type: application/json" \\
   -d '{
@@ -105,7 +105,7 @@ const DeveloperApiStudio = () => {
         python: `import requests
 
 API_TOKEN = "${activeToken}"
-url = "https://api.omni-pms.local/api/projects/tasks/"
+url = "https://api.kimz-pms.local/api/projects/tasks/"
 
 headers = {
     "Authorization": f"Bearer {API_TOKEN}",
@@ -127,7 +127,7 @@ const API_TOKEN = '${activeToken}';
 
 const createTask = async () => {
   const { data } = await axios.post(
-    'https://api.omni-pms.local/api/projects/tasks/',
+    'https://api.kimz-pms.local/api/projects/tasks/',
     {
       project: 1,
       title: 'Automated deployment task',

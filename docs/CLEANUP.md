@@ -1,4 +1,4 @@
-# Cleanup Summary — Omni-PMS
+# Cleanup Summary — Kimz-PMS
 
 ## Actions performed
 - Consolidated all top-level project docs into `docs/CONSOLIDATED.md`.

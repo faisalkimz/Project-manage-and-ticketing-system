@@ -2,8 +2,10 @@ import { useState, useEffect } from 'react';
 import { Check, X, Clock, Edit2 } from 'lucide-react';
 import api from '../services/api';
 import EditTimeEntryModal from '../components/EditTimeEntryModal';
+import { useToast } from '../components/Toast';
 
 const Approvals = () => {
+    const { showToast } = useToast();
     const [entries, setEntries] = useState([]);
     const [filter, setFilter] = useState('PENDING');
     const [editingEntry, setEditingEntry] = useState(null);
@@ -26,7 +28,7 @@ const Approvals = () => {
             await api.post(`/timetracking/entries/${id}/${action}/`, {});
             fetchEntries();
         } catch (err) {
-            alert(err.response?.data?.error || `Failed to ${action} entry`);
+            showToast(err.response?.data?.error || `Failed to ${action} entry`, 'error');
         }
     };
 

@@ -153,7 +153,7 @@ def seed():
     team_data = [
         ('Core Engineering', 'Responsible for the core engine, API architecture, and performance optimization.', users_map['michael.k']),
         ('Product Design', 'Visual designers and UX researchers focusing on human-centric aesthetics.', users_map['sarah.j']),
-        ('Customer Success', 'Ensuring our clients get the most out of Omni-PMS through support and advocacy.', users_map['luna.dev'])
+        ('Customer Success', 'Ensuring our clients get the most out of Kimz-PMS through support and advocacy.', users_map['luna.dev'])
     ]
     
     for name, desc, lead in team_data:
@@ -170,7 +170,7 @@ def seed():
     success_team = Team.objects.get(name='Customer Success')
 
     project_data = [
-        ('Omni-PMS Redesign', 'Complete overhaul of the project management system with human-centric design approach.', users_map['admin'], design_team),
+        ('Kimz-PMS Redesign', 'Complete overhaul of the project management system with human-centric design approach.', users_map['admin'], design_team),
         ('Customer Portal 2.0', 'Modernizing the customer interaction gateway with real-time support integration.', users_map['luna.dev'], success_team),
         ('AI Integration Engine', 'Internal workspace for developing LLM-powered ticket categorization services.', users_map['michael.k'], eng_team)
     ]

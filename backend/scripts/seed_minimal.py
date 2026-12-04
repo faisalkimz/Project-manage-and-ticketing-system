@@ -67,7 +67,7 @@ else:
 # create a team and project
 team, _ = Team.objects.get_or_create(name='Core Engineering', defaults={'description': 'Backend team'})
 team.members.add(u)
-project, _ = Project.objects.get_or_create(name='Omni-PMS Redesign', defaults={'description': 'Seed project', 'created_by': u, 'team': team, 'start_date': timezone.now().date()})
+project, _ = Project.objects.get_or_create(name='Kimz-PMS Redesign', defaults={'description': 'Seed project', 'created_by': u, 'team': team, 'start_date': timezone.now().date()})
 Ticket.objects.get_or_create(title='Seed Ticket', defaults={'description': 'Seeded ticket', 'category': 'BUG', 'priority': 'LOW', 'submitted_by': u})
 
 print('✅ Minimal seed complete')

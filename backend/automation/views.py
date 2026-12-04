@@ -171,7 +171,7 @@ class WebhookViewSet(viewsets.ModelViewSet):
     def send_slack(self, request):
         """Dispatch a Slack Incoming Webhook notification to a Slack webhook URL."""
         webhook_url = request.data.get('webhook_url', '').strip()
-        message = request.data.get('message', '').strip() or 'Hello from Omni PMS!'
+        message = request.data.get('message', '').strip() or 'Hello from Kimz PMS!'
         if not webhook_url:
             # Try looking up an existing Slack webhook URL from configured Webhook objects
             slack_wh = Webhook.objects.filter(is_active=True, url__icontains='hooks.slack.com').first()

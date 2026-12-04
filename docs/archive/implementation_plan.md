@@ -2,7 +2,7 @@
 description: High-level implementation plan for the Project Management and Ticketing System
 ---
 
-# Project Implementation Plan: Omni-PMS & Ticketing System
+# Project Implementation Plan: Kimz-PMS & Ticketing System
 
 ## 1. Project Structure
 - `backend/`: Django REST Framework API.

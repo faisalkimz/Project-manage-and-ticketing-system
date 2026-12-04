@@ -2,7 +2,7 @@
 description: Design specifications for the Project Management and Ticketing System based on reference images.
 ---
 
-# Design Specifications: Omni-PMS & Ticketing
+# Design Specifications: Kimz-PMS & Ticketing
 
 This document outlines the visual and interaction design based on the provided reference images. The goal is a clean, "human-centric" professional workspace.
 

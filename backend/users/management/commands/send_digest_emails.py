@@ -22,12 +22,12 @@ class Command(BaseCommand):
             lines = [f"- {n.verb}: {n.description or ''}".strip() for n in notifs[:20]]
             body = (
                 f"Hi {user.first_name or user.username},\n\n"
-                f"Here is your Omni-PMS daily digest ({notifs.count()} unread notifications):\n\n"
+                f"Here is your Kimz-PMS daily digest ({notifs.count()} unread notifications):\n\n"
                 + "\n".join(lines)
                 + "\n\nLog in to view all updates."
             )
             send_mail(
-                subject=f"Omni-PMS Daily Digest ({notifs.count()} unread)",
+                subject=f"Kimz-PMS Daily Digest ({notifs.count()} unread)",
                 message=body,
                 from_email=None,
                 recipient_list=[user.email],

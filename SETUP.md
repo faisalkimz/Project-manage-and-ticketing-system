@@ -1,6 +1,6 @@
-# Omni-PMS Setup Guide
+# Kimz-PMS Setup Guide
 
-Complete setup instructions for the Omni-PMS Project Management & Ticketing System.
+Complete setup instructions for the Kimz-PMS Project Management & Ticketing System.
 
 ## Prerequisites
 

@@ -1579,7 +1579,7 @@ const ProjectDetails = () => {
                             Whiteboard
                         </button>
                         <button
-                            onClick={() => window.open(`https://meet.jit.si/omni-pms-project-${id}`, '_blank')}
+                            onClick={() => window.open(`https://meet.jit.si/kimz-pms-project-${id}`, '_blank')}
                             className="px-2.5 h-9 flex items-center border-b-2 border-transparent text-[13px] font-medium text-[#697180] hover:text-[#1B1F27]"
                         >
                             Video Call
