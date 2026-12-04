@@ -51,7 +51,22 @@ const Team = () => {
         } catch (error) { console.error('Failed to fetch data', error); }
     };
 
-    useEffect(() => { fetchData(); }, []);
+    // Load once on mount. The request resolves in a promise callback, so state is
+    // not set while the effect body runs and the first render stays single-pass.
+    useEffect(() => {
+        let active = true;
+        Promise.all([
+            api.get('/users/list/'),
+            api.get('/users/teams/'),
+            api.get('/users/invites/')
+        ]).then(([usersRes, teamsRes, invitesRes]) => {
+            if (!active) return;
+            setUsers(usersRes.data);
+            setTeams(teamsRes.data);
+            setInvites(invitesRes.data);
+        }).catch(error => console.error('Failed to fetch data', error));
+        return () => { active = false; };
+    }, []);
 
     // Handlers
     const handleCreateTeam = async (e) => {
@@ -107,7 +122,7 @@ const Team = () => {
             await api.delete(`/users/teams/${id}/`);
             setIsManageTeamModalOpen(false);
             fetchData();
-        } catch (e) { showToast("Could not delete team.", 'error'); }
+        } catch { showToast("Could not delete team.", 'error'); }
     }
 
     const handleSettingsClick = () => {
@@ -122,7 +137,7 @@ const Team = () => {
             setTeams(teams.map(t => t.id === selectedTeam.id ? { ...t, ...editingTeamForm } : t));
             setSelectedTeam({ ...selectedTeam, ...editingTeamForm });
             showToast('Team updated successfully', 'success');
-        } catch (e) { showToast('Failed to update team', 'error'); }
+        } catch { showToast('Failed to update team', 'error'); }
     };
 
     const handleUpdateUserRole = async (userId, newRole) => {
@@ -131,7 +146,7 @@ const Team = () => {
             setUsers(users.map(u => u.id === userId ? { ...u, role: newRole } : u));
             setActiveUserMenu(null);
             showToast('Role updated successfully', 'success');
-        } catch (e) { showToast('Failed to update role', 'error'); }
+        } catch { showToast('Failed to update role', 'error'); }
     };
 
     const handleUpdateUserDepartment = async (userId, newDept) => {
@@ -139,7 +154,7 @@ const Team = () => {
             await api.patch(`/users/${userId}/`, { department: newDept });
             setUsers(users.map(u => u.id === userId ? { ...u, department: newDept } : u));
             showToast('Department updated', 'success');
-        } catch (e) { showToast('Failed to update department', 'error'); }
+        } catch { showToast('Failed to update department', 'error'); }
     };
 
     const handleToggleUserStatus = async (userId, userIsActive) => {
@@ -148,7 +163,7 @@ const Team = () => {
             setUsers(users.map(u => u.id === userId ? { ...u, is_active: !userIsActive } : u));
             setActiveUserMenu(null);
             showToast(`User ${userIsActive ? 'deactivated' : 'activated'}`, 'info');
-        } catch (e) { showToast('Failed to update status', 'error'); }
+        } catch { showToast('Failed to update status', 'error'); }
     };
 
     const filteredUsers = users.filter(u => {

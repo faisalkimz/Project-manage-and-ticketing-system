@@ -524,16 +524,21 @@ class MilestoneViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        project_id = self.request.query_params.get('project_id')
-        user = self.request.user
-        qs = Milestone.objects.all()
-        
-        if user.enterprise:
-            qs = qs.filter(project__team__enterprise=user.enterprise)
-            
-        if project_id:
-            return qs.filter(project_id=project_id)
-        return qs
+        return scoped_to_visible_projects(
+            Milestone.objects.all(), self.request.user,
+            project_id=self.request.query_params.get('project_id'),
+        )
+
+    def perform_create(self, serializer):
+        if not can_access_project(self.request.user, serializer.validated_data.get('project')):
+            raise PermissionDenied('You do not have access to that project.')
+        serializer.save()
+
+    def perform_update(self, serializer):
+        project = serializer.validated_data.get('project')
+        if project is not None and not can_access_project(self.request.user, project):
+            raise PermissionDenied('You do not have access to that project.')
+        serializer.save()
 
     @action(detail=False, methods=['get'], url_path='ical')
     def ical_feed(self, request):
@@ -833,7 +838,9 @@ class RemindersViewSet(viewsets.ViewSet):
         items = []
 
         # Tasks
-        tasks_qs = Task.objects.filter(is_archived=False).filter(
+        tasks_qs = Task.objects.filter(
+            project__in=projects_for(request.user), is_archived=False
+        ).filter(
             Q(priority='CRITICAL') | Q(due_date__lte=window_dt)
         ).exclude(status='DONE').order_by('due_date')[:50]
         for t in tasks_qs:
@@ -876,14 +883,21 @@ class ReleaseViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        project_id = self.request.query_params.get('project_id')
-        user = self.request.user
-        qs = Release.objects.all()
-        if user.enterprise:
-            qs = qs.filter(project__team__enterprise=user.enterprise)
-        if project_id:
-            return qs.filter(project_id=project_id)
-        return qs
+        return scoped_to_visible_projects(
+            Release.objects.all(), self.request.user,
+            project_id=self.request.query_params.get('project_id'),
+        )
+
+    def perform_create(self, serializer):
+        if not can_access_project(self.request.user, serializer.validated_data.get('project')):
+            raise PermissionDenied('You do not have access to that project.')
+        serializer.save()
+
+    def perform_update(self, serializer):
+        project = serializer.validated_data.get('project')
+        if project is not None and not can_access_project(self.request.user, project):
+            raise PermissionDenied('You do not have access to that project.')
+        serializer.save()
 
 class SprintRetrospectiveViewSet(viewsets.ModelViewSet):
     queryset = SprintRetrospective.objects.all()
