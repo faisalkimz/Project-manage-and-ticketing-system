@@ -102,6 +102,7 @@ urlpatterns = [
     path('api/search/', include('search.urls')),
     path('api/notifications/', include('notifications.urls')),
     path('api/ai/', include('ai_assistant.urls')),
+    path('api/users/password-reset/', include('django.contrib.auth.urls')),
 ]
 
 # Uploaded files are not served publicly: protected_media checks that the

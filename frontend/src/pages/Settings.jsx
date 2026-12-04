@@ -52,6 +52,7 @@ const Settings = () => {
     const [sessions, setSessions] = useState([]);
     const [ipInput, setIpInput] = useState('');
     const [securityLoading, setSecurityLoading] = useState(false);
+    const [emailStatus, setEmailStatus] = useState(null);
 
     useEffect(() => {
         if (user) {
@@ -70,6 +71,10 @@ const Settings = () => {
     }, [user]);
 
     // Enterprise Branding State
+    useEffect(() => {
+        api.get('/users/email-status/').then(res => setEmailStatus(res.data)).catch(() => setEmailStatus(null));
+    }, []);
+
     const [enterpriseData, setEnterpriseData] = useState(null);
     const [brandingLoading, setBrandingLoading] = useState(false);
     const [brandingError, setBrandingError] = useState('');
@@ -663,6 +668,32 @@ const Settings = () => {
                         Signed in as <span className="text-[#4B5563]">{user?.username}</span> · {user?.email}
                     </p>
                 </header>
+
+                {emailStatus && !emailStatus.configured && !emailStatus.debug && (
+                    <div className="mb-6 flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900">
+                        <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
+                        <div className="text-sm">
+                            <p className="font-semibold">Email delivery is not configured</p>
+                            <p className="mt-1 text-amber-800">
+                                Invites and password resets will not reach inboxes. Set EMAIL_BACKEND to the SMTP backend and provide EMAIL_HOST, EMAIL_HOST_USER and EMAIL_HOST_PASSWORD in your environment.
+                            </p>
+                            {emailStatus.issues?.length ? (
+                                <ul className="mt-2 list-disc pl-5 text-amber-800">
+                                    {emailStatus.issues.map((iss, i) => <li key={i}>{iss}</li>)}
+                                </ul>
+                            ) : null}
+                        </div>
+                    </div>
+                )}
+                {emailStatus && !emailStatus.configured && emailStatus.debug && (
+                    <div className="mb-6 flex items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-slate-700">
+                        <Info className="mt-0.5 h-5 w-5 shrink-0" />
+                        <div className="text-sm">
+                            <p className="font-semibold">Email is using the console backend (development)</p>
+                            <p className="mt-1 text-slate-600">Emails are printed to the server console. Configure SMTP before deploying to production.</p>
+                        </div>
+                    </div>
+                )}
 
                 <div className="flex flex-col md:flex-row gap-6 items-start">
                     {/* Section navigation */}

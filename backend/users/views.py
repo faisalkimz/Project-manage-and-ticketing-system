@@ -178,7 +178,7 @@ class TeamInviteViewSet(viewsets.ModelViewSet):
         send_mail(
             subject='Invitation to Join Mbabali PMS',
             message=f'You have been invited to join Mbabali PMS.\n\nRole: {role_name}\n\nClick the link to join:\n{join_link}',
-            from_email='noreply@mbabali.com',
+            from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', 'noreply@kimz-pms.local'),
             recipient_list=[invite.email],
             fail_silently=False
         )
@@ -523,6 +523,22 @@ class SecuritySettingsView(generics.GenericAPIView):
             user.save(update_fields=['failed_login_attempts', 'account_locked_until'])
             return Response({'message': 'Account unlocked.'})
         return Response({'error': 'Unknown action.'}, status=status.HTTP_400_BAD_REQUEST)
+
+
+class EmailStatusView(generics.GenericAPIView):
+    """Report whether email delivery is configured for production use."""
+    permission_classes = (permissions.IsAuthenticated,)
+
+    def get(self, request):
+        from django.conf import settings
+        issues = list(getattr(settings, 'EMAIL_CONFIG_ISSUES', []))
+        return Response({
+            'backend': getattr(settings, 'EMAIL_BACKEND', ''),
+            'configured': bool(getattr(settings, 'EMAIL_CONFIGURED', False)),
+            'debug': bool(getattr(settings, 'DEBUG', False)),
+            'issues': issues,
+            'from_email': getattr(settings, 'DEFAULT_FROM_EMAIL', ''),
+        })
 
 
 class InviteAcceptView(generics.GenericAPIView):

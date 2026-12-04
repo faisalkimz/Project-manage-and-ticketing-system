@@ -6,3 +6,4 @@ class NotificationsConfig(AppConfig):
 
     def ready(self):
         import notifications.signals
+        import notifications.checks  # noqa: F401 — registers system checks
