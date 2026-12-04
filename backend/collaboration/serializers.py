@@ -2,6 +2,7 @@ from rest_framework import serializers
 from .models import Notification, Announcement, ChatMessage, DirectMessage
 from django.contrib.contenttypes.models import ContentType
 from users.serializers import UserSerializer
+from core_api.media import media_url
 
 class NotificationSerializer(serializers.ModelSerializer):
     actor_details = UserSerializer(source='actor', read_only=True)
@@ -39,6 +40,16 @@ class ChatMessageSerializer(serializers.ModelSerializer):
                 pass
         return super().to_internal_value(data)
 
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get('request')
+        data['file'] = media_url(
+            instance.file.name if instance.file else None,
+            getattr(request, 'user', None),
+            request,
+        )
+        return data
+
     class Meta:
         model = ChatMessage
         fields = ['id', 'sender', 'sender_details', 'content_type', 'object_id', 'text', 'file', 'created_at']
@@ -48,6 +59,16 @@ class ChatMessageSerializer(serializers.ModelSerializer):
 class DirectMessageSerializer(serializers.ModelSerializer):
     sender_details = UserSerializer(source='sender', read_only=True)
     recipient_details = UserSerializer(source='recipient', read_only=True)
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get('request')
+        data['file'] = media_url(
+            instance.file.name if instance.file else None,
+            getattr(request, 'user', None),
+            request,
+        )
+        return data
 
     class Meta:
         model = DirectMessage

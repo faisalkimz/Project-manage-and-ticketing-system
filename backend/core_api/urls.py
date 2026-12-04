@@ -15,9 +15,8 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.contrib import admin
-from django.urls import path, include
-from django.conf import settings
-from django.conf.urls.static import static
+from django.urls import path, re_path, include
+from core_api.media import protected_media
 from rest_framework import permissions
 from drf_yasg.views import get_schema_view
 from drf_yasg import openapi
@@ -105,5 +104,6 @@ urlpatterns = [
     path('api/ai/', include('ai_assistant.urls')),
 ]
 
-if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+# Uploaded files are not served publicly: protected_media checks that the
+# viewer may see the attachment/document/chat message the file belongs to.
+urlpatterns += [re_path(r'^media/(?P<path>.*)$', protected_media)]

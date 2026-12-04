@@ -66,16 +66,30 @@ class ChatMessageViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
+        # A chat room is a generic target (project, task, ticket...), so the
+        # same rule comments use decides which rooms this user may read.
+        from activity.access import visible_content_filter
+
+        queryset = ChatMessage.objects.filter(
+            visible_content_filter(self.request.user)
+        ).select_related('sender', 'content_type')
+
         content_type = self.request.query_params.get('content_type')
         object_id = self.request.query_params.get('object_id')
         if content_type and object_id:
-            return ChatMessage.objects.filter(
+            queryset = queryset.filter(
                 content_type__model=content_type,
                 object_id=object_id
             )
-        return ChatMessage.objects.none()
+        return queryset
 
     def perform_create(self, serializer):
+        from activity.access import assert_content_target_visible
+
+        data = serializer.validated_data
+        assert_content_target_visible(
+            self.request.user, data.get('content_type'), data.get('object_id')
+        )
         serializer.save(sender=self.request.user)
 
 

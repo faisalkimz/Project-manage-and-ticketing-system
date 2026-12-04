@@ -1,6 +1,7 @@
 from rest_framework import serializers
 from .models import Document, WikiPage, WikiPageVersion, Folder, SavedView
 from django.contrib.auth import get_user_model
+from core_api.media import media_url
 
 User = get_user_model()
 
@@ -25,9 +26,20 @@ class DocumentSerializer(serializers.ModelSerializer):
     def get_file_url(self, obj):
         if obj.file:
             request = self.context.get('request')
-            if request:
-                return request.build_absolute_uri(obj.file.url)
+            return media_url(
+                obj.file.name, getattr(request, 'user', None), request
+            )
         return None
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get('request')
+        data['file'] = media_url(
+            instance.file.name if instance.file else None,
+            getattr(request, 'user', None),
+            request,
+        )
+        return data
 
 class WikiPageSerializer(serializers.ModelSerializer):
     created_by_details = serializers.SerializerMethodField()
