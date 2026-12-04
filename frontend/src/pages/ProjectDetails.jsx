@@ -3060,7 +3060,7 @@ const ProjectDetails = () => {
                                                                         className={`mt-2 flex items-center gap-1.5 text-xs underline ${isMe ? 'text-blue-100 hover:text-white' : 'text-[#3B54D6] hover:text-[#2E42B4]'}`}
                                                                     >
                                                                         <Paperclip size={12} />
-                                                                        {decodeURIComponent(msg.file.split('/').pop())}
+                                                                        {decodeURIComponent(msg.file.split('?')[0].split('/').pop())}
                                                                     </a>
                                                                 )}
                                                             </div>

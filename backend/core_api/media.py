@@ -19,6 +19,7 @@ from django.conf import settings
 from django.core import signing
 from django.http import FileResponse, Http404, JsonResponse
 from django.utils._os import safe_join
+from django.utils.http import content_disposition_header
 
 SIGNING_SALT = 'protected-media'
 TOKEN_MAX_AGE = 60 * 60 * 8  # eight hours
@@ -110,13 +111,36 @@ def _can_view(user, path):
     return False
 
 
+# Raster images may be shown inline (in a tab, or inside an <img>). SVG is an
+# image but can carry script, so it is excluded and downloads instead.
+INLINE_TYPE_PREFIX = 'image/'
+INLINE_EXCLUDED_TYPES = {'image/svg+xml'}
+
+
 def _serve(path):
     full_path = safe_join(str(settings.MEDIA_ROOT), path)
     if not os.path.isfile(full_path):
         raise Http404('File not found.')
     content_type = mimetypes.guess_type(full_path)[0] or 'application/octet-stream'
+    inline = (
+        content_type.startswith(INLINE_TYPE_PREFIX)
+        and content_type not in INLINE_EXCLUDED_TYPES
+    )
+
     # FileResponse closes the handle once the response has been sent.
-    return FileResponse(open(full_path, 'rb'), content_type=content_type)
+    response = FileResponse(open(full_path, 'rb'), content_type=content_type)
+    # Uploaded HTML/SVG opened directly from the app origin must not run as a
+    # document: only raster images are displayed, everything else is a
+    # download, the declared type is never sniffed, and even if a browser does
+    # parse the response, the sandbox blocks script and subresources.
+    response['Content-Disposition'] = content_disposition_header(
+        not inline, os.path.basename(full_path)
+    )
+    response['X-Content-Type-Options'] = 'nosniff'
+    response['Content-Security-Policy'] = "default-src 'none'; sandbox"
+    response['Cross-Origin-Resource-Policy'] = 'same-origin'
+    response['Cache-Control'] = 'private, no-store'
+    return response
 
 
 def protected_media(request, path):

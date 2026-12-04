@@ -206,7 +206,7 @@ const TicketDetails = () => {
                                             className="flex items-center gap-2 px-3 py-2 bg-[#F6F7F9] rounded hover:bg-[#EEF0F4] text-sm text-[#1B1F27] border border-transparent hover:border-[#E3E6EB] transition-all"
                                         >
                                             <FileText size={14} className="text-[#697180]" />
-                                            <span className="truncate max-w-[120px]">{file.file.split('/').pop()}</span>
+                                            <span className="truncate max-w-[120px]">{file.file.split('?')[0].split('/').pop()}</span>
                                             <Download size={12} className="text-[#697180]" />
                                         </a>
                                     ))}
