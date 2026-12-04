@@ -16,19 +16,10 @@ const PasswordReset = () => {
         setError('');
         setLoading(true);
         try {
-            const params = new URLSearchParams();
-            params.append('email', email);
-            await api.post('/users/password-reset/', params, {
-                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            });
+            await api.post('/users/password-reset/', { email });
             setSent(true);
         } catch (err) {
-            // Django redirects on success; a network/HTML response is still "ok".
-            if (err?.response?.status && err.response.status < 500) {
-                setSent(true);
-            } else {
-                setError('Could not request a password reset. Please try again.');
-            }
+            setError(err.response?.data?.error || 'Could not request a password reset. Please try again.');
         } finally {
             setLoading(false);
         }

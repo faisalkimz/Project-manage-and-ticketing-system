@@ -9,8 +9,11 @@ from .serializers import UserSerializer, RegisterSerializer, TeamInviteSerialize
 from .models import User, TeamInvite, Team, OAuthConnection, UserSession
 from .permissions import is_admin
 from django.conf import settings
-from django.contrib.auth import views as auth_views
+from django.contrib.auth import get_user_model
+from django.contrib.auth.tokens import default_token_generator
 from django.core.mail import send_mail
+from django.utils.encoding import force_str
+from django.utils.http import urlsafe_base64_decode
 
 # Role model removed, using CharField
 
@@ -556,10 +559,61 @@ class SendTestEmailView(generics.GenericAPIView):
             return Response({'error': f'Failed to send test email: {exc}'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
-class FrontendPasswordResetView(auth_views.PasswordResetView):
-    """Password reset that emails a link to the frontend confirm page."""
-    email_template_name = 'registration/password_reset_email.html'
-    extra_email_context = {'frontend_url': getattr(settings, 'FRONTEND_URL', 'http://localhost:5173')}
+class PasswordResetRequestView(generics.GenericAPIView):
+    """Request a password reset email (DRF, JSON, no CSRF)."""
+    permission_classes = (permissions.AllowAny,)
+    authentication_classes = ()
+
+    def post(self, request):
+        from django.contrib.auth.forms import PasswordResetForm
+        email = (request.data.get('email') or '').strip()
+        if not email:
+            return Response({'error': 'Email is required.'}, status=status.HTTP_400_BAD_REQUEST)
+        form = PasswordResetForm({'email': email})
+        if not form.is_valid():
+            # Don't leak which emails exist.
+            return Response({'message': 'If an account exists for that email, a reset link has been sent.'})
+        form.save(
+            request=request,
+            use_https=request.is_secure(),
+            from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', 'noreply@kimz-pms.local'),
+            email_template_name='registration/kimz_password_reset_email.html',
+            extra_email_context={'frontend_url': getattr(settings, 'FRONTEND_URL', 'http://localhost:5173')},
+        )
+        return Response({'message': 'If an account exists for that email, a reset link has been sent.'})
+
+
+class PasswordResetConfirmView(generics.GenericAPIView):
+    """Validate a reset token (GET) or set the new password (POST)."""
+    permission_classes = (permissions.AllowAny,)
+    authentication_classes = ()
+
+    def _get_user(self, uidb64):
+        try:
+            uid = force_str(urlsafe_base64_decode(uidb64))
+            return get_user_model().objects.get(pk=uid)
+        except (ValueError, TypeError, get_user_model().DoesNotExist, Exception):
+            return None
+
+    def get(self, request, uidb64, token):
+        user = self._get_user(uidb64)
+        if user is None or not default_token_generator.check_token(user, token):
+            return Response({'valid': False, 'error': 'Invalid or expired token.'}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({'valid': True})
+
+    def post(self, request, uidb64, token):
+        user = self._get_user(uidb64)
+        if user is None or not default_token_generator.check_token(user, token):
+            return Response({'error': 'Invalid or expired token.'}, status=status.HTTP_400_BAD_REQUEST)
+        new_password = request.data.get('new_password') or request.data.get('new_password1')
+        confirm = request.data.get('confirm') or request.data.get('new_password2') or new_password
+        if not new_password or new_password != confirm:
+            return Response({'error': 'Passwords do not match.'}, status=status.HTTP_400_BAD_REQUEST)
+        if len(new_password) < 8:
+            return Response({'error': 'Password must be at least 8 characters.'}, status=status.HTTP_400_BAD_REQUEST)
+        user.set_password(new_password)
+        user.save()
+        return Response({'message': 'Password has been reset successfully.'})
 
 
 class EmailStatusView(generics.GenericAPIView):

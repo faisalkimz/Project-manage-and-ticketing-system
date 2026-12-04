@@ -14,9 +14,8 @@ const PasswordResetConfirm = () => {
     const [done, setDone] = useState(false);
 
     useEffect(() => {
-        // Validate the token by fetching the confirm page.
         api.get(`/users/password-reset/confirm/${uidb64}/${token}/`)
-            .then(() => setValid(true))
+            .then((res) => setValid(res.data?.valid === true))
             .catch(() => setValid(false));
     }, [uidb64, token]);
 
@@ -29,19 +28,13 @@ const PasswordResetConfirm = () => {
         setError('');
         setLoading(true);
         try {
-            const params = new URLSearchParams();
-            params.append('new_password1', password);
-            params.append('new_password2', confirm);
-            await api.post(`/users/password-reset/confirm/${uidb64}/${token}/`, params, {
-                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            await api.post(`/users/password-reset/confirm/${uidb64}/${token}/`, {
+                new_password: password,
+                confirm,
             });
             setDone(true);
         } catch (err) {
-            if (err?.response?.status && err.response.status < 500) {
-                setDone(true);
-            } else {
-                setError('Could not reset password. The link may be invalid or expired.');
-            }
+            setError(err.response?.data?.error || 'Could not reset password. The link may be invalid or expired.');
         } finally {
             setLoading(false);
         }
