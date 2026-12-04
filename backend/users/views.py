@@ -592,7 +592,7 @@ class PasswordResetConfirmView(generics.GenericAPIView):
         try:
             uid = force_str(urlsafe_base64_decode(uidb64))
             return get_user_model().objects.get(pk=uid)
-        except (ValueError, TypeError, get_user_model().DoesNotExist, Exception):
+        except (ValueError, TypeError, UnicodeDecodeError, OverflowError, get_user_model().DoesNotExist):
             return None
 
     def get(self, request, uidb64, token):
@@ -609,8 +609,13 @@ class PasswordResetConfirmView(generics.GenericAPIView):
         confirm = request.data.get('confirm') or request.data.get('new_password2') or new_password
         if not new_password or new_password != confirm:
             return Response({'error': 'Passwords do not match.'}, status=status.HTTP_400_BAD_REQUEST)
-        if len(new_password) < 8:
-            return Response({'error': 'Password must be at least 8 characters.'}, status=status.HTTP_400_BAD_REQUEST)
+        from django.contrib.auth import password_validation
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        try:
+            password_validation.validate_password(new_password, user)
+        except DjangoValidationError as exc:
+            errors = list(exc.messages) if getattr(exc, 'messages', None) else [str(exc)]
+            return Response({'error': ' '.join(errors)}, status=status.HTTP_400_BAD_REQUEST)
         user.set_password(new_password)
         user.save()
         return Response({'message': 'Password has been reset successfully.'})
