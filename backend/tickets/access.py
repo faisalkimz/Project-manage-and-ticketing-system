@@ -1,0 +1,29 @@
+"""Ticket visibility helpers.
+
+A ticket belongs to a company through the people who raised or handle it, and
+to a project through an optional `project_task`. Everything that lists tickets
+(including the reminders feed and comment/attachment scoping) uses this rule.
+"""
+from django.db.models import Q
+
+
+def tickets_for(user):
+    from .models import Ticket
+
+    qs = Ticket.objects.all()
+    if user.is_superuser:
+        return qs
+
+    if getattr(user, 'enterprise', None):
+        return qs.filter(
+            Q(submitted_by__enterprise=user.enterprise) |
+            Q(assigned_to__enterprise=user.enterprise)
+        ).distinct()
+
+    from projects.access import projects_for
+
+    return qs.filter(
+        Q(submitted_by=user) |
+        Q(assigned_to=user) |
+        Q(project_task__project__in=projects_for(user))
+    ).distinct()

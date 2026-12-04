@@ -25,8 +25,10 @@ from .serializers import (
 # Import Ticket model lazily to avoid circular imports in some test setups
 try:
     from tickets.models import Ticket
+    from tickets.access import tickets_for
 except Exception:
     Ticket = None
+    tickets_for = None
 
 class ProjectCategoryViewSet(viewsets.ModelViewSet):
     queryset = ProjectCategory.objects.all()
@@ -858,21 +860,7 @@ class RemindersViewSet(viewsets.ViewSet):
 
         # Tickets (if available), scoped the same way the ticket list is.
         if Ticket:
-            ticket_qs = Ticket.objects.all()
-            if not request.user.is_superuser:
-                if request.user.enterprise:
-                    ticket_qs = ticket_qs.filter(
-                        Q(submitted_by__enterprise=request.user.enterprise) |
-                        Q(assigned_to__enterprise=request.user.enterprise)
-                    ).distinct()
-                else:
-                    ticket_qs = ticket_qs.filter(
-                        Q(submitted_by=request.user) |
-                        Q(assigned_to=request.user) |
-                        Q(project_task__project__in=projects_for(request.user))
-                    ).distinct()
-
-            tickets_qs = ticket_qs.filter(
+            tickets_qs = tickets_for(request.user).filter(
                 Q(priority='CRITICAL') | Q(sla_due_date__lte=window_dt)
             ).exclude(status__in=[Ticket.Status.RESOLVED, Ticket.Status.CLOSED]).order_by('sla_due_date')[:50]
             for tk in tickets_qs:
@@ -964,16 +952,34 @@ class CustomFieldDefinitionViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        project_id = self.request.query_params.get('project_id')
-        if project_id:
-            return CustomFieldDefinition.objects.filter(project_id=project_id)
-        return CustomFieldDefinition.objects.all()
+        return scoped_to_visible_projects(
+            CustomFieldDefinition.objects.all(), self.request.user,
+            project_id=self.request.query_params.get('project_id'),
+        )
+
+    def perform_create(self, serializer):
+        if not can_access_project(self.request.user, serializer.validated_data.get('project')):
+            raise PermissionDenied('You do not have access to that project.')
+        serializer.save()
+
+    def perform_update(self, serializer):
+        project = serializer.validated_data.get('project')
+        if project is not None and not can_access_project(self.request.user, project):
+            raise PermissionDenied('You do not have access to that project.')
+        serializer.save()
 
 
 class TaskTemplateViewSet(viewsets.ModelViewSet):
     queryset = TaskTemplate.objects.all().order_by('-created_at')
     serializer_class = TaskTemplateSerializer
     permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        # Templates are personal, like saved reports; never show another
+        # person's templates, in this company or any other.
+        return TaskTemplate.objects.filter(
+            created_by=self.request.user
+        ).order_by('-created_at')
 
     def perform_create(self, serializer):
         serializer.save(created_by=self.request.user)
@@ -984,6 +990,10 @@ class TaskTemplateViewSet(viewsets.ModelViewSet):
         project_id = request.data.get('project')
         if not project_id:
             return Response({'error': 'project is required'}, status=400)
+        from .models import Project
+        project = Project.objects.filter(pk=project_id).first()
+        if project is None or not can_access_project(request.user, project):
+            raise PermissionDenied('You do not have access to that project.')
         task = Task.objects.create(
             project_id=project_id,
             title=request.data.get('title') or template.name,

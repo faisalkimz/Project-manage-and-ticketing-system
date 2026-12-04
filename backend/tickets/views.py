@@ -4,6 +4,7 @@ from rest_framework.response import Response
 from users.utils import user_role_in
 from .models import Ticket, TicketNote, TicketQueue
 from .serializers import TicketSerializer, TicketNoteSerializer, TicketQueueSerializer
+from .access import tickets_for
 from projects.models import Task, Project
 
 class TicketViewSet(viewsets.ModelViewSet):
@@ -12,28 +13,9 @@ class TicketViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        user = self.request.user
-        base_qs = Ticket.objects.select_related('submitted_by', 'assigned_to', 'project_task')
-        if user.is_superuser:
-            return base_qs.all()
-
-        from django.db.models import Q
-        if user.enterprise:
-            return base_qs.filter(
-                Q(submitted_by__enterprise=user.enterprise) |
-                Q(assigned_to__enterprise=user.enterprise)
-            ).distinct()
-
-        from projects.models import Project
-        accessible_projects = Project.objects.filter(
-            Q(members=user) | Q(team__members=user) | Q(created_by=user)
-        ).values_list('id', flat=True)
-
-        return base_qs.filter(
-            Q(submitted_by=user) |
-            Q(assigned_to=user) |
-            Q(project_task__project_id__in=accessible_projects)
-        ).distinct()
+        return tickets_for(self.request.user).select_related(
+            'submitted_by', 'assigned_to', 'project_task'
+        )
 
     def perform_create(self, serializer):
         queue = serializer.validated_data.get('queue') or TicketQueue.objects.filter(is_default=True).first()
