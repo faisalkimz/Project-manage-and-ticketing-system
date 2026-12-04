@@ -54,6 +54,7 @@ const Login = () => {
                 <div>
                     <div className="flex items-center justify-between">
                         <label htmlFor="password" className="field-label">Password</label>
+                        <Link to="/password-reset" className="text-[12px] font-medium text-[#3B54D6] hover:underline">Forgot password?</Link>
                     </div>
                     <input
                         id="password"

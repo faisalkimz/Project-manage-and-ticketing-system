@@ -695,6 +695,29 @@ const Settings = () => {
                     </div>
                 )}
 
+                <div className="mb-6 flex items-center justify-between rounded-lg border border-[#E3E6EB] bg-white px-4 py-3">
+                    <div>
+                        <p className="text-sm font-medium text-[#1B1F27]">Email delivery</p>
+                        <p className="text-xs text-[#697180]">
+                            {emailStatus ? (emailStatus.configured ? 'Configured — emails are being delivered.' : 'Not configured — invites and resets will not reach inboxes.') : 'Checking configuration…'}
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={async () => {
+                            try {
+                                const res = await api.post('/users/send-test-email/');
+                                showToast(res.data?.message || 'Test email sent.', 'success');
+                            } catch (err) {
+                                showToast(err.response?.data?.error || 'Failed to send test email.', 'error');
+                            }
+                        }}
+                        className="btn btn-secondary h-9"
+                    >
+                        Send test email
+                    </button>
+                </div>
+
                 <div className="flex flex-col md:flex-row gap-6 items-start">
                     {/* Section navigation */}
                     <aside className="w-full md:w-[232px] flex flex-row md:flex-col overflow-x-auto md:overflow-visible gap-0.5 pb-1 md:pb-0 scrollbar-hide shrink-0 md:sticky md:top-16">

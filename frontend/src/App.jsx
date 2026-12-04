@@ -14,6 +14,7 @@ import Settings from './pages/Settings';
 import Jira from './pages/Jira';
 import Landing from './pages/Landing';
 import Login from './pages/Login';
+import PasswordReset from './pages/PasswordReset';
 import Signup from './pages/Signup';
 import Onboarding from './pages/Onboarding';
 import Portfolios from './pages/Portfolios';
@@ -164,6 +165,7 @@ function App() {
           <Routes>
           {/* Public Routes */}
           <Route path="/login" element={<Login />} />
+          <Route path="/password-reset" element={<PasswordReset />} />
           <Route path="/signup" element={<Signup />} />
           <Route path="/invite/accept" element={<InviteAccept />} />
           <Route path="/portal" element={<PublicPortal />} />

@@ -525,6 +525,29 @@ class SecuritySettingsView(generics.GenericAPIView):
         return Response({'error': 'Unknown action.'}, status=status.HTTP_400_BAD_REQUEST)
 
 
+class SendTestEmailView(generics.GenericAPIView):
+    """Send a test email to the authenticated user so delivery can be verified."""
+    permission_classes = (permissions.IsAuthenticated,)
+
+    def post(self, request):
+        from django.core.mail import send_mail
+        from django.conf import settings
+        recipient = request.user.email
+        if not recipient:
+            return Response({'error': 'Your account has no email address.'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            send_mail(
+                subject='Kimz PMS — Test Email',
+                message='This is a test email from Kimz PMS. If you received it, email delivery is working.',
+                from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', 'noreply@kimz-pms.local'),
+                recipient_list=[recipient],
+                fail_silently=False,
+            )
+            return Response({'message': f'Test email sent to {recipient}.'})
+        except Exception as exc:
+            return Response({'error': f'Failed to send test email: {exc}'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
 class EmailStatusView(generics.GenericAPIView):
     """Report whether email delivery is configured for production use."""
     permission_classes = (permissions.IsAuthenticated,)
