@@ -127,9 +127,7 @@ class RealtimeStreamView(View):
     def get(self, request):
         user = self._authenticate(request)
         if not user:
-            response = JsonResponse({'detail': 'Authentication required.'}, status=401)
-            response['Access-Control-Allow-Origin'] = 'http://localhost:5173'
-            return response
+            return JsonResponse({'detail': 'Authentication required.'}, status=401)
 
         once = request.GET.get('once') == '1'
 
@@ -162,17 +160,8 @@ class RealtimeStreamView(View):
         response = StreamingHttpResponse(event_stream(), content_type='text/event-stream')
         response['Cache-Control'] = 'no-cache, no-transform'
         response['X-Accel-Buffering'] = 'no'
-        response['Access-Control-Allow-Origin'] = 'http://localhost:5173'
-        response['Access-Control-Allow-Credentials'] = 'true'
-        response['Access-Control-Allow-Methods'] = 'GET, OPTIONS'
-        response['Access-Control-Allow-Headers'] = 'Content-Type, Authorization'
         return response
     
     def options(self, request):
-        """Handle OPTIONS preflight request"""
-        response = JsonResponse({})
-        response['Access-Control-Allow-Origin'] = 'http://localhost:5173'
-        response['Access-Control-Allow-Credentials'] = 'true'
-        response['Access-Control-Allow-Methods'] = 'GET, OPTIONS'
-        response['Access-Control-Allow-Headers'] = 'Content-Type, Authorization'
-        return response
+        """Preflight is answered by CorsMiddleware; just return an empty 200."""
+        return JsonResponse({})
