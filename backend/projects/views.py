@@ -856,9 +856,23 @@ class RemindersViewSet(viewsets.ViewSet):
                 'is_overdue': bool(t.due_date and t.due_date < now)
             })
 
-        # Tickets (if available)
+        # Tickets (if available), scoped the same way the ticket list is.
         if Ticket:
-            tickets_qs = Ticket.objects.filter().filter(
+            ticket_qs = Ticket.objects.all()
+            if not request.user.is_superuser:
+                if request.user.enterprise:
+                    ticket_qs = ticket_qs.filter(
+                        Q(submitted_by__enterprise=request.user.enterprise) |
+                        Q(assigned_to__enterprise=request.user.enterprise)
+                    ).distinct()
+                else:
+                    ticket_qs = ticket_qs.filter(
+                        Q(submitted_by=request.user) |
+                        Q(assigned_to=request.user) |
+                        Q(project_task__project__in=projects_for(request.user))
+                    ).distinct()
+
+            tickets_qs = ticket_qs.filter(
                 Q(priority='CRITICAL') | Q(sla_due_date__lte=window_dt)
             ).exclude(status__in=[Ticket.Status.RESOLVED, Ticket.Status.CLOSED]).order_by('sla_due_date')[:50]
             for tk in tickets_qs:
@@ -904,16 +918,44 @@ class SprintRetrospectiveViewSet(viewsets.ModelViewSet):
     serializer_class = SprintRetrospectiveSerializer
     permission_classes = [permissions.IsAuthenticated]
 
+    def get_queryset(self):
+        qs = scoped_to_visible_projects(
+            SprintRetrospective.objects.all(), self.request.user, field='sprint__project',
+            project_id=self.request.query_params.get('project_id'),
+        )
+        sprint_id = self.request.query_params.get('sprint_id')
+        return qs.filter(sprint_id=sprint_id) if sprint_id else qs
+
+    def perform_create(self, serializer):
+        sprint = serializer.validated_data.get('sprint')
+        if sprint is None or not can_access_project(self.request.user, sprint.project):
+            raise PermissionDenied('You do not have access to that sprint\'s project.')
+        serializer.save()
+
+    def perform_update(self, serializer):
+        sprint = serializer.validated_data.get('sprint')
+        if sprint is not None and not can_access_project(self.request.user, sprint.project):
+            raise PermissionDenied('You do not have access to that sprint\'s project.')
+        serializer.save()
+
 class SprintCapacityViewSet(viewsets.ModelViewSet):
     queryset = SprintCapacity.objects.all()
     serializer_class = SprintCapacitySerializer
     permission_classes = [permissions.IsAuthenticated]
-    
+
     def get_queryset(self):
+        qs = scoped_to_visible_projects(
+            SprintCapacity.objects.all(), self.request.user, field='sprint__project',
+            project_id=self.request.query_params.get('project_id'),
+        )
         sprint_id = self.request.query_params.get('sprint_id')
-        if sprint_id:
-            return SprintCapacity.objects.filter(sprint_id=sprint_id)
-        return SprintCapacity.objects.all()
+        return qs.filter(sprint_id=sprint_id) if sprint_id else qs
+
+    def perform_create(self, serializer):
+        sprint = serializer.validated_data.get('sprint')
+        if sprint is None or not can_access_project(self.request.user, sprint.project):
+            raise PermissionDenied('You do not have access to that sprint\'s project.')
+        serializer.save()
 
 
 class CustomFieldDefinitionViewSet(viewsets.ModelViewSet):
