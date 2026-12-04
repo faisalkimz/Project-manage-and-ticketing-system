@@ -702,20 +702,22 @@ const Settings = () => {
                             {emailStatus ? (emailStatus.configured ? 'Configured — emails are being delivered.' : 'Not configured — invites and resets will not reach inboxes.') : 'Checking configuration…'}
                         </p>
                     </div>
-                    <button
-                        type="button"
-                        onClick={async () => {
-                            try {
-                                const res = await api.post('/users/send-test-email/');
-                                showToast(res.data?.message || 'Test email sent.', 'success');
-                            } catch (err) {
-                                showToast(err.response?.data?.error || 'Failed to send test email.', 'error');
-                            }
-                        }}
-                        className="btn btn-secondary h-9"
-                    >
-                        Send test email
-                    </button>
+                    {(user?.role === 'ADMIN' || user?.is_superuser) && (
+                        <button
+                            type="button"
+                            onClick={async () => {
+                                try {
+                                    const res = await api.post('/users/send-test-email/');
+                                    showToast(res.data?.message || 'Test email sent.', 'success');
+                                } catch (err) {
+                                    showToast(err.response?.data?.error || 'Failed to send test email.', 'error');
+                                }
+                            }}
+                            className="btn btn-secondary h-9"
+                        >
+                            Send test email
+                        </button>
+                    )}
                 </div>
 
                 <div className="flex flex-col md:flex-row gap-6 items-start">

@@ -103,10 +103,6 @@ urlpatterns = [
     path('api/search/', include('search.urls')),
     path('api/notifications/', include('notifications.urls')),
     path('api/ai/', include('ai_assistant.urls')),
-    path('api/users/password-reset/', auth_views.PasswordResetView.as_view(), name='password_reset'),
-    path('api/users/password-reset/done/', auth_views.PasswordResetDoneView.as_view(), name='password_reset_done'),
-    path('api/users/password-reset/confirm/<uidb64>/<token>/', auth_views.PasswordResetConfirmView.as_view(), name='password_reset_confirm'),
-    path('api/users/password-reset/complete/', auth_views.PasswordResetCompleteView.as_view(), name='password_reset_complete'),
 ]
 
 # Uploaded files are not served publicly: protected_media checks that the

@@ -1,3 +1,4 @@
+from django.contrib.auth import views as auth_views
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
@@ -7,7 +8,7 @@ from .views import (
     OAuthConnectionsView, TwoFactorSetupView, TwoFactorVerifyView, TwoFactorDisableView,
     WorkspaceViewSet, UserSessionView, SecuritySettingsView,
     InviteAcceptView, EnterpriseSettingsView, SocialLoginView, SubscriptionPlanView,
-    EmailStatusView, SendTestEmailView
+    EmailStatusView, SendTestEmailView, FrontendPasswordResetView
 )
 from .scim import SCIMUsersView, SCIMUserDetailView
 
@@ -33,6 +34,10 @@ urlpatterns = [
     path('security/', SecuritySettingsView.as_view(), name='security-settings'),
     path('email-status/', EmailStatusView.as_view(), name='email-status'),
     path('send-test-email/', SendTestEmailView.as_view(), name='send-test-email'),
+    path('password-reset/', FrontendPasswordResetView.as_view(), name='password_reset'),
+    path('password-reset/done/', auth_views.PasswordResetDoneView.as_view(), name='password_reset_done'),
+    path('password-reset/confirm/<uidb64>/<token>/', auth_views.PasswordResetConfirmView.as_view(), name='password_reset_confirm'),
+    path('password-reset/complete/', auth_views.PasswordResetCompleteView.as_view(), name='password_reset_complete'),
     path('invite/accept/', InviteAcceptView.as_view(), name='invite-accept'),
     path('enterprise/', EnterpriseSettingsView.as_view(), name='enterprise-settings'),
     path('billing/', SubscriptionPlanView.as_view(), name='billing-plans'),

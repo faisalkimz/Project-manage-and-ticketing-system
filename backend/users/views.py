@@ -9,6 +9,7 @@ from .serializers import UserSerializer, RegisterSerializer, TeamInviteSerialize
 from .models import User, TeamInvite, Team, OAuthConnection, UserSession
 from .permissions import is_admin
 from django.conf import settings
+from django.contrib.auth import views as auth_views
 from django.core.mail import send_mail
 
 # Role model removed, using CharField
@@ -529,6 +530,13 @@ class SendTestEmailView(generics.GenericAPIView):
     """Send a test email to the authenticated user so delivery can be verified."""
     permission_classes = (permissions.IsAuthenticated,)
 
+    def check_permissions(self, request):
+        super().check_permissions(request)
+        from .permissions import is_admin
+        if not is_admin(request.user):
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied('Only administrators can send test emails.')
+
     def post(self, request):
         from django.core.mail import send_mail
         from django.conf import settings
@@ -546,6 +554,12 @@ class SendTestEmailView(generics.GenericAPIView):
             return Response({'message': f'Test email sent to {recipient}.'})
         except Exception as exc:
             return Response({'error': f'Failed to send test email: {exc}'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+class FrontendPasswordResetView(auth_views.PasswordResetView):
+    """Password reset that emails a link to the frontend confirm page."""
+    email_template_name = 'registration/password_reset_email.html'
+    extra_email_context = {'frontend_url': getattr(settings, 'FRONTEND_URL', 'http://localhost:5173')}
 
 
 class EmailStatusView(generics.GenericAPIView):
