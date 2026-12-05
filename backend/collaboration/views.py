@@ -1,6 +1,7 @@
 from rest_framework import viewsets, permissions, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from rest_framework.exceptions import PermissionDenied
 from .models import Notification, Announcement, ChatMessage, DirectMessage
 from .serializers import NotificationSerializer, AnnouncementSerializer, ChatMessageSerializer, DirectMessageSerializer
 from django.contrib.contenttypes.models import ContentType
@@ -58,7 +59,30 @@ class AnnouncementViewSet(viewsets.ModelViewSet):
         return qs
 
     def perform_create(self, serializer):
+        from projects.access import can_access_project
+
+        project = serializer.validated_data.get('project')
+        if project is not None and not can_access_project(self.request.user, project):
+            raise PermissionDenied('You do not have access to that project.')
         serializer.save(author=self.request.user)
+
+    def _can_manage(self, announcement):
+        user = self.request.user
+        return (
+            user.is_superuser
+            or announcement.author_id == user.id
+            or getattr(user, 'role', '') in ('ADMIN', 'SUPERADMIN')
+        )
+
+    def perform_update(self, serializer):
+        if not self._can_manage(self.get_object()):
+            raise PermissionDenied('Only the author or an admin can change this announcement.')
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        if not self._can_manage(instance):
+            raise PermissionDenied('Only the author or an admin can delete this announcement.')
+        instance.delete()
 
 
 class ChatMessageViewSet(viewsets.ModelViewSet):

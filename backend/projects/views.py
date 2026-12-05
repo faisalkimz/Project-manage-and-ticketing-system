@@ -56,13 +56,17 @@ class PortfolioViewSet(viewsets.ModelViewSet):
     def link_projects(self, request, pk=None):
         portfolio = self.get_object()
         project_ids = request.data.get('project_ids', [])
-        Project.objects.filter(id__in=project_ids).update(portfolio=portfolio)
-        return Response({'status': 'Projects linked successfully'})
+        # Only projects the caller can already see may be pulled into a portfolio.
+        allowed_ids = list(
+            projects_for(request.user).filter(id__in=project_ids).values_list('id', flat=True)
+        )
+        Project.objects.filter(id__in=allowed_ids).update(portfolio=portfolio)
+        return Response({'status': 'Projects linked successfully', 'linked_project_ids': allowed_ids})
 
     @action(detail=True, methods=['get'], url_path='report')
     def portfolio_report(self, request, pk=None):
         portfolio = self.get_object()
-        projects = portfolio.projects.all()
+        projects = portfolio.projects.filter(pk__in=projects_for(request.user))
         tasks = Task.objects.filter(project__in=projects)
         total_tasks = tasks.count()
         completed_tasks = tasks.filter(status='DONE').count()
@@ -377,7 +381,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
             status='ACTIVE',
             key=''.join(c for c in template_name if c.isalnum())[:4].upper() or 'TMPL',
             team=project.team,
-            visibility='ORGANIZATION' if request.data.get('is_org_wide', True) else 'PRIVATE',
+            visibility='PUBLIC' if (request.data.get('is_org_wide', True) and project.team_id) else 'PRIVATE',
             background_color=project.background_color,
             start_date=timezone.now().date()
         )
@@ -414,15 +418,17 @@ class ProjectViewSet(viewsets.ModelViewSet):
         target_company = user_to_add.enterprise_id
         project_company = project.team.enterprise_id if project.team_id else None
         if not actor.is_superuser:
-            if actor.enterprise_id and actor.enterprise_id != target_company:
+            if project_company:
+                if target_company != project_company:
+                    return Response({'error': 'You can only add people from the project company.'}, status=403)
+            elif actor.enterprise_id and target_company != actor.enterprise_id:
                 return Response({'error': 'You can only add people from your company.'}, status=403)
-            if project_company and target_company != project_company:
-                return Response({'error': 'You can only add people from the project company.'}, status=403)
         project.members.add(user_to_add)
         return Response({'status': 'member added'})
 
     @action(detail=True, methods=['post'], url_path='archive')
     def archive(self, request, pk=None):
+        require_project_editor(request.user)
         project = self.get_object()
         project.is_archived = True
         project.save()
@@ -430,6 +436,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['post'], url_path='unarchive')
     def unarchive(self, request, pk=None):
+        require_project_editor(request.user)
         project = self.get_object()
         project.is_archived = False
         project.save()
@@ -486,9 +493,8 @@ class ProjectViewSet(viewsets.ModelViewSet):
         act = request.data.get('action', 'add')
         if not target_id:
             return Response({'error': 'target_id required'}, status=400)
-        try:
-            target = Project.objects.get(id=target_id)
-        except Project.DoesNotExist:
+        target = projects_for(request.user).filter(id=target_id).first()
+        if target is None:
             return Response({'error': 'Target project not found'}, status=404)
         if target == project:
             return Response({'error': 'A project cannot depend on itself'}, status=400)
@@ -504,13 +510,14 @@ class ProjectViewSet(viewsets.ModelViewSet):
     def subprojects(self, request, pk=None):
         """Return direct child (sub) projects of this project."""
         project = self.get_object()
-        children = Project.objects.filter(parent_project=project).order_by('name')
+        children = projects_for(request.user).filter(parent_project=project).order_by('name')
         serializer = self.get_serializer(children, many=True)
         return Response(serializer.data)
 
     @action(detail=True, methods=['patch'])
     def set_visibility(self, request, pk=None):
         """Set the project visibility: PRIVATE | TEAM_ONLY | PUBLIC"""
+        require_project_editor(request.user)
         project = self.get_object()
         visibility = request.data.get('visibility')
         allowed = ['PRIVATE', 'TEAM_ONLY', 'PUBLIC']
@@ -565,7 +572,7 @@ class MilestoneViewSet(viewsets.ModelViewSet):
         lines.append("END:VCALENDAR")
         resp = HttpResponse("\r\n".join(lines), content_type='text/calendar; charset=utf-8')
         resp['Content-Disposition'] = 'attachment; filename="kimz_pms_tasks.ics"'
-        return resp.filter(project__members=user)
+        return resp
 
 class TaskViewSet(viewsets.ModelViewSet):
     queryset = Task.objects.all()
@@ -724,11 +731,13 @@ class TaskViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['post'])
     def bulk_operation(self, request):
+        require_task_writer(request.user)
         ids = request.data.get('ids', [])
         operation = request.data.get('operation') # 'archive', 'delete', 'update_status'
         value = request.data.get('value')
-        
-        queryset = Task.objects.filter(id__in=ids)
+
+        # Only reachable tasks may be touched, never another company's.
+        queryset = self.get_queryset().filter(id__in=ids)
         
         if operation == 'archive':
             queryset.update(is_archived=True)
@@ -990,6 +999,24 @@ class TaskTemplateViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(created_by=self.request.user)
+
+    def _can_manage(self, template):
+        user = self.request.user
+        return (
+            user.is_superuser
+            or template.created_by_id == user.id
+            or user_has_role(user, 'ADMIN')
+        )
+
+    def perform_update(self, serializer):
+        if not self._can_manage(self.get_object()):
+            raise PermissionDenied('Only the template author or an admin can change this template.')
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        if not self._can_manage(instance):
+            raise PermissionDenied('Only the template author or an admin can delete this template.')
+        instance.delete()
 
     @action(detail=True, methods=['post'])
     def apply(self, request, pk=None):

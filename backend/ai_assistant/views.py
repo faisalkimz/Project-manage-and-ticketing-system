@@ -65,10 +65,12 @@ class AnalyzeRiskView(APIView):
         project_data = request.data.get('project_data', {})
         project_id = request.data.get('project_id')
         if project_id and not project_data:
-            from projects.models import Project
+            from projects.access import projects_for
             from django.utils import timezone
+            proj = projects_for(request.user).filter(id=project_id).first()
+            if proj is None:
+                return Response({'error': 'Project not found'}, status=status.HTTP_404_NOT_FOUND)
             try:
-                proj = Project.objects.get(id=project_id)
                 total_tasks = proj.tasks.count()
                 done_tasks = proj.tasks.filter(status='DONE').count()
                 overdue = proj.tasks.filter(due_date__lt=timezone.now()).exclude(status='DONE').count()
@@ -113,8 +115,11 @@ class GenerateRetroView(APIView):
         sprint_tasks = request.data.get('tasks', [])
         if sprint_id and not sprint_tasks:
             from projects.models import Sprint
+            from projects.access import projects_for
             try:
-                sprint = Sprint.objects.get(id=sprint_id)
+                sprint = Sprint.objects.filter(
+                    id=sprint_id, project__in=projects_for(request.user)
+                ).get()
                 sprint_name = sprint.name
                 sprint_tasks = [
                     {'id': t.id, 'title': t.title, 'status': t.status, 'priority': t.priority}
@@ -136,9 +141,10 @@ class BalanceWorkloadView(APIView):
         tasks_data = request.data.get('tasks', [])
         members_data = request.data.get('members', [])
         if project_id:
+            from projects.access import projects_for
             from projects.models import Project
             try:
-                proj = Project.objects.get(id=project_id)
+                proj = projects_for(request.user).get(id=project_id)
                 project_name = proj.name
                 if not tasks_data:
                     tasks_data = [

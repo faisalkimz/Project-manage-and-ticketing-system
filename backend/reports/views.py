@@ -106,9 +106,10 @@ class ReportsViewSet(viewsets.ViewSet):
         if not sprint_id:
             return Response({'error': 'sprint_id is required'}, status=400)
             
-        try:
-            sprint = Sprint.objects.get(id=sprint_id)
-        except Sprint.DoesNotExist:
+        sprint = Sprint.objects.filter(
+            id=sprint_id, project__in=get_accessible_projects_qs(request.user)
+        ).first()
+        if sprint is None:
             return Response({'error': 'Sprint not found'}, status=404)
             
         # Get all tasks that were ever in this sprint
@@ -156,7 +157,8 @@ class ReportsViewSet(viewsets.ViewSet):
         if not project_id:
             return Response({'error': 'project_id is required'}, status=400)
             
-        sprints = Sprint.objects.filter(project_id=project_id, status='COMPLETED').order_by('end_date')
+        projects = get_accessible_projects_qs(request.user).filter(id=project_id)
+        sprints = Sprint.objects.filter(project__in=projects, status='COMPLETED').order_by('end_date')
         data = []
         
         for sprint in sprints:
@@ -194,9 +196,10 @@ class ReportsViewSet(viewsets.ViewSet):
         if not sprint_id:
             return Response({'error': 'sprint_id is required'}, status=400)
             
-        try:
-            sprint = Sprint.objects.get(id=sprint_id)
-        except Sprint.DoesNotExist:
+        sprint = Sprint.objects.filter(
+            id=sprint_id, project__in=get_accessible_projects_qs(request.user)
+        ).first()
+        if sprint is None:
             return Response({'error': 'Sprint not found'}, status=404)
             
         days = (sprint.end_date - sprint.start_date).days + 1

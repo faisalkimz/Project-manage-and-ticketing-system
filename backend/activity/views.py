@@ -1,5 +1,6 @@
 from rest_framework import viewsets, permissions
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from django.contrib.contenttypes.models import ContentType
 from users.utils import user_role_in
@@ -28,6 +29,24 @@ class CommentViewSet(viewsets.ModelViewSet):
         comment = serializer.save(user=self.request.user)
         # Parse @mentions from comment text and send notifications
         self._process_mentions(comment)
+
+    def _can_manage(self, comment):
+        user = self.request.user
+        return (
+            user.is_superuser
+            or comment.user_id == user.id
+            or user_role_in(user, ('ADMIN',))
+        )
+
+    def perform_update(self, serializer):
+        if not self._can_manage(self.get_object()):
+            raise PermissionDenied('Only the author or an admin can edit this comment.')
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        if not self._can_manage(instance):
+            raise PermissionDenied('Only the author or an admin can delete this comment.')
+        instance.delete()
 
     def _process_mentions(self, comment):
         try:
@@ -80,6 +99,24 @@ class AttachmentViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         _assert_create_target_visible(self.request.user, serializer)
         serializer.save(uploaded_by=self.request.user)
+
+    def _can_manage(self, attachment):
+        user = self.request.user
+        return (
+            user.is_superuser
+            or attachment.uploaded_by_id == user.id
+            or user_role_in(user, ('ADMIN',))
+        )
+
+    def perform_update(self, serializer):
+        if not self._can_manage(self.get_object()):
+            raise PermissionDenied('Only the uploader or an admin can change this attachment.')
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        if not self._can_manage(instance):
+            raise PermissionDenied('Only the uploader or an admin can delete this attachment.')
+        instance.delete()
 
     def get_queryset(self):
         queryset = super().get_queryset().filter(visible_content_filter(self.request.user))

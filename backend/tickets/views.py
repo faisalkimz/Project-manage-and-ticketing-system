@@ -5,6 +5,7 @@ from users.utils import user_role_in
 from .models import Ticket, TicketNote, TicketQueue
 from .serializers import TicketSerializer, TicketNoteSerializer, TicketQueueSerializer
 from .access import tickets_for
+from projects.access import projects_for
 from projects.models import Task, Project
 
 class TicketViewSet(viewsets.ModelViewSet):
@@ -70,7 +71,7 @@ class TicketViewSet(viewsets.ModelViewSet):
             return Response({'error': 'project_id is required'}, status=status.HTTP_400_BAD_REQUEST)
         
         try:
-            project = Project.objects.get(id=project_id)
+            project = projects_for(request.user).get(id=project_id)
         except Project.DoesNotExist:
             return Response({'error': 'Project not found'}, status=status.HTTP_404_NOT_FOUND)
 
@@ -112,11 +113,14 @@ class TicketViewSet(viewsets.ModelViewSet):
         )
         
         target_project_id = request.data.get('project_id')
+        visible_projects = projects_for(request.user).order_by('id')
         target_project = None
         if target_project_id:
-            target_project = Project.objects.filter(id=target_project_id).first()
+            target_project = visible_projects.filter(id=target_project_id).first()
+            if target_project is None:
+                return Response({'error': 'Project not found or not accessible.'}, status=status.HTTP_404_NOT_FOUND)
         if not target_project:
-            target_project = Project.objects.first()
+            target_project = visible_projects.first()
 
         escalated_count = 0
         tasks_created_count = 0

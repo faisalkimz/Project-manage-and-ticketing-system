@@ -2,9 +2,11 @@ from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.parsers import MultiPartParser, FormParser
 from django.db.models import Q
 from django.utils.text import slugify
+from users.permissions import is_admin
 from .models import Document, WikiPage, WikiPageVersion, Folder, SavedView
 from .serializers import (
     DocumentSerializer, WikiPageSerializer, WikiPageVersionSerializer,
@@ -37,7 +39,28 @@ class DocumentViewSet(viewsets.ModelViewSet):
             )
         else:
             serializer.save(uploaded_by=self.request.user)
-    
+
+    def _can_manage(self, document):
+        user = self.request.user
+        if user.is_superuser or document.uploaded_by_id == user.id:
+            return True
+        # Admins only moderate documents inside their own company.
+        return (
+            is_admin(user)
+            and document.uploaded_by is not None
+            and document.uploaded_by.enterprise_id == user.enterprise_id
+        )
+
+    def perform_update(self, serializer):
+        if not self._can_manage(self.get_object()):
+            raise PermissionDenied('Only the uploader or an admin can change this document.')
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        if not self._can_manage(instance):
+            raise PermissionDenied('Only the uploader or an admin can delete this document.')
+        instance.delete()
+
     @action(detail=True, methods=['post'])
     def create_version(self, request, pk=None):
         """Create a new version of a document"""
@@ -121,7 +144,26 @@ class WikiPageViewSet(viewsets.ModelViewSet):
             change_summary="Initial version"
         )
     
+    def _can_manage(self, page):
+        user = self.request.user
+        if user.is_superuser or page.created_by_id == user.id:
+            return True
+        if page.allowed_editors.filter(id=user.id).exists():
+            return True
+        return (
+            is_admin(user)
+            and page.created_by is not None
+            and page.created_by.enterprise_id == user.enterprise_id
+        )
+
+    def perform_destroy(self, instance):
+        if not self._can_manage(instance):
+            raise PermissionDenied('Only the author or an allowed editor can delete this page.')
+        instance.delete()
+
     def perform_update(self, serializer):
+        if not self._can_manage(self.get_object()):
+            raise PermissionDenied('Only the author or an allowed editor can edit this page.')
         page = serializer.save(last_edited_by=self.request.user)
         
         # Create version history

@@ -20,7 +20,16 @@ class TimeEntryViewSet(viewsets.ModelViewSet):
         # Allow users to see their own entries or entries for projects they are in
         return TimeEntry.objects.filter(Q(user=user) | Q(project__members=user)).distinct()
 
+    def _assert_project_access(self, project):
+        """Time may only be logged against projects the user can reach."""
+        from rest_framework.exceptions import PermissionDenied
+        from projects.access import can_access_project
+
+        if project is not None and not can_access_project(self.request.user, project):
+            raise PermissionDenied('You do not have access to that project.')
+
     def perform_create(self, serializer):
+        self._assert_project_access(serializer.validated_data.get('project'))
         serializer.save(user=self.request.user)
 
     @action(detail=False, methods=['post'])
@@ -28,7 +37,16 @@ class TimeEntryViewSet(viewsets.ModelViewSet):
         task_id = request.data.get('task_id')
         project_id = request.data.get('project_id')
         is_billable = request.data.get('is_billable', True)
-        
+
+        from projects.models import Project, Task as ProjectTask
+        if project_id:
+            self._assert_project_access(Project.objects.filter(id=project_id).first())
+        if task_id:
+            task_obj = ProjectTask.objects.filter(id=task_id).first()
+            if task_obj is None:
+                return Response({'error': 'Task not found'}, status=status.HTTP_404_NOT_FOUND)
+            self._assert_project_access(task_obj.project)
+
         # Stop any currently running timer
         running = TimeEntry.objects.filter(user=request.user, is_running=True).first()
         if running:
@@ -63,6 +81,7 @@ class TimeEntryViewSet(viewsets.ModelViewSet):
         """Log time manually"""
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        self._assert_project_access(serializer.validated_data.get('project'))
         serializer.save(user=request.user, is_running=False, is_manual=True)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 

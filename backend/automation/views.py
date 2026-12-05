@@ -20,9 +20,13 @@ class WorkflowRuleViewSet(viewsets.ModelViewSet):
     
     def get_queryset(self):
         user = self.request.user
-        # Admins see all, others see their created rules
-        if user_role_in(user, ['ADMIN', 'PROJECT_MANAGER']):
+        if user.is_superuser:
             return WorkflowRule.objects.all()
+        # Admins and managers see their own company's rules, never another's.
+        if user_role_in(user, ['ADMIN', 'PROJECT_MANAGER']) and user.enterprise_id:
+            return WorkflowRule.objects.filter(
+                Q(created_by__enterprise_id=user.enterprise_id) | Q(created_by=user)
+            ).distinct()
         return WorkflowRule.objects.filter(created_by=user)
     
     def perform_create(self, serializer):
@@ -103,15 +107,31 @@ class WorkflowExecutionViewSet(viewsets.ReadOnlyModelViewSet):
     
     def get_queryset(self):
         user = self.request.user
-        if user_role_in(user, ['ADMIN', 'PROJECT_MANAGER']):
+        if user.is_superuser:
             return WorkflowExecution.objects.all()
+        if user_role_in(user, ['ADMIN', 'PROJECT_MANAGER']) and user.enterprise_id:
+            return WorkflowExecution.objects.filter(
+                Q(rule__created_by__enterprise_id=user.enterprise_id) | Q(rule__created_by=user)
+            ).distinct()
         return WorkflowExecution.objects.filter(rule__created_by=user)
 
 class WebhookViewSet(viewsets.ModelViewSet):
     queryset = Webhook.objects.all()
     serializer_class = WebhookSerializer
     permission_classes = [IsAuthenticated]
-    
+
+    def get_queryset(self):
+        # Webhook URLs and secrets belong to whoever registered them, and an
+        # admin only sees the ones registered inside their own company.
+        user = self.request.user
+        if user.is_superuser:
+            return Webhook.objects.all()
+        if user_role_in(user, ['ADMIN']) and user.enterprise_id:
+            return Webhook.objects.filter(
+                Q(created_by__enterprise_id=user.enterprise_id) | Q(created_by=user)
+            ).distinct()
+        return Webhook.objects.filter(created_by=user)
+
     def perform_create(self, serializer):
         serializer.save(created_by=self.request.user)
     
