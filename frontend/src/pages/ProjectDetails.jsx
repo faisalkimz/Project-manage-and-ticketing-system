@@ -1416,7 +1416,7 @@ const ProjectDetails = () => {
                 <div className="flex items-center gap-1.5 text-[12px] text-[#9AA2B1] mb-2">
                     <span className="hover:text-[#3B54D6] cursor-pointer" onClick={() => navigate('/projects')}>Projects</span>
                     <ChevronDown size={14} className="rotate-[-90deg]" />
-                    <span className="hover:text-[#3B54D6] cursor-pointer">{project.name}</span>
+                    <span className="text-[#1B1F27] font-medium">{project.name}</span>
                     <ChevronDown size={14} className="rotate-[-90deg]" />
                     <span className="text-[#1B1F27] font-bold capitalize">{viewMode}</span>
                 </div>
@@ -2665,14 +2665,14 @@ const ProjectDetails = () => {
                                 </div>
 
                                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                                    <div className="bg-white border border-[#E3E6EB] p-6 rounded-lg hover:border-[#3B54D6] cursor-pointer transition-colors group">
+                                    <div className="bg-white border border-[#E3E6EB] p-6 rounded-lg transition-colors group">
                                         <p className="text-[10px] font-bold text-[#697180] uppercase tracking-widest mb-1 group-hover:text-[#3B54D6]">Total Velocity</p>
                                         <p className="text-[22px] font-semibold text-[#1B1F27]">
                                             {sprints.filter(s => s.status === 'COMPLETED').reduce((acc, s) => acc + (s.completed_points || 0), 0)}
                                         </p>
                                         <p className="text-xs text-[#00875A] font-medium mt-2">↑ 12% from last cycle</p>
                                     </div>
-                                    <div className="bg-white border border-[#E3E6EB] p-6 rounded-lg hover:border-[#3B54D6] cursor-pointer transition-colors group">
+                                    <div className="bg-white border border-[#E3E6EB] p-6 rounded-lg transition-colors group">
                                         <p className="text-[10px] font-bold text-[#697180] uppercase tracking-widest mb-1 group-hover:text-[#3B54D6]">Avg Story Points</p>
                                         <p className="text-[22px] font-semibold text-[#1B1F27]">
                                             {sprints.length > 0 ? (sprints.reduce((acc, s) => acc + (s.tasks?.reduce((tAcc, t) => tAcc + (t.story_points || 0), 0) || 0), 0) / sprints.length).toFixed(1) : 0}
@@ -2692,7 +2692,7 @@ const ProjectDetails = () => {
                                         </p>
                                         <p className="text-xs text-[#697180] mt-2">Team Weekly (Manage)</p>
                                     </div>
-                                    <div className="bg-white border border-[#E3E6EB] p-6 rounded-lg hover:border-[#3B54D6] cursor-pointer transition-colors group">
+                                    <div className="bg-white border border-[#E3E6EB] p-6 rounded-lg transition-colors group">
                                         <p className="text-[10px] font-bold text-[#697180] uppercase tracking-widest mb-1 group-hover:text-[#3B54D6]">Team Availability</p>
                                         <p className="text-[22px] font-semibold text-[#3B54D6]">92%</p>
                                         <p className="text-xs text-[#00875A] font-medium mt-2">Stable (Last 30 days)</p>
@@ -2700,24 +2700,24 @@ const ProjectDetails = () => {
                                 </div>
 
                                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                                    <div className="bg-white border border-[#E3E6EB] p-6 rounded-lg hover:border-[#3B54D6] cursor-pointer transition-colors group">
+                                    <div className="bg-white border border-[#E3E6EB] p-6 rounded-lg transition-colors group">
                                         <p className="text-[10px] font-bold text-[#697180] uppercase tracking-widest mb-1 group-hover:text-[#3B54D6]">Billable Time</p>
                                         <p className="text-[22px] font-semibold text-[#1B1F27]">
                                             {Math.round(timeEntries.filter(e => e.is_billable).reduce((acc, e) => acc + (e.duration_minutes || 0), 0) / 60)}h
                                         </p>
                                         <p className="text-xs text-[#00875A] font-medium mt-2">78% of total tracked</p>
                                     </div>
-                                    <div className="bg-white border border-[#E3E6EB] p-6 rounded-lg hover:border-[#3B54D6] cursor-pointer transition-colors group">
+                                    <div className="bg-white border border-[#E3E6EB] p-6 rounded-lg transition-colors group">
                                         <p className="text-[10px] font-bold text-[#697180] uppercase tracking-widest mb-1 group-hover:text-[#3B54D6]">SLA Compliance</p>
                                         <p className="text-[22px] font-semibold text-[#1B1F27]">94.2%</p>
                                         <p className="text-xs text-[#00875A] font-medium mt-2">↑ 2.1% from target</p>
                                     </div>
-                                    <div className="bg-white border border-[#E3E6EB] p-6 rounded-lg hover:border-[#3B54D6] cursor-pointer transition-colors group">
+                                    <div className="bg-white border border-[#E3E6EB] p-6 rounded-lg transition-colors group">
                                         <p className="text-[10px] font-bold text-[#697180] uppercase tracking-widest mb-1 group-hover:text-[#3B54D6]">Task Cycle Time</p>
                                         <p className="text-[22px] font-semibold text-[#1B1F27]">4.2d</p>
                                         <p className="text-xs text-[#697180] mt-2">Avg duration in In Progress</p>
                                     </div>
-                                    <div className="bg-white border border-[#E3E6EB] p-6 rounded-lg hover:border-[#3B54D6] cursor-pointer transition-colors group">
+                                    <div className="bg-white border border-[#E3E6EB] p-6 rounded-lg transition-colors group">
                                         <p className="text-[10px] font-bold text-[#697180] uppercase tracking-widest mb-1 group-hover:text-[#3B54D6]">Resource Cost</p>
                                         <p className="text-[22px] font-semibold text-[#C0442E]">$12,450</p>
                                         <p className="text-xs text-[#697180] mt-2">Projected vs $15k Budget</p>
