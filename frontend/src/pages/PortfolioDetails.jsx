@@ -200,7 +200,7 @@ const PortfolioDetails = () => {
                         {portfolio.projects && portfolio.projects.length > 0 ? (
                             <div className="divide-y divide-[#E3E6EB]">
                                 {portfolio.projects.map((proj, idx) => (
-                                    <div key={idx} className="p-4 hover:bg-[#F6F7F9] transition-colors flex items-center justify-between group cursor-pointer">
+                                    <div key={idx} onClick={() => navigate(`/projects/${proj.id}`)} className="p-4 hover:bg-[#F6F7F9] transition-colors flex items-center justify-between group cursor-pointer">
                                         <div className="flex items-center gap-4">
                                             <div className="w-10 h-10 rounded bg-[#F0EDFB] text-[#443B8E] flex items-center justify-center font-bold text-sm">
                                                 {proj.name ? proj.name[0] : 'P'}
