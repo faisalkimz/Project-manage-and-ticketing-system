@@ -4,10 +4,26 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from django.contrib.contenttypes.models import ContentType
 from users.utils import user_role_in
+from users.permissions import is_admin
 from .models import Comment, Attachment, AuditLog
 from .serializers import CommentSerializer, AttachmentSerializer, AuditLogSerializer
 from .access import assert_content_target_visible, visible_content_filter
 import re
+
+def _is_admin_of(user, owner):
+    """Admins moderate content inside their own company only.
+
+    `is_admin` is a role check, not a scope: without the enterprise match an
+    admin of one company could edit or delete another company's comments and
+    attachments. Mirrors the document/wiki guards in `knowledge`.
+    """
+    return (
+        is_admin(user)
+        and user.enterprise_id is not None
+        and owner is not None
+        and owner.enterprise_id == user.enterprise_id
+    )
+
 
 def _assert_create_target_visible(user, serializer):
     """Resolve the target model (from `content_type` or `content_type_name`)."""
@@ -35,7 +51,7 @@ class CommentViewSet(viewsets.ModelViewSet):
         return (
             user.is_superuser
             or comment.user_id == user.id
-            or user_role_in(user, ('ADMIN',))
+            or _is_admin_of(user, comment.user)
         )
 
     def perform_update(self, serializer):
@@ -105,7 +121,7 @@ class AttachmentViewSet(viewsets.ModelViewSet):
         return (
             user.is_superuser
             or attachment.uploaded_by_id == user.id
-            or user_role_in(user, ('ADMIN',))
+            or _is_admin_of(user, attachment.uploaded_by)
         )
 
     def perform_update(self, serializer):

@@ -1,6 +1,7 @@
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
 from users.utils import user_role_in
 from django.utils import timezone
@@ -10,6 +11,7 @@ from .serializers import (
     WorkflowRuleSerializer, WorkflowExecutionSerializer, WebhookSerializer,
     WebhookLogSerializer, BackgroundJobSerializer, AutomationTemplateSerializer
 )
+from .net import validate_outbound_url
 from .utils import execute_workflow_rule, send_webhook
 import requests
 
@@ -139,6 +141,8 @@ class WebhookViewSet(viewsets.ModelViewSet):
     def test(self, request, pk=None):
         """Test webhook delivery"""
         webhook = self.get_object()
+        # The stored URL is user-supplied, so screen it before issuing a request.
+        validate_outbound_url(webhook.url)
         
         test_payload = {
             'event': webhook.event,
@@ -193,12 +197,20 @@ class WebhookViewSet(viewsets.ModelViewSet):
         webhook_url = request.data.get('webhook_url', '').strip()
         message = request.data.get('message', '').strip() or 'Hello from Kimz PMS!'
         if not webhook_url:
-            # Try looking up an existing Slack webhook URL from configured Webhook objects
-            slack_wh = Webhook.objects.filter(is_active=True, url__icontains='hooks.slack.com').first()
+            # Fall back to a Slack webhook the caller is allowed to see, never to
+            # another company's registered URL.
+            slack_wh = self.get_queryset().filter(
+                is_active=True, url__icontains='hooks.slack.com'
+            ).first()
             if slack_wh:
                 webhook_url = slack_wh.url
         if not webhook_url:
             return Response({'error': 'Slack webhook_url is required.'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            webhook_url = validate_outbound_url(webhook_url)
+        except ValidationError as exc:
+            detail = exc.detail[0] if isinstance(exc.detail, (list, tuple)) else exc.detail
+            return Response({'error': str(detail)}, status=status.HTTP_400_BAD_REQUEST)
         try:
             resp = requests.post(webhook_url, json={'text': message}, timeout=10)
             return Response({

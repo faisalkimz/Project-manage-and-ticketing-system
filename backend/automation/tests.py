@@ -3,7 +3,7 @@ from rest_framework import status
 from django.contrib.contenttypes.models import ContentType
 from users.models import User
 from projects.models import Task
-from .models import WorkflowRule
+from .models import Webhook, WebhookLog, WorkflowRule
 
 
 class AutomationApiTests(APITestCase):
@@ -36,3 +36,29 @@ class AutomationApiTests(APITestCase):
     def test_slack_webhook_requires_url(self):
         res = self.client.post('/api/automation/webhooks/send-slack/', {'message': 'Hello'}, format='json')
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_send_slack_rejects_internal_urls(self):
+        for url in (
+            'http://127.0.0.1:8000/admin/',
+            'http://localhost/hook',
+            'http://169.254.169.254/latest/meta-data/',
+            'http://10.0.0.5/hook',
+            'file:///etc/passwd',
+        ):
+            res = self.client.post(
+                '/api/automation/webhooks/send-slack/',
+                {'message': 'Hello', 'webhook_url': url},
+                format='json',
+            )
+            self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST, url)
+
+    def test_webhook_test_action_rejects_internal_url(self):
+        webhook = Webhook.objects.create(
+            name='Internal probe',
+            url='http://169.254.169.254/latest/meta-data/',
+            event='task.created',
+            created_by=self.user,
+        )
+        res = self.client.post(f'/api/automation/webhooks/{webhook.id}/test/', {}, format='json')
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(WebhookLog.objects.filter(webhook=webhook).count(), 0)
