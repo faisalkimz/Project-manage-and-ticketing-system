@@ -11,7 +11,7 @@ from .serializers import (
     WorkflowRuleSerializer, WorkflowExecutionSerializer, WebhookSerializer,
     WebhookLogSerializer, BackgroundJobSerializer, AutomationTemplateSerializer
 )
-from .net import validate_outbound_url
+from .net import validate_delivery_url
 from .utils import execute_workflow_rule, send_webhook
 import requests
 
@@ -141,9 +141,7 @@ class WebhookViewSet(viewsets.ModelViewSet):
     def test(self, request, pk=None):
         """Test webhook delivery"""
         webhook = self.get_object()
-        # The stored URL is user-supplied, so screen it before issuing a request.
-        validate_outbound_url(webhook.url)
-        
+
         test_payload = {
             'event': webhook.event,
             'test': True,
@@ -152,6 +150,8 @@ class WebhookViewSet(viewsets.ModelViewSet):
         }
         
         try:
+            # send_webhook screens the stored URL; let a refusal surface as a 400
+            # instead of being swallowed by the generic handler below.
             response = send_webhook(webhook, test_payload)
             
             # Log the test
@@ -177,6 +177,8 @@ class WebhookViewSet(viewsets.ModelViewSet):
                 'response': response.text[:500]
             })
             
+        except ValidationError:
+            raise
         except Exception as e:
             return Response({
                 'success': False,
@@ -207,7 +209,7 @@ class WebhookViewSet(viewsets.ModelViewSet):
         if not webhook_url:
             return Response({'error': 'Slack webhook_url is required.'}, status=status.HTTP_400_BAD_REQUEST)
         try:
-            webhook_url = validate_outbound_url(webhook_url)
+            webhook_url = validate_delivery_url(webhook_url)
         except ValidationError as exc:
             detail = exc.detail[0] if isinstance(exc.detail, (list, tuple)) else exc.detail
             return Response({'error': str(detail)}, status=status.HTTP_400_BAD_REQUEST)

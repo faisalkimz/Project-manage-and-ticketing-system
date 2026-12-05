@@ -1,6 +1,6 @@
 from django.utils import timezone
 from .models import WorkflowExecution, WebhookLog
-from .net import validate_outbound_url
+from .net import validate_delivery_url
 import requests
 import json
 
@@ -206,7 +206,7 @@ def send_webhook(webhook, payload):
         the manual test action) goes through here, so this is the single gate
         that keeps automated deliveries from reaching internal infrastructure.
     """
-    validate_outbound_url(webhook.url)
+    validate_delivery_url(webhook.url)
 
     headers = webhook.headers.copy()
     headers['Content-Type'] = 'application/json'

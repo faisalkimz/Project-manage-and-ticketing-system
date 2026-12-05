@@ -62,11 +62,10 @@ class WebhookSerializer(serializers.ModelSerializer):
 
     def validate_url(self, value):
         # Refuse internal targets at registration time so an obviously bad URL is
-        # never stored. DNS is deliberately not resolved here: a host that is
-        # slow or not live yet must not block saving. Delivery still runs the
-        # full check, including every resolved address.
+        # never stored. This is the offline check only: a host that is slow or
+        # not live yet must not block saving. Delivery resolves the name again.
         try:
-            return validate_outbound_url(value, resolve_hostname=False)
+            return validate_outbound_url(value)
         except ValidationError as exc:
             detail = exc.detail[0] if isinstance(exc.detail, (list, tuple)) else exc.detail
             raise serializers.ValidationError(str(detail))

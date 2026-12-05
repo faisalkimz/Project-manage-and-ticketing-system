@@ -1,5 +1,5 @@
 import socket
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from rest_framework.test import APITestCase
 from rest_framework import status
@@ -98,6 +98,8 @@ class AutomationApiTests(APITestCase):
             'http://localhost/hook',
             'http://169.254.169.254/latest/meta-data/',
             'http://192.168.1.10/hook',
+            'http://100.64.0.1/hook',  # carrier-grade NAT
+            'http://224.0.0.1/hook',  # multicast
         ):
             res = self.client.post(
                 '/api/automation/webhooks/',
@@ -117,6 +119,17 @@ class AutomationApiTests(APITestCase):
         self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
         self.assertEqual(Webhook.objects.get().url, 'http://93.184.216.34/hook')
 
+    def test_webhook_create_rejects_malformed_url(self):
+        for url in ('http://[::1', 'http:///no-host', 'http://example.com:port/hook'):
+            res = self.client.post(
+                '/api/automation/webhooks/',
+                {'name': 'Probe', 'url': url, 'event': 'TASK_CREATED'},
+                format='json',
+            )
+            self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST, url)
+            self.assertIn('url', res.data, url)
+        self.assertEqual(Webhook.objects.count(), 0)
+
     def test_webhook_create_does_not_resolve_dns(self):
         with patch('automation.net.socket.getaddrinfo') as getaddrinfo:
             res = self.client.post(
@@ -131,19 +144,52 @@ class AutomationApiTests(APITestCase):
         getaddrinfo.assert_not_called()
         self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
 
-    def test_delivery_rejects_hostname_resolving_to_private_ip(self):
-        webhook = Webhook.objects.create(
+    def _hostname_webhook(self):
+        return Webhook.objects.create(
             name='Rebind',
             url='https://hooks.example.com/hook',
             event='TASK_CREATED',
             created_by=self.user,
         )
+
+    def test_delivery_rejects_hostname_resolving_to_private_ip(self):
+        webhook = self._hostname_webhook()
         resolved = [(socket.AF_INET, socket.SOCK_STREAM, 6, '', ('10.0.0.7', 443))]
         with patch('automation.net.socket.getaddrinfo', return_value=resolved), \
                 patch('automation.utils.requests.post') as post:
             with self.assertRaises(ValidationError):
                 send_webhook(webhook, {'event': 'test'})
         post.assert_not_called()
+
+    def test_delivery_rejects_if_any_resolved_address_is_private(self):
+        webhook = self._hostname_webhook()
+        resolved = [
+            (socket.AF_INET, socket.SOCK_STREAM, 6, '', ('93.184.216.34', 443)),
+            (socket.AF_INET, socket.SOCK_STREAM, 6, '', ('10.0.0.7', 443)),
+        ]
+        with patch('automation.net.socket.getaddrinfo', return_value=resolved), \
+                patch('automation.utils.requests.post') as post:
+            with self.assertRaises(ValidationError):
+                send_webhook(webhook, {'event': 'test'})
+        post.assert_not_called()
+
+    def test_delivery_rejects_unresolvable_host(self):
+        webhook = self._hostname_webhook()
+        with patch('automation.net.socket.getaddrinfo', side_effect=socket.gaierror), \
+                patch('automation.utils.requests.post') as post:
+            with self.assertRaises(ValidationError):
+                send_webhook(webhook, {'event': 'test'})
+        post.assert_not_called()
+
+    def test_delivery_allows_public_host(self):
+        webhook = self._hostname_webhook()
+        resolved = [(socket.AF_INET, socket.SOCK_STREAM, 6, '', ('93.184.216.34', 443))]
+        response = Mock(status_code=200, text='ok')
+        with patch('automation.net.socket.getaddrinfo', return_value=resolved), \
+                patch('automation.utils.requests.post', return_value=response) as post:
+            send_webhook(webhook, {'event': 'test'})
+        post.assert_called_once()
+        self.assertEqual(WebhookLog.objects.filter(webhook=webhook, status='SUCCESS').count(), 1)
 
     def test_webhook_test_action_rejects_internal_url(self):
         webhook = Webhook.objects.create(
