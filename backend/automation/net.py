@@ -36,11 +36,14 @@ def _is_blocked_address(ip):
     )
 
 
-def validate_outbound_url(url):
+def validate_outbound_url(url, resolve_hostname=True):
     """Return a cleaned URL, or raise ValidationError (HTTP 400) if it is unsafe.
 
-    Hostnames are resolved and *every* returned address is checked so a name
-    pointing at 127.0.0.1 or a private range cannot slip through.
+    Checked here: scheme, hostname and, when given, literal IP addresses.
+    With `resolve_hostname` (the delivery path) the name is also resolved and
+    *every* returned address is checked, so a name pointing at 127.0.0.1 or a
+    private range cannot slip through. Registration skips resolution so a slow
+    or not-yet-live host does not block saving the webhook.
     """
     if not url or not isinstance(url, str):
         raise ValidationError('A webhook URL is required.')
@@ -67,6 +70,9 @@ def validate_outbound_url(url):
     if literal_ip is not None:
         if _is_blocked_address(literal_ip):
             raise ValidationError('The webhook URL must point to a public address.')
+        return url
+
+    if not resolve_hostname:
         return url
 
     port = parts.port or (443 if scheme == 'https' else 80)

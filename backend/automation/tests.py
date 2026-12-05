@@ -1,3 +1,4 @@
+import socket
 from unittest.mock import patch
 
 from rest_framework.test import APITestCase
@@ -115,6 +116,34 @@ class AutomationApiTests(APITestCase):
         )
         self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
         self.assertEqual(Webhook.objects.get().url, 'http://93.184.216.34/hook')
+
+    def test_webhook_create_does_not_resolve_dns(self):
+        with patch('automation.net.socket.getaddrinfo') as getaddrinfo:
+            res = self.client.post(
+                '/api/automation/webhooks/',
+                {
+                    'name': 'Not live yet',
+                    'url': 'https://hooks.not-live-yet.invalid/hook',
+                    'event': 'TASK_CREATED',
+                },
+                format='json',
+            )
+        getaddrinfo.assert_not_called()
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+
+    def test_delivery_rejects_hostname_resolving_to_private_ip(self):
+        webhook = Webhook.objects.create(
+            name='Rebind',
+            url='https://hooks.example.com/hook',
+            event='TASK_CREATED',
+            created_by=self.user,
+        )
+        resolved = [(socket.AF_INET, socket.SOCK_STREAM, 6, '', ('10.0.0.7', 443))]
+        with patch('automation.net.socket.getaddrinfo', return_value=resolved), \
+                patch('automation.utils.requests.post') as post:
+            with self.assertRaises(ValidationError):
+                send_webhook(webhook, {'event': 'test'})
+        post.assert_not_called()
 
     def test_webhook_test_action_rejects_internal_url(self):
         webhook = Webhook.objects.create(
