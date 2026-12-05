@@ -5,11 +5,12 @@ import {
     TrendingUp, AlertTriangle, CheckCircle2, BarChart2
 } from 'lucide-react';
 import api from '../services/api';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useToast } from '../components/Toast';
 
 const Portfolios = () => {
     const { showToast } = useToast();
+    const navigate = useNavigate();
     const [portfolios, setPortfolios] = useState([]);
     const [programs, setPrograms] = useState([]);
     const [projects, setProjects] = useState([]);
@@ -325,7 +326,11 @@ const Portfolios = () => {
                                 </thead>
                                 <tbody className="divide-y divide-[#E3E6EB]">
                                     {portfolios.concat(programs).length > 0 ? portfolios.concat(programs).map((item, i) => (
-                                        <tr key={`${item.id}-${i}`} className="hover:bg-[#F6F7F9] transition-colors cursor-pointer group">
+                                        <tr
+                                            key={`${item.id}-${i}`}
+                                            className={`hover:bg-[#F6F7F9] transition-colors group ${!item.portfolio ? 'cursor-pointer' : ''}`}
+                                            onClick={!item.portfolio ? () => navigate(`/portfolios/${item.id}`) : undefined}
+                                        >
                                             <td className="px-6 py-4">
                                                 <span className="text-sm font-bold text-[#1B1F27] group-hover:text-[#3B54D6]">{item.name}</span>
                                             </td>

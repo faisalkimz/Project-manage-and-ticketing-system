@@ -67,8 +67,6 @@ const TopBar = ({ onOpenSearch }) => {
 
                 <a
                     href={apiDocsUrl('docs')}
-                    target="_blank"
-                    rel="noreferrer"
                     className="hidden sm:block p-1.5 rounded text-[#697180] hover:text-[#1B1F27] hover:bg-[#F6F7F9] transition-colors"
                     aria-label="API reference"
                 >
