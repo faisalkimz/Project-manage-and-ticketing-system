@@ -12,13 +12,19 @@ amounts of work:
 * `validate_outbound_url` decides everything that needs no network access
   (scheme, hostname blocklist, literal IPs). Saving a webhook must not depend on
   DNS, so a slow or not-yet-live host can still be registered.
-* `validate_delivery_url` adds DNS and rejects a name that resolves to *any*
-  non-public address. Every outbound request runs this immediately beforehand.
+* `delivery_target` adds DNS and rejects a name that resolves to *any*
+  non-public address. Every outbound request runs this immediately beforehand,
+  and then connects to the address that check approved rather than resolving
+  the name again: otherwise a second answer could point the delivery at a
+  private host between the check and the connect (DNS rebinding).
 """
 import ipaddress
 import socket
+from collections import namedtuple
 from urllib.parse import urlsplit
 
+import requests
+from requests.adapters import HTTPAdapter
 from rest_framework.exceptions import ValidationError
 
 ALLOWED_SCHEMES = ('http', 'https')
@@ -83,11 +89,73 @@ def validate_outbound_url(url):
     return _screen(url)[0]
 
 
-def validate_delivery_url(url):
-    """Delivery-time check: the offline checks plus every address the host resolves to."""
+class _PinnedAddressAdapter(HTTPAdapter):
+    """Open the connection to one approved address while keeping the URL's name.
+
+    The request keeps its original URL, `Host` header and TLS identity, so
+    name-based routing and certificate validation still work; only the socket
+    destination is pinned, which is what stops a changed DNS answer from
+    steering the request somewhere the check never approved.
+    """
+
+    def __init__(self, hostname, address, **kwargs):
+        self._hostname = hostname
+        self._address = address
+        super().__init__(**kwargs)
+
+    def get_connection_with_tls_context(self, request, verify, proxies=None, cert=None):
+        parts = urlsplit(request.url)
+        scheme = (parts.scheme or 'http').lower()
+        port = parts.port or (443 if scheme == 'https' else 80)
+        pool_kwargs = {}
+        if scheme == 'https':
+            # SNI and certificate checks still use the hostname, not the address.
+            pool_kwargs = {'server_hostname': self._hostname, 'assert_hostname': self._hostname}
+        return self.poolmanager.connection_from_host(
+            self._address, port=port, scheme=scheme, pool_kwargs=pool_kwargs
+        )
+
+
+class DeliveryTarget(namedtuple('DeliveryTarget', 'url hostname address')):
+    """A URL that passed the delivery check, and the address it was cleared for."""
+
+    __slots__ = ()
+
+    @property
+    def host_header(self):
+        """The `Host` the endpoint expects, which is the name and not the address."""
+        parts = urlsplit(self.url)
+        host = f'[{self.hostname}]' if ':' in self.hostname else self.hostname
+        default_port = 443 if (parts.scheme or '').lower() == 'https' else 80
+        return host if parts.port in (None, default_port) else f'{host}:{parts.port}'
+
+    def post(self, **kwargs):
+        """POST to the URL, connecting only to the approved address, never redirecting."""
+        headers = dict(kwargs.pop('headers', None) or {})
+        if not any(name.lower() == 'host' for name in headers):
+            # Otherwise the standard library would advertise the pinned address.
+            headers['Host'] = self.host_header
+
+        session = requests.Session()
+        session.trust_env = False  # an environment proxy would bypass the pin
+        adapter = _PinnedAddressAdapter(self.hostname, self.address)
+        session.mount('http://', adapter)
+        session.mount('https://', adapter)
+        try:
+            return session.post(self.url, headers=headers, allow_redirects=False, **kwargs)
+        finally:
+            session.close()
+
+
+def delivery_target(url):
+    """Delivery-time check: the offline checks plus every address the host resolves to.
+
+    Returns the URL with the one address the request must connect to, so the
+    caller pins it instead of resolving the name a second time.
+    """
     url, parts, hostname, literal_ip = _screen(url)
     if literal_ip is not None:
-        return url
+        return DeliveryTarget(url, hostname, str(literal_ip))
 
     port = parts.port or (443 if parts.scheme.lower() == 'https' else 80)
     try:
@@ -95,7 +163,7 @@ def validate_delivery_url(url):
     except OSError:
         raise ValidationError('The webhook host could not be resolved.')
 
-    addresses = {info[4][0].split('%')[0] for info in infos if info[4]}
+    addresses = sorted({info[4][0].split('%')[0] for info in infos if info[4]})
     if not addresses:
         raise ValidationError('The webhook host could not be resolved.')
     for address in addresses:
@@ -106,4 +174,4 @@ def validate_delivery_url(url):
         if _is_blocked_address(resolved):
             raise ValidationError('The webhook URL must point to a public address.')
 
-    return url
+    return DeliveryTarget(url, hostname, addresses[0])

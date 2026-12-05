@@ -1,7 +1,6 @@
 from django.utils import timezone
 from .models import WorkflowExecution, WebhookLog
-from .net import validate_delivery_url
-import requests
+from .net import delivery_target
 import json
 
 
@@ -215,9 +214,11 @@ def send_webhook(webhook, payload):
         the manual test action) goes through here, so this is the single gate
         that keeps automated deliveries from reaching internal infrastructure.
         Redirects are not followed, so a 3xx cannot be used to reach a second
-        (possibly internal) destination.
+        (possibly internal) destination, and the request connects to the exact
+        address that passed the check, so a changed DNS answer cannot land it
+        on internal infrastructure either.
     """
-    validate_delivery_url(webhook.url)
+    target = delivery_target(webhook.url)
 
     headers = webhook.headers.copy()
     headers['Content-Type'] = 'application/json'
@@ -232,11 +233,9 @@ def send_webhook(webhook, payload):
             # Never follow redirects: a public endpoint could point us at
             # 169.254.169.254 or another internal target, which would defeat
             # the URL check above.
-            response = requests.post(
-                webhook.url,
+            response = target.post(
                 json=payload,
                 headers=headers,
-                allow_redirects=False,
                 timeout=30
             )
 

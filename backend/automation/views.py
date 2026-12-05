@@ -11,9 +11,8 @@ from .serializers import (
     WorkflowRuleSerializer, WorkflowExecutionSerializer, WebhookSerializer,
     WebhookLogSerializer, BackgroundJobSerializer, AutomationTemplateSerializer
 )
-from .net import validate_delivery_url
+from .net import delivery_target
 from .utils import execute_workflow_rule, send_webhook, is_success_status
-import requests
 
 class WorkflowRuleViewSet(viewsets.ModelViewSet):
     queryset = WorkflowRule.objects.all()
@@ -210,16 +209,15 @@ class WebhookViewSet(viewsets.ModelViewSet):
         if not webhook_url:
             return Response({'error': 'Slack webhook_url is required.'}, status=status.HTTP_400_BAD_REQUEST)
         try:
-            webhook_url = validate_delivery_url(webhook_url)
+            target = delivery_target(webhook_url)
         except ValidationError as exc:
             detail = exc.detail[0] if isinstance(exc.detail, (list, tuple)) else exc.detail
             return Response({'error': str(detail)}, status=status.HTTP_400_BAD_REQUEST)
         try:
             # As in send_webhook, the redirect target would be a second URL we
-            # have not screened, so it is never followed.
-            resp = requests.post(
-                webhook_url, json={'text': message}, allow_redirects=False, timeout=10
-            )
+            # have not screened, so it is never followed, and the connection
+            # goes only to the address the check approved.
+            resp = target.post(json={'text': message}, timeout=10)
             ok = is_success_status(resp.status_code)
             return Response({
                 'success': ok,

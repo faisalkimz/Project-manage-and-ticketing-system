@@ -1,6 +1,7 @@
 import socket
 from unittest.mock import Mock, patch
 
+from requests import Request
 from rest_framework.test import APITestCase
 from rest_framework import status
 from rest_framework.exceptions import ValidationError
@@ -9,6 +10,7 @@ from knowledge.models import Document
 from users.models import User
 from projects.models import Task
 from .models import Webhook, WebhookLog, WorkflowRule
+from .net import _PinnedAddressAdapter, delivery_target
 from .utils import execute_workflow_rule, send_webhook
 
 
@@ -65,7 +67,7 @@ class AutomationApiTests(APITestCase):
             event='task.created',
             created_by=self.user,
         )
-        with patch('automation.utils.requests.post') as post:
+        with patch('automation.net.requests.Session.post') as post:
             with self.assertRaises(ValidationError):
                 send_webhook(webhook, {'event': 'test'})
         post.assert_not_called()
@@ -87,7 +89,7 @@ class AutomationApiTests(APITestCase):
             created_by=self.user,
             is_active=True,
         )
-        with patch('automation.utils.requests.post') as post:
+        with patch('automation.net.requests.Session.post') as post:
             execution = execute_workflow_rule(rule, document, triggered_by=self.user)
         post.assert_not_called()
         self.assertNotEqual(execution.status, 'SUCCESS')
@@ -156,7 +158,7 @@ class AutomationApiTests(APITestCase):
         webhook = self._hostname_webhook()
         resolved = [(socket.AF_INET, socket.SOCK_STREAM, 6, '', ('10.0.0.7', 443))]
         with patch('automation.net.socket.getaddrinfo', return_value=resolved), \
-                patch('automation.utils.requests.post') as post:
+                patch('automation.net.requests.Session.post') as post:
             with self.assertRaises(ValidationError):
                 send_webhook(webhook, {'event': 'test'})
         post.assert_not_called()
@@ -168,7 +170,7 @@ class AutomationApiTests(APITestCase):
             (socket.AF_INET, socket.SOCK_STREAM, 6, '', ('10.0.0.7', 443)),
         ]
         with patch('automation.net.socket.getaddrinfo', return_value=resolved), \
-                patch('automation.utils.requests.post') as post:
+                patch('automation.net.requests.Session.post') as post:
             with self.assertRaises(ValidationError):
                 send_webhook(webhook, {'event': 'test'})
         post.assert_not_called()
@@ -176,7 +178,7 @@ class AutomationApiTests(APITestCase):
     def test_delivery_rejects_unresolvable_host(self):
         webhook = self._hostname_webhook()
         with patch('automation.net.socket.getaddrinfo', side_effect=socket.gaierror), \
-                patch('automation.utils.requests.post') as post:
+                patch('automation.net.requests.Session.post') as post:
             with self.assertRaises(ValidationError):
                 send_webhook(webhook, {'event': 'test'})
         post.assert_not_called()
@@ -185,11 +187,34 @@ class AutomationApiTests(APITestCase):
         webhook = self._hostname_webhook()
         resolved = [(socket.AF_INET, socket.SOCK_STREAM, 6, '', ('93.184.216.34', 443))]
         response = Mock(status_code=200, text='ok')
-        with patch('automation.net.socket.getaddrinfo', return_value=resolved), \
-                patch('automation.utils.requests.post', return_value=response) as post:
+        with patch('automation.net.socket.getaddrinfo', return_value=resolved) as getaddrinfo, \
+                patch('automation.net.requests.Session.post', return_value=response) as post:
             send_webhook(webhook, {'event': 'test'})
+        getaddrinfo.assert_called_once()
         post.assert_called_once()
+        # The URL and Host still name the endpoint; only the connection is pinned.
+        self.assertEqual(post.call_args.args[0], 'https://hooks.example.com/hook')
+        self.assertEqual(post.call_args.kwargs['headers']['Host'], 'hooks.example.com')
         self.assertEqual(WebhookLog.objects.filter(webhook=webhook, status='SUCCESS').count(), 1)
+
+    def test_delivery_connects_only_to_the_checked_address(self):
+        resolved = [(socket.AF_INET, socket.SOCK_STREAM, 6, '', ('93.184.216.34', 443))]
+        with patch('automation.net.socket.getaddrinfo', return_value=resolved):
+            target = delivery_target('https://hooks.example.com/hook')
+        self.assertEqual((target.hostname, target.address), ('hooks.example.com', '93.184.216.34'))
+
+        request = Request('POST', target.url).prepare()
+        conn = _PinnedAddressAdapter(target.hostname, target.address).get_connection_with_tls_context(
+            request, verify=True
+        )
+        # The socket goes to the address the check approved, not wherever a
+        # second DNS answer would point.
+        self.assertEqual((conn.host, conn.port), ('93.184.216.34', 443))
+        # The name is still what the server sees and the certificate is checked against.
+        self.assertEqual(request.url, 'https://hooks.example.com/hook')
+        self.assertEqual(target.host_header, 'hooks.example.com')
+        self.assertEqual(conn.conn_kw['server_hostname'], 'hooks.example.com')
+        self.assertEqual(conn.assert_hostname, 'hooks.example.com')
 
     def test_delivery_does_not_follow_redirects(self):
         webhook = self._hostname_webhook()
@@ -200,7 +225,7 @@ class AutomationApiTests(APITestCase):
             headers={'Location': 'http://169.254.169.254/latest/meta-data/'},
         )
         with patch('automation.net.socket.getaddrinfo', return_value=resolved), \
-                patch('automation.utils.requests.post', return_value=redirect) as post:
+                patch('automation.net.requests.Session.post', return_value=redirect) as post:
             send_webhook(webhook, {'event': 'test'})
         self.assertEqual(post.call_count, 1)
         self.assertFalse(post.call_args.kwargs['allow_redirects'])
@@ -218,7 +243,7 @@ class AutomationApiTests(APITestCase):
             created_by=self.user,
         )
         redirect = Mock(status_code=307, text='')
-        with patch('automation.utils.requests.post', return_value=redirect):
+        with patch('automation.net.requests.Session.post', return_value=redirect):
             res = self.client.post(f'/api/automation/webhooks/{webhook.id}/test/', {}, format='json')
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.assertFalse(res.data['success'])
@@ -226,7 +251,7 @@ class AutomationApiTests(APITestCase):
 
     def test_send_slack_does_not_follow_redirects(self):
         redirect = Mock(status_code=302, text='')
-        with patch('automation.views.requests.post', return_value=redirect) as post:
+        with patch('automation.net.requests.Session.post', return_value=redirect) as post:
             res = self.client.post(
                 '/api/automation/webhooks/send-slack/',
                 {'message': 'Hi', 'webhook_url': 'http://93.184.216.34/hook'},
