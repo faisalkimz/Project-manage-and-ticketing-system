@@ -10,7 +10,7 @@ from rest_framework import status
 from rest_framework.exceptions import ValidationError
 from django.contrib.contenttypes.models import ContentType
 from knowledge.models import Document
-from users.models import User
+from users.models import Enterprise, User
 from projects.models import Task
 from .models import Webhook, WebhookLog, WorkflowRule
 from .net import DeliveryTarget, _PinnedAddressAdapter, delivery_target
@@ -56,6 +56,9 @@ class AutomationApiTests(APITestCase):
             'http://10.0.0.5/hook',
             'file:///etc/passwd',
         ):
+            # Registered, so the caller is allowed to name it and the refusal
+            # that follows is the address screen's, not the reach check's.
+            Webhook.objects.create(name='Internal', url=url, event='TASK_CREATED', created_by=self.user)
             res = self.client.post(
                 '/api/automation/webhooks/send-slack/',
                 {'message': 'Hello', 'webhook_url': url},
@@ -304,7 +307,71 @@ class AutomationApiTests(APITestCase):
         self.assertFalse(res.data['success'])
         self.assertEqual(res.data['status_code'], 307)
 
+    def test_send_slack_allows_a_registered_webhook(self):
+        response = Mock(status_code=200, text='ok')
+        Webhook.objects.create(
+            name='Mine', url='http://93.184.216.34/hook', event='TASK_CREATED', created_by=self.user
+        )
+        with patch('automation.net.requests.Session.post', return_value=response) as post:
+            res = self.client.post(
+                '/api/automation/webhooks/send-slack/',
+                {'message': 'Hi', 'webhook_url': 'http://93.184.216.34/hook'},
+                format='json',
+            )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertTrue(res.data['success'])
+        self.assertEqual(post.call_count, 1)
+
+    def test_send_slack_allows_slack_without_registration(self):
+        response = Mock(status_code=200, text='ok')
+        resolved = [(socket.AF_INET, socket.SOCK_STREAM, 6, '', ('93.184.216.34', 443))]
+        with patch('automation.net.socket.getaddrinfo', return_value=resolved), \
+                patch('automation.net.requests.Session.post', return_value=response) as post:
+            res = self.client.post(
+                '/api/automation/webhooks/send-slack/',
+                {'message': 'Hi', 'webhook_url': 'https://hooks.slack.com/services/T000/B000/XXXX'},
+                format='json',
+            )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertTrue(res.data['success'])
+        self.assertEqual(post.call_args.args[0], 'https://hooks.slack.com/services/T000/B000/XXXX')
+
+    def test_send_slack_rejects_a_url_the_caller_cannot_see(self):
+        # A public URL is still refused unless the caller owns a webhook for it,
+        # so the endpoint cannot be used to post to arbitrary endpoints.
+        with patch('automation.net.requests.Session.post') as post:
+            res = self.client.post(
+                '/api/automation/webhooks/send-slack/',
+                {'message': 'Hi', 'webhook_url': 'http://93.184.216.34/hook'},
+                format='json',
+            )
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+        post.assert_not_called()
+
+    def test_send_slack_rejects_another_companys_webhook(self):
+        self.user.enterprise = Enterprise.objects.create(name='Mine', domain='mine.test')
+        self.user.save(update_fields=['enterprise'])
+        outsider = User.objects.create_user(
+            username='outsider', email='outsider@other.test', password='Password123!', role='ADMIN'
+        )
+        outsider.enterprise = Enterprise.objects.create(name='Other', domain='other.test')
+        outsider.save(update_fields=['enterprise'])
+        Webhook.objects.create(
+            name='Theirs', url='http://93.184.216.34/hook', event='TASK_CREATED', created_by=outsider
+        )
+        with patch('automation.net.requests.Session.post') as post:
+            res = self.client.post(
+                '/api/automation/webhooks/send-slack/',
+                {'message': 'Hi', 'webhook_url': 'http://93.184.216.34/hook'},
+                format='json',
+            )
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+        post.assert_not_called()
+
     def test_send_slack_does_not_follow_redirects(self):
+        Webhook.objects.create(
+            name='Redirecting', url='http://93.184.216.34/hook', event='TASK_CREATED', created_by=self.user
+        )
         redirect = Mock(status_code=302, text='')
         with patch('automation.net.requests.Session.post', return_value=redirect) as post:
             res = self.client.post(

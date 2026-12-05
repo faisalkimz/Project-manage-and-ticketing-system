@@ -1,3 +1,5 @@
+from urllib.parse import urlsplit
+
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -13,6 +15,16 @@ from .serializers import (
 )
 from .net import delivery_target
 from .utils import execute_workflow_rule, send_webhook, is_success_status
+
+SLACK_WEBHOOK_HOST = 'hooks.slack.com'
+
+
+def _is_slack_webhook(url):
+    """True for a Slack incoming webhook, judged by host and not by substring."""
+    try:
+        return (urlsplit(url).hostname or '').lower() == SLACK_WEBHOOK_HOST
+    except ValueError:
+        return False
 
 class WorkflowRuleViewSet(viewsets.ModelViewSet):
     queryset = WorkflowRule.objects.all()
@@ -208,6 +220,14 @@ class WebhookViewSet(viewsets.ModelViewSet):
                 webhook_url = slack_wh.url
         if not webhook_url:
             return Response({'error': 'Slack webhook_url is required.'}, status=status.HTTP_400_BAD_REQUEST)
+        # The server must not act as an HTTP client for any URL a caller names:
+        # the target is either Slack itself or a webhook the caller can already
+        # see, so this endpoint reaches no further than the caller does.
+        if not _is_slack_webhook(webhook_url) and not self.get_queryset().filter(url=webhook_url).exists():
+            return Response(
+                {'error': 'The webhook_url must be a Slack incoming webhook or a webhook you have registered.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         try:
             target = delivery_target(webhook_url)
         except ValidationError as exc:
