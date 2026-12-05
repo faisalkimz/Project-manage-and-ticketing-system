@@ -91,6 +91,31 @@ class AutomationApiTests(APITestCase):
         post.assert_not_called()
         self.assertNotEqual(execution.status, 'SUCCESS')
 
+    def test_webhook_create_rejects_internal_url(self):
+        for url in (
+            'http://127.0.0.1:8000/hook',
+            'http://localhost/hook',
+            'http://169.254.169.254/latest/meta-data/',
+            'http://192.168.1.10/hook',
+        ):
+            res = self.client.post(
+                '/api/automation/webhooks/',
+                {'name': 'Probe', 'url': url, 'event': 'TASK_CREATED'},
+                format='json',
+            )
+            self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST, url)
+            self.assertIn('url', res.data, url)
+        self.assertEqual(Webhook.objects.count(), 0)
+
+    def test_webhook_create_accepts_public_url(self):
+        res = self.client.post(
+            '/api/automation/webhooks/',
+            {'name': 'Public', 'url': 'http://93.184.216.34/hook', 'event': 'TASK_CREATED'},
+            format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+        self.assertEqual(Webhook.objects.get().url, 'http://93.184.216.34/hook')
+
     def test_webhook_test_action_rejects_internal_url(self):
         webhook = Webhook.objects.create(
             name='Internal probe',

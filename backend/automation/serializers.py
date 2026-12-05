@@ -1,5 +1,7 @@
 from rest_framework import serializers
+from rest_framework.exceptions import ValidationError
 from .models import WorkflowRule, WorkflowExecution, Webhook, WebhookLog, BackgroundJob, AutomationTemplate
+from .net import validate_outbound_url
 from django.contrib.auth import get_user_model
 
 User = get_user_model()
@@ -57,6 +59,15 @@ class WebhookSerializer(serializers.ModelSerializer):
         model = Webhook
         fields = '__all__'
         read_only_fields = ['created_by', 'success_count', 'failure_count', 'last_triggered', 'created_at']
+
+    def validate_url(self, value):
+        # Refuse internal targets at registration time so a bad URL is never
+        # stored; delivery paths still re-check in case the host changed later.
+        try:
+            return validate_outbound_url(value)
+        except ValidationError as exc:
+            detail = exc.detail[0] if isinstance(exc.detail, (list, tuple)) else exc.detail
+            raise serializers.ValidationError(str(detail))
     
     def get_created_by_details(self, obj):
         if obj.created_by:
