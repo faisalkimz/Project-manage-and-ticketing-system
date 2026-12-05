@@ -1,6 +1,7 @@
 import logging
 from celery import shared_task
 from django.utils import timezone
+from rest_framework.exceptions import ValidationError
 from .models import WorkflowRule, Webhook, WebhookLog, BackgroundJob
 from .utils import execute_workflow_rule, send_webhook
 
@@ -51,6 +52,11 @@ def async_send_webhook(self, webhook_id, payload):
         if response.status_code >= 400:
             raise self.retry(countdown=30)
         return {'status_code': response.status_code}
+    except ValidationError as exc:
+        # A blocked (non-public) target will never succeed: log it and stop
+        # instead of retrying the same address on a schedule.
+        logger.warning(f"Webhook {webhook_id} blocked by outbound URL policy: {exc}")
+        return {'status': 'BLOCKED', 'error': str(exc)}
     except Exception as exc:
         logger.error(f"Error dispatching webhook: {exc}")
         raise self.retry(exc=exc, countdown=30)

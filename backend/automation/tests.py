@@ -1,9 +1,14 @@
+from unittest.mock import patch
+
 from rest_framework.test import APITestCase
 from rest_framework import status
+from rest_framework.exceptions import ValidationError
 from django.contrib.contenttypes.models import ContentType
+from knowledge.models import Document
 from users.models import User
 from projects.models import Task
 from .models import Webhook, WebhookLog, WorkflowRule
+from .utils import execute_workflow_rule, send_webhook
 
 
 class AutomationApiTests(APITestCase):
@@ -51,6 +56,40 @@ class AutomationApiTests(APITestCase):
                 format='json',
             )
             self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST, url)
+
+    def test_automated_delivery_rejects_internal_url(self):
+        webhook = Webhook.objects.create(
+            name='Internal probe',
+            url='http://169.254.169.254/latest/meta-data/',
+            event='task.created',
+            created_by=self.user,
+        )
+        with patch('automation.utils.requests.post') as post:
+            with self.assertRaises(ValidationError):
+                send_webhook(webhook, {'event': 'test'})
+        post.assert_not_called()
+        self.assertEqual(WebhookLog.objects.filter(webhook=webhook).count(), 0)
+
+    def test_workflow_webhook_action_rejects_internal_url(self):
+        webhook = Webhook.objects.create(
+            name='Internal probe',
+            url='http://10.0.0.5/hook',
+            event='task.created',
+            created_by=self.user,
+        )
+        document = Document.objects.create(title='Target', uploaded_by=self.user)
+        rule = WorkflowRule.objects.create(
+            name='Webhook rule',
+            target_content_type=ContentType.objects.get_for_model(Document),
+            trigger_type='MANUAL',
+            actions=[{'type': 'trigger_webhook', 'webhook_id': webhook.id}],
+            created_by=self.user,
+            is_active=True,
+        )
+        with patch('automation.utils.requests.post') as post:
+            execution = execute_workflow_rule(rule, document, triggered_by=self.user)
+        post.assert_not_called()
+        self.assertNotEqual(execution.status, 'SUCCESS')
 
     def test_webhook_test_action_rejects_internal_url(self):
         webhook = Webhook.objects.create(
