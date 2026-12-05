@@ -328,8 +328,8 @@ const Portfolios = () => {
                                     {portfolios.concat(programs).length > 0 ? portfolios.concat(programs).map((item, i) => (
                                         <tr
                                             key={`${item.id}-${i}`}
-                                            className={`hover:bg-[#F6F7F9] transition-colors group ${!item.portfolio ? 'cursor-pointer' : ''}`}
-                                            onClick={!item.portfolio ? () => navigate(`/portfolios/${item.id}`) : undefined}
+                                            className={`hover:bg-[#F6F7F9] transition-colors group ${!('portfolio' in item) ? 'cursor-pointer' : ''}`}
+                                            onClick={!('portfolio' in item) ? () => navigate(`/portfolios/${item.id}`) : undefined}
                                         >
                                             <td className="px-6 py-4">
                                                 <span className="text-sm font-bold text-[#1B1F27] group-hover:text-[#3B54D6]">{item.name}</span>
