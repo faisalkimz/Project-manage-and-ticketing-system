@@ -3,7 +3,7 @@ from celery import shared_task
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 from .models import WorkflowRule, Webhook, WebhookLog, BackgroundJob
-from .utils import execute_workflow_rule, send_webhook
+from .utils import execute_workflow_rule, send_webhook, is_success_status
 
 logger = logging.getLogger(__name__)
 
@@ -40,7 +40,7 @@ def async_send_webhook(self, webhook_id, payload):
         webhook = Webhook.objects.get(id=webhook_id)
         response = send_webhook(webhook, payload)
         
-        status = 'SUCCESS' if response.status_code < 400 else 'FAILED'
+        status = 'SUCCESS' if is_success_status(response.status_code) else 'FAILED'
         WebhookLog.objects.create(
             webhook=webhook,
             status=status,

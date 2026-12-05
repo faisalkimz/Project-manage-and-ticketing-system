@@ -12,7 +12,7 @@ from .serializers import (
     WebhookLogSerializer, BackgroundJobSerializer, AutomationTemplateSerializer
 )
 from .net import validate_delivery_url
-from .utils import execute_workflow_rule, send_webhook
+from .utils import execute_workflow_rule, send_webhook, is_success_status
 import requests
 
 class WorkflowRuleViewSet(viewsets.ModelViewSet):
@@ -155,16 +155,17 @@ class WebhookViewSet(viewsets.ModelViewSet):
             response = send_webhook(webhook, test_payload)
             
             # Log the test
+            ok = is_success_status(response.status_code)
             log = WebhookLog.objects.create(
                 webhook=webhook,
-                status='SUCCESS' if response.status_code < 400 else 'FAILED',
+                status='SUCCESS' if ok else 'FAILED',
                 status_code=response.status_code,
                 request_payload=test_payload,
                 response_body=response.text[:1000],  # Truncate long responses
                 attempt_number=1
             )
             
-            if response.status_code < 400:
+            if ok:
                 webhook.success_count += 1
             else:
                 webhook.failure_count += 1
@@ -172,7 +173,7 @@ class WebhookViewSet(viewsets.ModelViewSet):
             webhook.save()
             
             return Response({
-                'success': response.status_code < 400,
+                'success': ok,
                 'status_code': response.status_code,
                 'response': response.text[:500]
             })
@@ -214,12 +215,17 @@ class WebhookViewSet(viewsets.ModelViewSet):
             detail = exc.detail[0] if isinstance(exc.detail, (list, tuple)) else exc.detail
             return Response({'error': str(detail)}, status=status.HTTP_400_BAD_REQUEST)
         try:
-            resp = requests.post(webhook_url, json={'text': message}, timeout=10)
+            # As in send_webhook, the redirect target would be a second URL we
+            # have not screened, so it is never followed.
+            resp = requests.post(
+                webhook_url, json={'text': message}, allow_redirects=False, timeout=10
+            )
+            ok = is_success_status(resp.status_code)
             return Response({
-                'success': resp.status_code < 400,
+                'success': ok,
                 'status_code': resp.status_code,
                 'response': resp.text[:300],
-            }, status=status.HTTP_200_OK if resp.status_code < 400 else status.HTTP_502_BAD_GATEWAY)
+            }, status=status.HTTP_200_OK if ok else status.HTTP_502_BAD_GATEWAY)
         except Exception as e:
             return Response({'success': False, 'error': str(e)}, status=status.HTTP_502_BAD_GATEWAY)
 

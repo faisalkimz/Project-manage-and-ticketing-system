@@ -191,6 +191,52 @@ class AutomationApiTests(APITestCase):
         post.assert_called_once()
         self.assertEqual(WebhookLog.objects.filter(webhook=webhook, status='SUCCESS').count(), 1)
 
+    def test_delivery_does_not_follow_redirects(self):
+        webhook = self._hostname_webhook()
+        resolved = [(socket.AF_INET, socket.SOCK_STREAM, 6, '', ('93.184.216.34', 443))]
+        redirect = Mock(
+            status_code=302,
+            text='',
+            headers={'Location': 'http://169.254.169.254/latest/meta-data/'},
+        )
+        with patch('automation.net.socket.getaddrinfo', return_value=resolved), \
+                patch('automation.utils.requests.post', return_value=redirect) as post:
+            send_webhook(webhook, {'event': 'test'})
+        self.assertEqual(post.call_count, 1)
+        self.assertFalse(post.call_args.kwargs['allow_redirects'])
+        log = WebhookLog.objects.get(webhook=webhook)
+        self.assertEqual(log.status, 'FAILED')
+        self.assertEqual(log.status_code, 302)
+        webhook.refresh_from_db()
+        self.assertEqual((webhook.success_count, webhook.failure_count), (0, 1))
+
+    def test_webhook_test_action_reports_redirect_as_failure(self):
+        webhook = Webhook.objects.create(
+            name='Redirect',
+            url='http://93.184.216.34/hook',
+            event='TASK_CREATED',
+            created_by=self.user,
+        )
+        redirect = Mock(status_code=307, text='')
+        with patch('automation.utils.requests.post', return_value=redirect):
+            res = self.client.post(f'/api/automation/webhooks/{webhook.id}/test/', {}, format='json')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertFalse(res.data['success'])
+        self.assertEqual(res.data['status_code'], 307)
+
+    def test_send_slack_does_not_follow_redirects(self):
+        redirect = Mock(status_code=302, text='')
+        with patch('automation.views.requests.post', return_value=redirect) as post:
+            res = self.client.post(
+                '/api/automation/webhooks/send-slack/',
+                {'message': 'Hi', 'webhook_url': 'http://93.184.216.34/hook'},
+                format='json',
+            )
+        self.assertEqual(post.call_count, 1)
+        self.assertFalse(post.call_args.kwargs['allow_redirects'])
+        self.assertEqual(res.status_code, status.HTTP_502_BAD_GATEWAY)
+        self.assertFalse(res.data['success'])
+
     def test_webhook_test_action_rejects_internal_url(self):
         webhook = Webhook.objects.create(
             name='Internal probe',

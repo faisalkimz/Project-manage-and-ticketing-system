@@ -4,6 +4,15 @@ from .net import validate_delivery_url
 import requests
 import json
 
+
+def is_success_status(status_code):
+    """Only a 2xx is a delivered webhook.
+
+    Redirects are deliberately not success: we refuse to follow the Location
+    header, so a 3xx means the payload never reached the configured endpoint.
+    """
+    return 200 <= status_code < 300
+
 def evaluate_rules_for_object(obj, trigger_type: str, triggered_by=None):
     """
     Evaluate all active WorkflowRules for the given object and trigger.
@@ -205,6 +214,8 @@ def send_webhook(webhook, payload):
         delivery path (workflow `trigger_webhook` actions, Celery dispatch and
         the manual test action) goes through here, so this is the single gate
         that keeps automated deliveries from reaching internal infrastructure.
+        Redirects are not followed, so a 3xx cannot be used to reach a second
+        (possibly internal) destination.
     """
     validate_delivery_url(webhook.url)
 
@@ -218,15 +229,35 @@ def send_webhook(webhook, payload):
     
     for attempt in range(1, max_attempts + 1):
         try:
+            # Never follow redirects: a public endpoint could point us at
+            # 169.254.169.254 or another internal target, which would defeat
+            # the URL check above.
             response = requests.post(
                 webhook.url,
                 json=payload,
                 headers=headers,
+                allow_redirects=False,
                 timeout=30
             )
-            
+
+            if 300 <= response.status_code < 400:
+                # A redirect is a failed delivery, and retrying it would just
+                # repeat the same answer, so it is logged once and not retried.
+                WebhookLog.objects.create(
+                    webhook=webhook,
+                    status='FAILED',
+                    status_code=response.status_code,
+                    request_payload=payload,
+                    response_body=response.text[:1000],
+                    error_message='Redirect not followed (possible SSRF target).',
+                    attempt_number=attempt
+                )
+                webhook.failure_count += 1
+                webhook.save()
+                return response
+
             # Log the delivery
-            log_status = 'SUCCESS' if response.status_code < 400 else 'FAILED'
+            log_status = 'SUCCESS' if is_success_status(response.status_code) else 'FAILED'
             WebhookLog.objects.create(
                 webhook=webhook,
                 status=log_status,
@@ -237,7 +268,7 @@ def send_webhook(webhook, payload):
             )
             
             # Update webhook stats
-            if response.status_code < 400:
+            if is_success_status(response.status_code):
                 webhook.success_count += 1
                 webhook.last_triggered = timezone.now()
                 webhook.save()
