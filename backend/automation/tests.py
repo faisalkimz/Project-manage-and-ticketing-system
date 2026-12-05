@@ -1,7 +1,10 @@
+import os
 import socket
-from unittest.mock import Mock, patch
+from unittest.mock import ANY, Mock, patch
 
+import requests
 from requests import Request
+from urllib3.exceptions import MaxRetryError, NewConnectionError
 from rest_framework.test import APITestCase
 from rest_framework import status
 from rest_framework.exceptions import ValidationError
@@ -10,7 +13,7 @@ from knowledge.models import Document
 from users.models import User
 from projects.models import Task
 from .models import Webhook, WebhookLog, WorkflowRule
-from .net import _PinnedAddressAdapter, delivery_target
+from .net import DeliveryTarget, _PinnedAddressAdapter, delivery_target
 from .utils import execute_workflow_rule, send_webhook
 
 
@@ -201,10 +204,10 @@ class AutomationApiTests(APITestCase):
         resolved = [(socket.AF_INET, socket.SOCK_STREAM, 6, '', ('93.184.216.34', 443))]
         with patch('automation.net.socket.getaddrinfo', return_value=resolved):
             target = delivery_target('https://hooks.example.com/hook')
-        self.assertEqual((target.hostname, target.address), ('hooks.example.com', '93.184.216.34'))
+        self.assertEqual((target.hostname, target.addresses), ('hooks.example.com', ('93.184.216.34',)))
 
         request = Request('POST', target.url).prepare()
-        conn = _PinnedAddressAdapter(target.hostname, target.address).get_connection_with_tls_context(
+        conn = _PinnedAddressAdapter(target.hostname, target.addresses[0]).get_connection_with_tls_context(
             request, verify=True
         )
         # The socket goes to the address the check approved, not wherever a
@@ -215,6 +218,58 @@ class AutomationApiTests(APITestCase):
         self.assertEqual(target.host_header, 'hooks.example.com')
         self.assertEqual(conn.conn_kw['server_hostname'], 'hooks.example.com')
         self.assertEqual(conn.assert_hostname, 'hooks.example.com')
+
+    def test_host_header_keeps_the_name_and_its_port(self):
+        # A literal address is used here only because it needs no DNS; the
+        # header must still carry the bracketed name and non-default port.
+        target = DeliveryTarget('https://[2606:2800::1]:8443/hook', '2606:2800::1', ('2606:2800::1',))
+        self.assertEqual(target.host_header, '[2606:2800::1]:8443')
+
+    def test_delivery_falls_back_to_the_next_approved_address(self):
+        resolved = [
+            (socket.AF_INET, socket.SOCK_STREAM, 6, '', ('93.184.216.34', 443)),
+            (socket.AF_INET6, socket.SOCK_STREAM, 6, '', ('2606:2800:220:1:248:1893:25c8:1946', 443, 0, 0)),
+        ]
+        refused = requests.ConnectionError(
+            MaxRetryError(None, 'https://hooks.example.com/hook', reason=NewConnectionError(None, 'refused'))
+        )
+        response = Mock(status_code=200, text='ok')
+        with patch('automation.net.socket.getaddrinfo', return_value=resolved), \
+                patch('automation.net._PinnedAddressAdapter') as adapter, \
+                patch('automation.net.requests.Session.post', side_effect=[refused, response]) as post:
+            target = delivery_target('https://hooks.example.com/hook')
+            self.assertEqual(len(target.addresses), 2)
+            result = target.post(json={'a': 1})
+        # An unreachable address does not fail a delivery another one could make.
+        self.assertIs(result, response)
+        self.assertEqual(post.call_count, 2)
+        self.assertEqual([call.args[1] for call in adapter.call_args_list], list(target.addresses))
+
+    def test_delivery_does_not_resend_after_the_payload_may_have_been_sent(self):
+        resolved = [
+            (socket.AF_INET, socket.SOCK_STREAM, 6, '', ('93.184.216.34', 443)),
+            (socket.AF_INET, socket.SOCK_STREAM, 6, '', ('93.184.216.35', 443)),
+        ]
+        with patch('automation.net.socket.getaddrinfo', return_value=resolved), \
+                patch('automation.net.requests.Session.post',
+                      side_effect=requests.ReadTimeout('read timed out')) as post:
+            target = delivery_target('https://hooks.example.com/hook')
+            with self.assertRaises(requests.ReadTimeout):
+                target.post(json={'a': 1})
+        # The request was written, so repeating it elsewhere could deliver twice.
+        self.assertEqual(post.call_count, 1)
+
+    def test_delivery_ignores_environment_proxies(self):
+        target = delivery_target('http://93.184.216.34/hook')
+        env = {'HTTP_PROXY': 'http://10.1.2.3:3128', 'http_proxy': 'http://10.1.2.3:3128',
+               'NO_PROXY': '', 'no_proxy': ''}
+        with patch.dict(os.environ, env), \
+                patch('automation.net.requests.Session') as session_cls:
+            target.post(json={'a': 1})
+        session = session_cls.return_value
+        # A proxy would resolve the name itself and bypass the pin.
+        self.assertIs(session.trust_env, False)
+        session.mount.assert_called_once_with('http://', ANY)
 
     def test_delivery_does_not_follow_redirects(self):
         webhook = self._hostname_webhook()

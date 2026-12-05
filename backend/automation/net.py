@@ -14,7 +14,7 @@ amounts of work:
   DNS, so a slow or not-yet-live host can still be registered.
 * `delivery_target` adds DNS and rejects a name that resolves to *any*
   non-public address. Every outbound request runs this immediately beforehand,
-  and then connects to the address that check approved rather than resolving
+  and then connects to an address that check approved rather than resolving
   the name again: otherwise a second answer could point the delivery at a
   private host between the check and the connect (DNS rebinding).
 """
@@ -26,6 +26,7 @@ from urllib.parse import urlsplit
 import requests
 from requests.adapters import HTTPAdapter
 from rest_framework.exceptions import ValidationError
+from urllib3.exceptions import ConnectTimeoutError, MaxRetryError
 
 ALLOWED_SCHEMES = ('http', 'https')
 BLOCKED_HOSTNAMES = {
@@ -116,31 +117,59 @@ class _PinnedAddressAdapter(HTTPAdapter):
         )
 
 
-class DeliveryTarget(namedtuple('DeliveryTarget', 'url hostname address')):
-    """A URL that passed the delivery check, and the address it was cleared for."""
+def _could_not_connect(error):
+    """True when the socket was never opened, so a retry cannot send the payload twice.
+
+    requests reports a refused or timed-out connect and a connection that died
+    after the request was written as the same `ConnectionError`, so the cause
+    has to be inspected before an attempt is repeated against another address.
+    """
+    if isinstance(error, requests.ConnectTimeout):
+        return True
+    cause = error.args[0] if error.args else None
+    return isinstance(cause, MaxRetryError) and isinstance(cause.reason, ConnectTimeoutError)
+
+
+class DeliveryTarget(namedtuple('DeliveryTarget', 'url hostname addresses')):
+    """A URL that passed the delivery check, and the addresses it was cleared for."""
 
     __slots__ = ()
 
     @property
     def host_header(self):
-        """The `Host` the endpoint expects, which is the name and not the address."""
+        """The `Host` the endpoint expects, which is the name and not an address."""
         parts = urlsplit(self.url)
         host = f'[{self.hostname}]' if ':' in self.hostname else self.hostname
         default_port = 443 if (parts.scheme or '').lower() == 'https' else 80
         return host if parts.port in (None, default_port) else f'{host}:{parts.port}'
 
     def post(self, **kwargs):
-        """POST to the URL, connecting only to the approved address, never redirecting."""
+        """POST to the URL over an approved address, never following a redirect.
+
+        Every address was cleared by the check, so one that cannot be reached is
+        skipped for the next, as the platform resolver would have been free to
+        do. Only a failure to open the connection moves on, so an attempt that
+        may already have carried the payload is never made a second time.
+        """
         headers = dict(kwargs.pop('headers', None) or {})
         if not any(name.lower() == 'host' for name in headers):
             # Otherwise the standard library would advertise the pinned address.
             headers['Host'] = self.host_header
 
+        for attempt, address in enumerate(self.addresses, start=1):
+            try:
+                return self._post_to(address, headers, **kwargs)
+            except requests.ConnectionError as error:
+                if attempt == len(self.addresses) or not _could_not_connect(error):
+                    raise
+
+    def _post_to(self, address, headers, **kwargs):
+        scheme = (urlsplit(self.url).scheme or 'http').lower()
         session = requests.Session()
-        session.trust_env = False  # an environment proxy would bypass the pin
-        adapter = _PinnedAddressAdapter(self.hostname, self.address)
-        session.mount('http://', adapter)
-        session.mount('https://', adapter)
+        # A proxy taken from the environment would resolve the name itself,
+        # which is exactly the request the pin exists to prevent.
+        session.trust_env = False
+        session.mount(f'{scheme}://', _PinnedAddressAdapter(self.hostname, address))
         try:
             return session.post(self.url, headers=headers, allow_redirects=False, **kwargs)
         finally:
@@ -155,7 +184,7 @@ def delivery_target(url):
     """
     url, parts, hostname, literal_ip = _screen(url)
     if literal_ip is not None:
-        return DeliveryTarget(url, hostname, str(literal_ip))
+        return DeliveryTarget(url, hostname, (str(literal_ip),))
 
     port = parts.port or (443 if parts.scheme.lower() == 'https' else 80)
     try:
@@ -174,4 +203,4 @@ def delivery_target(url):
         if _is_blocked_address(resolved):
             raise ValidationError('The webhook URL must point to a public address.')
 
-    return DeliveryTarget(url, hostname, addresses[0])
+    return DeliveryTarget(url, hostname, tuple(addresses))
