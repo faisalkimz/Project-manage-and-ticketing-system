@@ -66,7 +66,7 @@ class TicketObjectAuthorizationTests(APITestCase):
         self.ticket = Ticket.objects.create(
             title='Org A ticket', description='private', submitted_by=self.owner,
         )
-        self.queue = TicketQueue.objects.create(name='Org A Queue')
+        self.queue = TicketQueue.objects.create(name='Org A Queue', enterprise=self.org_a)
         self.client.force_authenticate(user=self.outsider)
 
     def test_other_company_ticket_is_invisible_and_immutable(self):
@@ -131,3 +131,33 @@ class TicketObjectAuthorizationTests(APITestCase):
             ).status_code,
             status.HTTP_200_OK,
         )
+
+    def test_another_companys_admin_cannot_touch_the_queue(self):
+        self.client.force_authenticate(user=self.outsider)
+        detail = f'/api/tickets/queues/{self.queue.id}/'
+        self.assertEqual(self.client.get(detail).status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(
+            self.client.patch(detail, {'name': 'Hijacked'}, format='json').status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+        self.assertEqual(self.client.delete(detail).status_code, status.HTTP_404_NOT_FOUND)
+        self.queue.refresh_from_db()
+        self.assertEqual(self.queue.name, 'Org A Queue')
+
+    def test_created_queue_belongs_to_the_creators_company(self):
+        self.client.force_authenticate(user=self.owner)
+        res = self.client.post('/api/tickets/queues/', {
+            'name': 'Org A Support',
+            # The client cannot pick a company for the queue.
+            'enterprise': self.org_b.id,
+        }, format='json')
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(TicketQueue.objects.get(id=res.data['id']).enterprise_id, self.org_a.id)
+
+    def test_ticket_cannot_be_routed_into_another_companys_queue(self):
+        self.client.force_authenticate(user=self.outsider)
+        res = self.client.post('/api/tickets/tickets/', {
+            'title': 'Misrouted', 'description': 'attempt', 'queue': self.queue.id,
+        }, format='json')
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertFalse(Ticket.objects.filter(title='Misrouted').exists())

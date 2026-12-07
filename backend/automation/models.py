@@ -199,6 +199,11 @@ class AutomationTemplate(models.Model):
     config_template = models.JSONField(help_text="JSON template for automation config")
     
     is_system = models.BooleanField(default=False, help_text="System-provided template")
+    # Null marks a shared template; a company admin only moderates their own.
+    enterprise = models.ForeignKey(
+        'users.Enterprise', on_delete=models.CASCADE, null=True, blank=True,
+        related_name='automation_templates',
+    )
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     

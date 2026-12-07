@@ -462,3 +462,35 @@ class AutomationObjectScopeTests(APITestCase):
             self.client.delete(f'/api/automation/templates/{self.system_template.id}/').status_code,
             status.HTTP_403_FORBIDDEN,
         )
+
+    def test_another_companys_admin_cannot_touch_a_company_template(self):
+        template = AutomationTemplate.objects.create(
+            name='Company A Template', description='ours', category='WORKFLOW',
+            config_template={'actions': []}, created_by=self.admin_a,
+            enterprise=self.company_a,
+        )
+        self.client.force_authenticate(user=self.admin_b)
+        detail = f'/api/automation/templates/{template.id}/'
+        self.assertEqual(self.client.get(detail).status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(
+            self.client.patch(detail, {'name': 'Hijacked'}, format='json').status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+        self.assertEqual(self.client.delete(detail).status_code, status.HTTP_404_NOT_FOUND)
+        template.refresh_from_db()
+        self.assertEqual(template.name, 'Company A Template')
+
+    def test_new_template_is_created_for_the_callers_company(self):
+        self.client.force_authenticate(user=self.admin_a)
+        res = self.client.post('/api/automation/templates/', {
+            'name': 'Company A Rule',
+            'description': 'ours',
+            'category': 'STATUS',
+            'config_template': {'actions': []},
+            'enterprise': self.company_b.id,
+        }, format='json')
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(
+            AutomationTemplate.objects.get(id=res.data['id']).enterprise_id,
+            self.company_a.id,
+        )

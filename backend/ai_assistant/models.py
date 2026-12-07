@@ -4,6 +4,12 @@ from django.contrib.auth import get_user_model
 User = get_user_model()
 
 class AIPromptTemplate(models.Model):
+    # Null marks a shared/platform prompt; a company's administrators manage
+    # only their own company's prompts.
+    enterprise = models.ForeignKey(
+        'users.Enterprise', on_delete=models.CASCADE, null=True, blank=True,
+        related_name='ai_prompt_templates',
+    )
     name = models.CharField(max_length=100, unique=True)
     template_text = models.TextField(help_text="Use {{variable}} for dynamic content")
     description = models.CharField(max_length=255, blank=True)

@@ -302,14 +302,20 @@ class AutomationTemplateViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
     
     def get_queryset(self):
-        # Everyone can see system templates, users can see their own
+        # System templates and the company's own templates are visible; another
+        # company's templates are not.
         user = self.request.user
+        if user.is_superuser:
+            return AutomationTemplate.objects.all()
         return AutomationTemplate.objects.filter(
-            Q(is_system=True) | Q(created_by=user)
+            Q(is_system=True)
+            | Q(created_by=user)
+            | Q(enterprise_id=user.enterprise_id)
         )
 
     def _can_manage(self, template):
-        """System templates are shipped read-only; user templates are owned."""
+        """System templates are shipped read-only; a company admin moderates
+        only their own company's templates."""
         user = self.request.user
         if user.is_superuser:
             return True
@@ -319,9 +325,7 @@ class AutomationTemplateViewSet(viewsets.ModelViewSet):
             return True
         return bool(
             user_role_in(user, ['ADMIN'])
-            and user.enterprise_id
-            and template.created_by_id
-            and template.created_by.enterprise_id == user.enterprise_id
+            and template.enterprise_id == user.enterprise_id
         )
 
     def perform_update(self, serializer):
@@ -335,7 +339,9 @@ class AutomationTemplateViewSet(viewsets.ModelViewSet):
         instance.delete()
     
     def perform_create(self, serializer):
-        serializer.save(created_by=self.request.user)
+        serializer.save(
+            created_by=self.request.user, enterprise=self.request.user.enterprise
+        )
     
     @action(detail=True, methods=['post'])
     def use_template(self, request, pk=None):

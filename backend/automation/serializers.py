@@ -108,7 +108,7 @@ class AutomationTemplateSerializer(serializers.ModelSerializer):
     class Meta:
         model = AutomationTemplate
         fields = '__all__'
-        read_only_fields = ['created_by', 'usage_count', 'created_at']
+        read_only_fields = ['created_by', 'enterprise', 'usage_count', 'created_at']
     
     def get_created_by_details(self, obj):
         if obj.created_by:

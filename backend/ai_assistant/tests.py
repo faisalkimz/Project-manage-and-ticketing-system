@@ -87,6 +87,7 @@ class AIObjectScopeTests(APITestCase):
         )
         self.template = AIPromptTemplate.objects.create(
             name='Shared Prompt', template_text='Summarize {{text}}',
+            enterprise=self.company_a,
         )
 
     def test_admin_does_not_read_another_companys_prompts(self):
@@ -120,4 +121,28 @@ class AIObjectScopeTests(APITestCase):
                 {'template_text': 'Summarize {{text}} briefly'}, format='json',
             ).status_code,
             status.HTTP_200_OK,
+        )
+
+    def test_another_companys_admin_cannot_change_or_see_the_template(self):
+        self.client.force_authenticate(user=self.admin_b)
+        detail = f'/api/ai/templates/{self.template.id}/'
+        self.assertEqual(self.client.get(detail).status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(
+            self.client.patch(detail, {'template_text': 'hijacked'}, format='json').status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+        self.assertEqual(self.client.delete(detail).status_code, status.HTTP_404_NOT_FOUND)
+        self.template.refresh_from_db()
+        self.assertEqual(self.template.template_text, 'Summarize {{text}}')
+
+    def test_new_company_template_is_created_for_the_callers_company(self):
+        self.client.force_authenticate(user=self.admin_a)
+        res = self.client.post('/api/ai/templates/', {
+            'name': 'Company A Prompt', 'template_text': 'Hello {{name}}',
+            'enterprise': self.company_b.id,
+        }, format='json')
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(
+            self.AIPromptTemplate.objects.get(id=res.data['id']).enterprise_id,
+            self.company_a.id,
         )

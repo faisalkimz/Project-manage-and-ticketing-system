@@ -7,6 +7,7 @@ from .models import Ticket, TicketNote, TicketQueue
 from .serializers import TicketSerializer, TicketNoteSerializer, TicketQueueSerializer
 from .access import tickets_for
 from projects.access import projects_for
+from django.db.models import Q
 from projects.models import Task, Project
 
 class TicketViewSet(viewsets.ModelViewSet):
@@ -31,9 +32,21 @@ class TicketViewSet(viewsets.ModelViewSet):
         if task is not None and not can_access_project(self.request.user, task.project):
             raise PermissionDenied('You do not have access to that task\'s project.')
 
+    def _assert_queue_visible(self, serializer):
+        """A ticket may only be routed into a queue the caller's company owns."""
+        queue = serializer.validated_data.get('queue')
+        if queue is not None and queue.enterprise_id != self.request.user.enterprise_id:
+            raise PermissionDenied('You do not have access to that ticket queue.')
+
     def perform_create(self, serializer):
         self._assert_project_task_writable(serializer)
-        queue = serializer.validated_data.get('queue') or TicketQueue.objects.filter(is_default=True).first()
+        self._assert_queue_visible(serializer)
+        queue = serializer.validated_data.get('queue') or (
+            TicketQueue.objects.filter(
+                is_default=True, enterprise=self.request.user.enterprise_id
+            ).first()
+            or TicketQueue.objects.filter(is_default=True, enterprise__isnull=True).first()
+        )
         assigned_to = serializer.validated_data.get('assigned_to')
 
         if queue and queue.auto_assign and not assigned_to:
@@ -244,32 +257,56 @@ class TicketViewSet(viewsets.ModelViewSet):
 
 
 class TicketQueueViewSet(viewsets.ModelViewSet):
-    """Queues are shared routing config: everyone reads, managers change."""
+    """Queues are per-company routing config: everyone reads, managers change."""
 
     queryset = TicketQueue.objects.all().order_by('-is_default', 'name')
     serializer_class = TicketQueueSerializer
     permission_classes = [permissions.IsAuthenticated]
 
-    def _assert_can_manage(self):
+    def get_queryset(self):
+        user = self.request.user
+        if user.is_superuser:
+            return TicketQueue.objects.all().order_by('-is_default', 'name')
+        # Shared (no company) queues stay visible; another company's queues do not.
+        return TicketQueue.objects.filter(
+            Q(enterprise__isnull=True) | Q(enterprise_id=user.enterprise_id)
+        ).order_by('-is_default', 'name')
+
+    def _assert_can_manage(self, queue=None):
         user = self.request.user
         if not (
             user.is_superuser
             or user_role_in(user, ('ADMIN', 'MANAGER', 'PROJECT_MANAGER'))
         ):
             raise PermissionDenied('Only an admin or manager can change ticket queues.')
+        # A company's queue is only editable inside that company; shared
+        # (null) queues belong to unaffiliated managers and the platform.
+        if (
+            queue is not None
+            and not user.is_superuser
+            and queue.enterprise_id != user.enterprise_id
+        ):
+            raise PermissionDenied("You can only change your own company's ticket queues.")
+
+    def _clear_other_defaults(self, enterprise_id, exclude_id=None):
+        defaults = TicketQueue.objects.filter(is_default=True, enterprise_id=enterprise_id)
+        if exclude_id is not None:
+            defaults = defaults.exclude(id=exclude_id)
+        defaults.update(is_default=False)
 
     def perform_create(self, serializer):
         self._assert_can_manage()
         if serializer.validated_data.get('is_default'):
-            TicketQueue.objects.filter(is_default=True).update(is_default=False)
-        serializer.save()
+            self._clear_other_defaults(self.request.user.enterprise_id)
+        serializer.save(enterprise=self.request.user.enterprise)
 
     def perform_update(self, serializer):
-        self._assert_can_manage()
+        queue = self.get_object()
+        self._assert_can_manage(queue)
         if serializer.validated_data.get('is_default'):
-            TicketQueue.objects.filter(is_default=True).exclude(id=self.get_object().id).update(is_default=False)
+            self._clear_other_defaults(queue.enterprise_id, exclude_id=queue.id)
         serializer.save()
 
     def perform_destroy(self, instance):
-        self._assert_can_manage()
+        self._assert_can_manage(instance)
         instance.delete()

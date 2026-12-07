@@ -1,6 +1,7 @@
 from rest_framework.views import APIView
 from rest_framework import viewsets, permissions, status
 from rest_framework.response import Response
+from django.db.models import Q
 from .services import AIService
 from .models import AIRequestLog, AIPromptTemplate
 from rest_framework import serializers
@@ -14,6 +15,7 @@ class AIPromptTemplateSerializer(serializers.ModelSerializer):
     class Meta:
         model = AIPromptTemplate
         fields = '__all__'
+        read_only_fields = ['enterprise']
 
 class SummarizeView(APIView):
     permission_classes = [permissions.IsAuthenticated]
@@ -115,26 +117,42 @@ class AIPromptTemplateViewSet(viewsets.ModelViewSet):
     serializer_class = AIPromptTemplateSerializer
     queryset = AIPromptTemplate.objects.filter(is_active=True)
 
-    def _assert_can_manage(self):
+    def get_queryset(self):
+        user = self.request.user
+        if user.is_superuser:
+            return AIPromptTemplate.objects.filter(is_active=True)
+        # Another company's prompts are neither listed nor editable.
+        return AIPromptTemplate.objects.filter(is_active=True).filter(
+            Q(enterprise__isnull=True) | Q(enterprise_id=user.enterprise_id)
+        )
+
+    def _assert_can_manage(self, template=None):
+        from rest_framework.exceptions import PermissionDenied
+
         user = self.request.user
         if not (
             user.is_superuser
             or user.is_staff
             or getattr(user, 'role', '') in ['ADMIN', 'SUPERADMIN']
         ):
-            from rest_framework.exceptions import PermissionDenied
             raise PermissionDenied('Only an administrator can change AI prompt templates.')
+        if (
+            template is not None
+            and not user.is_superuser
+            and template.enterprise_id != user.enterprise_id
+        ):
+            raise PermissionDenied("You can only change your own company's prompt templates.")
 
     def perform_create(self, serializer):
         self._assert_can_manage()
-        serializer.save()
+        serializer.save(enterprise=self.request.user.enterprise)
 
     def perform_update(self, serializer):
-        self._assert_can_manage()
+        self._assert_can_manage(self.get_object())
         serializer.save()
 
     def perform_destroy(self, instance):
-        self._assert_can_manage()
+        self._assert_can_manage(instance)
         instance.delete()
 
 

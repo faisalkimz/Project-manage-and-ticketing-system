@@ -8,7 +8,16 @@ import datetime
 import random
 
 class TicketQueue(models.Model):
-    """Ticket queues for organization"""
+    """Ticket queues for organization
+
+    A null enterprise marks a shared/platform queue (legacy rows); a queue with
+    an enterprise is that company's routing config and only that company may
+    change it.
+    """
+    enterprise = models.ForeignKey(
+        'users.Enterprise', on_delete=models.CASCADE, null=True, blank=True,
+        related_name='ticket_queues',
+    )
     name = models.CharField(max_length=100)
     description = models.TextField(blank=True)
     is_default = models.BooleanField(default=False)
