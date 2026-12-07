@@ -8,12 +8,26 @@ from django.utils import timezone
 
 class TicketQueueSerializer(serializers.ModelSerializer):
     assigned_users_details = UserSerializer(source='assigned_users', many=True, read_only=True)
-    ticket_count = serializers.IntegerField(source='tickets.count', read_only=True)
+    ticket_count = serializers.SerializerMethodField()
 
     class Meta:
         model = TicketQueue
         fields = ['id', 'name', 'description', 'is_default', 'auto_assign', 'assigned_users', 'assigned_users_details', 'ticket_count', 'created_at']
         read_only_fields = ['created_at']
+
+    def get_ticket_count(self, obj):
+        # A company queue only ever holds that company's tickets, but a shared
+        # queue aggregates every company's, so count only what this caller can
+        # already see rather than leaking another company's totals.
+        if obj.enterprise_id is not None:
+            return obj.tickets.count()
+        request = self.context.get('request')
+        user = getattr(request, 'user', None)
+        if user is None or not user.is_authenticated:
+            return 0
+        from .access import tickets_for
+
+        return tickets_for(user).filter(queue=obj).count()
 
 class TicketNoteSerializer(serializers.ModelSerializer):
     author_username = serializers.CharField(source='author.username', read_only=True)

@@ -220,3 +220,36 @@ class TicketObjectAuthorizationTests(APITestCase):
             self.client.patch(detail, {'name': 'Platform Queue'}, format='json').status_code,
             status.HTTP_200_OK,
         )
+
+    def test_shared_queue_ticket_count_is_company_scoped(self):
+        from .models import Ticket as TicketModel
+
+        shared = TicketQueue.objects.create(name='Platform Queue')
+        TicketModel.objects.create(
+            title='Org A ticket', description='a', submitted_by=self.owner, queue=shared,
+        )
+        TicketModel.objects.create(
+            title='Org B ticket', description='b', submitted_by=self.outsider, queue=shared,
+        )
+        detail = f'/api/tickets/queues/{shared.id}/'
+
+        self.client.force_authenticate(user=self.owner)
+        self.assertEqual(self.client.get(detail).data['ticket_count'], 1)
+
+        self.client.force_authenticate(user=self.outsider)
+        self.assertEqual(self.client.get(detail).data['ticket_count'], 1)
+
+        root = User.objects.create_superuser(
+            username='root', email='root@example.com', password='Password123!',
+        )
+        self.client.force_authenticate(user=root)
+        self.assertEqual(self.client.get(detail).data['ticket_count'], 2)
+
+        # A company-owned queue is not affected.
+        self.client.force_authenticate(user=self.owner)
+        TicketModel.objects.create(
+            title='Org A queued', description='c', submitted_by=self.owner, queue=self.queue,
+        )
+        self.assertEqual(
+            self.client.get(f'/api/tickets/queues/{self.queue.id}/').data['ticket_count'], 1,
+        )
