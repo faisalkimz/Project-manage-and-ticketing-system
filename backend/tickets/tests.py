@@ -161,3 +161,62 @@ class TicketObjectAuthorizationTests(APITestCase):
         }, format='json')
         self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
         self.assertFalse(Ticket.objects.filter(title='Misrouted').exists())
+
+    def test_ticket_update_cannot_reroute_into_another_companys_queue(self):
+        self.client.force_authenticate(user=self.outsider)
+        own_ticket = Ticket.objects.create(
+            title='Org B ticket', description='mine', submitted_by=self.outsider,
+        )
+        res = self.client.patch(
+            f'/api/tickets/tickets/{own_ticket.id}/',
+            {'queue': self.queue.id}, format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+        own_ticket.refresh_from_db()
+        self.assertIsNone(own_ticket.queue)
+
+        # Their own company's queue is still allowed.
+        own_queue = TicketQueue.objects.create(name='Org B Queue', enterprise=self.org_b)
+        ok = self.client.patch(
+            f'/api/tickets/tickets/{own_ticket.id}/',
+            {'queue': own_queue.id}, format='json',
+        )
+        self.assertEqual(ok.status_code, status.HTTP_200_OK)
+        own_ticket.refresh_from_db()
+        self.assertEqual(own_ticket.queue_id, own_queue.id)
+
+    def test_shared_queues_are_superuser_only(self):
+        shared = TicketQueue.objects.create(name='Platform Queue')
+        detail = f'/api/tickets/queues/{shared.id}/'
+
+        # A company admin can see it but neither rename nor delete it.
+        self.client.force_authenticate(user=self.owner)
+        self.assertEqual(self.client.get(detail).status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            self.client.patch(detail, {'name': 'Taken over'}, format='json').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+        self.assertEqual(self.client.delete(detail).status_code, status.HTTP_403_FORBIDDEN)
+        shared.refresh_from_db()
+        self.assertEqual(shared.name, 'Platform Queue')
+
+        # An unaffiliated manager is no exception.
+        unaffiliated = User.objects.create_user(
+            username='freelancer', email='free@example.com', password='Password123!',
+            role='MANAGER',
+        )
+        self.client.force_authenticate(user=unaffiliated)
+        self.assertEqual(
+            self.client.patch(detail, {'name': 'Taken over'}, format='json').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+        # The platform itself can.
+        root = User.objects.create_superuser(
+            username='root', email='root@example.com', password='Password123!',
+        )
+        self.client.force_authenticate(user=root)
+        self.assertEqual(
+            self.client.patch(detail, {'name': 'Platform Queue'}, format='json').status_code,
+            status.HTTP_200_OK,
+        )

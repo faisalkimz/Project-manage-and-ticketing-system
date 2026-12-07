@@ -73,6 +73,8 @@ class TicketViewSet(viewsets.ModelViewSet):
 
     def perform_update(self, serializer):
         self._assert_project_task_writable(serializer)
+        # Re-routing on update must respect the same queue rule as creation.
+        self._assert_queue_visible(serializer)
         # We can track changes here to have the user context
         instance = serializer.save()
         # The signal in signals.py will handle the data tracking, 
@@ -279,14 +281,13 @@ class TicketQueueViewSet(viewsets.ModelViewSet):
             or user_role_in(user, ('ADMIN', 'MANAGER', 'PROJECT_MANAGER'))
         ):
             raise PermissionDenied('Only an admin or manager can change ticket queues.')
-        # A company's queue is only editable inside that company; shared
-        # (null) queues belong to unaffiliated managers and the platform.
-        if (
-            queue is not None
-            and not user.is_superuser
-            and queue.enterprise_id != user.enterprise_id
-        ):
-            raise PermissionDenied("You can only change your own company's ticket queues.")
+        # Shared (null-enterprise) queues are platform config, so only a
+        # superuser may change them.
+        if queue is not None and not user.is_superuser:
+            if queue.enterprise_id is None:
+                raise PermissionDenied('Shared ticket queues are managed by the platform.')
+            if queue.enterprise_id != user.enterprise_id:
+                raise PermissionDenied("You can only change your own company's ticket queues.")
 
     def _clear_other_defaults(self, enterprise_id, exclude_id=None):
         defaults = TicketQueue.objects.filter(is_default=True, enterprise_id=enterprise_id)
