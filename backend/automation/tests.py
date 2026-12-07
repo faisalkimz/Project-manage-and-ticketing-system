@@ -12,7 +12,9 @@ from django.contrib.contenttypes.models import ContentType
 from knowledge.models import Document
 from users.models import Enterprise, User
 from projects.models import Task
-from .models import Webhook, WebhookLog, WorkflowRule
+from .models import (
+    AutomationTemplate, BackgroundJob, Webhook, WebhookLog, WorkflowRule,
+)
 from .net import DeliveryTarget, _PinnedAddressAdapter, delivery_target
 from .utils import execute_workflow_rule, send_webhook
 
@@ -394,3 +396,69 @@ class AutomationApiTests(APITestCase):
         res = self.client.post(f'/api/automation/webhooks/{webhook.id}/test/', {}, format='json')
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(WebhookLog.objects.filter(webhook=webhook).count(), 0)
+
+
+class AutomationObjectScopeTests(APITestCase):
+    """Jobs and shared templates are not writable across company boundaries."""
+
+    def setUp(self):
+        self.company_a = Enterprise.objects.create(name='Company A', domain='auto-a.test')
+        self.company_b = Enterprise.objects.create(name='Company B', domain='auto-b.test')
+        self.admin_a = User.objects.create_user(
+            username='auto_admin_a', email='auto_a@a.test', password='Password123!',
+            role='ADMIN', enterprise=self.company_a,
+        )
+        self.admin_b = User.objects.create_user(
+            username='auto_admin_b', email='auto_b@b.test', password='Password123!',
+            role='ADMIN', enterprise=self.company_b,
+        )
+        self.member_a = User.objects.create_user(
+            username='auto_member_a', email='auto_m@a.test', password='Password123!',
+            role='MEMBER', enterprise=self.company_a,
+        )
+        self.job = BackgroundJob.objects.create(
+            job_type='DATA_EXPORT', job_name='Company A export',
+            parameters={'project': 'secret'}, created_by=self.admin_a,
+        )
+        self.system_template = AutomationTemplate.objects.create(
+            name='System Template', description='shipped', category='WORKFLOW',
+            config_template={'actions': []}, is_system=True,
+        )
+
+    def test_admin_cannot_see_another_companys_job(self):
+        self.client.force_authenticate(user=self.admin_b)
+        self.assertEqual(
+            self.client.get(f'/api/automation/jobs/{self.job.id}/').status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+        self.assertEqual(self.client.get('/api/automation/jobs/').data, [])
+        self.assertEqual(
+            self.client.post(f'/api/automation/jobs/{self.job.id}/cancel/').status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+        self.job.refresh_from_db()
+        self.assertNotEqual(self.job.status, 'CANCELLED')
+
+    def test_owning_admin_still_sees_their_job(self):
+        self.client.force_authenticate(user=self.admin_a)
+        self.assertEqual(
+            self.client.get(f'/api/automation/jobs/{self.job.id}/').status_code,
+            status.HTTP_200_OK,
+        )
+
+    def test_member_cannot_edit_or_delete_system_templates(self):
+        self.client.force_authenticate(user=self.member_a)
+        detail = f'/api/automation/templates/{self.system_template.id}/'
+        self.assertEqual(
+            self.client.patch(detail, {'name': 'Hijacked'}, format='json').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+        self.assertEqual(self.client.delete(detail).status_code, status.HTTP_403_FORBIDDEN)
+        self.assertTrue(AutomationTemplate.objects.filter(id=self.system_template.id).exists())
+
+    def test_company_admin_cannot_delete_system_templates(self):
+        self.client.force_authenticate(user=self.admin_a)
+        self.assertEqual(
+            self.client.delete(f'/api/automation/templates/{self.system_template.id}/').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )

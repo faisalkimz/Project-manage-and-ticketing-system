@@ -94,15 +94,48 @@ class AIRequestLogViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = AIRequestLogSerializer
 
     def get_queryset(self):
+        # Logs contain prompt text, so an admin only sees their own company's
+        # requests; other companies' prompts never appear.
         user = self.request.user
-        if getattr(user, 'role', '') in ['ADMIN', 'SUPERADMIN'] or user.is_staff:
+        if user.is_superuser:
             return AIRequestLog.objects.all().order_by('-created_at')
+        if (
+            getattr(user, 'role', '') in ['ADMIN', 'SUPERADMIN']
+            or user.is_staff
+        ) and user.enterprise_id:
+            return AIRequestLog.objects.filter(
+                user__enterprise_id=user.enterprise_id
+            ).order_by('-created_at')
         return AIRequestLog.objects.filter(user=user).order_by('-created_at')
 
 class AIPromptTemplateViewSet(viewsets.ModelViewSet):
+    """Prompt templates are shared config: everyone reads, admins change."""
+
     permission_classes = [permissions.IsAuthenticated]
     serializer_class = AIPromptTemplateSerializer
     queryset = AIPromptTemplate.objects.filter(is_active=True)
+
+    def _assert_can_manage(self):
+        user = self.request.user
+        if not (
+            user.is_superuser
+            or user.is_staff
+            or getattr(user, 'role', '') in ['ADMIN', 'SUPERADMIN']
+        ):
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied('Only an administrator can change AI prompt templates.')
+
+    def perform_create(self, serializer):
+        self._assert_can_manage()
+        serializer.save()
+
+    def perform_update(self, serializer):
+        self._assert_can_manage()
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        self._assert_can_manage()
+        instance.delete()
 
 
 class GenerateRetroView(APIView):

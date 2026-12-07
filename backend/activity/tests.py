@@ -4,9 +4,10 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from knowledge.models import Document
-from users.models import Enterprise, User
+from projects.models import Project
+from users.models import Enterprise, Team, User
 
-from .models import Attachment, Comment
+from .models import Attachment, AuditLog, Comment
 
 
 class CommentAttachmentAdminScopeTests(APITestCase):
@@ -66,3 +67,47 @@ class CommentAttachmentAdminScopeTests(APITestCase):
 
         self.client.force_authenticate(user=self.admin_b)
         self.assertEqual(self.client.delete(detail).status_code, status.HTTP_204_NO_CONTENT)
+
+
+class AuditLogScopeTests(APITestCase):
+    """Audit history follows the project's visibility, not just the company."""
+
+    def setUp(self):
+        self.company = Enterprise.objects.create(name='Company', domain='company.test')
+        self.owner = User.objects.create_user(
+            username='owner', email='owner@company.test', password='Password123!',
+            role='MEMBER', enterprise=self.company,
+        )
+        self.colleague = User.objects.create_user(
+            username='colleague', email='colleague@company.test',
+            password='Password123!', role='MEMBER', enterprise=self.company,
+        )
+        self.team = Team.objects.create(name='Alpha', enterprise=self.company)
+        self.team.members.add(self.owner)
+        self.project = Project.objects.create(
+            name='Private Project', key='PRVT', created_by=self.owner,
+            visibility='PRIVATE', team=self.team,
+        )
+        self.project.members.add(self.owner)
+        self.log = AuditLog.objects.create(
+            user=self.owner, action='UPDATE_PROJECT',
+            content_type=ContentType.objects.get_for_model(Project),
+            object_id=self.project.id, details={'name': 'Private Project'},
+        )
+        self.url = '/api/activity/audit-logs/'
+
+    def test_colleague_cannot_read_private_project_history(self):
+        self.client.force_authenticate(user=self.colleague)
+        res = self.client.get(self.url)
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertNotIn(self.log.id, [row['id'] for row in res.data])
+        self.assertEqual(
+            self.client.get(f'{self.url}?content_type=project&object_id={self.project.id}').data,
+            [],
+        )
+
+    def test_member_still_reads_their_own_project_history(self):
+        self.client.force_authenticate(user=self.owner)
+        res = self.client.get(self.url)
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertIn(self.log.id, [row['id'] for row in res.data])

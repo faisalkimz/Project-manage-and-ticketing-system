@@ -3,7 +3,7 @@ from urllib.parse import urlsplit
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from users.utils import user_role_in
 from django.utils import timezone
@@ -253,9 +253,15 @@ class BackgroundJobViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
     
     def get_queryset(self):
+        # Jobs carry parameters and results, so an admin only sees their own
+        # company's queue and never another company's job payloads.
         user = self.request.user
-        if user_role_in(user, ['ADMIN']):
+        if user.is_superuser:
             return BackgroundJob.objects.all()
+        if user_role_in(user, ['ADMIN']) and user.enterprise_id:
+            return BackgroundJob.objects.filter(
+                Q(created_by__enterprise_id=user.enterprise_id) | Q(created_by=user)
+            ).distinct()
         return BackgroundJob.objects.filter(created_by=user)
     
     def perform_create(self, serializer):
@@ -301,6 +307,32 @@ class AutomationTemplateViewSet(viewsets.ModelViewSet):
         return AutomationTemplate.objects.filter(
             Q(is_system=True) | Q(created_by=user)
         )
+
+    def _can_manage(self, template):
+        """System templates are shipped read-only; user templates are owned."""
+        user = self.request.user
+        if user.is_superuser:
+            return True
+        if template.is_system:
+            return False
+        if template.created_by_id == user.id:
+            return True
+        return bool(
+            user_role_in(user, ['ADMIN'])
+            and user.enterprise_id
+            and template.created_by_id
+            and template.created_by.enterprise_id == user.enterprise_id
+        )
+
+    def perform_update(self, serializer):
+        if not self._can_manage(self.get_object()):
+            raise PermissionDenied('You cannot change this automation template.')
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        if not self._can_manage(instance):
+            raise PermissionDenied('You cannot delete this automation template.')
+        instance.delete()
     
     def perform_create(self, serializer):
         serializer.save(created_by=self.request.user)

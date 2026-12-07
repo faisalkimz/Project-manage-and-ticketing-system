@@ -155,21 +155,18 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
         if user.is_superuser:
             qs = AuditLog.objects.all().order_by('-timestamp')
         else:
-            from projects.models import Project, Task
+            from projects.models import Task
+            from projects.access import projects_for
+            from tickets.access import tickets_for
             from django.db.models import Q
             from django.contrib.contenttypes.models import ContentType
 
-            if user.enterprise:
-                accessible_projects = Project.objects.filter(
-                    Q(team__enterprise=user.enterprise) | Q(members=user) | Q(created_by=user)
-                ).values_list('id', flat=True)
-            else:
-                accessible_projects = Project.objects.filter(
-                    Q(members=user) | Q(team__members=user) | Q(created_by=user)
-                ).values_list('id', flat=True)
-
+            # Use the same visibility rules as the project and ticket lists:
+            # a colleague in the same company must not read a PRIVATE project's
+            # history, and ticket ids must match what the ticket list shows.
+            accessible_projects = projects_for(user)
             accessible_task_ids = Task.objects.filter(
-                Q(project_id__in=accessible_projects) | Q(assigned_to=user)
+                project__in=accessible_projects
             ).values_list('id', flat=True)
 
             project_ct = ContentType.objects.filter(model='project').first()
@@ -178,14 +175,11 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
 
             q_filter = Q(user=user)
             if project_ct:
-                q_filter |= (Q(content_type=project_ct) & Q(object_id__in=accessible_projects))
+                q_filter |= (Q(content_type=project_ct) & Q(object_id__in=accessible_projects.values('id')))
             if task_ct:
                 q_filter |= (Q(content_type=task_ct) & Q(object_id__in=accessible_task_ids))
             if ticket_ct:
-                from tickets.models import Ticket
-                accessible_ticket_ids = Ticket.objects.filter(
-                    Q(submitted_by=user) | Q(assigned_to=user)
-                ).values_list('id', flat=True)
+                accessible_ticket_ids = tickets_for(user).values_list('id', flat=True)
                 q_filter |= (Q(content_type=ticket_ct) & Q(object_id__in=accessible_ticket_ids))
 
             qs = AuditLog.objects.filter(q_filter).order_by('-timestamp')

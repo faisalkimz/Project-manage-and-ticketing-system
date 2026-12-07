@@ -1,3 +1,52 @@
-from django.test import TestCase
+from rest_framework.test import APITestCase
+from rest_framework import status
 
-# Create your tests here.
+from projects.models import Project
+from users.models import Enterprise, Team, User
+
+
+class ReportScopeTests(APITestCase):
+    """Reports must not reveal a colleague's PRIVATE project."""
+
+    def setUp(self):
+        self.company = Enterprise.objects.create(name='Reports Co', domain='reports.test')
+        self.owner = User.objects.create_user(
+            username='report_owner', email='owner@reports.test',
+            password='Password123!', role='MEMBER', enterprise=self.company,
+        )
+        self.colleague = User.objects.create_user(
+            username='report_colleague', email='colleague@reports.test',
+            password='Password123!', role='MEMBER', enterprise=self.company,
+        )
+        self.team = Team.objects.create(name='Reports Team', enterprise=self.company)
+        self.team.members.add(self.owner)
+        self.project = Project.objects.create(
+            name='Secret Roadmap', key='SCRT', created_by=self.owner,
+            visibility='PRIVATE', team=self.team,
+        )
+        self.project.members.add(self.owner)
+        self.public_project = Project.objects.create(
+            name='Shared Roadmap', key='SHRD', created_by=self.owner,
+            visibility='TEAM_ONLY', team=self.team,
+        )
+        self.public_project.members.add(self.owner, self.colleague)
+        self.client.force_authenticate(user=self.colleague)
+
+    def test_project_health_hides_private_projects(self):
+        res = self.client.get('/api/reports/analytics/project_health/')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        ids = [row['id'] for row in res.data]
+        self.assertNotIn(self.project.id, ids)
+        self.assertIn(self.public_project.id, ids)
+
+    def test_dashboard_stats_count_only_visible_projects(self):
+        res = self.client.get('/api/reports/analytics/dashboard_stats/')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data['total_projects'], 1)
+
+    def test_csv_export_does_not_include_private_projects(self):
+        res = self.client.get('/api/reports/analytics/export_csv/?type=projects')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        body = res.content.decode()
+        self.assertNotIn('Secret Roadmap', body)
+        self.assertIn('Shared Roadmap', body)

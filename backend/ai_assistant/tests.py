@@ -56,3 +56,68 @@ class AIServiceTests(APITestCase):
         self.assertEqual(bal_res.status_code, status.HTTP_200_OK)
         self.assertGreaterEqual(len(bal_res.data['recommendations']), 1)
         self.assertEqual(bal_res.data['recommendations'][0]['to_user_id'], u2.id)
+
+
+class AIObjectScopeTests(APITestCase):
+    """AI prompt logs belong to a company; shared templates are admin-only."""
+
+    def setUp(self):
+        from users.models import Enterprise
+        from .models import AIRequestLog, AIPromptTemplate
+
+        self.AIRequestLog = AIRequestLog
+        self.AIPromptTemplate = AIPromptTemplate
+        self.company_a = Enterprise.objects.create(name='AI A', domain='ai-a.test')
+        self.company_b = Enterprise.objects.create(name='AI B', domain='ai-b.test')
+        self.admin_a = User.objects.create_user(
+            username='ai_admin_a', email='ai_a@a.test', password='Password123!',
+            role='ADMIN', enterprise=self.company_a,
+        )
+        self.admin_b = User.objects.create_user(
+            username='ai_admin_b', email='ai_b@b.test', password='Password123!',
+            role='ADMIN', enterprise=self.company_b,
+        )
+        self.member_a = User.objects.create_user(
+            username='ai_member_a', email='ai_m@a.test', password='Password123!',
+            role='MEMBER', enterprise=self.company_a,
+        )
+        self.log = AIRequestLog.objects.create(
+            user=self.member_a, request_type='SUMMARIZE',
+            input_text='Company A confidential prompt', output_text='summary',
+        )
+        self.template = AIPromptTemplate.objects.create(
+            name='Shared Prompt', template_text='Summarize {{text}}',
+        )
+
+    def test_admin_does_not_read_another_companys_prompts(self):
+        self.client.force_authenticate(user=self.admin_b)
+        self.assertEqual(self.client.get('/api/ai/logs/').data, [])
+        self.assertEqual(
+            self.client.get(f'/api/ai/logs/{self.log.id}/').status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_admin_reads_their_own_companys_prompts(self):
+        self.client.force_authenticate(user=self.admin_a)
+        self.assertIn(self.log.id, [row['id'] for row in self.client.get('/api/ai/logs/').data])
+
+    def test_member_cannot_change_shared_prompt_templates(self):
+        self.client.force_authenticate(user=self.member_a)
+        detail = f'/api/ai/templates/{self.template.id}/'
+        self.assertEqual(
+            self.client.patch(detail, {'template_text': 'hijacked'}, format='json').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+        self.assertEqual(self.client.delete(detail).status_code, status.HTTP_403_FORBIDDEN)
+        self.template.refresh_from_db()
+        self.assertEqual(self.template.template_text, 'Summarize {{text}}')
+
+    def test_admin_can_change_templates(self):
+        self.client.force_authenticate(user=self.admin_a)
+        self.assertEqual(
+            self.client.patch(
+                f'/api/ai/templates/{self.template.id}/',
+                {'template_text': 'Summarize {{text}} briefly'}, format='json',
+            ).status_code,
+            status.HTTP_200_OK,
+        )

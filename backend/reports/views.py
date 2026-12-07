@@ -6,8 +6,9 @@ from django.db.models import Count, Q, Avg, F, Sum
 from django.utils import timezone
 from django.http import HttpResponse
 from datetime import timedelta
+from projects.access import projects_for
 from projects.models import Project, Task, Sprint, TaskHistory
-from tickets.models import Ticket
+from tickets.access import tickets_for
 import csv
 import io
 from reportlab.lib import colors
@@ -17,15 +18,9 @@ from reportlab.lib.styles import getSampleStyleSheet
 
 
 def get_accessible_projects_qs(user):
-    if user.is_superuser:
-        return Project.objects.all()
-    if getattr(user, 'enterprise', None):
-        return Project.objects.filter(
-            Q(team__enterprise=user.enterprise) | Q(members=user) | Q(created_by=user)
-        ).distinct()
-    return Project.objects.filter(
-        Q(members=user) | Q(team__members=user) | Q(created_by=user)
-    ).distinct()
+    # Reports must honour the same PRIVATE / TEAM_ONLY / PUBLIC rule as the
+    # project list, otherwise a colleague's private project shows up in stats.
+    return projects_for(user)
 
 
 class ReportsViewSet(viewsets.ViewSet):
@@ -39,18 +34,7 @@ class ReportsViewSet(viewsets.ViewSet):
         # Determine scope
         projects = get_accessible_projects_qs(user)
         tasks = Task.objects.filter(project__in=projects)
-        if user.is_superuser:
-            tickets = Ticket.objects.all()
-        elif getattr(user, 'enterprise', None):
-            tickets = Ticket.objects.filter(
-                Q(submitted_by__enterprise=user.enterprise) |
-                Q(assigned_to__enterprise=user.enterprise) |
-                Q(project_task__project__in=projects)
-            ).distinct()
-        else:
-            tickets = Ticket.objects.filter(
-                Q(assigned_to=user) | Q(submitted_by=user) | Q(project_task__project__in=projects)
-            ).distinct()
+        tickets = tickets_for(user)
         
         # KPI 1: Task Completion Rate (This Month)
         now = timezone.now()

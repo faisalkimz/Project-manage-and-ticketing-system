@@ -4,8 +4,9 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.decorators import action
 from django.db.models import Q
 from django.utils import timezone
-from projects.models import Project, Task
-from tickets.models import Ticket
+from projects.access import projects_for
+from projects.models import Task
+from tickets.access import tickets_for
 from knowledge.models import Document, WikiPage
 from users.models import User
 
@@ -54,17 +55,9 @@ class SearchViewSet(viewsets.ViewSet):
         user = request.user
         intent = self._parse_nl_intent(query)
 
-        # Scoped Projects
-        if user.is_superuser:
-            accessible_projects = Project.objects.all()
-        elif getattr(user, 'enterprise', None):
-            accessible_projects = Project.objects.filter(
-                Q(team__enterprise=user.enterprise) | Q(members=user) | Q(created_by=user)
-            ).distinct()
-        else:
-            accessible_projects = Project.objects.filter(
-                Q(members=user) | Q(team__members=user) | Q(created_by=user)
-            ).distinct()
+        # Scoped Projects: the same visibility rule the project list uses, so a
+        # colleague's PRIVATE project never appears in search results.
+        accessible_projects = projects_for(user)
 
         if project_id:
             accessible_projects = accessible_projects.filter(id=project_id)
@@ -86,7 +79,7 @@ class SearchViewSet(viewsets.ViewSet):
         
         # Search Tasks (supports project_id + semantic NL filters)
         if search_type in ['all', 'tasks']:
-            task_qs = Task.objects.filter(Q(project__in=accessible_projects) | Q(assigned_to=user))
+            task_qs = Task.objects.filter(project__in=accessible_projects)
             if project_id:
                 task_qs = task_qs.filter(project_id=project_id)
             if intent['priority']:
@@ -120,18 +113,7 @@ class SearchViewSet(viewsets.ViewSet):
                 
         # Search Tickets
         if search_type in ['all', 'tickets']:
-            if user.is_superuser:
-                tickets_qs = Ticket.objects.all()
-            elif getattr(user, 'enterprise', None):
-                tickets_qs = Ticket.objects.filter(
-                    Q(submitted_by__enterprise=user.enterprise) |
-                    Q(assigned_to__enterprise=user.enterprise) |
-                    Q(project_task__project__in=accessible_projects)
-                ).distinct()
-            else:
-                tickets_qs = Ticket.objects.filter(
-                    Q(submitted_by=user) | Q(assigned_to=user) | Q(project_task__project__in=accessible_projects)
-                ).distinct()
+            tickets_qs = tickets_for(user)
 
             tickets = tickets_qs.filter(
                 Q(title__icontains=query) | Q(description__icontains=query) | Q(ticket_number__icontains=query)
