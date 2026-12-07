@@ -3,10 +3,11 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.exceptions import PermissionDenied
-from rest_framework.parsers import MultiPartParser, FormParser
+from rest_framework.parsers import JSONParser, MultiPartParser, FormParser
 from django.db.models import Q
 from django.utils.text import slugify
 from users.permissions import is_admin
+from .access import assert_project_visible, assert_users_shareable
 from .models import Document, WikiPage, WikiPageVersion, Folder, SavedView
 from .serializers import (
     DocumentSerializer, WikiPageSerializer, WikiPageVersionSerializer,
@@ -17,7 +18,9 @@ class DocumentViewSet(viewsets.ModelViewSet):
     queryset = Document.objects.all()
     serializer_class = DocumentSerializer
     permission_classes = [IsAuthenticated]
-    parser_classes = [MultiPartParser, FormParser]
+    # Uploads are multipart, but permission changes and other metadata patches
+    # are sent as JSON from the knowledge page.
+    parser_classes = [JSONParser, MultiPartParser, FormParser]
     
     def get_queryset(self):
         user = self.request.user
@@ -28,7 +31,19 @@ class DocumentViewSet(viewsets.ModelViewSet):
             Q(allowed_users=user)
         ).distinct()
     
+    def _assert_payload_scope(self, serializer):
+        """The attach target and permission list come from the client."""
+        data = serializer.validated_data
+        content_type = data.get('content_type')
+        object_id = data.get('object_id')
+        if content_type is not None or object_id is not None:
+            from activity.access import assert_content_target_visible
+
+            assert_content_target_visible(self.request.user, content_type, object_id)
+        assert_users_shareable(self.request.user, data.get('allowed_users'), 'document')
+
     def perform_create(self, serializer):
+        self._assert_payload_scope(serializer)
         # Auto-set file metadata
         file_obj = self.request.FILES.get('file')
         if file_obj:
@@ -54,6 +69,7 @@ class DocumentViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         if not self._can_manage(self.get_object()):
             raise PermissionDenied('Only the uploader or an admin can change this document.')
+        self._assert_payload_scope(serializer)
         serializer.save()
 
     def perform_destroy(self, instance):
@@ -118,7 +134,19 @@ class WikiPageViewSet(viewsets.ModelViewSet):
             Q(allowed_editors=user)
         ).distinct()
     
+    def _assert_payload_scope(self, serializer):
+        """A page may only belong to a visible project or parent page, and be
+        shared inside the caller's company."""
+        data = serializer.validated_data
+        assert_project_visible(self.request.user, data.get('project'))
+        parent = data.get('parent_page')
+        if parent is not None and not self.get_queryset().filter(pk=parent.pk).exists():
+            raise PermissionDenied('You do not have access to that parent page.')
+        assert_users_shareable(self.request.user, data.get('allowed_viewers'), 'page')
+        assert_users_shareable(self.request.user, data.get('allowed_editors'), 'page')
+
     def perform_create(self, serializer):
+        self._assert_payload_scope(serializer)
         # Auto-generate slug
         title = serializer.validated_data.get('title')
         slug = slugify(title)
@@ -164,6 +192,7 @@ class WikiPageViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         if not self._can_manage(self.get_object()):
             raise PermissionDenied('Only the author or an allowed editor can edit this page.')
+        self._assert_payload_scope(serializer)
         page = serializer.save(last_edited_by=self.request.user)
         
         # Create version history
@@ -251,9 +280,38 @@ class FolderViewSet(viewsets.ModelViewSet):
         return Folder.objects.filter(
             Q(created_by=user) | Q(allowed_users=user)
         ).distinct()
+
+    def _can_manage(self, folder):
+        user = self.request.user
+        if user.is_superuser or folder.created_by_id == user.id:
+            return True
+        # Admins moderate folders inside their own company only.
+        return bool(
+            is_admin(user)
+            and user.enterprise_id is not None
+            and folder.created_by_id
+            and folder.created_by.enterprise_id == user.enterprise_id
+        )
+
+    def _assert_payload_scope(self, serializer):
+        data = serializer.validated_data
+        assert_project_visible(self.request.user, data.get('project'))
+        assert_users_shareable(self.request.user, data.get('allowed_users'), 'folder')
     
     def perform_create(self, serializer):
+        self._assert_payload_scope(serializer)
         serializer.save(created_by=self.request.user)
+
+    def perform_update(self, serializer):
+        if not self._can_manage(self.get_object()):
+            raise PermissionDenied('Only the creator or an admin can change this folder.')
+        self._assert_payload_scope(serializer)
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        if not self._can_manage(instance):
+            raise PermissionDenied('Only the creator or an admin can delete this folder.')
+        instance.delete()
 
 class SavedViewViewSet(viewsets.ModelViewSet):
     queryset = SavedView.objects.all()
