@@ -129,7 +129,18 @@ class DirectMessageViewSet(viewsets.ModelViewSet):
         return qs
 
     def perform_create(self, serializer):
-        serializer.save(sender=self.request.user)
+        from users.models import User
+        recipient = serializer.validated_data.get('recipient')
+        actor = self.request.user
+        # Direct messages never cross company boundaries. A user may only
+        # message someone in the same enterprise (or, for platform accounts,
+        # another platform account).
+        if recipient is not None and not getattr(actor, 'is_superuser', False):
+            if actor.enterprise_id != getattr(recipient, 'enterprise_id', None):
+                raise PermissionDenied('You cannot message users outside your company.')
+            if recipient.id == actor.id:
+                raise PermissionDenied('You cannot send a direct message to yourself.')
+        serializer.save(sender=actor)
 
 
 class RealtimeStreamView(View):

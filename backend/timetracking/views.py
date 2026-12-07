@@ -16,8 +16,15 @@ class TimeEntryViewSet(viewsets.ModelViewSet):
     
     def get_queryset(self):
         user = self.request.user
-        if user_role_in(user, ['ADMIN', 'PROJECT_MANAGER']):
+        if user.is_superuser:
             return TimeEntry.objects.all()
+        if user_role_in(user, ['ADMIN', 'PROJECT_MANAGER']):
+            from projects.access import projects_for
+            accessible = projects_for(user)
+            return TimeEntry.objects.filter(
+                Q(project__in=accessible)
+                | Q(project__isnull=True, user__enterprise_id=user.enterprise_id)
+            ).distinct()
         # Allow users to see their own entries or entries for projects they are in
         return TimeEntry.objects.filter(Q(user=user) | Q(project__members=user)).distinct()
 

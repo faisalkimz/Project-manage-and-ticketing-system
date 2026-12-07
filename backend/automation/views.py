@@ -323,10 +323,16 @@ class AutomationTemplateViewSet(viewsets.ModelViewSet):
             return False
         if template.created_by_id == user.id:
             return True
-        return bool(
-            user_role_in(user, ['ADMIN'])
-            and template.enterprise_id == user.enterprise_id
-        )
+        # Cross-company trust: an admin may only moderate templates that
+        # belong to their own company AND were created inside it. Shared
+        # (null-enterprise) templates are superuser-managed only.
+        if template.enterprise_id is None or user.enterprise_id is None:
+            return False
+        if template.enterprise_id != user.enterprise_id:
+            return False
+        if template.created_by is not None and template.created_by.enterprise_id != user.enterprise_id:
+            return False
+        return bool(user_role_in(user, ['ADMIN']))
 
     def perform_update(self, serializer):
         if not self._can_manage(self.get_object()):

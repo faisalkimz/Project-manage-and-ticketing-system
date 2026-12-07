@@ -106,3 +106,78 @@ class UserAuthAndEnterpriseTests(APITestCase):
 
         del_res = self.client.delete(f'/api/users/scim/v2/Users/{user_id}')
         self.assertEqual(del_res.status_code, status.HTTP_204_NO_CONTENT)
+
+
+class SCIMCrossTenantTests(APITestCase):
+    """SCIM provisioning must never cross company boundaries."""
+
+    def setUp(self):
+        self.org_a = Enterprise.objects.create(name='Org A', domain='org-a.com')
+        self.org_b = Enterprise.objects.create(name='Org B', domain='org-b.com')
+        self.admin_a = User.objects.create_user(
+            username='admin_a', email='admin@org-a.com', password='Password123!',
+            role='ADMIN', enterprise=self.org_a,
+        )
+        self.admin_b = User.objects.create_user(
+            username='admin_b', email='admin@org-b.com', password='Password123!',
+            role='ADMIN', enterprise=self.org_b,
+        )
+        self.member_b = User.objects.create_user(
+            username='member_b', email='member@org-b.com', password='Password123!',
+            role='MEMBER', enterprise=self.org_b,
+        )
+
+    def test_admin_does_not_list_other_companys_users(self):
+        self.client.force_authenticate(user=self.admin_a)
+        res = self.client.get('/api/users/scim/v2/Users')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        usernames = [r['userName'] for r in res.data['Resources']]
+        self.assertIn('admin_a', usernames)
+        self.assertNotIn('admin_b', usernames)
+        self.assertNotIn('member_b', usernames)
+
+    def test_admin_cannot_read_other_companys_user(self):
+        self.client.force_authenticate(user=self.admin_a)
+        res = self.client.get(f'/api/users/scim/v2/Users/{self.member_b.id}')
+        self.assertEqual(res.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_admin_cannot_patch_or_delete_other_companys_user(self):
+        self.client.force_authenticate(user=self.admin_a)
+        patch_res = self.client.patch(
+            f'/api/users/scim/v2/Users/{self.member_b.id}',
+            {'active': False}, format='json',
+        )
+        self.assertEqual(patch_res.status_code, status.HTTP_404_NOT_FOUND)
+        self.member_b.refresh_from_db()
+        self.assertTrue(self.member_b.is_active)
+
+        del_res = self.client.delete(f'/api/users/scim/v2/Users/{self.member_b.id}')
+        self.assertEqual(del_res.status_code, status.HTTP_404_NOT_FOUND)
+        self.member_b.refresh_from_db()
+        self.assertTrue(self.member_b.is_active)
+
+    def test_create_rejects_username_colliding_across_companies(self):
+        # admin_b creates a user named 'shared_name' in org B
+        self.client.force_authenticate(user=self.admin_b)
+        res = self.client.post('/api/users/scim/v2/Users', {
+            'userName': 'shared_name',
+            'emails': [{'value': 'shared@org-b.com', 'primary': True}],
+        }, format='json')
+        self.assertIn(res.status_code, (status.HTTP_201_CREATED, status.HTTP_200_OK))
+
+        # admin_a must not be able to hijack it
+        self.client.force_authenticate(user=self.admin_a)
+        hijack = self.client.post('/api/users/scim/v2/Users', {
+            'userName': 'shared_name',
+            'emails': [{'value': 'hijack@org-a.com', 'primary': True}],
+        }, format='json')
+        self.assertEqual(hijack.status_code, status.HTTP_409_CONFLICT)
+
+    def test_non_admin_cannot_use_scim(self):
+        member_a = User.objects.create_user(
+            username='member_a', email='member@org-a.com', password='Password123!',
+            role='MEMBER', enterprise=self.org_a,
+        )
+        self.client.force_authenticate(user=member_a)
+        self.assertEqual(self.client.get('/api/users/scim/v2/Users').status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(self.client.post('/api/users/scim/v2/Users', {'userName': 'x'}).status_code, status.HTTP_403_FORBIDDEN)

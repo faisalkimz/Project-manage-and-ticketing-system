@@ -136,12 +136,12 @@ class AIPromptTemplateViewSet(viewsets.ModelViewSet):
             or getattr(user, 'role', '') in ['ADMIN', 'SUPERADMIN']
         ):
             raise PermissionDenied('Only an administrator can change AI prompt templates.')
-        if (
-            template is not None
-            and not user.is_superuser
-            and template.enterprise_id != user.enterprise_id
-        ):
-            raise PermissionDenied("You can only change your own company's prompt templates.")
+        if template is not None and not user.is_superuser:
+            # Shared (null-enterprise) templates are platform-managed only.
+            if template.enterprise_id is None or user.enterprise_id is None:
+                raise PermissionDenied("You can only change your own company's prompt templates.")
+            if template.enterprise_id != user.enterprise_id:
+                raise PermissionDenied("You can only change your own company's prompt templates.")
 
     def perform_create(self, serializer):
         self._assert_can_manage()
