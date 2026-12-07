@@ -1,5 +1,6 @@
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from users.utils import user_role_in
@@ -31,6 +32,35 @@ class TimeEntryViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         self._assert_project_access(serializer.validated_data.get('project'))
         serializer.save(user=self.request.user)
+
+    def _assert_can_edit(self, entry):
+        """Time is personal: only the owner (or a manager) may change it."""
+        user = self.request.user
+        return bool(
+            user.is_superuser
+            or entry.user_id == user.id
+            or user_role_in(user, ('ADMIN', 'MANAGER', 'PROJECT_MANAGER'))
+        )
+
+    def perform_update(self, serializer):
+        entry = self.get_object()
+        if not self._assert_can_edit(entry):
+            raise PermissionDenied('You can only change your own time entries.')
+        user = self.request.user
+        if not user_role_in(user, ('ADMIN', 'MANAGER', 'PROJECT_MANAGER')) and (
+            'approval_status' in serializer.validated_data
+            or 'approved_by' in serializer.validated_data
+        ):
+            raise PermissionDenied('Only a manager can approve or reject time entries.')
+        self._assert_project_access(
+            serializer.validated_data.get('project', entry.project)
+        )
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        if not self._assert_can_edit(instance):
+            raise PermissionDenied('You can only delete your own time entries.')
+        instance.delete()
 
     @action(detail=False, methods=['post'])
     def start_timer(self, request):
@@ -168,11 +198,67 @@ class WorkScheduleViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
     
     def get_queryset(self):
-        if user_role_in(self.request.user, ['ADMIN', 'PROJECT_MANAGER']):
+        user = self.request.user
+        if user.is_superuser:
             return WorkSchedule.objects.all()
-        return WorkSchedule.objects.filter(user=self.request.user)
+        if user_role_in(user, ('ADMIN', 'PROJECT_MANAGER', 'MANAGER')) and user.enterprise_id:
+            return WorkSchedule.objects.filter(user__enterprise_id=user.enterprise_id)
+        return WorkSchedule.objects.filter(user=user)
+
+    def _assert_target_user(self, target):
+        """A schedule may only be written for yourself or a colleague."""
+        if target is None or target.pk == self.request.user.pk:
+            return
+        user = self.request.user
+        allowed = user.is_superuser or (
+            user_role_in(user, ('ADMIN', 'PROJECT_MANAGER', 'MANAGER'))
+            and user.enterprise_id
+            and target.enterprise_id == user.enterprise_id
+        )
+        if not allowed:
+            raise PermissionDenied('You can only manage your own work schedule.')
+
+    def perform_create(self, serializer):
+        target = serializer.validated_data.get('user') or self.request.user
+        self._assert_target_user(target)
+        serializer.save(user=target)
+
+    def perform_update(self, serializer):
+        self._assert_target_user(serializer.validated_data.get('user'))
+        serializer.save()
+
 
 class ResourceHolidayViewSet(viewsets.ModelViewSet):
     queryset = ResourceHoliday.objects.all()
     serializer_class = ResourceHolidaySerializer
     permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        """Holidays are personal; managers see their own company's people."""
+        user = self.request.user
+        if user.is_superuser:
+            return ResourceHoliday.objects.all()
+        if user_role_in(user, ('ADMIN', 'PROJECT_MANAGER', 'MANAGER')) and user.enterprise_id:
+            return ResourceHoliday.objects.filter(user__enterprise_id=user.enterprise_id)
+        return ResourceHoliday.objects.filter(user=user)
+
+    def _assert_target_user(self, target):
+        if target is None or target.pk == self.request.user.pk:
+            return
+        user = self.request.user
+        allowed = user.is_superuser or (
+            user_role_in(user, ('ADMIN', 'PROJECT_MANAGER', 'MANAGER'))
+            and user.enterprise_id
+            and target.enterprise_id == user.enterprise_id
+        )
+        if not allowed:
+            raise PermissionDenied('You can only manage your own holiday records.')
+
+    def perform_create(self, serializer):
+        target = serializer.validated_data.get('user') or self.request.user
+        self._assert_target_user(target)
+        serializer.save(user=target)
+
+    def perform_update(self, serializer):
+        self._assert_target_user(serializer.validated_data.get('user'))
+        serializer.save()

@@ -7,7 +7,10 @@ from users.permissions import require_project_creator, require_project_editor, r
 from django.utils import timezone
 from django.db.models import Q
 from activity.models import AuditLog
-from .access import can_access_project, projects_for, scoped_to_visible_projects
+from .access import (
+    can_access_project, portfolios_for, programs_for, projects_for,
+    scoped_to_visible_projects,
+)
 from .models import (
     Project, Task, TaskChecklistItem, Tag, Milestone, ProjectCategory,
     Portfolio, Program, ProjectGoal, Deliverable, ProjectStatus, Sprint,
@@ -41,13 +44,7 @@ class PortfolioViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        user = self.request.user
-        # Support both the old Role FK and the newer string 'role' field
-        is_admin = user_has_role(user, 'ADMIN')
-
-        if is_admin:
-            return Portfolio.objects.all()
-        return Portfolio.objects.filter(owner=user)
+        return portfolios_for(self.request.user)
 
     def perform_create(self, serializer):
         serializer.save(owner=self.request.user)
@@ -107,12 +104,7 @@ class ProgramViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        user = self.request.user
-        is_admin = user_has_role(user, 'ADMIN')
-
-        if is_admin:
-            return Program.objects.all()
-        return Program.objects.filter(owner=user)
+        return programs_for(self.request.user)
 
     def perform_create(self, serializer):
         serializer.save(owner=self.request.user)
@@ -286,8 +278,30 @@ class ProjectViewSet(viewsets.ModelViewSet):
             raise PermissionDenied('You can only use teams from your company.')
         return team
 
+    def _assert_related_scope(self, serializer):
+        """A project may only point at parents/programs/portfolios you can reach.
+
+        The serializer echoes those objects back (name, description, member
+        projects), so an unchecked FK would leak another company's records.
+        """
+        user = self.request.user
+        data = serializer.validated_data
+
+        parent = data.get('parent_project')
+        if parent is not None and not can_access_project(user, parent):
+            raise PermissionDenied('You do not have access to that parent project.')
+
+        program = data.get('program')
+        if program is not None and not programs_for(user).filter(pk=program.pk).exists():
+            raise PermissionDenied('You do not have access to that program.')
+
+        portfolio = data.get('portfolio')
+        if portfolio is not None and not portfolios_for(user).filter(pk=portfolio.pk).exists():
+            raise PermissionDenied('You do not have access to that portfolio.')
+
     def perform_create(self, serializer):
         require_project_creator(self.request.user)
+        self._assert_related_scope(serializer)
 
         # Generate a simple key if not provided (e.g., from first 3 letters of name)
         name = self.request.data.get('name', 'PRJ')
@@ -305,6 +319,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
     def perform_update(self, serializer):
         require_project_editor(self.request.user)
+        self._assert_related_scope(serializer)
         self._resolve_team(serializer)
         serializer.save()
 
@@ -628,9 +643,31 @@ class TaskViewSet(viewsets.ModelViewSet):
         if project is None or not can_access_project(self.request.user, project):
             raise PermissionDenied('You do not have access to that project.')
 
+    def _assert_task_refs_writable(self, serializer):
+        """Related tasks/sprints/milestones must live in a project you can reach.
+
+        The task response embeds their details, so an unchecked FK would leak
+        names and dates from a project the caller cannot open.
+        """
+        user = self.request.user
+        data = serializer.validated_data
+        for field, label in (
+            ('parent_task', 'parent task'),
+            ('milestone', 'milestone'),
+            ('sprint', 'sprint'),
+        ):
+            related = data.get(field)
+            if related is not None and not can_access_project(user, related.project):
+                raise PermissionDenied(f'You do not have access to that {label}\'s project.')
+
+        for dependency in data.get('dependencies') or []:
+            if not can_access_project(user, dependency.project):
+                raise PermissionDenied('You do not have access to that dependency\'s project.')
+
     def perform_create(self, serializer):
         require_task_writer(self.request.user)
         self._assert_project_writable(serializer.validated_data.get('project'))
+        self._assert_task_refs_writable(serializer)
         instance = serializer.save()
         TaskHistory.objects.create(
             task=instance,
@@ -661,6 +698,7 @@ class TaskViewSet(viewsets.ModelViewSet):
         require_task_writer(self.request.user)
         if 'project' in serializer.validated_data:
             self._assert_project_writable(serializer.validated_data['project'])
+        self._assert_task_refs_writable(serializer)
 
         old_instance = self.get_object()
         new_instance = serializer.save()
@@ -824,6 +862,12 @@ class TaskChecklistItemViewSet(viewsets.ModelViewSet):
             raise PermissionDenied('You do not have access to that task\'s project.')
         serializer.save()
 
+    def perform_update(self, serializer):
+        task = serializer.validated_data.get('task')
+        if task is not None and not can_access_project(self.request.user, task.project):
+            raise PermissionDenied('You do not have access to that task\'s project.')
+        serializer.save()
+
     @action(detail=True, methods=['post', 'patch'], url_path='toggle')
     def toggle(self, request, pk=None):
         item = self.get_object()
@@ -951,6 +995,12 @@ class SprintCapacityViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         sprint = serializer.validated_data.get('sprint')
         if sprint is None or not can_access_project(self.request.user, sprint.project):
+            raise PermissionDenied('You do not have access to that sprint\'s project.')
+        serializer.save()
+
+    def perform_update(self, serializer):
+        sprint = serializer.validated_data.get('sprint')
+        if sprint is not None and not can_access_project(self.request.user, sprint.project):
             raise PermissionDenied('You do not have access to that sprint\'s project.')
         serializer.save()
 

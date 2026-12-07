@@ -1,5 +1,6 @@
 from rest_framework import viewsets, permissions, status
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from users.utils import user_role_in
 from .models import Ticket, TicketNote, TicketQueue
@@ -18,7 +19,20 @@ class TicketViewSet(viewsets.ModelViewSet):
             'submitted_by', 'assigned_to', 'project_task'
         )
 
+    def _assert_project_task_writable(self, serializer):
+        """A ticket may only link a task the caller can actually open.
+
+        The ticket response embeds the linked task, so an unchecked id would
+        expose another project's task details.
+        """
+        from projects.access import can_access_project
+
+        task = serializer.validated_data.get('project_task')
+        if task is not None and not can_access_project(self.request.user, task.project):
+            raise PermissionDenied('You do not have access to that task\'s project.')
+
     def perform_create(self, serializer):
+        self._assert_project_task_writable(serializer)
         queue = serializer.validated_data.get('queue') or TicketQueue.objects.filter(is_default=True).first()
         assigned_to = serializer.validated_data.get('assigned_to')
 
@@ -45,6 +59,7 @@ class TicketViewSet(viewsets.ModelViewSet):
         serializer.save(**save_kwargs)
 
     def perform_update(self, serializer):
+        self._assert_project_task_writable(serializer)
         # We can track changes here to have the user context
         instance = serializer.save()
         # The signal in signals.py will handle the data tracking, 
@@ -229,16 +244,32 @@ class TicketViewSet(viewsets.ModelViewSet):
 
 
 class TicketQueueViewSet(viewsets.ModelViewSet):
+    """Queues are shared routing config: everyone reads, managers change."""
+
     queryset = TicketQueue.objects.all().order_by('-is_default', 'name')
     serializer_class = TicketQueueSerializer
     permission_classes = [permissions.IsAuthenticated]
 
+    def _assert_can_manage(self):
+        user = self.request.user
+        if not (
+            user.is_superuser
+            or user_role_in(user, ('ADMIN', 'MANAGER', 'PROJECT_MANAGER'))
+        ):
+            raise PermissionDenied('Only an admin or manager can change ticket queues.')
+
     def perform_create(self, serializer):
+        self._assert_can_manage()
         if serializer.validated_data.get('is_default'):
             TicketQueue.objects.filter(is_default=True).update(is_default=False)
         serializer.save()
 
     def perform_update(self, serializer):
+        self._assert_can_manage()
         if serializer.validated_data.get('is_default'):
             TicketQueue.objects.filter(is_default=True).exclude(id=self.get_object().id).update(is_default=False)
         serializer.save()
+
+    def perform_destroy(self, instance):
+        self._assert_can_manage()
+        instance.delete()

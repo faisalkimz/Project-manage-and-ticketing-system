@@ -3,8 +3,8 @@ from rest_framework import status
 from django.utils import timezone
 from datetime import timedelta
 from users.models import User, Enterprise
-from projects.models import Project
-from .models import Ticket, SLAPolicy
+from projects.models import Project, Task
+from .models import Ticket, TicketQueue, SLAPolicy
 
 
 class TicketAndSLATests(APITestCase):
@@ -39,3 +39,95 @@ class TicketAndSLATests(APITestCase):
         self.assertTrue(ticket.sla_breached)
         self.assertTrue(ticket.escalated)
         self.assertEqual(ticket.priority, 'CRITICAL')
+
+
+class TicketObjectAuthorizationTests(APITestCase):
+    """Tickets, their linked tasks and queue config stay inside a company."""
+
+    def setUp(self):
+        self.org_a = Enterprise.objects.create(name='Org A', domain='org-a.com')
+        self.org_b = Enterprise.objects.create(name='Org B', domain='org-b.com')
+        self.owner = User.objects.create_user(
+            username='agent_a', email='agent@org-a.com', password='Password123!',
+            role='ADMIN', enterprise=self.org_a,
+        )
+        self.outsider = User.objects.create_user(
+            username='agent_b', email='agent@org-b.com', password='Password123!',
+            role='ADMIN', enterprise=self.org_b,
+        )
+        self.member = User.objects.create_user(
+            username='member_a', email='member@org-a.com', password='Password123!',
+            role='MEMBER', enterprise=self.org_a,
+        )
+        self.project = Project.objects.create(
+            name='Org A Support', key='SUP', created_by=self.owner,
+        )
+        self.task = Task.objects.create(project=self.project, title='Org A task')
+        self.ticket = Ticket.objects.create(
+            title='Org A ticket', description='private', submitted_by=self.owner,
+        )
+        self.queue = TicketQueue.objects.create(name='Org A Queue')
+        self.client.force_authenticate(user=self.outsider)
+
+    def test_other_company_ticket_is_invisible_and_immutable(self):
+        self.assertEqual(
+            self.client.get(f'/api/tickets/tickets/{self.ticket.id}/').status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+        self.assertEqual(
+            self.client.patch(
+                f'/api/tickets/tickets/{self.ticket.id}/',
+                {'title': 'Hijacked'}, format='json',
+            ).status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+        self.assertEqual(
+            self.client.delete(f'/api/tickets/tickets/{self.ticket.id}/').status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+        self.ticket.refresh_from_db()
+        self.assertEqual(self.ticket.title, 'Org A ticket')
+
+    def test_ticket_cannot_link_another_companys_task(self):
+        res = self.client.post('/api/tickets/tickets/', {
+            'title': 'Linked to foreign task',
+            'description': 'attempt',
+            'project_task': self.task.id,
+        }, format='json')
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertFalse(Ticket.objects.filter(title='Linked to foreign task').exists())
+
+        own_ticket = Ticket.objects.create(
+            title='Org B ticket', description='mine', submitted_by=self.outsider,
+        )
+        patch_res = self.client.patch(
+            f'/api/tickets/tickets/{own_ticket.id}/',
+            {'project_task': self.task.id}, format='json',
+        )
+        self.assertEqual(patch_res.status_code, status.HTTP_403_FORBIDDEN)
+        own_ticket.refresh_from_db()
+        self.assertIsNone(own_ticket.project_task)
+
+    def test_only_managers_can_change_shared_queues(self):
+        self.client.force_authenticate(user=self.member)
+        self.assertEqual(
+            self.client.patch(
+                f'/api/tickets/queues/{self.queue.id}/',
+                {'name': 'Renamed by member'}, format='json',
+            ).status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+        self.assertEqual(
+            self.client.delete(f'/api/tickets/queues/{self.queue.id}/').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+        self.assertTrue(TicketQueue.objects.filter(id=self.queue.id).exists())
+
+        self.client.force_authenticate(user=self.owner)
+        self.assertEqual(
+            self.client.patch(
+                f'/api/tickets/queues/{self.queue.id}/',
+                {'name': 'Renamed by admin'}, format='json',
+            ).status_code,
+            status.HTTP_200_OK,
+        )

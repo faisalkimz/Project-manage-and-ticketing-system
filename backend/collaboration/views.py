@@ -38,20 +38,15 @@ class AnnouncementViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         user = self.request.user
         project_id = self.request.query_params.get('project_id')
-        from projects.models import Project
-        from django.db.models import Q
 
         if user.is_superuser:
             qs = Announcement.objects.all()
-        elif getattr(user, 'enterprise', None):
-            accessible_project_ids = Project.objects.filter(
-                Q(team__enterprise=user.enterprise) | Q(members=user) | Q(created_by=user)
-            ).values_list('id', flat=True)
-            qs = Announcement.objects.filter(project_id__in=accessible_project_ids)
         else:
-            accessible_project_ids = Project.objects.filter(
-                Q(members=user) | Q(team__members=user) | Q(created_by=user)
-            ).values_list('id', flat=True)
+            # Visibility (PRIVATE / TEAM_ONLY / PUBLIC) is enforced by the
+            # project rule, so a private project's announcements stay private.
+            from projects.access import projects_for
+
+            accessible_project_ids = projects_for(user).values_list('id', flat=True)
             qs = Announcement.objects.filter(project_id__in=accessible_project_ids)
 
         if project_id:
@@ -68,10 +63,13 @@ class AnnouncementViewSet(viewsets.ModelViewSet):
 
     def _can_manage(self, announcement):
         user = self.request.user
+        if user.is_superuser or announcement.author_id == user.id:
+            return True
+        # Admins moderate their own company only, never another company's posts.
         return (
-            user.is_superuser
-            or announcement.author_id == user.id
-            or getattr(user, 'role', '') in ('ADMIN', 'SUPERADMIN')
+            getattr(user, 'role', '') in ('ADMIN', 'SUPERADMIN')
+            and user.enterprise_id is not None
+            and announcement.author.enterprise_id == user.enterprise_id
         )
 
     def perform_update(self, serializer):

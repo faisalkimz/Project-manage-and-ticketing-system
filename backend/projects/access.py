@@ -10,7 +10,9 @@ only thing keeping it private:
 """
 from django.db.models import Q
 
-from .models import Project
+from users.utils import user_has_role
+
+from .models import Portfolio, Program, Project
 
 
 def projects_for(user):
@@ -33,6 +35,24 @@ def projects_for(user):
 
 def can_access_project(user, project):
     return project is not None and projects_for(user).filter(pk=project.pk).exists()
+
+
+def portfolios_for(user):
+    """Portfolios a user may read, or link one of their projects into."""
+    if user.is_superuser:
+        return Portfolio.objects.all()
+    if user_has_role(user, 'ADMIN') and user.enterprise_id:
+        return Portfolio.objects.filter(owner__enterprise_id=user.enterprise_id)
+    return Portfolio.objects.filter(owner=user)
+
+
+def programs_for(user):
+    """Programs a user may read, or place one of their projects under."""
+    if user.is_superuser:
+        return Program.objects.all()
+    if user_has_role(user, 'ADMIN') and user.enterprise_id:
+        return Program.objects.filter(owner__enterprise_id=user.enterprise_id)
+    return Program.objects.filter(owner=user)
 
 
 def scoped_to_visible_projects(queryset, user, field='project', project_id=None):

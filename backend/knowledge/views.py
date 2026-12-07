@@ -267,11 +267,28 @@ class SavedViewViewSet(viewsets.ModelViewSet):
     
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
+
+    def _can_manage(self, saved_view):
+        # A shared view is readable by everyone, but only its owner may change
+        # or delete it.
+        return saved_view.user_id == self.request.user.id
+
+    def perform_update(self, serializer):
+        if not self._can_manage(self.get_object()):
+            raise PermissionDenied('Only the owner can change this saved view.')
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        if not self._can_manage(instance):
+            raise PermissionDenied('Only the owner can delete this saved view.')
+        instance.delete()
     
     @action(detail=True, methods=['post'])
     def set_default(self, request, pk=None):
         """Set this view as the default for the user"""
         saved_view = self.get_object()
+        if not self._can_manage(saved_view):
+            raise PermissionDenied('You can only make your own saved views the default.')
         
         # Remove default from other views of same type
         SavedView.objects.filter(
