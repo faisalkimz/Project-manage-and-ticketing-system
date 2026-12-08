@@ -36,8 +36,17 @@ class TimeEntryViewSet(viewsets.ModelViewSet):
         if project is not None and not can_access_project(self.request.user, project):
             raise PermissionDenied('You do not have access to that project.')
 
+    def _assert_task_access(self, task):
+        """Logging time against a task reveals its project, so scope it too."""
+        from rest_framework.exceptions import PermissionDenied
+        from projects.access import can_access_project
+
+        if task is not None and not can_access_project(self.request.user, task.project):
+            raise PermissionDenied('You do not have access to that task.')
+
     def perform_create(self, serializer):
         self._assert_project_access(serializer.validated_data.get('project'))
+        self._assert_task_access(serializer.validated_data.get('task'))
         serializer.save(user=self.request.user)
 
     def _assert_can_edit(self, entry):
@@ -61,6 +70,9 @@ class TimeEntryViewSet(viewsets.ModelViewSet):
             raise PermissionDenied('Only a manager can approve or reject time entries.')
         self._assert_project_access(
             serializer.validated_data.get('project', entry.project)
+        )
+        self._assert_task_access(
+            serializer.validated_data.get('task', entry.task)
         )
         serializer.save()
 
@@ -119,6 +131,7 @@ class TimeEntryViewSet(viewsets.ModelViewSet):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         self._assert_project_access(serializer.validated_data.get('project'))
+        self._assert_task_access(serializer.validated_data.get('task'))
         serializer.save(user=request.user, is_running=False, is_manual=True)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 

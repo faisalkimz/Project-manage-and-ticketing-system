@@ -108,6 +108,50 @@ class TicketObjectAuthorizationTests(APITestCase):
         own_ticket.refresh_from_db()
         self.assertIsNone(own_ticket.project_task)
 
+    def test_ticket_cannot_be_handed_to_another_companys_user(self):
+        # Creating with a foreign assignee is refused outright.
+        res = self.client.post('/api/tickets/tickets/', {
+            'title': 'Cross-company assignee',
+            'description': 'attempt',
+            'assigned_to': self.owner.id,
+        }, format='json')
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertFalse(
+            Ticket.objects.filter(title='Cross-company assignee').exists()
+        )
+
+        own_ticket = Ticket.objects.create(
+            title='Org B ticket', description='mine', submitted_by=self.outsider,
+        )
+        patch_res = self.client.patch(
+            f'/api/tickets/tickets/{own_ticket.id}/',
+            {'assigned_to': self.owner.id}, format='json',
+        )
+        self.assertEqual(patch_res.status_code, status.HTTP_403_FORBIDDEN)
+        own_ticket.refresh_from_db()
+        self.assertIsNone(own_ticket.assigned_to)
+
+        escalate_res = self.client.patch(
+            f'/api/tickets/tickets/{own_ticket.id}/',
+            {'escalated_to': self.owner.id}, format='json',
+        )
+        self.assertEqual(escalate_res.status_code, status.HTTP_403_FORBIDDEN)
+        own_ticket.refresh_from_db()
+        self.assertIsNone(own_ticket.escalated_to)
+
+        # A colleague from the same company is still allowed.
+        colleague = User.objects.create_user(
+            username='member_b', email='member@org-b.com', password='Password123!',
+            role='MEMBER', enterprise=self.org_b,
+        )
+        ok = self.client.patch(
+            f'/api/tickets/tickets/{own_ticket.id}/',
+            {'assigned_to': colleague.id}, format='json',
+        )
+        self.assertEqual(ok.status_code, status.HTTP_200_OK)
+        own_ticket.refresh_from_db()
+        self.assertEqual(own_ticket.assigned_to_id, colleague.id)
+
     def test_only_managers_can_change_shared_queues(self):
         self.client.force_authenticate(user=self.member)
         self.assertEqual(

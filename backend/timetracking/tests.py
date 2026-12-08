@@ -1,7 +1,7 @@
 from rest_framework.test import APITestCase
 from rest_framework import status
 
-from projects.models import Project
+from projects.models import Project, Task
 from users.models import Enterprise, User
 from .models import ResourceHoliday, TimeEntry, WorkSchedule
 
@@ -78,6 +78,36 @@ class TimeTrackingAuthorizationTests(APITestCase):
         )
         self.holiday.refresh_from_db()
         self.assertEqual(self.holiday.name, 'Owner leave')
+
+    def test_cannot_log_time_against_another_companys_task(self):
+        other_org = Enterprise.objects.create(name='Other Org', domain='other.com')
+        outsider = User.objects.create_user(
+            username='outsider', email='outsider@other.com', password='Password123!',
+            role='ADMIN', enterprise=other_org,
+        )
+        foreign_project = Project.objects.create(
+            name='Other Board', key='OTH', created_by=outsider,
+        )
+        foreign_task = Task.objects.create(
+            project=foreign_project, title='Other company task',
+        )
+
+        res = self.client.post('/api/timetracking/entries/', {
+            'task': foreign_task.id, 'duration_minutes': 30,
+        }, format='json')
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertFalse(TimeEntry.objects.filter(task=foreign_task).exists())
+
+        own_entry = TimeEntry.objects.create(
+            user=self.teammate, project=self.project, duration_minutes=15,
+        )
+        move_res = self.client.patch(
+            f'/api/timetracking/entries/{own_entry.id}/',
+            {'task': foreign_task.id}, format='json',
+        )
+        self.assertEqual(move_res.status_code, status.HTTP_403_FORBIDDEN)
+        own_entry.refresh_from_db()
+        self.assertIsNone(own_entry.task)
 
     def test_member_cannot_write_another_users_schedule(self):
         schedule = WorkSchedule.objects.create(user=self.owner, daily_capacity_hours=8)

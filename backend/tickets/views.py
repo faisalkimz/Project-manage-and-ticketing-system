@@ -38,9 +38,29 @@ class TicketViewSet(viewsets.ModelViewSet):
         if queue is not None and queue.enterprise_id != self.request.user.enterprise_id:
             raise PermissionDenied('You do not have access to that ticket queue.')
 
+    def _assert_assignee_visible(self, serializer):
+        """A ticket may only be handed to people inside the caller's company.
+
+        Ticket visibility follows submitted_by/assigned_to, so assigning across
+        companies would hand the whole ticket to another tenant.
+        """
+        user = self.request.user
+        if user.is_superuser:
+            return
+        for field, label in (
+            ('assigned_to', 'assignee'),
+            ('escalated_to', 'escalation target'),
+        ):
+            target = serializer.validated_data.get(field)
+            if target is not None and target.enterprise_id != user.enterprise_id:
+                raise PermissionDenied(
+                    f'You can only choose a {label} from your own company.'
+                )
+
     def perform_create(self, serializer):
         self._assert_project_task_writable(serializer)
         self._assert_queue_visible(serializer)
+        self._assert_assignee_visible(serializer)
         queue = serializer.validated_data.get('queue') or (
             TicketQueue.objects.filter(
                 is_default=True, enterprise=self.request.user.enterprise_id
@@ -75,6 +95,7 @@ class TicketViewSet(viewsets.ModelViewSet):
         self._assert_project_task_writable(serializer)
         # Re-routing on update must respect the same queue rule as creation.
         self._assert_queue_visible(serializer)
+        self._assert_assignee_visible(serializer)
         # We can track changes here to have the user context
         instance = serializer.save()
         # The signal in signals.py will handle the data tracking, 
