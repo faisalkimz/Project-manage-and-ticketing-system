@@ -8,8 +8,8 @@ from django.utils import timezone
 from django.db.models import Q
 from activity.models import AuditLog
 from .access import (
-    can_access_project, portfolios_for, programs_for, projects_for,
-    scoped_to_visible_projects,
+    can_access_project, can_use_tenant_row, enterprise_visible,
+    portfolios_for, programs_for, projects_for, scoped_to_visible_projects,
 )
 from .models import (
     Project, Task, TaskChecklistItem, Tag, Milestone, ProjectCategory,
@@ -37,6 +37,31 @@ class ProjectCategoryViewSet(viewsets.ModelViewSet):
     queryset = ProjectCategory.objects.all()
     serializer_class = ProjectCategorySerializer
     permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        return enterprise_visible(ProjectCategory.objects.all(), self.request.user)
+
+    def _assert_can_manage(self, category):
+        if category.enterprise_id is None:
+            if not self.request.user.is_superuser:
+                raise PermissionDenied('Shared categories are managed by the platform.')
+            return
+        if (
+            not self.request.user.is_superuser
+            and category.enterprise_id != self.request.user.enterprise_id
+        ):
+            raise PermissionDenied("You can only change your own company's categories.")
+
+    def perform_create(self, serializer):
+        serializer.save(enterprise=self.request.user.enterprise)
+
+    def perform_update(self, serializer):
+        self._assert_can_manage(self.get_object())
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        self._assert_can_manage(instance)
+        instance.delete()
 
 class PortfolioViewSet(viewsets.ModelViewSet):
     queryset = Portfolio.objects.all()
@@ -244,6 +269,31 @@ class TagViewSet(viewsets.ModelViewSet):
     serializer_class = TagSerializer
     permission_classes = [permissions.IsAuthenticated]
 
+    def get_queryset(self):
+        return enterprise_visible(Tag.objects.all(), self.request.user)
+
+    def _assert_can_manage(self, tag):
+        if tag.enterprise_id is None:
+            if not self.request.user.is_superuser:
+                raise PermissionDenied('Shared tags are managed by the platform.')
+            return
+        if (
+            not self.request.user.is_superuser
+            and tag.enterprise_id != self.request.user.enterprise_id
+        ):
+            raise PermissionDenied("You can only change your own company's tags.")
+
+    def perform_create(self, serializer):
+        serializer.save(enterprise=self.request.user.enterprise)
+
+    def perform_update(self, serializer):
+        self._assert_can_manage(self.get_object())
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        self._assert_can_manage(instance)
+        instance.delete()
+
 class ProjectViewSet(viewsets.ModelViewSet):
     queryset = Project.objects.all()
     serializer_class = ProjectSerializer
@@ -298,6 +348,10 @@ class ProjectViewSet(viewsets.ModelViewSet):
         portfolio = data.get('portfolio')
         if portfolio is not None and not portfolios_for(user).filter(pk=portfolio.pk).exists():
             raise PermissionDenied('You do not have access to that portfolio.')
+
+        category = data.get('category')
+        if category is not None and not can_use_tenant_row(user, category):
+            raise PermissionDenied('You do not have access to that category.')
 
     def perform_create(self, serializer):
         require_project_creator(self.request.user)
@@ -663,6 +717,10 @@ class TaskViewSet(viewsets.ModelViewSet):
         for dependency in data.get('dependencies') or []:
             if not can_access_project(user, dependency.project):
                 raise PermissionDenied('You do not have access to that dependency\'s project.')
+
+        for tag in data.get('tags') or []:
+            if not can_use_tenant_row(user, tag):
+                raise PermissionDenied('You do not have access to that tag.')
 
     def perform_create(self, serializer):
         require_task_writer(self.request.user)

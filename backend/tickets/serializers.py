@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Ticket, TicketNote, TicketQueue
+from .models import Ticket, TicketNote, TicketQueue, TicketCategory
 from users.serializers import UserSerializer
 from projects.serializers import TaskSerializer, TagSerializer
 from activity.serializers import CommentSerializer, AttachmentSerializer, AuditLogSerializer
@@ -28,6 +28,15 @@ class TicketQueueSerializer(serializers.ModelSerializer):
         from .access import tickets_for
 
         return tickets_for(user).filter(queue=obj).count()
+
+class TicketCategorySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = TicketCategory
+        fields = [
+            'id', 'name', 'description', 'parent_category',
+            'default_sla_hours', 'enterprise',
+        ]
+        read_only_fields = ['enterprise']
 
 class TicketNoteSerializer(serializers.ModelSerializer):
     author_username = serializers.CharField(source='author.username', read_only=True)

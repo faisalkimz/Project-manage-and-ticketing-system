@@ -6,6 +6,10 @@ class ProjectCategory(models.Model):
     name = models.CharField(max_length=100)
     description = models.TextField(blank=True)
     color = models.CharField(max_length=7, default='#6366F1')
+    enterprise = models.ForeignKey(
+        'users.Enterprise', on_delete=models.CASCADE, null=True, blank=True,
+        related_name='project_categories',
+    )
 
     def __str__(self):
         return self.name
@@ -96,6 +100,10 @@ class ProjectGoal(models.Model):
 class Tag(models.Model):
     name = models.CharField(max_length=50)
     color = models.CharField(max_length=7, default='#6366F1') # Hex color
+    enterprise = models.ForeignKey(
+        'users.Enterprise', on_delete=models.CASCADE, null=True, blank=True,
+        related_name='tags',
+    )
 
     def __str__(self):
         return self.name

@@ -3,8 +3,8 @@ from rest_framework import status
 from django.utils import timezone
 from datetime import timedelta
 from users.models import User, Enterprise
-from projects.models import Project, Task
-from .models import Ticket, TicketQueue, SLAPolicy
+from projects.models import Project, Tag, Task
+from .models import Ticket, TicketCategory, TicketQueue, SLAPolicy
 
 
 class TicketAndSLATests(APITestCase):
@@ -297,3 +297,100 @@ class TicketObjectAuthorizationTests(APITestCase):
         self.assertEqual(
             self.client.get(f'/api/tickets/queues/{self.queue.id}/').data['ticket_count'], 1,
         )
+
+
+class TicketTaxonomyScopeTests(APITestCase):
+    """Ticket categories and tags stay inside a company, or are shared."""
+
+    def setUp(self):
+        self.org_a = Enterprise.objects.create(name='Org A', domain='ttax-a.com')
+        self.org_b = Enterprise.objects.create(name='Org B', domain='ttax-b.com')
+        self.owner = User.objects.create_user(
+            username='taxi_a', email='taxi@ttax-a.com', password='Password123!',
+            role='ADMIN', enterprise=self.org_a,
+        )
+        self.outsider = User.objects.create_user(
+            username='taxi_b', email='taxi@ttax-b.com', password='Password123!',
+            role='ADMIN', enterprise=self.org_b,
+        )
+        self.category_a = TicketCategory.objects.create(
+            name='Org A category', enterprise=self.org_a,
+        )
+        self.category_b = TicketCategory.objects.create(
+            name='Org B category', enterprise=self.org_b,
+        )
+        self.shared_category = TicketCategory.objects.create(name='Shared category')
+        self.tag_a = Tag.objects.create(name='ticket-tag-a', enterprise=self.org_a)
+        self.tag_b = Tag.objects.create(name='ticket-tag-b', enterprise=self.org_b)
+        self.shared_tag = Tag.objects.create(name='ticket-tag-shared')
+        self.client.force_authenticate(user=self.owner)
+
+    def test_ticket_category_list_is_company_scoped(self):
+        res = self.client.get('/api/tickets/categories/')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        ids = {row['id'] for row in res.data}
+        self.assertIn(self.category_a.id, ids)
+        self.assertIn(self.shared_category.id, ids)
+        self.assertNotIn(self.category_b.id, ids)
+
+    def test_created_ticket_category_belongs_to_the_callers_company(self):
+        res = self.client.post('/api/tickets/categories/', {
+            'name': 'New ticket category',
+            'enterprise': self.org_b.id,
+        }, format='json')
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(
+            TicketCategory.objects.get(id=res.data['id']).enterprise_id,
+            self.org_a.id,
+        )
+
+    def test_foreign_ticket_category_is_hidden_and_shared_is_platform_managed(self):
+        foreign = f'/api/tickets/categories/{self.category_b.id}/'
+        self.assertEqual(self.client.get(foreign).status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(
+            self.client.patch(foreign, {'name': 'Hijacked'}, format='json').status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+
+        shared = f'/api/tickets/categories/{self.shared_category.id}/'
+        self.assertEqual(self.client.get(shared).status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            self.client.patch(shared, {'name': 'Hijacked'}, format='json').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+    def test_ticket_cannot_use_foreign_category_or_tag(self):
+        foreign_category = self.client.post('/api/tickets/tickets/', {
+            'title': 'Foreign category',
+            'description': 'attempt',
+            'ticket_category': self.category_b.id,
+        }, format='json')
+        self.assertEqual(foreign_category.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertFalse(Ticket.objects.filter(title='Foreign category').exists())
+
+        foreign_tag = self.client.post('/api/tickets/tickets/', {
+            'title': 'Foreign tag',
+            'description': 'attempt',
+            'tags': [self.tag_b.id],
+        }, format='json')
+        self.assertEqual(foreign_tag.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertFalse(Ticket.objects.filter(title='Foreign tag').exists())
+
+        own_ticket = Ticket.objects.create(
+            title='Own ticket', description='mine', submitted_by=self.owner,
+        )
+        patch_res = self.client.patch(
+            f'/api/tickets/tickets/{own_ticket.id}/',
+            {'ticket_category': self.category_b.id}, format='json',
+        )
+        self.assertEqual(patch_res.status_code, status.HTTP_403_FORBIDDEN)
+        own_ticket.refresh_from_db()
+        self.assertIsNone(own_ticket.ticket_category)
+
+        ok = self.client.post('/api/tickets/tickets/', {
+            'title': 'Shared taxonomy',
+            'description': 'allowed',
+            'ticket_category': self.shared_category.id,
+            'tags': [self.shared_tag.id],
+        }, format='json')
+        self.assertEqual(ok.status_code, status.HTTP_201_CREATED)

@@ -37,6 +37,26 @@ def can_access_project(user, project):
     return project is not None and projects_for(user).filter(pk=project.pk).exists()
 
 
+def enterprise_visible(queryset, user):
+    """Shared (null-enterprise) rows plus the caller's own company's rows."""
+    if user.is_superuser:
+        return queryset
+    if user.enterprise_id:
+        return queryset.filter(
+            Q(enterprise__isnull=True) | Q(enterprise_id=user.enterprise_id)
+        )
+    return queryset.filter(enterprise__isnull=True)
+
+
+def can_use_tenant_row(user, obj):
+    """Shared rows are usable by everyone; company rows only by that company."""
+    if user.is_superuser:
+        return True
+    return obj.enterprise_id is None or (
+        user.enterprise_id is not None and obj.enterprise_id == user.enterprise_id
+    )
+
+
 def portfolios_for(user):
     """Portfolios a user may read, or link one of their projects into."""
     if user.is_superuser:

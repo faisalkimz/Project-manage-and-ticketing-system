@@ -3,12 +3,57 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from users.utils import user_role_in
-from .models import Ticket, TicketNote, TicketQueue
-from .serializers import TicketSerializer, TicketNoteSerializer, TicketQueueSerializer
+from .models import Ticket, TicketNote, TicketQueue, TicketCategory
+from .serializers import (
+    TicketSerializer, TicketNoteSerializer, TicketQueueSerializer,
+    TicketCategorySerializer,
+)
 from .access import tickets_for
-from projects.access import projects_for
+from projects.access import (
+    can_use_tenant_row, enterprise_visible, projects_for,
+)
 from django.db.models import Q
 from projects.models import Task, Project
+
+class TicketCategoryViewSet(viewsets.ModelViewSet):
+    """Ticket categories: shared platform rows plus the caller's company."""
+
+    queryset = TicketCategory.objects.all()
+    serializer_class = TicketCategorySerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        return enterprise_visible(TicketCategory.objects.all(), self.request.user)
+
+    def _assert_can_manage(self, category):
+        if category.enterprise_id is None:
+            if not self.request.user.is_superuser:
+                raise PermissionDenied('Shared categories are managed by the platform.')
+            return
+        if (
+            not self.request.user.is_superuser
+            and category.enterprise_id != self.request.user.enterprise_id
+        ):
+            raise PermissionDenied("You can only change your own company's categories.")
+
+    def _assert_parent_visible(self, serializer):
+        parent = serializer.validated_data.get('parent_category')
+        if parent is not None and not can_use_tenant_row(self.request.user, parent):
+            raise PermissionDenied('You do not have access to that parent category.')
+
+    def perform_create(self, serializer):
+        self._assert_parent_visible(serializer)
+        serializer.save(enterprise=self.request.user.enterprise)
+
+    def perform_update(self, serializer):
+        self._assert_can_manage(self.get_object())
+        self._assert_parent_visible(serializer)
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        self._assert_can_manage(instance)
+        instance.delete()
+
 
 class TicketViewSet(viewsets.ModelViewSet):
     queryset = Ticket.objects.all()
@@ -38,6 +83,16 @@ class TicketViewSet(viewsets.ModelViewSet):
         if queue is not None and queue.enterprise_id != self.request.user.enterprise_id:
             raise PermissionDenied('You do not have access to that ticket queue.')
 
+    def _assert_taxonomy_visible(self, serializer):
+        """A ticket may only use tags and categories from its own company or shared."""
+        user = self.request.user
+        category = serializer.validated_data.get('ticket_category')
+        if category is not None and not can_use_tenant_row(user, category):
+            raise PermissionDenied('You do not have access to that ticket category.')
+        for tag in serializer.validated_data.get('tags') or []:
+            if not can_use_tenant_row(user, tag):
+                raise PermissionDenied('You do not have access to that tag.')
+
     def _assert_assignee_visible(self, serializer):
         """A ticket may only be handed to people inside the caller's company.
 
@@ -61,6 +116,7 @@ class TicketViewSet(viewsets.ModelViewSet):
         self._assert_project_task_writable(serializer)
         self._assert_queue_visible(serializer)
         self._assert_assignee_visible(serializer)
+        self._assert_taxonomy_visible(serializer)
         queue = serializer.validated_data.get('queue') or (
             TicketQueue.objects.filter(
                 is_default=True, enterprise=self.request.user.enterprise_id
@@ -96,6 +152,7 @@ class TicketViewSet(viewsets.ModelViewSet):
         # Re-routing on update must respect the same queue rule as creation.
         self._assert_queue_visible(serializer)
         self._assert_assignee_visible(serializer)
+        self._assert_taxonomy_visible(serializer)
         # We can track changes here to have the user context
         instance = serializer.save()
         # The signal in signals.py will handle the data tracking, 

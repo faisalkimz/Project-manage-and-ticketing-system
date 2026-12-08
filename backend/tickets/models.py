@@ -33,6 +33,10 @@ class TicketQueue(models.Model):
 
 class TicketCategory(models.Model):
     """Categories for tickets"""
+    enterprise = models.ForeignKey(
+        'users.Enterprise', on_delete=models.CASCADE, null=True, blank=True,
+        related_name='ticket_categories',
+    )
     name = models.CharField(max_length=100)
     description = models.TextField(blank=True)
     parent_category = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True, related_name='subcategories')

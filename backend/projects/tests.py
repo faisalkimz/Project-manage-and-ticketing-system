@@ -3,7 +3,9 @@ from datetime import date, timedelta
 from rest_framework.test import APITestCase
 from rest_framework import status
 from users.models import User, Enterprise
-from .models import Milestone, Portfolio, Project, Sprint, Task
+from .models import (
+    Milestone, Portfolio, Project, ProjectCategory, Sprint, Tag, Task,
+)
 
 
 class ProjectAndTaskApiTests(APITestCase):
@@ -175,3 +177,116 @@ class ProjectObjectAuthorizationTests(APITestCase):
             {'task': self.task.id}, format='json',
         )
         self.assertEqual(move.status_code, status.HTTP_403_FORBIDDEN)
+
+
+class TaxonomyEnterpriseScopeTests(APITestCase):
+    """Project categories and tags are shared or owned by one company."""
+
+    def setUp(self):
+        self.org_a = Enterprise.objects.create(name='Org A', domain='tax-a.com')
+        self.org_b = Enterprise.objects.create(name='Org B', domain='tax-b.com')
+        self.admin_a = User.objects.create_user(
+            username='tax_admin_a', email='tax@tax-a.com', password='Password123!',
+            role='ADMIN', enterprise=self.org_a,
+        )
+        self.admin_b = User.objects.create_user(
+            username='tax_admin_b', email='tax@tax-b.com', password='Password123!',
+            role='ADMIN', enterprise=self.org_b,
+        )
+        self.category_a = ProjectCategory.objects.create(
+            name='Org A category', enterprise=self.org_a,
+        )
+        self.category_b = ProjectCategory.objects.create(
+            name='Org B category', enterprise=self.org_b,
+        )
+        self.shared_category = ProjectCategory.objects.create(name='Shared category')
+        self.tag_a = Tag.objects.create(name='tag-a', enterprise=self.org_a)
+        self.tag_b = Tag.objects.create(name='tag-b', enterprise=self.org_b)
+        self.shared_tag = Tag.objects.create(name='tag-shared')
+        self.project = Project.objects.create(
+            name='Org A Board', key='TAXA', created_by=self.admin_a,
+        )
+        self.client.force_authenticate(user=self.admin_a)
+
+    def test_category_list_is_company_scoped(self):
+        res = self.client.get('/api/projects/categories/')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        ids = {row['id'] for row in res.data}
+        self.assertIn(self.category_a.id, ids)
+        self.assertIn(self.shared_category.id, ids)
+        self.assertNotIn(self.category_b.id, ids)
+
+    def test_tag_list_is_company_scoped(self):
+        res = self.client.get('/api/projects/tags/')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        ids = {row['id'] for row in res.data}
+        self.assertIn(self.tag_a.id, ids)
+        self.assertIn(self.shared_tag.id, ids)
+        self.assertNotIn(self.tag_b.id, ids)
+
+    def test_created_taxonomy_belongs_to_the_callers_company(self):
+        category = self.client.post('/api/projects/categories/', {
+            'name': 'New category',
+            # The client cannot pick a company for the row.
+            'enterprise': self.org_b.id,
+        }, format='json')
+        self.assertEqual(category.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(
+            ProjectCategory.objects.get(id=category.data['id']).enterprise_id,
+            self.org_a.id,
+        )
+
+        tag = self.client.post('/api/projects/tags/', {
+            'name': 'new-tag', 'enterprise': self.org_b.id,
+        }, format='json')
+        self.assertEqual(tag.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(Tag.objects.get(id=tag.data['id']).enterprise_id, self.org_a.id)
+
+    def test_foreign_rows_are_invisible_and_shared_rows_are_platform_managed(self):
+        foreign = f'/api/projects/categories/{self.category_b.id}/'
+        self.assertEqual(self.client.get(foreign).status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(
+            self.client.patch(foreign, {'name': 'Hijacked'}, format='json').status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+
+        shared = f'/api/projects/categories/{self.shared_category.id}/'
+        self.assertEqual(self.client.get(shared).status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            self.client.patch(shared, {'name': 'Hijacked'}, format='json').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+        self.assertEqual(self.client.delete(shared).status_code, status.HTTP_403_FORBIDDEN)
+        self.shared_category.refresh_from_db()
+        self.assertEqual(self.shared_category.name, 'Shared category')
+
+    def test_project_cannot_reference_another_companys_category(self):
+        res = self.client.patch(
+            f'/api/projects/projects/{self.project.id}/',
+            {'category': self.category_b.id}, format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+        self.project.refresh_from_db()
+        self.assertIsNone(self.project.category)
+
+        ok = self.client.patch(
+            f'/api/projects/projects/{self.project.id}/',
+            {'category': self.shared_category.id}, format='json',
+        )
+        self.assertEqual(ok.status_code, status.HTTP_200_OK)
+
+    def test_task_cannot_reference_another_companys_tag(self):
+        res = self.client.post('/api/projects/tasks/', {
+            'project': self.project.id,
+            'title': 'Tagged task',
+            'tags': [self.tag_b.id],
+        }, format='json')
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertFalse(Task.objects.filter(title='Tagged task').exists())
+
+        ok = self.client.post('/api/projects/tasks/', {
+            'project': self.project.id,
+            'title': 'Tagged with shared',
+            'tags': [self.shared_tag.id],
+        }, format='json')
+        self.assertEqual(ok.status_code, status.HTTP_201_CREATED)

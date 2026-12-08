@@ -15,7 +15,8 @@ class CustomFieldDefinitionSerializer(serializers.ModelSerializer):
 class ProjectCategorySerializer(serializers.ModelSerializer):
     class Meta:
         model = ProjectCategory
-        fields = '__all__'
+        fields = ['id', 'name', 'description', 'color', 'enterprise']
+        read_only_fields = ['enterprise']
 
 class PortfolioSerializer(serializers.ModelSerializer):
     owner_details = UserSerializer(source='owner', read_only=True)
@@ -60,7 +61,8 @@ class ProjectStatusSerializer(serializers.ModelSerializer):
 class TagSerializer(serializers.ModelSerializer):
     class Meta:
         model = Tag
-        fields = '__all__'
+        fields = ['id', 'name', 'color', 'enterprise']
+        read_only_fields = ['enterprise']
 
 class SprintSerializer(serializers.ModelSerializer):
     task_count = serializers.IntegerField(source='tasks.count', read_only=True)
