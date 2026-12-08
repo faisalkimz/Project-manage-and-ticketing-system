@@ -12,6 +12,9 @@ from .access import (
 )
 import re
 
+# Roles that can read internal comments (and therefore their mention previews).
+INTERNAL_COMMENT_ROLES = ['ADMIN', 'DEVELOPER', 'PROJECT_MANAGER']
+
 def _is_admin_of(user, owner):
     """Admins moderate content inside their own company only.
 
@@ -70,7 +73,6 @@ class CommentViewSet(viewsets.ModelViewSet):
         try:
             from django.contrib.auth import get_user_model
             from collaboration.models import Notification
-            from django.contrib.contenttypes.models import ContentType
             
             User = get_user_model()
             # Extract @username patterns (alphanumeric and underscore)
@@ -78,8 +80,14 @@ class CommentViewSet(viewsets.ModelViewSet):
             if not mentioned_usernames:
                 return
 
-            # Lookup users in the database
-            users = User.objects.filter(username__in=mentioned_usernames).exclude(id=self.request.user.id)
+            # Lookup users in the database. Internal comments stay invisible
+            # to non-managers, so filter those recipients out up front.
+            users = User.objects.filter(
+                username__in=mentioned_usernames
+            ).exclude(id=self.request.user.id)
+            if comment.is_internal:
+                users = users.filter(role__in=INTERNAL_COMMENT_ROLES)
+
             ct = ContentType.objects.get_for_model(comment)
             preview = (comment.text[:80] + '...') if len(comment.text) > 80 else comment.text
 
@@ -104,7 +112,7 @@ class CommentViewSet(viewsets.ModelViewSet):
         queryset = super().get_queryset().filter(visible_content_filter(user))
         
         # Visibility logic for internal comments
-        if not user_role_in(user, ['ADMIN', 'DEVELOPER', 'PROJECT_MANAGER']):
+        if not user_role_in(user, INTERNAL_COMMENT_ROLES):
             queryset = queryset.filter(is_internal=False)
             
         content_type = self.request.query_params.get('content_type')

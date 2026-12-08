@@ -98,13 +98,15 @@ class MentionNotificationVisibilityTests(APITestCase):
         )
         self.project.members.add(self.author, self.member_a)
 
-    def _comment(self, text):
+    def _comment(self, text, **extra):
         self.client.force_authenticate(user=self.author)
-        return self.client.post('/api/activity/comments/', {
+        payload = {
             'text': text,
             'content_type_name': 'project',
             'object_id': self.project.id,
-        }, format='json')
+        }
+        payload.update(extra)
+        return self.client.post('/api/activity/comments/', payload, format='json')
 
     def test_only_users_seeing_the_target_are_notified(self):
         res = self._comment(
@@ -122,6 +124,22 @@ class MentionNotificationVisibilityTests(APITestCase):
         self.assertFalse(Notification.objects.filter(user=self.outsider_a).exists())
         # And a mention never reaches another company's notification feed.
         self.assertFalse(Notification.objects.filter(user=self.outsider_b).exists())
+
+    def test_internal_comment_mentions_skip_non_managers(self):
+        admin_a = User.objects.create_user(
+            username='mention_admin_a', email='admin@mention-a.test',
+            password='Password123!', role='ADMIN', enterprise=self.company_a,
+        )
+        self.project.members.add(admin_a)
+
+        res = self._comment(
+            '@mention_member_a @mention_admin_a internal only', is_internal=True,
+        )
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+
+        # The member sees the project but not internal comments, so no preview.
+        self.assertFalse(Notification.objects.filter(user=self.member_a).exists())
+        self.assertTrue(Notification.objects.filter(user=admin_a).exists())
 
     def test_mentions_on_a_shared_target_still_notify(self):
         self.project.visibility = 'PUBLIC'
