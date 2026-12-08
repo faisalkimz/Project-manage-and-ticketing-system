@@ -30,3 +30,17 @@ class CollaborationRealtimeTests(APITestCase):
     def test_sse_stream_requires_auth(self):
         res = self.client.get('/api/collaboration/stream/?once=1')
         self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_sse_query_token_obeys_ip_allowlist(self):
+        """A token in the query string must not skip the IP allowlists."""
+        self.user.enforce_ip_whitelist = True
+        self.user.ip_whitelist = ['203.0.113.10']
+        self.user.save(update_fields=['enforce_ip_whitelist', 'ip_whitelist'])
+        token = str(RefreshToken.for_user(self.user).access_token)
+        url = f'/api/collaboration/stream/?once=1&token={token}'
+
+        blocked = self.client.get(url, REMOTE_ADDR='198.51.100.20')
+        self.assertEqual(blocked.status_code, status.HTTP_403_FORBIDDEN)
+
+        allowed = self.client.get(url, REMOTE_ADDR='203.0.113.10')
+        self.assertEqual(allowed.status_code, status.HTTP_200_OK)

@@ -14,7 +14,7 @@ from .serializers import (
 )
 from .models import User, TeamInvite, Team, OAuthConnection, UserSession
 from .permissions import is_admin
-from .security import get_client_ip
+from .security import LOOPBACK_IPS, get_client_ip, ip_allowlist_allows
 from django.conf import settings
 from django.core.cache import cache
 from django.contrib.auth import get_user_model
@@ -25,29 +25,8 @@ from django.utils.http import urlsafe_base64_decode
 
 # Role model removed, using CharField
 
-LOOPBACK_IPS = {'127.0.0.1', '::1', 'localhost'}
 SOCIAL_2FA_MAX_FAILURES = 5
 SOCIAL_2FA_FAILURE_WINDOW = 15 * 60  # seconds
-
-
-def _ip_allowlist_allows(user, ip):
-    """Whether the user's own and their company's IP allowlists admit ``ip``.
-
-    Matches the rules already applied at password login and by
-    SecurityMiddleware: a user-level list exempts loopback for local access,
-    while a company-level list is mandatory for every address.
-    """
-    if (
-        user.enforce_ip_whitelist
-        and user.ip_whitelist
-        and ip not in user.ip_whitelist
-        and ip not in LOOPBACK_IPS
-    ):
-        return False
-    enterprise = user.enterprise
-    if enterprise and enterprise.enforce_ip_whitelist and ip not in enterprise.ip_whitelist:
-        return False
-    return True
 
 
 def _social_2fa_locked_response():
@@ -892,7 +871,7 @@ class SocialLoginView(generics.GenericAPIView):
         # Enforce the same IP allowlists as password login and the API
         # middleware before any tokens or provider credentials are stored.
         client_ip = get_client_ip(request)
-        if not _ip_allowlist_allows(user, client_ip):
+        if not ip_allowlist_allows(user, client_ip):
             return Response(
                 {'error': 'Access denied from this IP address.'},
                 status=status.HTTP_403_FORBIDDEN,

@@ -7,6 +7,7 @@ from django.http import HttpResponse
 from django.test import RequestFactory, override_settings
 from django.utils import timezone
 from datetime import timedelta
+from rest_framework_simplejwt.tokens import RefreshToken
 from .middleware import SecurityMiddleware
 from .models import (
     OAuthConnection, User, Enterprise, TeamInvite, SubscriptionPlan,
@@ -428,6 +429,57 @@ class ClientIpTrustTests(APITestCase):
 
         response = SecurityMiddleware(lambda r: HttpResponse('ok'))(request)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+
+class JwtIpAllowlistTests(APITestCase):
+    """Bearer-token requests obey the same IP allowlists as login."""
+
+    def setUp(self):
+        self.enterprise = Enterprise.objects.create(name='Token Org', domain='token.test')
+        self.user = User.objects.create_user(
+            username='token_user', email='token@token.test', password='Password123!',
+            role='MEMBER', enterprise=self.enterprise, enforce_ip_whitelist=True,
+            ip_whitelist=['203.0.113.10'],
+        )
+        token = RefreshToken.for_user(self.user).access_token
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {token}')
+
+    def _profile(self, **meta):
+        return self.client.get('/api/users/profile/', **meta)
+
+    def test_listed_ip_is_allowed(self):
+        res = self._profile(REMOTE_ADDR='203.0.113.10')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data['username'], 'token_user')
+
+    def test_unlisted_ip_is_forbidden(self):
+        res = self._profile(REMOTE_ADDR='198.51.100.20')
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertNotIn('username', res.data)
+
+    def test_forged_forwarded_header_does_not_bypass_token_allowlist(self):
+        res = self._profile(
+            REMOTE_ADDR='198.51.100.20', HTTP_X_FORWARDED_FOR='203.0.113.10',
+        )
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertNotIn('username', res.data)
+
+    def test_enterprise_allowlist_applies_to_token_requests(self):
+        self.user.enforce_ip_whitelist = False
+        self.user.save(update_fields=['enforce_ip_whitelist'])
+        self.enterprise.enforce_ip_whitelist = True
+        self.enterprise.ip_whitelist = ['203.0.113.10']
+        self.enterprise.save(update_fields=['enforce_ip_whitelist', 'ip_whitelist'])
+
+        allowed = self._profile(REMOTE_ADDR='203.0.113.10')
+        self.assertEqual(allowed.status_code, status.HTTP_200_OK)
+        blocked = self._profile(REMOTE_ADDR='198.51.100.20')
+        self.assertEqual(blocked.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_loopback_keeps_the_local_access_exemption(self):
+        # The same exemption password and social login grant for local access.
+        res = self._profile(REMOTE_ADDR='127.0.0.1')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
 
 
 class SCIMCrossTenantTests(APITestCase):

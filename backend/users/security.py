@@ -1,4 +1,4 @@
-"""Client-IP resolution shared by the login paths and SecurityMiddleware.
+"""Client-IP resolution shared by the login, token auth and session paths.
 
 ``X-Forwarded-For`` is attacker-controlled unless the request really arrived
 through a proxy we operate, so only addresses/CIDRs listed in
@@ -54,3 +54,26 @@ def get_client_ip(request):
         if not any(candidate in network for network in networks):
             return str(candidate)
     return str(remote)
+
+
+LOOPBACK_IPS = frozenset({'127.0.0.1', '::1', 'localhost'})
+
+
+def ip_allowlist_allows(user, ip):
+    """Whether the user's own and their company's IP allowlists admit ``ip``.
+
+    The password login, social login and token authentication paths all call
+    this, so every way into the API applies one rule: a user-level list exempts
+    loopback for local access, a company-level list is mandatory everywhere.
+    """
+    if (
+        user.enforce_ip_whitelist
+        and user.ip_whitelist
+        and ip not in user.ip_whitelist
+        and ip not in LOOPBACK_IPS
+    ):
+        return False
+    enterprise = user.enterprise
+    if enterprise and enterprise.enforce_ip_whitelist and ip not in enterprise.ip_whitelist:
+        return False
+    return True

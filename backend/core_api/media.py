@@ -63,10 +63,10 @@ def _token_viewer(request, path):
 
 def _authenticated_user(request):
     """JWT or session user, for requests made by the app itself."""
-    from rest_framework_simplejwt.authentication import JWTAuthentication
+    from users.authentication import IPAllowlistJWTAuthentication
 
     try:
-        result = JWTAuthentication().authenticate(request)
+        result = IPAllowlistJWTAuthentication().authenticate(request)
         if result:
             return result[0]
     except Exception:

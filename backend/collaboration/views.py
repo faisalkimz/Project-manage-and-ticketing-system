@@ -176,6 +176,13 @@ class RealtimeStreamView(View):
         if not user:
             return JsonResponse({'detail': 'Authentication required.'}, status=401)
 
+        # Both the query-token and header paths land here, so the IP
+        # allowlists apply before any event stream is opened.
+        from users.security import get_client_ip, ip_allowlist_allows
+
+        if not ip_allowlist_allows(user, get_client_ip(request)):
+            return JsonResponse({'detail': 'Access denied from this IP address.'}, status=403)
+
         once = request.GET.get('once') == '1'
 
         def event_stream():
