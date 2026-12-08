@@ -2,6 +2,7 @@ import pyotp
 from unittest import mock
 from rest_framework.test import APITestCase
 from rest_framework import status
+from django.core.cache import cache
 from django.utils import timezone
 from datetime import timedelta
 from .models import (
@@ -173,6 +174,7 @@ class SocialLoginTwoFactorTests(APITestCase):
     """Provider login must honour the same 2FA policy as password login."""
 
     def setUp(self):
+        cache.clear()
         self.enterprise = Enterprise.objects.create(name='Social Org', domain='social.com')
         self.user = User.objects.create_user(
             username='social_user', email='social@social.com', password='Password123!',
@@ -218,6 +220,116 @@ class SocialLoginTwoFactorTests(APITestCase):
         self.assertIn('access', res.data)
         self.assertIn('refresh', res.data)
         self.assertTrue(OAuthConnection.objects.filter(user=self.user).exists())
+
+
+class SocialLoginHardeningTests(APITestCase):
+    """Social login must apply account state, IP policy and 2FA attempt limits."""
+
+    def setUp(self):
+        cache.clear()
+        self.enterprise = Enterprise.objects.create(name='Hardened Org', domain='hardened.com')
+        self.user = User.objects.create_user(
+            username='hardened_user', email='hardened@hardened.com',
+            password='Password123!', role='MEMBER', enterprise=self.enterprise,
+        )
+
+    def _social_login(self, ip='203.0.113.10', **extra):
+        provider_response = mock.Mock()
+        provider_response.json.return_value = {
+            'email': self.user.email, 'sub': 'google-456', 'name': 'Hardened User',
+        }
+        provider_response.raise_for_status.return_value = None
+        provider_response.ok = True
+        payload = {'provider': 'google', 'access_token': 'provider-token'}
+        payload.update(extra)
+        with mock.patch('requests.get', return_value=provider_response):
+            return self.client.post(
+                '/api/users/social-login/', payload, format='json', REMOTE_ADDR=ip,
+            )
+
+    def _enable_2fa(self):
+        self.user.generate_otp_secret()
+        self.user.is_2fa_enabled = True
+        self.user.save(update_fields=['is_2fa_enabled'])
+
+    def _wrong_code(self):
+        good = pyotp.TOTP(self.user.otp_secret).now()
+        return f"{(int(good) + 1) % 1000000:06d}"
+
+    def test_deactivated_account_is_refused(self):
+        self.user.is_active = False
+        self.user.save(update_fields=['is_active'])
+
+        res = self._social_login()
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertNotIn('access', res.data)
+        self.assertNotIn('refresh', res.data)
+        self.assertFalse(OAuthConnection.objects.filter(user=self.user).exists())
+
+    def test_user_ip_allowlist_blocks_unknown_address(self):
+        self.user.enforce_ip_whitelist = True
+        self.user.ip_whitelist = ['203.0.113.10']
+        self.user.save(update_fields=['enforce_ip_whitelist', 'ip_whitelist'])
+
+        blocked = self._social_login(ip='198.51.100.20')
+        self.assertEqual(blocked.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertNotIn('access', blocked.data)
+        self.assertFalse(OAuthConnection.objects.filter(user=self.user).exists())
+
+        allowed = self._social_login(ip='203.0.113.10')
+        self.assertEqual(allowed.status_code, status.HTTP_200_OK)
+        self.assertIn('access', allowed.data)
+
+    def test_enterprise_ip_allowlist_blocks_unknown_address(self):
+        self.enterprise.enforce_ip_whitelist = True
+        self.enterprise.ip_whitelist = ['203.0.113.10']
+        self.enterprise.save(update_fields=['enforce_ip_whitelist', 'ip_whitelist'])
+
+        blocked = self._social_login(ip='198.51.100.20')
+        self.assertEqual(blocked.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertNotIn('access', blocked.data)
+        self.assertFalse(OAuthConnection.objects.filter(user=self.user).exists())
+
+        allowed = self._social_login(ip='203.0.113.10')
+        self.assertEqual(allowed.status_code, status.HTTP_200_OK)
+        self.assertIn('access', allowed.data)
+
+    def test_invalid_totp_codes_are_rate_limited(self):
+        self._enable_2fa()
+        wrong = self._wrong_code()
+
+        for _ in range(4):
+            res = self._social_login(otp=wrong)
+            self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
+            self.assertEqual(res.data['code'], '2fa_invalid')
+
+        locked = self._social_login(otp=wrong)
+        self.assertEqual(locked.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+        self.assertEqual(locked.data['code'], '2fa_locked')
+        self.assertIn('Retry-After', locked)
+        self.assertNotIn('access', locked.data)
+
+        # Even the correct code is refused while the window is locked.
+        good = pyotp.TOTP(self.user.otp_secret).now()
+        still_locked = self._social_login(otp=good)
+        self.assertEqual(still_locked.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+        self.assertNotIn('access', still_locked.data)
+        self.assertFalse(OAuthConnection.objects.filter(user=self.user).exists())
+
+    def test_valid_code_clears_failed_attempts(self):
+        self._enable_2fa()
+        wrong = self._wrong_code()
+        for _ in range(2):
+            self.assertEqual(
+                self._social_login(otp=wrong).status_code,
+                status.HTTP_401_UNAUTHORIZED,
+            )
+
+        good = pyotp.TOTP(self.user.otp_secret).now()
+        res = self._social_login(otp=good)
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertIn('access', res.data)
+        self.assertIsNone(cache.get(f'social-login-2fa-failures:{self.user.pk}'))
 
 
 class SCIMCrossTenantTests(APITestCase):
