@@ -79,6 +79,37 @@ class TimeTrackingAuthorizationTests(APITestCase):
         self.holiday.refresh_from_db()
         self.assertEqual(self.holiday.name, 'Owner leave')
 
+    def test_member_cannot_set_approval_fields_through_normal_payloads(self):
+        create_res = self.client.post('/api/timetracking/entries/', {
+            'project': self.project.id,
+            'duration_minutes': 30,
+            'approval_status': 'APPROVED',
+            'approved_by': self.owner.id,
+        }, format='json')
+        self.assertEqual(create_res.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertFalse(TimeEntry.objects.filter(user=self.teammate).exists())
+
+        own_entry = TimeEntry.objects.create(
+            user=self.teammate, project=self.project, duration_minutes=20,
+        )
+        patch_res = self.client.patch(
+            f'/api/timetracking/entries/{own_entry.id}/',
+            {'approved_at': '2026-01-01T00:00:00Z'}, format='json',
+        )
+        self.assertEqual(patch_res.status_code, status.HTTP_403_FORBIDDEN)
+        own_entry.refresh_from_db()
+        self.assertIsNone(own_entry.approved_at)
+        self.assertEqual(own_entry.approval_status, 'PENDING')
+
+        # The approve action remains the manager path.
+        self.client.force_authenticate(user=self.owner)
+        approve_res = self.client.post(
+            f'/api/timetracking/entries/{own_entry.id}/approve/', {}, format='json',
+        )
+        self.assertEqual(approve_res.status_code, status.HTTP_200_OK)
+        own_entry.refresh_from_db()
+        self.assertEqual(own_entry.approval_status, 'APPROVED')
+
     def test_cannot_log_time_against_another_companys_task(self):
         other_org = Enterprise.objects.create(name='Other Org', domain='other.com')
         outsider = User.objects.create_user(

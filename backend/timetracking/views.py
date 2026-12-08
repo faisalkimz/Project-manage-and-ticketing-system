@@ -44,9 +44,21 @@ class TimeEntryViewSet(viewsets.ModelViewSet):
         if task is not None and not can_access_project(self.request.user, task.project):
             raise PermissionDenied('You do not have access to that task.')
 
+    APPROVAL_FIELDS = ('approval_status', 'approved_by', 'approved_at')
+
+    def _assert_approval_fields(self, serializer):
+        """Approval is a manager decision, not a field a member may post."""
+        from rest_framework.exceptions import PermissionDenied
+
+        if user_role_in(self.request.user, ('ADMIN', 'MANAGER', 'PROJECT_MANAGER')):
+            return
+        if any(field in serializer.validated_data for field in self.APPROVAL_FIELDS):
+            raise PermissionDenied('Only a manager can approve or reject time entries.')
+
     def perform_create(self, serializer):
         self._assert_project_access(serializer.validated_data.get('project'))
         self._assert_task_access(serializer.validated_data.get('task'))
+        self._assert_approval_fields(serializer)
         serializer.save(user=self.request.user)
 
     def _assert_can_edit(self, entry):
@@ -62,12 +74,7 @@ class TimeEntryViewSet(viewsets.ModelViewSet):
         entry = self.get_object()
         if not self._assert_can_edit(entry):
             raise PermissionDenied('You can only change your own time entries.')
-        user = self.request.user
-        if not user_role_in(user, ('ADMIN', 'MANAGER', 'PROJECT_MANAGER')) and (
-            'approval_status' in serializer.validated_data
-            or 'approved_by' in serializer.validated_data
-        ):
-            raise PermissionDenied('Only a manager can approve or reject time entries.')
+        self._assert_approval_fields(serializer)
         self._assert_project_access(
             serializer.validated_data.get('project', entry.project)
         )
@@ -132,6 +139,7 @@ class TimeEntryViewSet(viewsets.ModelViewSet):
         serializer.is_valid(raise_exception=True)
         self._assert_project_access(serializer.validated_data.get('project'))
         self._assert_task_access(serializer.validated_data.get('task'))
+        self._assert_approval_fields(serializer)
         serializer.save(user=request.user, is_running=False, is_manual=True)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
