@@ -6,19 +6,28 @@ const useAuthStore = create((set) => ({
     isAuthenticated: !!localStorage.getItem('token'),
     loading: false,
 
-    login: async (username, password) => {
+    login: async (username, password, otp = null) => {
         set({ loading: true });
         try {
-            const response = await api.post('/users/login/', { username, password });
+            const payload = { username, password };
+            if (otp) payload.otp = otp;
+            const response = await api.post('/users/login/', payload);
             localStorage.setItem('token', response.data.access);
             localStorage.setItem('refresh', response.data.refresh);
 
             const profile = await api.get('/users/profile/');
             set({ user: profile.data, isAuthenticated: true, loading: false });
-            return true;
+            return { ok: true };
         } catch (error) {
             set({ loading: false });
-            return false;
+            const data = error.response?.data || {};
+            if (error.response?.status === 401 && data.code === '2fa_required') {
+                return { ok: false, requires2fa: true };
+            }
+            return {
+                ok: false,
+                error: typeof data.detail === 'string' ? data.detail : null,
+            };
         }
     },
 

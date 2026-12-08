@@ -49,8 +49,8 @@ const Signup = () => {
 
         const success = await register(formData);
         if (success) {
-            const loginSuccess = await login(formData.username, formData.password);
-            navigate(loginSuccess ? '/onboarding' : '/login');
+            const loginResult = await login(formData.username, formData.password);
+            navigate(loginResult.ok ? '/onboarding' : '/login');
         } else {
             setError('That username or email is already in use.');
         }

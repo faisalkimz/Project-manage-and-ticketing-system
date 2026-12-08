@@ -8,27 +8,52 @@ import AuthShell from '../components/AuthShell';
 const Login = () => {
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
+    const [otp, setOtp] = useState('');
+    const [requires2fa, setRequires2fa] = useState(false);
     const [error, setError] = useState('');
     const { login, loading } = useAuthStore();
     const navigate = useNavigate();
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        if (!username || !password) return;
+        if (requires2fa ? !otp.trim() : (!username || !password)) return;
 
         setError('');
-        const success = await login(username, password);
-        if (success) {
+        const result = await login(
+            username,
+            password,
+            requires2fa ? otp.trim() : null,
+        );
+        if (result.ok) {
             navigate('/');
-        } else {
-            setError('That username and password do not match an account.');
+            return;
         }
+        if (result.requires2fa) {
+            setRequires2fa(true);
+            return;
+        }
+        setError(
+            result.error
+            || (requires2fa
+                ? 'That code is not valid. Try the current code from your authenticator.'
+                : 'That username and password do not match an account.'),
+        );
+    };
+
+    const handleUseDifferentAccount = () => {
+        setRequires2fa(false);
+        setOtp('');
+        setError('');
     };
 
     return (
         <AuthShell>
             <h1 className="text-[20px] font-semibold tracking-[-0.02em] text-[#1B1F27]">Log in</h1>
-            <p className="mt-1 text-[13px] text-[#697180]">Continue to your workspace.</p>
+            <p className="mt-1 text-[13px] text-[#697180]">
+                {requires2fa
+                    ? 'Enter the code from your authenticator app to finish signing in.'
+                    : 'Continue to your workspace.'}
+            </p>
 
             {error && (
                 <div className="mt-5 flex items-start gap-2 rounded border border-[#F0C9C4] bg-[#FBEAE7] px-3 py-2.5">
@@ -38,52 +63,89 @@ const Login = () => {
             )}
 
             <form onSubmit={handleSubmit} className="mt-5 space-y-3.5">
-                <div>
-                    <label htmlFor="username" className="field-label">Username</label>
-                    <input
-                        id="username"
-                        type="text"
-                        autoComplete="username"
-                        className="field"
-                        value={username}
-                        onChange={(e) => setUsername(e.target.value)}
-                        autoFocus
-                        required
-                    />
-                </div>
-                <div>
-                    <div className="flex items-center justify-between">
-                        <label htmlFor="password" className="field-label">Password</label>
-                        <Link to="/password-reset" className="text-[12px] font-medium text-[#3B54D6] hover:underline">Forgot password?</Link>
+                {requires2fa ? (
+                    <div>
+                        <label htmlFor="otp" className="field-label">Authentication code</label>
+                        <input
+                            id="otp"
+                            type="text"
+                            inputMode="numeric"
+                            autoComplete="one-time-code"
+                            maxLength={6}
+                            className="field"
+                            value={otp}
+                            onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
+                            autoFocus
+                            required
+                        />
+                        <p className="mt-1.5 text-[12px] leading-5 text-[#697180]">
+                            Enter the 6-digit code for <span className="font-medium">{username}</span>.
+                        </p>
                     </div>
-                    <input
-                        id="password"
-                        type="password"
-                        autoComplete="current-password"
-                        className="field"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        required
-                    />
-                </div>
+                ) : (
+                    <>
+                        <div>
+                            <label htmlFor="username" className="field-label">Username</label>
+                            <input
+                                id="username"
+                                type="text"
+                                autoComplete="username"
+                                className="field"
+                                value={username}
+                                onChange={(e) => setUsername(e.target.value)}
+                                autoFocus
+                                required
+                            />
+                        </div>
+                        <div>
+                            <div className="flex items-center justify-between">
+                                <label htmlFor="password" className="field-label">Password</label>
+                                <Link to="/password-reset" className="text-[12px] font-medium text-[#3B54D6] hover:underline">Forgot password?</Link>
+                            </div>
+                            <input
+                                id="password"
+                                type="password"
+                                autoComplete="current-password"
+                                className="field"
+                                value={password}
+                                onChange={(e) => setPassword(e.target.value)}
+                                required
+                            />
+                        </div>
+                    </>
+                )}
 
                 <button type="submit" disabled={loading} className="btn btn-primary w-full h-9">
-                    {loading ? <Loader size={15} className="animate-spin" /> : 'Log in'}
+                    {loading ? <Loader size={15} className="animate-spin" /> : requires2fa ? 'Verify code' : 'Log in'}
                 </button>
             </form>
 
-            <div className="my-5 flex items-center gap-3">
-                <div className="h-px flex-1 bg-[#E3E6EB]" />
-                <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#9AA2B1]">or</span>
-                <div className="h-px flex-1 bg-[#E3E6EB]" />
-            </div>
+            {requires2fa && (
+                <button
+                    type="button"
+                    onClick={handleUseDifferentAccount}
+                    className="mt-3 w-full text-[12px] font-medium text-[#3B54D6] hover:underline"
+                >
+                    Use a different account
+                </button>
+            )}
 
-            <SocialLoginButtons />
+            {!requires2fa && (
+                <>
+                    <div className="my-5 flex items-center gap-3">
+                        <div className="h-px flex-1 bg-[#E3E6EB]" />
+                        <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#9AA2B1]">or</span>
+                        <div className="h-px flex-1 bg-[#E3E6EB]" />
+                    </div>
 
-            <p className="mt-6 text-[12.5px] text-[#697180]">
-                No account yet?{' '}
-                <Link to="/signup" className="font-medium text-[#3B54D6] hover:underline">Create one</Link>
-            </p>
+                    <SocialLoginButtons />
+
+                    <p className="mt-6 text-[12.5px] text-[#697180]">
+                        No account yet?{' '}
+                        <Link to="/signup" className="font-medium text-[#3B54D6] hover:underline">Create one</Link>
+                    </p>
+                </>
+            )}
         </AuthShell>
     );
 };

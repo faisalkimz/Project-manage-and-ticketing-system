@@ -139,6 +139,7 @@ class TwoFactorLoginTests(APITestCase):
         self.assertNotIn('access', res.data)
         self.assertNotIn('refresh', res.data)
         self.assertIn('2FA code is required', str(res.data['detail']))
+        self.assertEqual(res.data['code'], '2fa_required')
 
     def test_login_with_wrong_code_is_rejected(self):
         good = self._current_code()
@@ -147,6 +148,7 @@ class TwoFactorLoginTests(APITestCase):
         self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
         self.assertNotIn('access', res.data)
         self.assertIn('Invalid 2FA code', str(res.data['detail']))
+        self.assertEqual(res.data['code'], '2fa_invalid')
 
     def test_login_with_valid_code_returns_tokens(self):
         res = self._login(otp=self._current_code())

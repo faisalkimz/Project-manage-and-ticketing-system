@@ -1,7 +1,9 @@
 from rest_framework import generics, permissions, status, filters, viewsets
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.decorators import action
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import (
+    AuthenticationFailed, PermissionDenied, ValidationError,
+)
 from rest_framework.response import Response
 from django.db.models import Q
 from rest_framework_simplejwt.views import TokenObtainPairView
@@ -63,6 +65,13 @@ class LoginView(TokenObtainPairView):
                 if user.failed_login_attempts >= 5:
                     user.account_locked_until = timezone.now() + timezone.timedelta(minutes=15)
                 user.save(update_fields=['failed_login_attempts', 'account_locked_until'])
+            codes = getattr(e, 'get_codes', None)
+            code = codes() if callable(codes) else None
+            if code in ('2fa_required', '2fa_invalid'):
+                return Response(
+                    {'detail': str(e.detail), 'code': code},
+                    status=status.HTTP_401_UNAUTHORIZED,
+                )
             raise e
 
         if response.status_code == status.HTTP_200_OK and user:
