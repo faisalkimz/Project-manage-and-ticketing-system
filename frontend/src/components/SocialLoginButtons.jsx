@@ -9,25 +9,32 @@ const SocialLoginButtons = () => {
     const [loadingProvider, setLoadingProvider] = useState(null);
     const [tokenModal, setTokenModal] = useState(null); // { provider }
     const [accessToken, setAccessToken] = useState('');
+    const [otp, setOtp] = useState('');
+    const [requires2fa, setRequires2fa] = useState(false);
     const [errorMsg, setErrorMsg] = useState('');
 
     const handleSocialLogin = (provider) => {
         setErrorMsg('');
         setAccessToken('');
+        setOtp('');
+        setRequires2fa(false);
         setTokenModal({ provider });
     };
 
     const submitSocialToken = async (e) => {
         e.preventDefault();
         if (!accessToken.trim() || !tokenModal) return;
+        if (requires2fa && !otp.trim()) return;
         const provider = tokenModal.provider.toLowerCase();
         setLoadingProvider(tokenModal.provider);
         setErrorMsg('');
         try {
-            const res = await api.post('/users/social-login/', {
+            const payload = {
                 provider,
-                access_token: accessToken.trim()
-            }, { skipAuth: true });
+                access_token: accessToken.trim(),
+            };
+            if (requires2fa) payload.otp = otp.trim();
+            const res = await api.post('/users/social-login/', payload, { skipAuth: true });
             if (res.data?.access) {
                 localStorage.setItem('token', res.data.access);
                 if (res.data.refresh) {
@@ -38,11 +45,17 @@ const SocialLoginButtons = () => {
                 navigate('/');
             }
         } catch (error) {
-            setErrorMsg(
-                error.response?.data?.error ||
-                error.response?.data?.detail ||
-                `Failed to authenticate with ${tokenModal.provider}.`
-            );
+            const data = error.response?.data || {};
+            if (error.response?.status === 401 && data.code === '2fa_required') {
+                setRequires2fa(true);
+                setErrorMsg('');
+            } else {
+                setErrorMsg(
+                    data.error ||
+                    data.detail ||
+                    `Failed to authenticate with ${tokenModal.provider}.`
+                );
+            }
         } finally {
             setLoadingProvider(null);
         }
@@ -119,7 +132,9 @@ const SocialLoginButtons = () => {
                             Sign in with {tokenModal.provider}
                         </h3>
                         <p className="text-xs text-[#697180] mb-4">
-                            Paste your {tokenModal.provider} OAuth access token to verify and sign in.
+                            {requires2fa
+                                ? 'Enter the 6-digit code from your authenticator app to finish signing in.'
+                                : `Paste your ${tokenModal.provider} OAuth access token to verify and sign in.`}
                         </p>
                         {errorMsg && (
                             <div className="mb-3 p-2.5 bg-red-50 border border-red-200 text-red-700 text-xs rounded">
@@ -134,8 +149,28 @@ const SocialLoginButtons = () => {
                                 placeholder={`Enter ${tokenModal.provider} OAuth access token`}
                                 className="w-full px-3 py-2 border border-[#E3E6EB] rounded text-sm focus:border-[#3B54D6] outline-none"
                                 required
-                                autoFocus
+                                autoFocus={!requires2fa}
                             />
+                            {requires2fa && (
+                                <div>
+                                    <label htmlFor="social-otp" className="block text-xs font-bold text-[#1B1F27] mb-1">
+                                        Authentication code
+                                    </label>
+                                    <input
+                                        id="social-otp"
+                                        type="text"
+                                        inputMode="numeric"
+                                        autoComplete="one-time-code"
+                                        maxLength={6}
+                                        value={otp}
+                                        onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
+                                        placeholder="6-digit code"
+                                        className="w-full px-3 py-2 border border-[#E3E6EB] rounded text-sm focus:border-[#3B54D6] outline-none"
+                                        required
+                                        autoFocus
+                                    />
+                                </div>
+                            )}
                             <div className="flex justify-end gap-2">
                                 <button
                                     type="button"
@@ -149,7 +184,7 @@ const SocialLoginButtons = () => {
                                     disabled={loadingProvider !== null}
                                     className="px-4 py-2 bg-[#3B54D6] text-white rounded text-xs font-bold hover:bg-[#4A62E0] disabled:opacity-50"
                                 >
-                                    {loadingProvider ? 'Verifying...' : 'Sign In'}
+                                    {loadingProvider ? 'Verifying...' : requires2fa ? 'Verify Code' : 'Sign In'}
                                 </button>
                             </div>
                         </form>
