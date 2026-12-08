@@ -1,4 +1,6 @@
 from rest_framework import serializers
+from rest_framework.exceptions import AuthenticationFailed
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from .models import User, TeamInvite, Team, OAuthConnection, UserSession
 from projects.models import Project
 from django.core.exceptions import ValidationError
@@ -24,6 +26,29 @@ class UserSerializer(serializers.ModelSerializer):
         if obj.role == 'MANAGER':
             return ['manage_projects', 'manage_team']
         return ['view_assigned']
+
+class TwoFactorTokenObtainPairSerializer(TokenObtainPairSerializer):
+    """Issue tokens only after the account's TOTP code checks out."""
+
+    def validate(self, attrs):
+        data = super().validate(attrs)
+        if not self.user.is_2fa_enabled:
+            return data
+
+        payload = getattr(self, 'initial_data', {}) or {}
+        code = (
+            payload.get('otp')
+            or payload.get('totp_code')
+            or payload.get('otp_token')
+        )
+        if not code:
+            raise AuthenticationFailed(
+                'A 2FA code is required for this account.', code='2fa_required'
+            )
+        if not self.user.verify_otp(str(code).strip()):
+            raise AuthenticationFailed('Invalid 2FA code.', code='2fa_invalid')
+        return data
+
 
 class UserUpdateSerializer(serializers.ModelSerializer):
     role = serializers.CharField(required=False)

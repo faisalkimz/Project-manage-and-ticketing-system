@@ -5,7 +5,11 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from django.db.models import Q
 from rest_framework_simplejwt.views import TokenObtainPairView
-from .serializers import UserSerializer, RegisterSerializer, TeamInviteSerializer, TeamSerializer, UserUpdateSerializer, OAuthConnectionSerializer, UserSessionSerializer
+from .serializers import (
+    UserSerializer, RegisterSerializer, TeamInviteSerializer, TeamSerializer,
+    UserUpdateSerializer, OAuthConnectionSerializer, UserSessionSerializer,
+    TwoFactorTokenObtainPairSerializer,
+)
 from .models import User, TeamInvite, Team, OAuthConnection, UserSession
 from .permissions import is_admin
 from django.conf import settings
@@ -20,6 +24,7 @@ from django.utils.http import urlsafe_base64_decode
 class LoginView(TokenObtainPairView):
     permission_classes = (permissions.AllowAny,)
     authentication_classes = ()
+    serializer_class = TwoFactorTokenObtainPairSerializer
 
     def post(self, request, *args, **kwargs):
         from django.utils import timezone
@@ -833,6 +838,24 @@ class SocialLoginView(generics.GenericAPIView):
                 password=secrets.token_urlsafe(32)
             )
             created = True
+
+        # 2FA-enabled accounts must prove possession before any tokens exist.
+        if user.is_2fa_enabled:
+            code = (
+                request.data.get('otp')
+                or request.data.get('totp_code')
+                or request.data.get('otp_token')
+            )
+            if not code:
+                return Response(
+                    {'error': 'A 2FA code is required for this account.', 'code': '2fa_required'},
+                    status=status.HTTP_401_UNAUTHORIZED,
+                )
+            if not user.verify_otp(str(code).strip()):
+                return Response(
+                    {'error': 'Invalid 2FA code.', 'code': '2fa_invalid'},
+                    status=status.HTTP_401_UNAUTHORIZED,
+                )
 
         # Save/update OAuth connection
         OAuthConnection.objects.update_or_create(

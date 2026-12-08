@@ -1,8 +1,12 @@
+import pyotp
+from unittest import mock
 from rest_framework.test import APITestCase
 from rest_framework import status
 from django.utils import timezone
 from datetime import timedelta
-from .models import User, Enterprise, TeamInvite, SubscriptionPlan
+from .models import (
+    OAuthConnection, User, Enterprise, TeamInvite, SubscriptionPlan,
+)
 
 
 class UserAuthAndEnterpriseTests(APITestCase):
@@ -106,6 +110,112 @@ class UserAuthAndEnterpriseTests(APITestCase):
 
         del_res = self.client.delete(f'/api/users/scim/v2/Users/{user_id}')
         self.assertEqual(del_res.status_code, status.HTTP_204_NO_CONTENT)
+
+
+class TwoFactorLoginTests(APITestCase):
+    """An account with 2FA enabled must present a current TOTP code to log in."""
+
+    def setUp(self):
+        self.enterprise = Enterprise.objects.create(name='Secure Org', domain='secure.com')
+        self.user = User.objects.create_user(
+            username='secure_user', email='secure@secure.com', password='Password123!',
+            role='ADMIN', enterprise=self.enterprise,
+        )
+        self.user.generate_otp_secret()
+        self.user.is_2fa_enabled = True
+        self.user.save(update_fields=['is_2fa_enabled'])
+
+    def _login(self, **extra):
+        payload = {'username': self.user.username, 'password': 'Password123!'}
+        payload.update(extra)
+        return self.client.post('/api/users/login/', payload, format='json')
+
+    def _current_code(self):
+        return pyotp.TOTP(self.user.otp_secret).now()
+
+    def test_login_without_code_is_rejected(self):
+        res = self._login()
+        self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertNotIn('access', res.data)
+        self.assertNotIn('refresh', res.data)
+        self.assertIn('2FA code is required', str(res.data['detail']))
+
+    def test_login_with_wrong_code_is_rejected(self):
+        good = self._current_code()
+        wrong = f"{(int(good) + 1) % 1000000:06d}"
+        res = self._login(otp=wrong)
+        self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertNotIn('access', res.data)
+        self.assertIn('Invalid 2FA code', str(res.data['detail']))
+
+    def test_login_with_valid_code_returns_tokens(self):
+        res = self._login(otp=self._current_code())
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertIn('access', res.data)
+        self.assertIn('refresh', res.data)
+
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {res.data['access']}")
+        prof = self.client.get('/api/users/profile/')
+        self.assertEqual(prof.status_code, status.HTTP_200_OK)
+        self.assertEqual(prof.data['username'], 'secure_user')
+
+    def test_account_without_2fa_logs_in_without_a_code(self):
+        self.user.is_2fa_enabled = False
+        self.user.save(update_fields=['is_2fa_enabled'])
+        res = self._login()
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertIn('access', res.data)
+
+
+class SocialLoginTwoFactorTests(APITestCase):
+    """Provider login must honour the same 2FA policy as password login."""
+
+    def setUp(self):
+        self.enterprise = Enterprise.objects.create(name='Social Org', domain='social.com')
+        self.user = User.objects.create_user(
+            username='social_user', email='social@social.com', password='Password123!',
+            role='MEMBER', enterprise=self.enterprise,
+        )
+        self.user.generate_otp_secret()
+        self.user.is_2fa_enabled = True
+        self.user.save(update_fields=['is_2fa_enabled'])
+
+    def _social_login(self, **extra):
+        provider_response = mock.Mock()
+        provider_response.json.return_value = {
+            'email': self.user.email, 'sub': 'google-123', 'name': 'Social User',
+        }
+        provider_response.raise_for_status.return_value = None
+        provider_response.ok = True
+        payload = {'provider': 'google', 'access_token': 'provider-token'}
+        payload.update(extra)
+        with mock.patch('requests.get', return_value=provider_response):
+            return self.client.post('/api/users/social-login/', payload, format='json')
+
+    def test_social_login_without_code_is_rejected(self):
+        res = self._social_login()
+        self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertNotIn('access', res.data)
+        self.assertNotIn('refresh', res.data)
+        self.assertIn('2FA code is required', res.data['error'])
+        self.assertFalse(OAuthConnection.objects.filter(user=self.user).exists())
+
+    def test_social_login_with_wrong_code_is_rejected(self):
+        good = pyotp.TOTP(self.user.otp_secret).now()
+        wrong = f"{(int(good) + 1) % 1000000:06d}"
+        res = self._social_login(otp=wrong)
+        self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertNotIn('access', res.data)
+        self.assertIn('Invalid 2FA code', res.data['error'])
+        self.assertFalse(OAuthConnection.objects.filter(user=self.user).exists())
+
+    def test_social_login_with_valid_code_returns_tokens(self):
+        code = pyotp.TOTP(self.user.otp_secret).now()
+        res = self._social_login(otp=code)
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertIn('access', res.data)
+        self.assertIn('refresh', res.data)
+        self.assertTrue(OAuthConnection.objects.filter(user=self.user).exists())
 
 
 class SCIMCrossTenantTests(APITestCase):
