@@ -3,8 +3,11 @@ from unittest import mock
 from rest_framework.test import APITestCase
 from rest_framework import status
 from django.core.cache import cache
+from django.http import HttpResponse
+from django.test import RequestFactory, override_settings
 from django.utils import timezone
 from datetime import timedelta
+from .middleware import SecurityMiddleware
 from .models import (
     OAuthConnection, User, Enterprise, TeamInvite, SubscriptionPlan,
 )
@@ -233,7 +236,7 @@ class SocialLoginHardeningTests(APITestCase):
             password='Password123!', role='MEMBER', enterprise=self.enterprise,
         )
 
-    def _social_login(self, ip='203.0.113.10', **extra):
+    def _social_login(self, ip='203.0.113.10', forwarded_for=None, **extra):
         provider_response = mock.Mock()
         provider_response.json.return_value = {
             'email': self.user.email, 'sub': 'google-456', 'name': 'Hardened User',
@@ -242,9 +245,12 @@ class SocialLoginHardeningTests(APITestCase):
         provider_response.ok = True
         payload = {'provider': 'google', 'access_token': 'provider-token'}
         payload.update(extra)
+        meta = {'REMOTE_ADDR': ip}
+        if forwarded_for:
+            meta['HTTP_X_FORWARDED_FOR'] = forwarded_for
         with mock.patch('requests.get', return_value=provider_response):
             return self.client.post(
-                '/api/users/social-login/', payload, format='json', REMOTE_ADDR=ip,
+                '/api/users/social-login/', payload, format='json', **meta,
             )
 
     def _enable_2fa(self):
@@ -279,6 +285,18 @@ class SocialLoginHardeningTests(APITestCase):
         allowed = self._social_login(ip='203.0.113.10')
         self.assertEqual(allowed.status_code, status.HTTP_200_OK)
         self.assertIn('access', allowed.data)
+
+    def test_forged_forwarded_header_does_not_bypass_allowlist(self):
+        self.user.enforce_ip_whitelist = True
+        self.user.ip_whitelist = ['203.0.113.10']
+        self.user.save(update_fields=['enforce_ip_whitelist', 'ip_whitelist'])
+
+        res = self._social_login(
+            ip='198.51.100.20', forwarded_for='203.0.113.10',
+        )
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertNotIn('access', res.data)
+        self.assertFalse(OAuthConnection.objects.filter(user=self.user).exists())
 
     def test_enterprise_ip_allowlist_blocks_unknown_address(self):
         self.enterprise.enforce_ip_whitelist = True
@@ -330,6 +348,86 @@ class SocialLoginHardeningTests(APITestCase):
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.assertIn('access', res.data)
         self.assertIsNone(cache.get(f'social-login-2fa-failures:{self.user.pk}'))
+
+
+class ClientIpTrustTests(APITestCase):
+    """X-Forwarded-For is only trusted from a configured proxy."""
+
+    def setUp(self):
+        self.enterprise = Enterprise.objects.create(name='Proxy Org', domain='proxy.test')
+        self.user = User.objects.create_user(
+            username='proxy_user', email='proxy@proxy.test', password='Password123!',
+            role='MEMBER', enterprise=self.enterprise, enforce_ip_whitelist=True,
+            ip_whitelist=['203.0.113.10'],
+        )
+
+    def _login(self, **meta):
+        return self.client.post('/api/users/login/', {
+            'username': 'proxy_user', 'password': 'Password123!',
+        }, format='json', **meta)
+
+    def test_forged_header_is_ignored_by_default(self):
+        res = self._login(
+            REMOTE_ADDR='198.51.100.20', HTTP_X_FORWARDED_FOR='203.0.113.10',
+        )
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertNotIn('access', res.data)
+
+    @override_settings(TRUSTED_PROXY_IPS=['10.0.0.5'])
+    def test_forged_header_is_ignored_from_untrusted_peer(self):
+        res = self._login(
+            REMOTE_ADDR='198.51.100.20', HTTP_X_FORWARDED_FOR='203.0.113.10',
+        )
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertNotIn('access', res.data)
+
+    @override_settings(TRUSTED_PROXY_IPS=['10.0.0.5'])
+    def test_header_is_used_from_trusted_proxy(self):
+        res = self._login(
+            REMOTE_ADDR='10.0.0.5', HTTP_X_FORWARDED_FOR='203.0.113.10',
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertIn('access', res.data)
+
+    @override_settings(TRUSTED_PROXY_IPS=['10.0.0.5'])
+    def test_malformed_forwarded_entry_does_not_fall_back_to_proxy(self):
+        # The proxy address itself is allowlisted: falling back to it on a
+        # malformed chain would let a forged header through.
+        self.user.ip_whitelist = ['10.0.0.5']
+        self.user.save(update_fields=['ip_whitelist'])
+
+        res = self._login(
+            REMOTE_ADDR='10.0.0.5',
+            HTTP_X_FORWARDED_FOR='203.0.113.10, not-an-ip',
+        )
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertNotIn('access', res.data)
+
+    @override_settings(TRUSTED_PROXY_IPS=['10.0.0.0/24'])
+    def test_proxy_chain_uses_nearest_untrusted_hop(self):
+        res = self._login(
+            REMOTE_ADDR='10.0.0.5',
+            HTTP_X_FORWARDED_FOR='203.0.113.10, 10.0.0.9',
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertIn('access', res.data)
+
+    def test_middleware_ignores_forged_header(self):
+        request = RequestFactory().get('/', HTTP_X_FORWARDED_FOR='203.0.113.10')
+        request.META['REMOTE_ADDR'] = '198.51.100.20'
+        request.user = self.user
+
+        response = SecurityMiddleware(lambda r: HttpResponse('ok'))(request)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    @override_settings(TRUSTED_PROXY_IPS=['10.0.0.5'])
+    def test_middleware_uses_header_from_trusted_proxy(self):
+        request = RequestFactory().get('/', HTTP_X_FORWARDED_FOR='203.0.113.10')
+        request.META['REMOTE_ADDR'] = '10.0.0.5'
+        request.user = self.user
+
+        response = SecurityMiddleware(lambda r: HttpResponse('ok'))(request)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
 
 
 class SCIMCrossTenantTests(APITestCase):

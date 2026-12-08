@@ -14,6 +14,7 @@ from .serializers import (
 )
 from .models import User, TeamInvite, Team, OAuthConnection, UserSession
 from .permissions import is_admin
+from .security import get_client_ip
 from django.conf import settings
 from django.core.cache import cache
 from django.contrib.auth import get_user_model
@@ -27,14 +28,6 @@ from django.utils.http import urlsafe_base64_decode
 LOOPBACK_IPS = {'127.0.0.1', '::1', 'localhost'}
 SOCIAL_2FA_MAX_FAILURES = 5
 SOCIAL_2FA_FAILURE_WINDOW = 15 * 60  # seconds
-
-
-def _client_ip(request):
-    """The client address used by the login paths and the security middleware."""
-    forwarded = request.META.get('HTTP_X_FORWARDED_FOR')
-    if forwarded:
-        return forwarded.split(',')[0].strip()
-    return request.META.get('REMOTE_ADDR', '127.0.0.1')
 
 
 def _ip_allowlist_allows(user, ip):
@@ -92,7 +85,7 @@ class LoginView(TokenObtainPairView):
 
         # Enforce IP whitelist check on login if enabled
         if user and user.enforce_ip_whitelist:
-            client_ip = _client_ip(request)
+            client_ip = get_client_ip(request)
             if user.ip_whitelist and client_ip not in user.ip_whitelist and client_ip not in LOOPBACK_IPS:
                 return Response(
                     {"detail": f"Access denied: IP {client_ip} is not in your authorized IP whitelist."},
@@ -120,7 +113,7 @@ class LoginView(TokenObtainPairView):
             user.failed_login_attempts = 0
             user.account_locked_until = None
 
-            client_ip = _client_ip(request)
+            client_ip = get_client_ip(request)
             ua = request.META.get('HTTP_USER_AGENT', 'Unknown Browser')
             user.last_login_ip = client_ip
             user.save(update_fields=['failed_login_attempts', 'account_locked_until', 'last_login_ip'])
@@ -551,8 +544,7 @@ class SecuritySettingsView(generics.GenericAPIView):
         user = request.user
         locked = bool(user.account_locked_until and user.account_locked_until > timezone.now())
         lock_until = user.account_locked_until.isoformat() if locked else None
-        x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
-        client_ip = x_forwarded_for.split(',')[0].strip() if x_forwarded_for else request.META.get('REMOTE_ADDR', '127.0.0.1')
+        client_ip = get_client_ip(request)
         return Response({
             'ip_whitelist': user.ip_whitelist,
             'enforce_ip_whitelist': user.enforce_ip_whitelist,
@@ -899,7 +891,7 @@ class SocialLoginView(generics.GenericAPIView):
 
         # Enforce the same IP allowlists as password login and the API
         # middleware before any tokens or provider credentials are stored.
-        client_ip = _client_ip(request)
+        client_ip = get_client_ip(request)
         if not _ip_allowlist_allows(user, client_ip):
             return Response(
                 {'error': 'Access denied from this IP address.'},

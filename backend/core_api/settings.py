@@ -159,6 +159,15 @@ MEDIA_ROOT = BASE_DIR / 'media'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
+# Only these proxy addresses/CIDRs may supply X-Forwarded-For. The default is
+# empty, which ignores the header and uses REMOTE_ADDR. List only proxies that
+# append/overwrite the header, never the public client range.
+TRUSTED_PROXY_IPS = [
+    value.strip()
+    for value in os.getenv('TRUSTED_PROXY_IPS', '').split(',')
+    if value.strip()
+]
+
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
         'rest_framework_simplejwt.authentication.JWTAuthentication',
