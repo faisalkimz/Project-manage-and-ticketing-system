@@ -3,6 +3,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from rest_framework import status
 from rest_framework.test import APITestCase
 
+from collaboration.models import Notification
 from knowledge.models import Document
 from projects.models import Project
 from users.models import Enterprise, Team, User
@@ -67,6 +68,68 @@ class CommentAttachmentAdminScopeTests(APITestCase):
 
         self.client.force_authenticate(user=self.admin_b)
         self.assertEqual(self.client.delete(detail).status_code, status.HTTP_204_NO_CONTENT)
+
+
+class MentionNotificationVisibilityTests(APITestCase):
+    """A mention only notifies someone who can see the comment's target."""
+
+    def setUp(self):
+        self.company_a = Enterprise.objects.create(name='Mention A', domain='mention-a.test')
+        self.company_b = Enterprise.objects.create(name='Mention B', domain='mention-b.test')
+        self.author = User.objects.create_user(
+            username='mention_author', email='author@mention-a.test',
+            password='Password123!', role='MEMBER', enterprise=self.company_a,
+        )
+        self.member_a = User.objects.create_user(
+            username='mention_member_a', email='member@mention-a.test',
+            password='Password123!', role='MEMBER', enterprise=self.company_a,
+        )
+        self.outsider_a = User.objects.create_user(
+            username='mention_outsider_a', email='outsider@mention-a.test',
+            password='Password123!', role='MEMBER', enterprise=self.company_a,
+        )
+        self.outsider_b = User.objects.create_user(
+            username='mention_outsider_b', email='outsider@mention-b.test',
+            password='Password123!', role='MEMBER', enterprise=self.company_b,
+        )
+        self.project = Project.objects.create(
+            name='Mention Private Project', key='MNTV', created_by=self.author,
+            visibility='PRIVATE',
+        )
+        self.project.members.add(self.author, self.member_a)
+
+    def _comment(self, text):
+        self.client.force_authenticate(user=self.author)
+        return self.client.post('/api/activity/comments/', {
+            'text': text,
+            'content_type_name': 'project',
+            'object_id': self.project.id,
+        }, format='json')
+
+    def test_only_users_seeing_the_target_are_notified(self):
+        res = self._comment(
+            '@mention_member_a @mention_outsider_a @mention_outsider_b please review'
+        )
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+
+        self.assertEqual(
+            Notification.objects.filter(user=self.member_a).count(), 1
+        )
+        note = Notification.objects.get(user=self.member_a)
+        self.assertIn('@mention_member_a', note.description)
+
+        # Same company is not enough; a private project's non-member stays out.
+        self.assertFalse(Notification.objects.filter(user=self.outsider_a).exists())
+        # And a mention never reaches another company's notification feed.
+        self.assertFalse(Notification.objects.filter(user=self.outsider_b).exists())
+
+    def test_mentions_on_a_shared_target_still_notify(self):
+        self.project.visibility = 'PUBLIC'
+        self.project.save(update_fields=['visibility'])
+
+        res = self._comment('@mention_outsider_b sharing this with you')
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        self.assertTrue(Notification.objects.filter(user=self.outsider_b).exists())
 
 
 class AuditLogScopeTests(APITestCase):

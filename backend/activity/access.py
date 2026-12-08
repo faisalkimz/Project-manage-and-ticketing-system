@@ -42,6 +42,15 @@ def visible_content_filter(user):
     return condition
 
 
+def can_view_content_target(user, content_type, object_id):
+    """Whether the user can see the object a comment/attachment hangs off."""
+    model_name = getattr(content_type, 'model', None)
+    if model_name is None or not object_id:
+        return False
+    ids = _visible_ids(user).get(model_name)
+    return ids is not None and ids.filter(pk=object_id).exists()
+
+
 def assert_content_target_visible(user, content_type, object_id):
     """Reject a comment/attachment aimed at a target the user cannot see."""
     from rest_framework.exceptions import PermissionDenied

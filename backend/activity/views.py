@@ -7,7 +7,9 @@ from users.utils import user_role_in
 from users.permissions import is_admin
 from .models import Comment, Attachment, AuditLog
 from .serializers import CommentSerializer, AttachmentSerializer, AuditLogSerializer
-from .access import assert_content_target_visible, visible_content_filter
+from .access import (
+    assert_content_target_visible, can_view_content_target, visible_content_filter,
+)
 import re
 
 def _is_admin_of(user, owner):
@@ -79,9 +81,13 @@ class CommentViewSet(viewsets.ModelViewSet):
             # Lookup users in the database
             users = User.objects.filter(username__in=mentioned_usernames).exclude(id=self.request.user.id)
             ct = ContentType.objects.get_for_model(comment)
-            
+            preview = (comment.text[:80] + '...') if len(comment.text) > 80 else comment.text
+
             for u in users:
-                preview = (comment.text[:80] + '...') if len(comment.text) > 80 else comment.text
+                # A mention must not carry comment text to someone who cannot
+                # see the object the comment is attached to.
+                if not can_view_content_target(u, comment.content_type, comment.object_id):
+                    continue
                 Notification.objects.create(
                     user=u,
                     actor=self.request.user,
