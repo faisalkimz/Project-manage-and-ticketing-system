@@ -15,6 +15,9 @@ import { API_BASE, mediaUrl } from '../services/urls';
  * workspace), rather than one long alphabetical list. Every existing route is
  * still reachable.
  */
+// The stream sends a few pulses and then ends, so reopen it this often.
+const STREAM_RETRY_MS = 2000;
+
 const Sidebar = ({ isOpen, onClose, isMobile, onOpenSearch }) => {
     const location = useLocation();
     const { user, logout } = useAuthStore();
@@ -101,36 +104,54 @@ const Sidebar = ({ isOpen, onClose, isMobile, onOpenSearch }) => {
             const interval = setInterval(fetchNotifications, 30000);
 
             let es = null;
+            let retryTimer = null;
+            let opening = false;
             let cancelled = false;
             const token = localStorage.getItem('token');
-            if (token && typeof EventSource !== 'undefined') {
-                const streamBase = API_BASE.replace(/\/+$/, '');
-                // EventSource cannot send headers, so use a short-lived ticket
-                // instead of putting the access token in the URL.
-                api.post('/collaboration/stream-ticket/')
-                    .then((res) => {
-                        const ticket = res.data?.ticket;
-                        if (cancelled || !ticket) return;
-                        es = new EventSource(`${streamBase}/collaboration/stream/?ticket=${encodeURIComponent(ticket)}`);
-                        es.addEventListener('pulse', (evt) => {
-                            try {
-                                const data = JSON.parse(evt.data);
-                                if (typeof data.unread_notifications === 'number') {
-                                    setNotifications(prev => {
-                                        const currentUnread = prev.filter(n => !n.is_read).length;
-                                        if (data.unread_notifications !== currentUnread) fetchNotifications();
-                                        return prev;
-                                    });
-                                }
-                            } catch { /* ignore malformed pulse */ }
-                        });
-                        es.onerror = () => es?.close();
-                    })
-                    .catch(() => { /* realtime is optional; polling still runs */ });
-            }
+
+            // EventSource cannot send headers, so each connection uses a fresh
+            // short-lived ticket. The stream closing is normal here, so open a
+            // new one rather than waiting for a page reload. The guards keep a
+            // single stream open when an error fires more than once.
+            const openStream = async () => {
+                if (cancelled || opening || es) return;
+                opening = true;
+                try {
+                    const res = await api.post('/collaboration/stream-ticket/');
+                    const ticket = res.data?.ticket;
+                    if (cancelled || !ticket) return;
+                    const streamBase = API_BASE.replace(/\/+$/, '');
+                    const source = new EventSource(`${streamBase}/collaboration/stream/?ticket=${encodeURIComponent(ticket)}`);
+                    es = source;
+                    source.addEventListener('pulse', (evt) => {
+                        try {
+                            const data = JSON.parse(evt.data);
+                            if (typeof data.unread_notifications === 'number') {
+                                setNotifications(prev => {
+                                    const currentUnread = prev.filter(n => !n.is_read).length;
+                                    if (data.unread_notifications !== currentUnread) fetchNotifications();
+                                    return prev;
+                                });
+                            }
+                        } catch { /* ignore malformed pulse */ }
+                    });
+                    source.onerror = () => {
+                        source.close();
+                        if (es === source) es = null;
+                        if (!cancelled) retryTimer = setTimeout(openStream, STREAM_RETRY_MS);
+                    };
+                } catch {
+                    if (!cancelled) retryTimer = setTimeout(openStream, STREAM_RETRY_MS);
+                } finally {
+                    opening = false;
+                }
+            };
+
+            if (token && typeof EventSource !== 'undefined') openStream();
 
             return () => {
                 cancelled = true;
+                clearTimeout(retryTimer);
                 window.removeEventListener('projectStarred', fetchStarred);
                 clearInterval(interval);
                 if (es) es.close();
