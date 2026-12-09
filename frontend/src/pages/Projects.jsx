@@ -265,7 +265,7 @@ const Projects = () => {
                         {archived.length > 0 && ` · ${archived.length} archived`}
                     </p>
                 </div>
-                {!['EMPLOYEE', 'GUEST'].includes(user?.role) && (
+                {user?.role !== 'GUEST' && (
                     <button onClick={() => setIsCreateModalOpen(true)} className="btn btn-primary">
                         <Plus size={15} />
                         New project

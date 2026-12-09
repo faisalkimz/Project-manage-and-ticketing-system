@@ -8,6 +8,39 @@ from .models import (
 )
 
 
+class ProjectCreatorRoleTests(APITestCase):
+    """Employees may start a project; guests stay read-only."""
+
+    def setUp(self):
+        self.enterprise = Enterprise.objects.create(name='RoleOrg', domain='role.org')
+        self.employee = User.objects.create_user(
+            username='creator_employee', email='employee@role.org', password='Password123!',
+            role='EMPLOYEE', enterprise=self.enterprise,
+        )
+        self.guest = User.objects.create_user(
+            username='creator_guest', email='guest@role.org', password='Password123!',
+            role='GUEST', enterprise=self.enterprise,
+        )
+
+    def test_employee_can_create_a_project_and_joins_it(self):
+        self.client.force_authenticate(user=self.employee)
+        res = self.client.post(
+            '/api/projects/projects/', {'name': 'Employee Project'}, format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        project = Project.objects.get(pk=res.data['id'])
+        self.assertEqual(project.created_by, self.employee)
+        self.assertTrue(project.members.filter(pk=self.employee.pk).exists())
+
+    def test_guest_cannot_create_a_project(self):
+        self.client.force_authenticate(user=self.guest)
+        res = self.client.post(
+            '/api/projects/projects/', {'name': 'Guest Project'}, format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertFalse(Project.objects.filter(name='Guest Project').exists())
+
+
 class ProjectAndTaskApiTests(APITestCase):
     def setUp(self):
         self.enterprise = Enterprise.objects.create(name='TestOrg', domain='testorg.com')

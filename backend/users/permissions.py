@@ -13,8 +13,8 @@ MEMBER = 'MEMBER'
 EMPLOYEE = 'EMPLOYEE'
 GUEST = 'GUEST'
 
-# Only management roles may start a new project.
-PROJECT_CREATOR_ROLES = (ADMIN, MANAGER, MEMBER)
+# Everyone who does project work may start a new project; guests stay read-only.
+PROJECT_CREATOR_ROLES = (ADMIN, MANAGER, MEMBER, EMPLOYEE)
 # Anyone who works inside a project may edit it; guests are read-only.
 PROJECT_EDITOR_ROLES = (ADMIN, MANAGER, MEMBER, EMPLOYEE)
 # Guests are read-only everywhere; employees may work on their own projects.
