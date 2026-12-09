@@ -14,7 +14,7 @@ from .serializers import (
 )
 from .models import User, TeamInvite, Team, OAuthConnection, UserSession
 from .permissions import is_admin
-from .security import LOOPBACK_IPS, get_client_ip, ip_allowlist_allows
+from .security import get_client_ip, ip_allowlist_allows
 from django.conf import settings
 from django.core.cache import cache
 from django.contrib.auth import get_user_model
@@ -62,10 +62,10 @@ class LoginView(TokenObtainPairView):
                 user.failed_login_attempts = 0
                 user.save(update_fields=['account_locked_until', 'failed_login_attempts'])
 
-        # Enforce IP whitelist check on login if enabled
-        if user and user.enforce_ip_whitelist:
+        # Enforce the same IP allowlists as social and token login.
+        if user:
             client_ip = get_client_ip(request)
-            if user.ip_whitelist and client_ip not in user.ip_whitelist and client_ip not in LOOPBACK_IPS:
+            if not ip_allowlist_allows(user, client_ip):
                 return Response(
                     {"detail": f"Access denied: IP {client_ip} is not in your authorized IP whitelist."},
                     status=status.HTTP_403_FORBIDDEN

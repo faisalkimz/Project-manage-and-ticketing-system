@@ -482,6 +482,50 @@ class JwtIpAllowlistTests(APITestCase):
         self.assertEqual(res.status_code, status.HTTP_200_OK)
 
 
+class PasswordLoginAllowlistTests(APITestCase):
+    """Password login applies the same allowlists as social and token auth."""
+
+    def setUp(self):
+        self.enterprise = Enterprise.objects.create(name='Login Org', domain='login.test')
+        self.user = User.objects.create_user(
+            username='login_user', email='login@login.test', password='Password123!',
+            role='MEMBER', enterprise=self.enterprise, enforce_ip_whitelist=True,
+            ip_whitelist=['203.0.113.10'],
+        )
+
+    def _login(self, **meta):
+        return self.client.post(
+            '/api/users/login/',
+            {'username': 'login_user', 'password': 'Password123!'},
+            **meta,
+        )
+
+    def test_user_allowlist_blocks_password_login(self):
+        blocked = self._login(REMOTE_ADDR='198.51.100.20')
+        self.assertEqual(blocked.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertNotIn('access', blocked.data)
+
+        allowed = self._login(REMOTE_ADDR='203.0.113.10')
+        self.assertEqual(allowed.status_code, status.HTTP_200_OK)
+        self.assertIn('access', allowed.data)
+
+    def test_enterprise_allowlist_blocks_password_login(self):
+        self.user.enforce_ip_whitelist = False
+        self.user.ip_whitelist = []
+        self.user.save(update_fields=['enforce_ip_whitelist', 'ip_whitelist'])
+        self.enterprise.enforce_ip_whitelist = True
+        self.enterprise.ip_whitelist = ['203.0.113.10']
+        self.enterprise.save(update_fields=['enforce_ip_whitelist', 'ip_whitelist'])
+
+        blocked = self._login(REMOTE_ADDR='198.51.100.20')
+        self.assertEqual(blocked.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertNotIn('access', blocked.data)
+
+        allowed = self._login(REMOTE_ADDR='203.0.113.10')
+        self.assertEqual(allowed.status_code, status.HTTP_200_OK)
+        self.assertIn('access', allowed.data)
+
+
 class SCIMCrossTenantTests(APITestCase):
     """SCIM provisioning must never cross company boundaries."""
 
