@@ -8,6 +8,7 @@ from .models import TimeEntry, WorkSchedule, ResourceHoliday
 from .serializers import TimeEntrySerializer, WorkScheduleSerializer, ResourceHolidaySerializer
 from django.utils import timezone
 from django.db.models import Sum, Q
+from core_api.csv_safety import safe_csv_row
 
 class TimeEntryViewSet(viewsets.ModelViewSet):
     queryset = TimeEntry.objects.all()
@@ -205,7 +206,7 @@ class TimeEntryViewSet(viewsets.ModelViewSet):
 
         for e in entries:
             duration_hrs = round((e.duration_minutes or 0) / 60, 2)
-            writer.writerow([
+            writer.writerow(safe_csv_row([
                 e.id,
                 e.user.username if e.user else '',
                 e.project.name if e.project else '',
@@ -216,7 +217,7 @@ class TimeEntryViewSet(viewsets.ModelViewSet):
                 duration_hrs,
                 'Yes' if e.is_billable else 'No',
                 e.description or ''
-            ])
+            ]))
 
         return response
 

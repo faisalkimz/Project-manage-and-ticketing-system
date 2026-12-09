@@ -9,6 +9,7 @@ from datetime import timedelta
 from projects.access import projects_for
 from projects.models import Project, Task, Sprint, TaskHistory
 from tickets.access import tickets_for
+from core_api.csv_safety import safe_csv_row
 import csv
 import io
 from reportlab.lib import colors
@@ -232,7 +233,7 @@ class ReportsViewSet(viewsets.ViewSet):
             
             writer.writerow(['ID', 'Title', 'Project', 'Status', 'Priority', 'Assigned To', 'Due Date', 'Story Points'])
             for task in tasks:
-                writer.writerow([
+                writer.writerow(safe_csv_row([
                     task.id,
                     task.title,
                     task.project.name,
@@ -241,7 +242,7 @@ class ReportsViewSet(viewsets.ViewSet):
                     task.assigned_to.username if task.assigned_to else 'Unassigned',
                     task.due_date.strftime('%Y-%m-%d') if task.due_date else '',
                     task.story_points
-                ])
+                ]))
         
         elif report_type == 'projects':
             # Export projects
@@ -249,7 +250,7 @@ class ReportsViewSet(viewsets.ViewSet):
             for project in projects:
                 total_tasks = project.tasks.count()
                 completed = project.tasks.filter(status='DONE').count()
-                writer.writerow([
+                writer.writerow(safe_csv_row([
                     project.id,
                     project.name,
                     project.status,
@@ -258,7 +259,7 @@ class ReportsViewSet(viewsets.ViewSet):
                     total_tasks,
                     completed,
                     project.members.count()
-                ])
+                ]))
         
         elif report_type == 'workload':
             # Export workload
@@ -272,12 +273,12 @@ class ReportsViewSet(viewsets.ViewSet):
             
             writer.writerow(['User', 'Total Tasks', 'Open Tasks', 'Total Story Points'])
             for item in distribution:
-                writer.writerow([
+                writer.writerow(safe_csv_row([
                     item['assigned_to__username'],
                     item['total_tasks'],
                     item['open_tasks'],
                     item['total_points'] or 0
-                ])
+                ]))
         
         return response
     
