@@ -1,3 +1,4 @@
+from unittest import mock
 from rest_framework.test import APITestCase
 from rest_framework import status
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -19,9 +20,18 @@ class CollaborationRealtimeTests(APITestCase):
             description='Test alert'
         )
 
-    def test_sse_stream_once_with_query_token(self):
+    def _ticket(self, **request_kwargs):
+        """Ask for a stream ticket the way the browser does: with a header."""
         token = str(RefreshToken.for_user(self.user).access_token)
-        res = self.client.get(f'/api/collaboration/stream/?once=1&token={token}')
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {token}')
+        res = self.client.post('/api/collaboration/stream-ticket/', **request_kwargs)
+        self.client.credentials()
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        return res.data['ticket']
+
+    def test_sse_stream_once_with_ticket(self):
+        ticket = self._ticket()
+        res = self.client.get(f'/api/collaboration/stream/?once=1&ticket={ticket}')
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.assertEqual(res['Content-Type'], 'text/event-stream')
         body = b''.join(res.streaming_content).decode('utf-8')
@@ -31,13 +41,32 @@ class CollaborationRealtimeTests(APITestCase):
         res = self.client.get('/api/collaboration/stream/?once=1')
         self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
 
-    def test_sse_query_token_obeys_ip_allowlist(self):
-        """A token in the query string must not skip the IP allowlists."""
+    def test_sse_stream_refuses_raw_access_token_in_query(self):
+        """The access token must not act as a URL credential any more."""
+        token = str(RefreshToken.for_user(self.user).access_token)
+        res = self.client.get(f'/api/collaboration/stream/?once=1&token={token}')
+        self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_sse_stream_refuses_forged_ticket(self):
+        res = self.client.get('/api/collaboration/stream/?once=1&ticket=forged')
+        self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_sse_stream_refuses_expired_ticket(self):
+        ticket = self._ticket()
+        with mock.patch('collaboration.tickets.STREAM_TICKET_MAX_AGE', -1):
+            res = self.client.get(f'/api/collaboration/stream/?once=1&ticket={ticket}')
+        self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_stream_ticket_requires_auth(self):
+        res = self.client.post('/api/collaboration/stream-ticket/')
+        self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_stream_ticket_obeys_ip_allowlist(self):
         self.user.enforce_ip_whitelist = True
         self.user.ip_whitelist = ['203.0.113.10']
         self.user.save(update_fields=['enforce_ip_whitelist', 'ip_whitelist'])
-        token = str(RefreshToken.for_user(self.user).access_token)
-        url = f'/api/collaboration/stream/?once=1&token={token}'
+        ticket = self._ticket()
+        url = f'/api/collaboration/stream/?once=1&ticket={ticket}'
 
         blocked = self.client.get(url, REMOTE_ADDR='198.51.100.20')
         self.assertEqual(blocked.status_code, status.HTTP_403_FORBIDDEN)

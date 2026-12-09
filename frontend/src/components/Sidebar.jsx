@@ -101,26 +101,36 @@ const Sidebar = ({ isOpen, onClose, isMobile, onOpenSearch }) => {
             const interval = setInterval(fetchNotifications, 30000);
 
             let es = null;
+            let cancelled = false;
             const token = localStorage.getItem('token');
             if (token && typeof EventSource !== 'undefined') {
                 const streamBase = API_BASE.replace(/\/+$/, '');
-                es = new EventSource(`${streamBase}/collaboration/stream/?token=${encodeURIComponent(token)}`);
-                es.addEventListener('pulse', (evt) => {
-                    try {
-                        const data = JSON.parse(evt.data);
-                        if (typeof data.unread_notifications === 'number') {
-                            setNotifications(prev => {
-                                const currentUnread = prev.filter(n => !n.is_read).length;
-                                if (data.unread_notifications !== currentUnread) fetchNotifications();
-                                return prev;
-                            });
-                        }
-                    } catch { /* ignore malformed pulse */ }
-                });
-                es.onerror = () => es?.close();
+                // EventSource cannot send headers, so use a short-lived ticket
+                // instead of putting the access token in the URL.
+                api.post('/collaboration/stream-ticket/')
+                    .then((res) => {
+                        const ticket = res.data?.ticket;
+                        if (cancelled || !ticket) return;
+                        es = new EventSource(`${streamBase}/collaboration/stream/?ticket=${encodeURIComponent(ticket)}`);
+                        es.addEventListener('pulse', (evt) => {
+                            try {
+                                const data = JSON.parse(evt.data);
+                                if (typeof data.unread_notifications === 'number') {
+                                    setNotifications(prev => {
+                                        const currentUnread = prev.filter(n => !n.is_read).length;
+                                        if (data.unread_notifications !== currentUnread) fetchNotifications();
+                                        return prev;
+                                    });
+                                }
+                            } catch { /* ignore malformed pulse */ }
+                        });
+                        es.onerror = () => es?.close();
+                    })
+                    .catch(() => { /* realtime is optional; polling still runs */ });
             }
 
             return () => {
+                cancelled = true;
                 window.removeEventListener('projectStarred', fetchStarred);
                 clearInterval(interval);
                 if (es) es.close();

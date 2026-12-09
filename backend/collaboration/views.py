@@ -2,7 +2,9 @@ from rest_framework import viewsets, permissions, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.exceptions import PermissionDenied
+from rest_framework.views import APIView
 from .models import Notification, Announcement, ChatMessage, DirectMessage
+from .tickets import issue_stream_ticket, user_from_stream_ticket
 from .serializers import NotificationSerializer, AnnouncementSerializer, ChatMessageSerializer, DirectMessageSerializer
 from django.contrib.contenttypes.models import ContentType
 from django.views import View
@@ -143,26 +145,38 @@ class DirectMessageViewSet(viewsets.ModelViewSet):
         serializer.save(sender=actor)
 
 
+class StreamTicketView(APIView):
+    """Issue the short-lived ticket the browser puts in the stream URL.
+
+    This call uses normal header authentication, so the access token never
+    appears in a URL that proxies, logs and browser history can keep.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        return Response({'ticket': issue_stream_ticket(request.user)})
+
+
 class RealtimeStreamView(View):
     """
     Server-Sent Events (SSE) endpoint using plain Django View.
     Bypasses DRF content negotiation to avoid 406 errors.
-    Supports ?token=<jwt> query param for browser EventSource.
+    Authenticates with an Authorization header, the session, or a short-lived
+    ?ticket= from StreamTicketView, so the access token stays out of URLs.
     Pass ?once=1 for single-snapshot response.
     """
 
     def _authenticate(self, request):
         from rest_framework_simplejwt.authentication import JWTAuthentication
-        jwt_auth = JWTAuthentication()
-        raw_token = request.GET.get('token')
-        if raw_token:
-            try:
-                validated = jwt_auth.get_validated_token(raw_token)
-                return jwt_auth.get_user(validated)
-            except Exception:
-                return None
+
+        # get() applies the IP allowlists to whichever of these succeeds.
+        ticket = request.GET.get('ticket')
+        if ticket:
+            return user_from_stream_ticket(ticket)
+
         try:
-            auth_res = jwt_auth.authenticate(request)
+            auth_res = JWTAuthentication().authenticate(request)
             if auth_res:
                 return auth_res[0]
         except Exception:
@@ -176,7 +190,7 @@ class RealtimeStreamView(View):
         if not user:
             return JsonResponse({'detail': 'Authentication required.'}, status=401)
 
-        # Both the query-token and header paths land here, so the IP
+        # The ticket and header paths both land here, so the IP
         # allowlists apply before any event stream is opened.
         from users.security import get_client_ip, ip_allowlist_allows
 
