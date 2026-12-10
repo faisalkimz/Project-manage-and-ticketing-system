@@ -652,8 +652,8 @@ const Settings = () => {
         { id: 'powerups', label: 'Power-Ups', icon: Zap },
         { id: 'billing', label: 'Billing', icon: CreditCard },
         { id: 'security', label: 'Security & Privacy', icon: Shield },
-        { id: 'branding', label: 'Enterprise & Branding', icon: Palette },
-        { id: 'scim', label: 'SCIM Provisioning', icon: Users },
+        { id: 'branding', label: 'Enterprise & Branding', icon: Palette, adminOnly: true },
+        { id: 'scim', label: 'SCIM Provisioning', icon: Users, adminOnly: true },
         { id: 'schedule', label: 'Schedule & Holidays', icon: Calendar },
         { id: 'ai', label: 'AI & Prompts', icon: Sparkles },
     ];
@@ -723,7 +723,7 @@ const Settings = () => {
                 <div className="flex flex-col md:flex-row gap-6 items-start">
                     {/* Section navigation */}
                     <aside className="w-full md:w-[232px] flex flex-row md:flex-col overflow-x-auto md:overflow-visible gap-0.5 pb-1 md:pb-0 scrollbar-hide shrink-0 md:sticky md:top-16">
-                        {tabs.map(tab => (
+                        {tabs.filter(tab => !tab.adminOnly || user?.role === 'ADMIN' || user?.is_superuser).map(tab => (
                             <button
                                 key={tab.id}
                                 onClick={() => setActiveTab(tab.id)}
