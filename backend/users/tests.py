@@ -599,3 +599,53 @@ class SCIMCrossTenantTests(APITestCase):
         self.client.force_authenticate(user=member_a)
         self.assertEqual(self.client.get('/api/users/scim/v2/Users').status_code, status.HTTP_403_FORBIDDEN)
         self.assertEqual(self.client.post('/api/users/scim/v2/Users', {'userName': 'x'}).status_code, status.HTTP_403_FORBIDDEN)
+
+
+class EnterpriseSettingsPermissionTests(APITestCase):
+    """Company branding and SSO settings are an admin action, not a member one."""
+
+    def setUp(self):
+        from users.models import Enterprise
+        self.org = Enterprise.objects.create(
+            name='Original Co', domain='original.test', primary_color='#111111',
+        )
+        self.admin = User.objects.create_user(
+            username='settings_admin', email='settings_admin@original.test',
+            password='Password123!', role='ADMIN', enterprise=self.org,
+        )
+        self.member = User.objects.create_user(
+            username='settings_member', email='settings_member@original.test',
+            password='Password123!', role='MEMBER', enterprise=self.org,
+        )
+
+    def test_member_cannot_change_company_settings(self):
+        self.client.force_authenticate(user=self.member)
+        res = self.client.patch('/api/users/enterprise/', {
+            'name': 'Hijacked Co',
+            'sso_enabled': True,
+            'sso_metadata': '{"evil": true}',
+        }, format='json')
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+        self.org.refresh_from_db()
+        self.assertEqual(self.org.name, 'Original Co')
+        self.assertFalse(self.org.sso_enabled)
+
+    def test_member_can_still_read_company_branding(self):
+        self.client.force_authenticate(user=self.member)
+        res = self.client.get('/api/users/enterprise/')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data['name'], 'Original Co')
+        # The SSO block can hold a client secret and stays admin-only.
+        self.assertNotIn('sso_metadata', res.data)
+
+    def test_admin_can_change_company_settings(self):
+        self.client.force_authenticate(user=self.admin)
+        res = self.client.patch('/api/users/enterprise/', {
+            'name': 'Renamed Co',
+            'primary_color': '#222222',
+        }, format='json')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.org.refresh_from_db()
+        self.assertEqual(self.org.name, 'Renamed Co')
+        self.assertEqual(self.org.primary_color, '#222222')
+        self.assertIn('sso_metadata', res.data)

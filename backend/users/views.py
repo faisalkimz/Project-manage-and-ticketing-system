@@ -708,7 +708,7 @@ class EnterpriseSettingsView(generics.GenericAPIView):
             return Response({'detail': 'No enterprise linked to your account.'}, status=status.HTTP_404_NOT_FOUND)
         e = user.enterprise
         logo_url = request.build_absolute_uri(e.logo.url) if e.logo else None
-        return Response({
+        data = {
             'id': e.id,
             'name': e.name,
             'domain': e.domain,
@@ -722,7 +722,11 @@ class EnterpriseSettingsView(generics.GenericAPIView):
             'user_count': User.objects.filter(enterprise=e).count(),
             'team_count': Team.objects.filter(enterprise=e).count(),
             'scim_endpoint': request.build_absolute_uri('/api/users/scim/v2/Users'),
-        })
+        }
+        # SSO metadata can hold a client secret, so members do not see it.
+        if not is_admin(user):
+            data.pop('sso_metadata', None)
+        return Response(data)
 
     def patch(self, request):
         from .models import Enterprise
@@ -730,6 +734,8 @@ class EnterpriseSettingsView(generics.GenericAPIView):
         user = request.user
         if not user.enterprise:
             return Response({'detail': 'No enterprise linked.'}, status=status.HTTP_404_NOT_FOUND)
+        if not is_admin(user):
+            raise PermissionDenied('Only an admin can change company settings.')
         e = user.enterprise
         for field in ['name', 'domain', 'primary_color', 'secondary_color', 'custom_domain', 'sso_provider']:
             if field in request.data:
