@@ -4,6 +4,16 @@ import {
     Check, Star, AlertCircle, FileSpreadsheet, Filter, CheckSquare
 } from 'lucide-react';
 
+// Excel and Sheets run a cell that starts with =, +, -, @, a tab or a carriage
+// return as a formula. Task titles and usernames come from users, so such a
+// cell gets a leading apostrophe, the same way the backend CSV export does it.
+const FORMULA_PREFIXES = ['=', '+', '-', '@', '\t', '\r'];
+
+const toSafeCell = (value) => {
+    if (typeof value !== 'string') return value;
+    return FORMULA_PREFIXES.some(prefix => value.startsWith(prefix)) ? `'${value}` : value;
+};
+
 const TaskTableView = ({
     tasks = [],
     project = {},
@@ -65,7 +75,7 @@ const TaskTableView = ({
         const headers = ['Key', 'Title', 'Status', 'Priority', 'Type', 'Story Points', 'Estimated Hours', 'Assignee', 'Due Date'];
         const rows = filteredTasks.map(t => [
             `${project?.key || 'TASK'}-${t.id}`,
-            `"${(t.title || '').replace(/"/g, '""')}"`,
+            t.title || '',
             t.status,
             t.priority,
             t.issue_type,
@@ -73,7 +83,7 @@ const TaskTableView = ({
             t.estimated_hours || 0,
             t.assigned_to_details?.username || 'Unassigned',
             t.due_date ? new Date(t.due_date).toLocaleDateString() : ''
-        ]);
+        ].map(toSafeCell).map(cell => `"${String(cell).replace(/"/g, '""')}"`));
         const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
         const encodedUri = encodeURI(csvContent);
         const link = document.createElement('a');
