@@ -177,6 +177,27 @@ TRUSTED_PROXY_IPS = [
     if value.strip()
 ]
 
+# One cache for every server process, so rate limits and login lockouts
+# count the same in each worker. Set REDIS_CACHE_URL in production; without
+# it a per-process memory cache is used and every worker counts on its own.
+REDIS_CACHE_URL = os.getenv('REDIS_CACHE_URL', '').strip()
+
+if REDIS_CACHE_URL:
+    CACHES = {
+        'default': {
+            'BACKEND': 'django.core.cache.backends.redis.RedisCache',
+            'LOCATION': REDIS_CACHE_URL,
+            'KEY_PREFIX': 'kimz',
+        },
+    }
+else:
+    CACHES = {
+        'default': {
+            'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+            'LOCATION': 'kimz-local',
+        },
+    }
+
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
         'users.authentication.IPAllowlistJWTAuthentication',

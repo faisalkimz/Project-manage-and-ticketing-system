@@ -449,12 +449,13 @@ class PublicSubmitThrottleTests(APITestCase):
     def setUp(self):
         cache.clear()
 
-    def post(self, ip='203.0.113.7'):
+    def post(self, ip='203.0.113.7', forwarded=None):
+        extra = {} if forwarded is None else {'HTTP_X_FORWARDED_FOR': forwarded}
         return self.client.post(self.url, {
             'title': 'Help',
             'description': 'The page is broken',
             'guest_email': 'guest@example.com',
-        }, format='json', REMOTE_ADDR=ip)
+        }, format='json', REMOTE_ADDR=ip, **extra)
 
     def test_a_client_cannot_flood_the_form(self):
         for _ in range(5):
@@ -465,3 +466,35 @@ class PublicSubmitThrottleTests(APITestCase):
 
         # Another client is not affected.
         self.assertEqual(self.post('198.51.100.9').status_code, status.HTTP_201_CREATED)
+
+    @override_settings(TRUSTED_PROXY_IPS=['10.0.0.5'])
+    def test_trusted_proxy_uses_the_forwarded_client(self):
+        for _ in range(5):
+            self.assertEqual(
+                self.post('10.0.0.5', forwarded='203.0.113.50').status_code,
+                status.HTTP_201_CREATED,
+            )
+
+        # The same forwarded client is now over its limit.
+        self.assertEqual(
+            self.post('10.0.0.5', forwarded='203.0.113.50').status_code,
+            status.HTTP_429_TOO_MANY_REQUESTS,
+        )
+        # A second client behind the same proxy keeps its own count.
+        self.assertEqual(
+            self.post('10.0.0.5', forwarded='203.0.113.51').status_code,
+            status.HTTP_201_CREATED,
+        )
+
+    def test_untrusted_peer_cannot_spoof_the_header(self):
+        for _ in range(5):
+            self.assertEqual(
+                self.post('198.51.100.7', forwarded='1.2.3.4').status_code,
+                status.HTTP_201_CREATED,
+            )
+
+        # A new fake header from the same peer does not reset the count.
+        self.assertEqual(
+            self.post('198.51.100.7', forwarded='5.6.7.8').status_code,
+            status.HTTP_429_TOO_MANY_REQUESTS,
+        )
