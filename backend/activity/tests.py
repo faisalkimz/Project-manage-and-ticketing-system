@@ -192,3 +192,44 @@ class AuditLogScopeTests(APITestCase):
         res = self.client.get(self.url)
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.assertIn(self.log.id, [row['id'] for row in res.data])
+
+class UploadSizeLimitTests(APITestCase):
+    """One upload must not be able to fill the disk."""
+
+    def setUp(self):
+        self.company = Enterprise.objects.create(name='Upload Co', domain='upload.test')
+        self.user = User.objects.create_user(
+            username='upload_user', email='upload@upload.test',
+            password='Password123!', role='ADMIN', enterprise=self.company,
+        )
+        self.project = Project.objects.create(
+            name='Uploads', key='UPL', created_by=self.user, visibility='PUBLIC',
+        )
+        self.project.members.add(self.user)
+        self.project_ct = ContentType.objects.get_for_model(Project)
+        self.client.force_authenticate(user=self.user)
+
+    def _upload(self, name, size):
+        return self.client.post(
+            '/api/activity/attachments/',
+            {
+                'file': SimpleUploadedFile(name, b'x' * size),
+                'content_type': self.project_ct.id,
+                'object_id': self.project.id,
+            },
+            format='multipart',
+        )
+
+    def test_upload_above_the_limit_is_refused(self):
+        with self.settings(MAX_UPLOAD_BYTES=1024 * 1024):
+            res = self._upload('too_big.bin', 2 * 1024 * 1024)
+        self.assertEqual(res.status_code, 413)
+        self.assertIn('too large', res.json()['detail'])
+        self.assertFalse(Attachment.objects.exists())
+
+    def test_upload_below_the_limit_is_saved(self):
+        with self.settings(MAX_UPLOAD_BYTES=1024 * 1024):
+            res = self._upload('small.txt', 10)
+            self.assertEqual(res.status_code, 201)
+            # Remove the saved file so the test leaves nothing behind.
+            Attachment.objects.get(id=res.data['id']).file.delete()

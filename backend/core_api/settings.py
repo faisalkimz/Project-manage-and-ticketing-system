@@ -84,7 +84,12 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'users.middleware.SecurityMiddleware',  # Custom security middleware
+    'core_api.upload_limits.UploadSizeLimitMiddleware',
 ]
+
+# SECURITY: Largest request body the server will read. Uploads above this
+# are refused before they are parsed, so one account cannot fill the disk.
+MAX_UPLOAD_BYTES = int(os.environ.get('MAX_UPLOAD_BYTES') or 25 * 1024 * 1024)
 
 ROOT_URLCONF = 'core_api.urls'
 
