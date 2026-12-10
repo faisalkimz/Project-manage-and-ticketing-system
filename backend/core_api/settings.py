@@ -184,6 +184,10 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': (
         'rest_framework.permissions.IsAuthenticated',
     ),
+    'DEFAULT_THROTTLE_RATES': {
+        # Public ticket form: one client may submit this many tickets.
+        'public_submit': os.environ.get('PUBLIC_SUBMIT_RATE_LIMIT', '5/hour'),
+    },
 }
 
 from datetime import timedelta

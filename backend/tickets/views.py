@@ -12,6 +12,7 @@ from .serializers import (
     TicketCategorySerializer,
 )
 from .access import tickets_for
+from .throttles import PublicSubmitThrottle
 from projects.access import (
     can_use_tenant_row, enterprise_visible, projects_for,
 )
@@ -298,7 +299,7 @@ class TicketViewSet(viewsets.ModelViewSet):
         )
         return Response(TicketNoteSerializer(note).data, status=status.HTTP_201_CREATED)
 
-    @action(detail=False, methods=['post'], permission_classes=[permissions.AllowAny], authentication_classes=[], url_path='public-submit')
+    @action(detail=False, methods=['post'], permission_classes=[permissions.AllowAny], authentication_classes=[], throttle_classes=[PublicSubmitThrottle], url_path='public-submit')
     def public_submit(self, request):
         title = (request.data.get('title') or '').strip()
         description = (request.data.get('description') or '').strip()

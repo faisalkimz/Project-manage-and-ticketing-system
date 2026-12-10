@@ -1,3 +1,5 @@
+from django.conf import settings
+from django.core.cache import cache
 from django.test import override_settings
 from rest_framework.test import APITestCase
 from rest_framework import status
@@ -432,3 +434,34 @@ class InboundEmailSecretTests(APITestCase):
     def test_empty_setting_refuses_every_request(self):
         self.assertEqual(self.post('').status_code, status.HTTP_403_FORBIDDEN)
         self.assertEqual(Ticket.objects.count(), 0)
+
+
+# Pin the rate so a local .env value cannot change the test.
+@override_settings(REST_FRAMEWORK={
+    **settings.REST_FRAMEWORK,
+    'DEFAULT_THROTTLE_RATES': {'public_submit': '5/hour'},
+})
+class PublicSubmitThrottleTests(APITestCase):
+    """The public ticket form has a rate limit per client."""
+
+    url = '/api/tickets/tickets/public-submit/'
+
+    def setUp(self):
+        cache.clear()
+
+    def post(self, ip='203.0.113.7'):
+        return self.client.post(self.url, {
+            'title': 'Help',
+            'description': 'The page is broken',
+            'guest_email': 'guest@example.com',
+        }, format='json', REMOTE_ADDR=ip)
+
+    def test_a_client_cannot_flood_the_form(self):
+        for _ in range(5):
+            self.assertEqual(self.post().status_code, status.HTTP_201_CREATED)
+
+        self.assertEqual(self.post().status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+        self.assertEqual(Ticket.objects.count(), 5)
+
+        # Another client is not affected.
+        self.assertEqual(self.post('198.51.100.9').status_code, status.HTTP_201_CREATED)
