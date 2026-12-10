@@ -1,3 +1,4 @@
+from django.test import override_settings
 from rest_framework.test import APITestCase
 from rest_framework import status
 from django.utils import timezone
@@ -394,3 +395,40 @@ class TicketTaxonomyScopeTests(APITestCase):
             'tags': [self.shared_tag.id],
         }, format='json')
         self.assertEqual(ok.status_code, status.HTTP_201_CREATED)
+
+
+class InboundEmailSecretTests(APITestCase):
+    """The inbound-email webhook must prove it holds the shared secret."""
+
+    url = '/api/tickets/tickets/inbound-email/'
+
+    def payload(self):
+        return {'from_email': 'guest@example.com', 'subject': 'Help', 'body': 'Hi'}
+
+    def post(self, secret=None):
+        headers = {} if secret is None else {'HTTP_X_INBOUND_EMAIL_SECRET': secret}
+        return self.client.post(self.url, self.payload(), format='json', **headers)
+
+    @override_settings(INBOUND_EMAIL_SECRET='s3cret')
+    def test_missing_or_wrong_secret_is_refused(self):
+        self.assertEqual(self.post().status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(self.post('wrong').status_code, status.HTTP_403_FORBIDDEN)
+        # A non-ASCII header must be refused too, not raise an error.
+        self.assertEqual(self.post('sécret').status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(Ticket.objects.count(), 0)
+
+    @override_settings(INBOUND_EMAIL_SECRET='s3cret')
+    def test_correct_secret_creates_ticket(self):
+        res = self.post('s3cret')
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(Ticket.objects.count(), 1)
+
+    @override_settings(INBOUND_EMAIL_SECRET='sécret')
+    def test_non_ascii_secret_is_compared_safely(self):
+        self.assertEqual(self.post('sécret').status_code, status.HTTP_201_CREATED)
+        self.assertEqual(Ticket.objects.count(), 1)
+
+    @override_settings(INBOUND_EMAIL_SECRET='')
+    def test_empty_setting_refuses_every_request(self):
+        self.assertEqual(self.post('').status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(Ticket.objects.count(), 0)

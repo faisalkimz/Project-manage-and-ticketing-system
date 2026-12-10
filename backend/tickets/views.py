@@ -1,3 +1,6 @@
+import secrets
+
+from django.conf import settings
 from rest_framework import viewsets, permissions, status
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
@@ -319,6 +322,16 @@ class TicketViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['post'], permission_classes=[permissions.AllowAny], authentication_classes=[], url_path='inbound-email')
     def inbound_email(self, request):
+        expected = (getattr(settings, 'INBOUND_EMAIL_SECRET', '') or '').strip()
+        provided = request.headers.get('X-Inbound-Email-Secret', '')
+        # Compare bytes: compare_digest refuses str values with non-ASCII characters.
+        expected_bytes = expected.encode('utf-8')
+        provided_bytes = provided.encode('utf-8', 'surrogateescape')
+        if not expected or not secrets.compare_digest(expected_bytes, provided_bytes):
+            return Response(
+                {'error': 'Invalid or missing webhook secret'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         from_email = (request.data.get('from_email') or request.data.get('sender') or '').strip()
         subject = (request.data.get('subject') or 'Inbound Email Ticket').strip()
         body = (request.data.get('body') or request.data.get('text') or '').strip()

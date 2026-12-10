@@ -91,6 +91,10 @@ MIDDLEWARE = [
 # are refused before they are parsed, so one account cannot fill the disk.
 MAX_UPLOAD_BYTES = int(os.environ.get('MAX_UPLOAD_BYTES') or 25 * 1024 * 1024)
 
+# Shared secret for the inbound-email ticket webhook. When it is empty the
+# endpoint refuses every request.
+INBOUND_EMAIL_SECRET = os.environ.get('INBOUND_EMAIL_SECRET', '').strip()
+
 ROOT_URLCONF = 'core_api.urls'
 
 TEMPLATES = [
