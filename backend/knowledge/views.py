@@ -4,6 +4,7 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.parsers import JSONParser, MultiPartParser, FormParser
+from core_api.upload_types import check_uploaded_file
 from django.db.models import Q
 from django.utils.text import slugify
 from users.permissions import is_admin
@@ -85,6 +86,7 @@ class DocumentViewSet(viewsets.ModelViewSet):
         
         if not new_file:
             return Response({'error': 'No file provided'}, status=status.HTTP_400_BAD_REQUEST)
+        check_uploaded_file(new_file)
         
         # Create new version
         new_version = Document.objects.create(

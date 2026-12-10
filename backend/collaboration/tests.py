@@ -73,3 +73,33 @@ class CollaborationRealtimeTests(APITestCase):
 
         allowed = self.client.get(url, REMOTE_ADDR='203.0.113.10')
         self.assertEqual(allowed.status_code, status.HTTP_200_OK)
+
+
+class DirectMessageFileTypeTests(APITestCase):
+    """A file sent in a direct message gets the same upload check."""
+
+    def setUp(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        self.SimpleUploadedFile = SimpleUploadedFile
+        self.sender = User.objects.create_user(
+            username='dm_sender', email='dm_sender@test.com', password='Password123!'
+        )
+        self.recipient = User.objects.create_user(
+            username='dm_recipient', email='dm_recipient@test.com', password='Password123!'
+        )
+        self.client.force_authenticate(user=self.sender)
+
+    def test_html_file_is_refused(self):
+        res = self.client.post(
+            '/api/collaboration/dms/',
+            {
+                'recipient': self.recipient.id,
+                'text': 'see attached',
+                'file': self.SimpleUploadedFile(
+                    'page.html', b'<html><script>x</script></html>',
+                    content_type='text/html',
+                ),
+            },
+            format='multipart',
+        )
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)

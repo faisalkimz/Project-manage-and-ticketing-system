@@ -2,12 +2,14 @@ from rest_framework import serializers
 from .models import Document, WikiPage, WikiPageVersion, Folder, SavedView
 from django.contrib.auth import get_user_model
 from core_api.media import media_url
+from core_api.upload_types import validate_uploaded_file
 
 User = get_user_model()
 
 class DocumentSerializer(serializers.ModelSerializer):
     uploaded_by_details = serializers.SerializerMethodField()
     file_url = serializers.SerializerMethodField()
+    file = serializers.FileField(required=False, allow_null=True, validators=[validate_uploaded_file])
     
     class Meta:
         model = Document

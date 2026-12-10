@@ -233,3 +233,57 @@ class UploadSizeLimitTests(APITestCase):
             self.assertEqual(res.status_code, 201)
             # Remove the saved file so the test leaves nothing behind.
             Attachment.objects.get(id=res.data['id']).file.delete()
+
+class UploadFileTypeTests(APITestCase):
+    """Programs and HTML/SVG pages must not enter the attachment table."""
+
+    def setUp(self):
+        self.company = Enterprise.objects.create(name='Types Co', domain='types.test')
+        self.user = User.objects.create_user(
+            username='types_user', email='types@types.test',
+            password='Password123!', role='ADMIN', enterprise=self.company,
+        )
+        self.project = Project.objects.create(
+            name='Types', key='TYPE', created_by=self.user, visibility='PUBLIC',
+        )
+        self.project.members.add(self.user)
+        self.project_ct = ContentType.objects.get_for_model(Project)
+        self.client.force_authenticate(user=self.user)
+
+    def _upload(self, name, content_type):
+        return self.client.post(
+            '/api/activity/attachments/',
+            {
+                'file': SimpleUploadedFile(name, b'<html><script>x</script></html>', content_type=content_type),
+                'content_type': self.project_ct.id,
+                'object_id': self.project.id,
+            },
+            format='multipart',
+        )
+
+    def test_html_upload_is_refused(self):
+        res = self._upload('page.html', 'text/html')
+        self.assertEqual(res.status_code, 400)
+        self.assertFalse(Attachment.objects.exists())
+
+    def test_svg_upload_is_refused_by_type(self):
+        res = self._upload('picture.txt', 'image/svg+xml')
+        self.assertEqual(res.status_code, 400)
+        self.assertFalse(Attachment.objects.exists())
+
+    def test_program_upload_is_refused_by_extension(self):
+        res = self._upload('setup.exe', 'application/octet-stream')
+        self.assertEqual(res.status_code, 400)
+        self.assertFalse(Attachment.objects.exists())
+
+    def test_plain_text_upload_is_accepted(self):
+        res = self._upload('readme.txt', 'text/plain')
+        self.assertEqual(res.status_code, 201)
+        Attachment.objects.get(id=res.data['id']).file.delete()
+
+
+    def test_double_extension_is_refused(self):
+        # A program named like a document must not pass the name check.
+        res = self._upload('report.exe.pdf', 'application/pdf')
+        self.assertEqual(res.status_code, 400)
+        self.assertFalse(Attachment.objects.exists())

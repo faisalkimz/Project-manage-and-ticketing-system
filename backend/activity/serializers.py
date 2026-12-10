@@ -3,6 +3,7 @@ from django.contrib.contenttypes.models import ContentType
 from .models import Comment, Attachment, AuditLog
 from users.serializers import UserSerializer
 from core_api.media import media_url
+from core_api.upload_types import validate_uploaded_file
 
 class CommentSerializer(serializers.ModelSerializer):
     user_details = UserSerializer(source='user', read_only=True)
@@ -24,6 +25,7 @@ class CommentSerializer(serializers.ModelSerializer):
 class AttachmentSerializer(serializers.ModelSerializer):
     uploaded_by_details = UserSerializer(source='uploaded_by', read_only=True)
     content_type_name = serializers.CharField(write_only=True, required=False)
+    file = serializers.FileField(validators=[validate_uploaded_file])
     
     class Meta:
         model = Attachment
