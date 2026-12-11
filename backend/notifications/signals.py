@@ -60,6 +60,22 @@ def ticket_notification(sender, instance, created, **kwargs):
             related_object=instance
         )
 
+def reply_needs_direct_email(ticket, author, notified):
+    """True when the comment notification does not email the requester.
+
+    ``notified`` is the user that the comment notification goes to. A guest
+    has no notification path at all, and the assignee can take the place of
+    the account owner. Do not email the author, and do not override a user
+    who turned email off.
+    """
+    owner = ticket.submitted_by
+    if owner is None:
+        return True
+    if owner == author or not owner.email_notifications:
+        return False
+    return notified is None or notified.pk != owner.pk
+
+
 @receiver(post_save, sender=Comment)
 def comment_notification(sender, instance, created, **kwargs):
     if created:
@@ -84,15 +100,15 @@ def comment_notification(sender, instance, created, **kwargs):
                 related_object=related_obj
             )
 
-        # A guest has no account, so the comment notification above cannot
-        # reach them. Send the agent's public reply to the requester address.
-        # A guest comment has no user, so it is never mailed back.
-        if (
+        # An agent's public reply on a ticket must reach the customer. A guest
+        # comment has no user, so it is never mailed back to its author.
+        if not (
             isinstance(related_obj, Ticket)
             and instance.user_id
             and not instance.is_internal
-            and related_obj.submitted_by_id is None
         ):
+            return
+        if reply_needs_direct_email(related_obj, instance.user, recipient):
             author_name = instance.user.get_full_name() or instance.user.username
             transaction.on_commit(
                 lambda: send_ticket_reply_email(related_obj, author_name, instance.text)
