@@ -146,8 +146,9 @@ def handle_inbound_email(from_email, subject, body, message_id=''):
 
             if action == 'created':
                 # A reply must not answer itself, so only a new ticket gets
-                # the confirmation.
-                send_ticket_created_email(ticket)
+                # the confirmation. Wait for the commit: a rollback must not
+                # leave a mail about a ticket that does not exist.
+                transaction.on_commit(lambda: send_ticket_created_email(ticket))
     except IntegrityError:
         previous = InboundEmail.objects.select_related('ticket').filter(
             message_key=key,

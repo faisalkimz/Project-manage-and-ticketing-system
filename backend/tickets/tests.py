@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.core import mail
+from django.db import transaction
 from django.core.cache import cache
 from django.test import override_settings
 from rest_framework.test import APITestCase
@@ -410,15 +411,16 @@ class TicketCreatedEmailTests(APITestCase):
         cache.clear()
 
     def test_public_form_sends_a_tagged_confirmation(self):
-        res = self.client.post(
-            self.public_url,
-            {
-                'title': 'The dashboard is empty',
-                'description': 'No data since this morning',
-                'guest_email': 'guest@example.com',
-            },
-            format='json', REMOTE_ADDR='198.51.100.21',
-        )
+        with self.captureOnCommitCallbacks(execute=True):
+            res = self.client.post(
+                self.public_url,
+                {
+                    'title': 'The dashboard is empty',
+                    'description': 'No data since this morning',
+                    'guest_email': 'guest@example.com',
+                },
+                format='json', REMOTE_ADDR='198.51.100.21',
+            )
 
         self.assertEqual(res.status_code, status.HTTP_201_CREATED)
         self.assertEqual(len(mail.outbox), 1)
@@ -432,16 +434,17 @@ class TicketCreatedEmailTests(APITestCase):
 
     @override_settings(INBOUND_EMAIL_SECRET='s3cret')
     def test_email_ticket_gets_a_confirmation_but_a_reply_does_not(self):
-        first = self.client.post(
-            self.inbound_url,
-            {
-                'from_email': 'guest@example.com',
-                'subject': 'Printer is down',
-                'body': 'It is offline',
-                'Message-ID': '<confirm-one@mail.example>',
-            },
-            format='json', HTTP_X_INBOUND_EMAIL_SECRET='s3cret',
-        )
+        with self.captureOnCommitCallbacks(execute=True):
+            first = self.client.post(
+                self.inbound_url,
+                {
+                    'from_email': 'guest@example.com',
+                    'subject': 'Printer is down',
+                    'body': 'It is offline',
+                    'Message-ID': '<confirm-one@mail.example>',
+                },
+                format='json', HTTP_X_INBOUND_EMAIL_SECRET='s3cret',
+            )
 
         self.assertEqual(first.status_code, status.HTTP_201_CREATED)
         self.assertEqual(len(mail.outbox), 1)
@@ -463,6 +466,23 @@ class TicketCreatedEmailTests(APITestCase):
 
         self.assertEqual(reply.data['action'], 'replied')
         self.assertEqual(len(mail.outbox), 1)
+
+    def test_a_rolled_back_import_sends_no_mail(self):
+        from tickets.email_inbound import handle_inbound_email
+
+        with self.captureOnCommitCallbacks(execute=True):
+            with self.assertRaises(RuntimeError):
+                with transaction.atomic():
+                    ticket, action, _ = handle_inbound_email(
+                        'guest@example.com', 'Printer is down', 'It is offline',
+                        '<rollback@mail.example>',
+                    )
+                    self.assertEqual(action, 'created')
+                    self.assertEqual(len(mail.outbox), 0)
+                    raise RuntimeError('force a rollback')
+
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertEqual(Ticket.objects.filter(guest_email='guest@example.com').count(), 0)
 
 
 class InboundEmailSecretTests(APITestCase):

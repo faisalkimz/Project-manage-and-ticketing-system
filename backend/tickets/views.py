@@ -1,6 +1,7 @@
 import secrets
 
 from django.conf import settings
+from django.db import transaction
 from rest_framework import viewsets, permissions, status
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
@@ -321,7 +322,9 @@ class TicketViewSet(viewsets.ModelViewSet):
             guest_email=guest_email,
             submitted_by=None,
         )
-        send_ticket_created_email(ticket)
+        # Send after the commit, so a failed request cannot mail a ticket
+        # that does not exist.
+        transaction.on_commit(lambda: send_ticket_created_email(ticket))
         return Response({'id': ticket.id, 'ticket_number': ticket.ticket_number, 'status': ticket.status}, status=status.HTTP_201_CREATED)
 
     @action(detail=False, methods=['post'], permission_classes=[permissions.AllowAny], authentication_classes=[], url_path='inbound-email')
