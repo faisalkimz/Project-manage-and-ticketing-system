@@ -2,14 +2,46 @@ from django.conf import settings
 from django.core import mail
 from django.db import transaction
 from django.core.cache import cache
-from django.test import override_settings
+from django.core.management import call_command
+from django.test import TestCase, override_settings
 from rest_framework.test import APITestCase
 from rest_framework import status
 from django.utils import timezone
 from datetime import timedelta
 from users.models import User, Enterprise
 from projects.models import Project, Tag, Task
-from .models import Ticket, TicketCategory, TicketQueue, SLAPolicy
+from .models import InboundEmail, Ticket, TicketCategory, TicketQueue, SLAPolicy
+
+
+class PruneInboundEmailsTests(TestCase):
+    def test_deletes_rows_older_than_90_days(self):
+        enterprise = Enterprise.objects.create(name='MailOrg', domain='mail.com')
+        user = User.objects.create_user(
+            username='mail_agent', email='mail@mail.com', password='Password123!',
+            role='ADMIN', enterprise=enterprise,
+        )
+        ticket = Ticket.objects.create(
+            title='Printer is down', description='It is offline', submitted_by=user,
+        )
+        old = InboundEmail.objects.create(
+            message_key='a' * 64, ticket=ticket, action='created',
+        )
+        fresh = InboundEmail.objects.create(
+            message_key='b' * 64, ticket=ticket, action='replied',
+        )
+        InboundEmail.objects.filter(pk=old.pk).update(
+            created_at=timezone.now() - timedelta(days=91),
+        )
+        InboundEmail.objects.filter(pk=fresh.pk).update(
+            created_at=timezone.now() - timedelta(days=89),
+        )
+
+        call_command('prune_inbound_emails')
+
+        self.assertEqual(
+            list(InboundEmail.objects.values_list('pk', flat=True)), [fresh.pk],
+        )
+        self.assertTrue(Ticket.objects.filter(pk=ticket.pk).exists())
 
 
 class TicketAndSLATests(APITestCase):
