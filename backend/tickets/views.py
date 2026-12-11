@@ -14,6 +14,7 @@ from .serializers import (
 from .access import tickets_for
 from .throttles import PublicSubmitThrottle
 from .email_inbound import handle_inbound_email
+from .emails import send_ticket_created_email
 from projects.access import (
     can_use_tenant_row, enterprise_visible, projects_for,
 )
@@ -320,6 +321,7 @@ class TicketViewSet(viewsets.ModelViewSet):
             guest_email=guest_email,
             submitted_by=None,
         )
+        send_ticket_created_email(ticket)
         return Response({'id': ticket.id, 'ticket_number': ticket.ticket_number, 'status': ticket.status}, status=status.HTTP_201_CREATED)
 
     @action(detail=False, methods=['post'], permission_classes=[permissions.AllowAny], authentication_classes=[], url_path='inbound-email')

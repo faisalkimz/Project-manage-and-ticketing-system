@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.core import mail
 from django.core.cache import cache
 from django.test import override_settings
 from rest_framework.test import APITestCase
@@ -397,6 +398,71 @@ class TicketTaxonomyScopeTests(APITestCase):
             'tags': [self.shared_tag.id],
         }, format='json')
         self.assertEqual(ok.status_code, status.HTTP_201_CREATED)
+
+
+class TicketCreatedEmailTests(APITestCase):
+    """The requester gets a confirmation whose subject carries the ticket number."""
+
+    public_url = '/api/tickets/tickets/public-submit/'
+    inbound_url = '/api/tickets/tickets/inbound-email/'
+
+    def setUp(self):
+        cache.clear()
+
+    def test_public_form_sends_a_tagged_confirmation(self):
+        res = self.client.post(
+            self.public_url,
+            {
+                'title': 'The dashboard is empty',
+                'description': 'No data since this morning',
+                'guest_email': 'guest@example.com',
+            },
+            format='json', REMOTE_ADDR='198.51.100.21',
+        )
+
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(len(mail.outbox), 1)
+        message = mail.outbox[0]
+        self.assertEqual(message.to, ['guest@example.com'])
+        self.assertTrue(
+            message.subject.startswith(f"[{res.data['ticket_number']}]"),
+            message.subject,
+        )
+        self.assertIn(res.data['ticket_number'], message.body)
+
+    @override_settings(INBOUND_EMAIL_SECRET='s3cret')
+    def test_email_ticket_gets_a_confirmation_but_a_reply_does_not(self):
+        first = self.client.post(
+            self.inbound_url,
+            {
+                'from_email': 'guest@example.com',
+                'subject': 'Printer is down',
+                'body': 'It is offline',
+                'Message-ID': '<confirm-one@mail.example>',
+            },
+            format='json', HTTP_X_INBOUND_EMAIL_SECRET='s3cret',
+        )
+
+        self.assertEqual(first.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertTrue(
+            mail.outbox[0].subject.startswith(f"[{first.data['ticket_number']}]"),
+            mail.outbox[0].subject,
+        )
+
+        reply = self.client.post(
+            self.inbound_url,
+            {
+                'from_email': 'guest@example.com',
+                'subject': f"Re: [{first.data['ticket_number']}] Printer is down",
+                'body': 'Any update?',
+                'Message-ID': '<confirm-two@mail.example>',
+            },
+            format='json', HTTP_X_INBOUND_EMAIL_SECRET='s3cret',
+        )
+
+        self.assertEqual(reply.data['action'], 'replied')
+        self.assertEqual(len(mail.outbox), 1)
 
 
 class InboundEmailSecretTests(APITestCase):

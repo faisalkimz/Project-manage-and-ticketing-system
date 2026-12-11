@@ -19,6 +19,7 @@ from django.db import IntegrityError, transaction
 
 from activity.models import Comment
 
+from .emails import send_ticket_created_email
 from .models import InboundEmail, Ticket
 
 TICKET_TAG = re.compile(r'\b(TKT-\d{8}-\d{4})\b', re.IGNORECASE)
@@ -142,6 +143,11 @@ def handle_inbound_email(from_email, subject, body, message_id=''):
                 InboundEmail.objects.create(
                     message_key=key, ticket=ticket, action=action,
                 )
+
+            if action == 'created':
+                # A reply must not answer itself, so only a new ticket gets
+                # the confirmation.
+                send_ticket_created_email(ticket)
     except IntegrityError:
         previous = InboundEmail.objects.select_related('ticket').filter(
             message_key=key,
