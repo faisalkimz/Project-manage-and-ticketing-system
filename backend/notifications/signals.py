@@ -72,10 +72,12 @@ def comment_notification(sender, instance, created, **kwargs):
             recipient = related_obj.submitted_by
             
         if recipient:
+            # A comment may arrive by email, so it has no user account.
+            author = instance.user.username if instance.user else (instance.author_email or 'Guest')
             create_notification(
                 recipient=recipient,
                 event='COMMENT_ADDED',
                 title="New Comment",
-                body=f"{instance.user.username} commented: {instance.content[:50]}...",
+                body=f"{author} commented: {instance.text[:50]}...",
                 related_object=related_obj
             )

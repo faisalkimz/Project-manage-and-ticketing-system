@@ -2,6 +2,18 @@ from django.utils import timezone
 from .models import NotificationRule, EmailAlert, PushNotification, ActivityAlert
 from django.contrib.contenttypes.models import ContentType
 
+
+def email_subject(title, related_object):
+    """Tag a ticket email with its number, so a reply finds the ticket.
+
+    The inbound webhook reads ``[TKT-20261211-1234]`` from the subject. With
+    the tag, a reply matches even when the sender has several open tickets.
+    """
+    number = getattr(related_object, 'ticket_number', '') if related_object else ''
+    if not number:
+        return title
+    return f'[{number}] {title}'[:255]
+
 def create_notification(recipient, event, title, body, related_object=None, notify_force=None):
     """
     Create a notification for a user based on their preferences
@@ -52,7 +64,7 @@ def create_notification(recipient, event, title, body, related_object=None, noti
     if 'EMAIL' in channels and recipient.email_notifications:
         EmailAlert.objects.create(
             recipient=recipient,
-            subject=title,
+            subject=email_subject(title, related_object),
             body=body,
             content_type=content_type,
             object_id=object_id
