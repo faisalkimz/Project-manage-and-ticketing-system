@@ -211,3 +211,18 @@ class TicketNote(models.Model):
     def __str__(self):
         return f"Note on {self.ticket.ticket_number} by {self.author.username if self.author else 'Unknown'}"
 
+class InboundEmail(models.Model):
+    """One row per accepted mail, so a provider resend changes nothing.
+
+    The sender and the provider's Message-ID are hashed together, so the key
+    has a fixed length and no raw header is stored. A retry finds the row and
+    returns the first result instead of adding another comment or ticket.
+    """
+    message_key = models.CharField(max_length=64, unique=True)
+    ticket = models.ForeignKey(Ticket, on_delete=models.CASCADE, related_name='inbound_emails')
+    action = models.CharField(max_length=10)  # created | replied
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f'{self.action} {self.ticket.ticket_number} from {self.message_key[:12]}'
+

@@ -11,13 +11,15 @@ Anything else becomes a new ticket, so a stranger can never post into another
 person's thread. Matching on the sender is the safety rule: the ticket number
 is public in the subject line, the email address is not.
 """
+import hashlib
 import re
 
 from django.contrib.contenttypes.models import ContentType
+from django.db import IntegrityError, transaction
 
 from activity.models import Comment
 
-from .models import Ticket
+from .models import InboundEmail, Ticket
 
 TICKET_TAG = re.compile(r'\b(TKT-\d{8}-\d{4})\b', re.IGNORECASE)
 REPLY_PREFIX = re.compile(r'^\s*((re|fwd|fw)\s*:\s*)+', re.IGNORECASE)
@@ -81,22 +83,71 @@ def add_reply(ticket, from_email, body):
     ticket.save(update_fields=['updated_at'])
 
 
-def handle_inbound_email(from_email, subject, body):
-    """Create a reply or a ticket. Return ``(ticket, 'replied'|'created')``."""
+def message_key(from_email, message_id):
+    """Stable, fixed-length key for one sender's Message-ID, or ''.
+
+    The sender is part of the key. Two people (or a forged header) with the
+    same Message-ID are separate messages, not one retry.
+    """
+    text = (message_id or '').strip()
+    if not text:
+        return ''
     address = (from_email or '').strip().lower()
+    raw = f'{address}\n{text}'
+    return hashlib.sha256(raw.encode('utf-8', 'surrogateescape')).hexdigest()
 
-    ticket = find_reply_ticket(address, subject)
-    if ticket is not None:
-        add_reply(ticket, address, body)
-        return ticket, 'replied'
 
-    ticket = Ticket.objects.create(
-        title=clean_subject(subject)[:255],
-        description=(body or '').strip() or '(No body)',
-        category='OTHER',
-        priority='MEDIUM',
-        is_public=True,
-        guest_email=address,
-        submitted_by=None,
-    )
-    return ticket, 'created'
+@transaction.atomic
+def handle_inbound_email(from_email, subject, body, message_id=''):
+    """Create a reply or a ticket.
+
+    Return ``(ticket, action, accepted)``. ``accepted`` is False when this
+    Message-ID was already processed: the caller gets the first result and the
+    database keeps one comment or ticket, however often the provider retries.
+
+    A race between two identical requests is settled by the unique key: the
+    loser rolls back its comment or ticket and reads the winner's row instead.
+    """
+    address = (from_email or '').strip().lower()
+    key = message_key(address, message_id)
+
+    if key:
+        previous = InboundEmail.objects.select_related('ticket').filter(
+            message_key=key,
+        ).first()
+        if previous is not None:
+            return previous.ticket, previous.action, False
+
+    try:
+        # The savepoint lets a losing race roll back its own work and still
+        # read the winning row in the same request.
+        with transaction.atomic():
+            ticket = find_reply_ticket(address, subject)
+            if ticket is not None:
+                add_reply(ticket, address, body)
+                action = 'replied'
+            else:
+                ticket = Ticket.objects.create(
+                    title=clean_subject(subject)[:255],
+                    description=(body or '').strip() or '(No body)',
+                    category='OTHER',
+                    priority='MEDIUM',
+                    is_public=True,
+                    guest_email=address,
+                    submitted_by=None,
+                )
+                action = 'created'
+
+            if key:
+                InboundEmail.objects.create(
+                    message_key=key, ticket=ticket, action=action,
+                )
+    except IntegrityError:
+        previous = InboundEmail.objects.select_related('ticket').filter(
+            message_key=key,
+        ).first()
+        if previous is None:
+            raise
+        return previous.ticket, previous.action, False
+
+    return ticket, action, True

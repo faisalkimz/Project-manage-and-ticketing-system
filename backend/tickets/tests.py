@@ -448,10 +448,12 @@ class InboundEmailReplyTests(APITestCase):
             guest_email='guest@example.com', is_public=True,
         )
 
-    def post(self, subject, from_email='guest@example.com', body='Any update?'):
+    def post(self, subject, from_email='guest@example.com', body='Any update?', message_id=None):
+        payload = {'from_email': from_email, 'subject': subject, 'body': body}
+        if message_id is not None:
+            payload['Message-ID'] = message_id
         return self.client.post(
-            self.url,
-            {'from_email': from_email, 'subject': subject, 'body': body},
+            self.url, payload,
             format='json', HTTP_X_INBOUND_EMAIL_SECRET='s3cret',
         )
 
@@ -502,6 +504,66 @@ class InboundEmailReplyTests(APITestCase):
 
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(Ticket.objects.count(), 1)
+
+    def test_resending_the_same_message_adds_no_second_comment(self):
+        subject = f'Re: [{self.ticket.ticket_number}] Printer is down'
+
+        first = self.post(subject, message_id='<abc@mail.example>')
+        second = self.post(subject, message_id='<abc@mail.example>')
+
+        self.assertEqual(first.status_code, status.HTTP_200_OK)
+        self.assertFalse(first.data['duplicate'])
+        self.assertEqual(second.status_code, status.HTTP_200_OK)
+        self.assertTrue(second.data['duplicate'])
+        self.assertEqual(second.data['action'], 'replied')
+        self.assertEqual(second.data['ticket_number'], self.ticket.ticket_number)
+        self.assertEqual(self.ticket.comments.count(), 1)
+        self.assertEqual(self.ticket.inbound_emails.count(), 1)
+
+        # The provider may spell the header with an underscore.
+        third = self.client.post(
+            self.url,
+            {
+                'from_email': 'guest@example.com',
+                'subject': subject,
+                'body': 'Any update?',
+                'message_id': '<abc@mail.example>',
+            },
+            format='json', HTTP_X_INBOUND_EMAIL_SECRET='s3cret',
+        )
+        self.assertTrue(third.data['duplicate'])
+        self.assertEqual(self.ticket.comments.count(), 1)
+
+    def test_resending_a_new_ticket_message_adds_no_second_ticket(self):
+        first = self.post('Printer is down', message_id='<new@mail.example>')
+        second = self.post('Printer is down', message_id='<new@mail.example>')
+
+        self.assertEqual(first.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(second.status_code, status.HTTP_200_OK)
+        self.assertTrue(second.data['duplicate'])
+        self.assertEqual(Ticket.objects.count(), 2)
+
+    def test_the_same_id_from_another_sender_is_a_new_message(self):
+        subject = f'Re: [{self.ticket.ticket_number}] Printer is down'
+
+        self.post(subject, message_id='<shared@mail.example>')
+        res = self.post(
+            subject, from_email='stranger@example.com',
+            message_id='<shared@mail.example>',
+        )
+
+        self.assertFalse(res.data['duplicate'])
+        self.assertEqual(self.ticket.comments.count(), 1)
+        self.assertEqual(Ticket.objects.count(), 2)
+
+    def test_two_messages_with_different_ids_are_both_saved(self):
+        subject = f'Re: [{self.ticket.ticket_number}] Printer is down'
+
+        self.post(subject, message_id='<one@mail.example>')
+        self.post(subject, message_id='<two@mail.example>')
+
+        self.assertEqual(self.ticket.comments.count(), 2)
+        self.assertEqual(self.ticket.inbound_emails.count(), 2)
 
 
 # Pin the rate so a local .env value cannot change the test.

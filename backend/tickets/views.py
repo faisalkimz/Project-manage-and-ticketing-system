@@ -339,16 +339,30 @@ class TicketViewSet(viewsets.ModelViewSet):
         body = (request.data.get('body') or request.data.get('text') or '').strip()
         if not from_email or '@' not in from_email:
             return Response({'error': 'A valid from_email is required'}, status=status.HTTP_400_BAD_REQUEST)
-        ticket, action = handle_inbound_email(from_email, subject, body)
+
+        # Mail providers send the Message-ID under several spellings. It is the
+        # retry key: the same one twice must change nothing.
+        message_id = ''
+        fields = request.data.items() if hasattr(request.data, 'items') else ()
+        for field, value in fields:
+            if str(field).lower().replace('_', '-') == 'message-id':
+                message_id = str(value or '').strip()
+                break
+
+        ticket, action, accepted = handle_inbound_email(
+            from_email, subject, body, message_id,
+        )
         return Response(
             {
                 'id': ticket.id,
                 'ticket_number': ticket.ticket_number,
                 'status': ticket.status,
                 'action': action,
+                'duplicate': not accepted,
             },
             status=(
-                status.HTTP_201_CREATED if action == 'created' else status.HTTP_200_OK
+                status.HTTP_201_CREATED if action == 'created' and accepted
+                else status.HTTP_200_OK
             ),
         )
 
