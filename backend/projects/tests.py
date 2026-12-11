@@ -1,5 +1,6 @@
 from datetime import date, timedelta
 
+from django.core.files.uploadedfile import SimpleUploadedFile
 from rest_framework.test import APITestCase
 from rest_framework import status
 from users.models import User, Enterprise
@@ -323,3 +324,150 @@ class TaxonomyEnterpriseScopeTests(APITestCase):
             'tags': [self.shared_tag.id],
         }, format='json')
         self.assertEqual(ok.status_code, status.HTTP_201_CREATED)
+
+
+class TaskCsvImportTests(APITestCase):
+    """CSV import: good rows are saved, bad rows are reported, access is checked."""
+
+    def setUp(self):
+        self.enterprise = Enterprise.objects.create(name='ImportOrg', domain='import.org')
+        self.other = Enterprise.objects.create(name='OtherOrg', domain='other.org')
+        self.user = User.objects.create_user(
+            username='import_admin', email='admin@import.org', password='Password123!',
+            role='ADMIN', enterprise=self.enterprise,
+        )
+        self.dev = User.objects.create_user(
+            username='dev_user', email='dev@import.org', password='Password123!',
+            role='MEMBER', enterprise=self.enterprise,
+        )
+        self.guest = User.objects.create_user(
+            username='import_guest', email='guest@import.org', password='Password123!',
+            role='GUEST', enterprise=self.enterprise,
+        )
+        self.outsider = User.objects.create_user(
+            username='import_outsider', email='outsider@other.org', password='Password123!',
+            role='ADMIN', enterprise=self.other,
+        )
+        self.project = Project.objects.create(
+            name='Import Target', key='IMP', created_by=self.user, visibility='PRIVATE',
+        )
+        self.project.members.add(self.user)
+        self.url = '/api/projects/tasks/import-csv/'
+        self.client.force_authenticate(user=self.user)
+
+    def _upload(self, text, name='tasks.csv'):
+        return SimpleUploadedFile(name, text.encode('utf-8'), content_type='text/csv')
+
+    def _post(self, text, name='tasks.csv', project=None):
+        return self.client.post(
+            self.url,
+            {'project': (project or self.project).id, 'file': self._upload(text, name)},
+            format='multipart',
+        )
+
+    def test_imports_jira_style_headers_and_maps_values(self):
+        csv_text = (
+            'Summary,Description,Status,Priority,Type,Due Date,Assignee,Story Points\n'
+            'Fix login,Users cannot sign in,In Progress,High,Bug,2026-12-31,dev@import.org,3\n'
+        )
+        res = self._post(csv_text)
+
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(res.data['imported'], 1)
+        self.assertEqual(res.data['skipped'], 0)
+
+        task = Task.objects.get(project=self.project, title='Fix login')
+        self.assertEqual(task.description, 'Users cannot sign in')
+        self.assertEqual(task.status, 'IN_PROGRESS')
+        self.assertEqual(task.priority, 'HIGH')
+        self.assertEqual(task.issue_type, 'BUG')
+        self.assertEqual(task.story_points, 3)
+        self.assertEqual(task.assigned_to, self.dev)
+        self.assertEqual(task.due_date.date(), date(2026, 12, 31))
+        self.assertEqual(task.history.count(), 1)
+
+    def test_bad_rows_are_reported_and_good_rows_still_import(self):
+        csv_text = (
+            'title,status,priority,assignee\n'
+            ',,,\n'
+            'Bad status,Not a status,,\n'
+            'Bad owner,,,stranger@nowhere.test\n'
+            'Good row,Todo,Urgent,\n'
+        )
+        res = self._post(csv_text)
+
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(res.data['imported'], 1)
+        self.assertEqual(res.data['skipped'], 3)
+        self.assertEqual(res.data['error_count'], 3)
+        self.assertEqual(len(res.data['errors']), 3)
+        self.assertIn('row 2', res.data['errors'][0])
+        self.assertIn('row 4', res.data['errors'][2])
+        self.assertTrue(Task.objects.filter(project=self.project, title='Good row').exists())
+        self.assertFalse(Task.objects.filter(project=self.project, title='Bad status').exists())
+
+    def test_second_import_of_the_same_file_adds_no_tasks(self):
+        csv_text = (
+            'title,status\n'
+            'Repeat me,Todo\n'
+            'repeat me,Done\n'
+        )
+
+        first = self._post(csv_text)
+        self.assertEqual(first.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(first.data['imported'], 1)
+        self.assertEqual(first.data['duplicate_count'], 1)
+        self.assertEqual(first.data['duplicates'], [{'row': 3, 'title': 'repeat me'}])
+        self.assertEqual(Task.objects.filter(project=self.project).count(), 1)
+
+        second = self._post(csv_text)
+        self.assertEqual(second.status_code, status.HTTP_200_OK)
+        self.assertEqual(second.data['imported'], 0)
+        self.assertEqual(second.data['duplicate_count'], 2)
+        self.assertEqual(second.data['skipped'], 2)
+        self.assertEqual([row['row'] for row in second.data['duplicates']], [2, 3])
+        self.assertEqual(Task.objects.filter(project=self.project).count(), 1)
+        self.assertEqual(Task.objects.filter(title__iexact='repeat me').count(), 1)
+
+    def test_same_title_with_a_different_description_is_a_new_task(self):
+        csv_text = (
+            'title,description,due date\n'
+            'Write report,Weekly numbers,2026-12-20\n'
+            'Write report,Annual numbers,2026-12-31\n'
+            'Write report,Weekly numbers,2026-12-20\n'
+        )
+
+        res = self._post(csv_text)
+
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(res.data['imported'], 2)
+        self.assertEqual(res.data['duplicate_count'], 1)
+        self.assertEqual(res.data['duplicates'], [{'row': 4, 'title': 'Write report'}])
+        self.assertEqual(
+            Task.objects.filter(project=self.project, title='Write report').count(), 2,
+        )
+
+    def test_file_without_a_title_column_is_refused(self):
+        res = self._post('Foo,Bar\n1,2\n')
+
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('title', res.data['error'])
+        self.assertEqual(Task.objects.filter(project=self.project).count(), 0)
+
+    def test_non_csv_and_empty_files_are_refused(self):
+        wrong_type = self._post('title\nOne\n', name='tasks.txt')
+        self.assertEqual(wrong_type.status_code, status.HTTP_400_BAD_REQUEST)
+
+        empty = self._post('   ')
+        self.assertEqual(empty.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_guest_and_other_company_cannot_import(self):
+        csv_text = 'title\nHidden row\n'
+
+        self.client.force_authenticate(user=self.guest)
+        self.assertEqual(self._post(csv_text).status_code, status.HTTP_403_FORBIDDEN)
+
+        self.client.force_authenticate(user=self.outsider)
+        self.assertEqual(self._post(csv_text).status_code, status.HTTP_403_FORBIDDEN)
+
+        self.assertFalse(Task.objects.filter(title='Hidden row').exists())

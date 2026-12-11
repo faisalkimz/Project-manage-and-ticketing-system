@@ -7,6 +7,7 @@ from users.permissions import require_project_creator, require_project_editor, r
 from django.utils import timezone
 from django.db.models import Q
 from activity.models import AuditLog
+from .csv_import import CsvImportError, import_tasks_from_csv
 from .access import (
     can_access_project, can_use_tenant_row, enterprise_visible,
     portfolios_for, programs_for, projects_for, scoped_to_visible_projects,
@@ -843,6 +844,40 @@ class TaskViewSet(viewsets.ModelViewSet):
             queryset.update(status=value)
             
         return Response({'status': 'Bulk operation successful'})
+
+    @action(detail=False, methods=['post'], url_path='import-csv')
+    def import_csv(self, request):
+        """Create tasks from a CSV file. A bad row is reported, never saved."""
+        require_task_writer(request.user)
+
+        try:
+            project = Project.objects.filter(pk=int(request.data.get('project'))).first()
+        except (TypeError, ValueError):
+            project = None
+        if project is None:
+            return Response(
+                {'error': 'Choose the project that receives the tasks.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if not can_access_project(request.user, project):
+            raise PermissionDenied('You do not have access to that project.')
+
+        upload = request.FILES.get('file')
+        if upload is None:
+            return Response(
+                {'error': 'Attach a CSV file.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            result = import_tasks_from_csv(project, upload, request.user)
+        except CsvImportError as exc:
+            return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+        return Response(
+            result,
+            status=status.HTTP_201_CREATED if result['imported'] else status.HTTP_200_OK,
+        )
 
     @action(detail=True, methods=['post'])
     def acknowledge(self, request, pk=None):
