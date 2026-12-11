@@ -1,7 +1,9 @@
 from django.conf import settings
+from django.db import transaction
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 from projects.models import Task
+from tickets.emails import send_ticket_reply_email
 from tickets.models import Ticket
 from activity.models import Comment
 from datetime import timedelta
@@ -80,4 +82,18 @@ def comment_notification(sender, instance, created, **kwargs):
                 title="New Comment",
                 body=f"{author} commented: {instance.text[:50]}...",
                 related_object=related_obj
+            )
+
+        # A guest has no account, so the comment notification above cannot
+        # reach them. Send the agent's public reply to the requester address.
+        # A guest comment has no user, so it is never mailed back.
+        if (
+            isinstance(related_obj, Ticket)
+            and instance.user_id
+            and not instance.is_internal
+            and related_obj.submitted_by_id is None
+        ):
+            author_name = instance.user.get_full_name() or instance.user.username
+            transaction.on_commit(
+                lambda: send_ticket_reply_email(related_obj, author_name, instance.text)
             )
