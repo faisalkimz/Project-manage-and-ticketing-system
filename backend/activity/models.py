@@ -4,7 +4,12 @@ from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
 
 class Comment(models.Model):
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    # Null when the comment arrives by email from someone without an account.
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True,
+    )
+    # Set for an email comment, so the ticket shows who wrote it.
+    author_email = models.EmailField(blank=True, default='')
     text = models.TextField()
     
     # Generic Foreign Key to support both Tasks and Tickets
@@ -20,7 +25,8 @@ class Comment(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):
-        return f"Comment by {self.user.username} on {self.content_object}"
+        author = self.user.username if self.user else (self.author_email or 'Unknown')
+        return f"Comment by {author} on {self.content_object}"
 
 class Reaction(models.Model):
     REACTION_TYPES = [

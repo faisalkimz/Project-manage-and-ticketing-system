@@ -13,6 +13,7 @@ from .serializers import (
 )
 from .access import tickets_for
 from .throttles import PublicSubmitThrottle
+from .email_inbound import handle_inbound_email
 from projects.access import (
     can_use_tenant_row, enterprise_visible, projects_for,
 )
@@ -333,21 +334,23 @@ class TicketViewSet(viewsets.ModelViewSet):
                 {'error': 'Invalid or missing webhook secret'},
                 status=status.HTTP_403_FORBIDDEN,
             )
-        from_email = (request.data.get('from_email') or request.data.get('sender') or '').strip()
+        from_email = (request.data.get('from_email') or request.data.get('sender') or '').strip().lower()
         subject = (request.data.get('subject') or 'Inbound Email Ticket').strip()
         body = (request.data.get('body') or request.data.get('text') or '').strip()
-        if not from_email:
-            return Response({'error': 'from_email is required'}, status=status.HTTP_400_BAD_REQUEST)
-        ticket = Ticket.objects.create(
-            title=subject[:255],
-            description=body or '(No body)',
-            category='OTHER',
-            priority='MEDIUM',
-            is_public=True,
-            guest_email=from_email,
-            submitted_by=None,
+        if not from_email or '@' not in from_email:
+            return Response({'error': 'A valid from_email is required'}, status=status.HTTP_400_BAD_REQUEST)
+        ticket, action = handle_inbound_email(from_email, subject, body)
+        return Response(
+            {
+                'id': ticket.id,
+                'ticket_number': ticket.ticket_number,
+                'status': ticket.status,
+                'action': action,
+            },
+            status=(
+                status.HTTP_201_CREATED if action == 'created' else status.HTTP_200_OK
+            ),
         )
-        return Response({'id': ticket.id, 'ticket_number': ticket.ticket_number, 'status': ticket.status}, status=status.HTTP_201_CREATED)
 
 
 class TicketQueueViewSet(viewsets.ModelViewSet):

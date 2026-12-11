@@ -277,7 +277,7 @@ const TicketDetails = () => {
                                                 }`}>
                                                 <div className="flex items-center justify-between mb-2">
                                                     <div className="flex items-center gap-2">
-                                                        <span className="font-bold text-sm text-[#1B1F27]">{item.user_details.username}</span>
+                                                        <span className="font-bold text-sm text-[#1B1F27]">{item.user_details?.username || item.author_email || 'Email'}</span>
                                                         <span className="text-xs text-[#697180]">{new Date(item.created_at).toLocaleString()}</span>
                                                     </div>
                                                     {item.is_internal && (
@@ -306,7 +306,7 @@ const TicketDetails = () => {
                                                     {replies.map(reply => (
                                                         <div key={reply.id} className="p-3 rounded-lg border border-[#E3E6EB] bg-[#F8F9FA]">
                                                             <div className="flex items-center gap-2 mb-1">
-                                                                <span className="font-bold text-xs text-[#1B1F27]">{reply.user_details?.username}</span>
+                                                                <span className="font-bold text-xs text-[#1B1F27]">{reply.user_details?.username || reply.author_email || 'Email'}</span>
                                                                 <span className="text-[11px] text-[#697180]">{new Date(reply.created_at).toLocaleString()}</span>
                                                             </div>
                                                             <p className="text-xs text-[#1B1F27] whitespace-pre-wrap">{reply.text}</p>

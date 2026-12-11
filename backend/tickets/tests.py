@@ -436,6 +436,74 @@ class InboundEmailSecretTests(APITestCase):
         self.assertEqual(Ticket.objects.count(), 0)
 
 
+@override_settings(INBOUND_EMAIL_SECRET='s3cret')
+class InboundEmailReplyTests(APITestCase):
+    """A reply lands on the ticket; a stranger or an unclear reply starts a new one."""
+
+    url = '/api/tickets/tickets/inbound-email/'
+
+    def setUp(self):
+        self.ticket = Ticket.objects.create(
+            title='Printer is down', description='It is offline',
+            guest_email='guest@example.com', is_public=True,
+        )
+
+    def post(self, subject, from_email='guest@example.com', body='Any update?'):
+        return self.client.post(
+            self.url,
+            {'from_email': from_email, 'subject': subject, 'body': body},
+            format='json', HTTP_X_INBOUND_EMAIL_SECRET='s3cret',
+        )
+
+    def test_reply_with_the_ticket_number_adds_a_comment(self):
+        res = self.post(f'Re: [{self.ticket.ticket_number}] Printer is down')
+
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data['action'], 'replied')
+        self.assertEqual(Ticket.objects.count(), 1)
+
+        comment = self.ticket.comments.get()
+        self.assertIsNone(comment.user)
+        self.assertEqual(comment.author_email, 'guest@example.com')
+        self.assertEqual(comment.text, 'Any update?')
+        self.assertFalse(comment.is_internal)
+
+    def test_reply_without_the_ticket_number_uses_the_only_open_ticket(self):
+        res = self.post('Re: printer still down')
+
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data['action'], 'replied')
+        self.assertEqual(self.ticket.comments.count(), 1)
+
+    def test_reply_from_a_stranger_starts_a_new_ticket(self):
+        res = self.post(
+            f'Re: [{self.ticket.ticket_number}] Printer is down',
+            from_email='stranger@example.com',
+        )
+
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(res.data['action'], 'created')
+        self.assertEqual(self.ticket.comments.count(), 0)
+        self.assertEqual(Ticket.objects.count(), 2)
+
+    def test_reply_with_two_open_tickets_starts_a_new_ticket(self):
+        Ticket.objects.create(
+            title='Laptop', description='No boot',
+            guest_email='guest@example.com', is_public=True,
+        )
+
+        res = self.post('Re: still broken')
+
+        self.assertEqual(res.data['action'], 'created')
+        self.assertEqual(Ticket.objects.count(), 3)
+
+    def test_email_without_an_at_sign_is_refused(self):
+        res = self.post('Re: printer', from_email='not-an-address')
+
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(Ticket.objects.count(), 1)
+
+
 # Pin the rate so a local .env value cannot change the test.
 @override_settings(REST_FRAMEWORK={
     **settings.REST_FRAMEWORK,
