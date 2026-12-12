@@ -1,0 +1,59 @@
+"""Run the small recurring jobs in one long-lived process.
+
+The project has no worker, so this loop calls the two management commands on a
+timer. Use Windows Task Scheduler to start it at login. The ``--once`` flag
+runs both jobs one time, which suits an external scheduler.
+"""
+import logging
+import time
+from datetime import timedelta
+
+from django.core.management import call_command
+from django.core.management.base import BaseCommand
+from django.utils import timezone
+
+logger = logging.getLogger(__name__)
+
+SLA_EVERY = timedelta(minutes=15)
+PRUNE_EVERY = timedelta(days=1)
+
+
+class Command(BaseCommand):
+    help = 'Run check_sla_breaches every 15 minutes and prune_inbound_emails daily.'
+
+    def add_arguments(self, parser):
+        parser.add_argument(
+            '--once', action='store_true',
+            help='Run both jobs one time and exit.',
+        )
+
+    def run_job(self, name):
+        """Run one job. A failure is logged and must not stop the loop."""
+        try:
+            call_command(name)
+        except Exception:
+            logger.exception('Scheduler job %s failed', name)
+            self.stderr.write(self.style.ERROR(f'Job {name} failed. See the log.'))
+
+    def handle(self, *args, **options):
+        if options['once']:
+            self.run_job('check_sla_breaches')
+            self.run_job('prune_inbound_emails')
+            return
+
+        next_sla = timezone.now()
+        next_prune = timezone.now()
+        try:
+            while True:
+                now = timezone.now()
+                # Move the clock on even after a failure, so a broken job is
+                # not retried every 30 seconds.
+                if now >= next_sla:
+                    self.run_job('check_sla_breaches')
+                    next_sla = now + SLA_EVERY
+                if now >= next_prune:
+                    self.run_job('prune_inbound_emails')
+                    next_prune = now + PRUNE_EVERY
+                time.sleep(30)
+        except KeyboardInterrupt:
+            self.stdout.write('Scheduler stopped.')

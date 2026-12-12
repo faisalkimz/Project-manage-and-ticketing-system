@@ -1,3 +1,5 @@
+from unittest import mock
+
 from django.conf import settings
 from django.core import mail
 from django.db import transaction
@@ -42,6 +44,67 @@ class PruneInboundEmailsTests(TestCase):
             list(InboundEmail.objects.values_list('pk', flat=True)), [fresh.pk],
         )
         self.assertTrue(Ticket.objects.filter(pk=ticket.pk).exists())
+
+
+class SchedulerTests(TestCase):
+    def test_one_pass_runs_both_jobs(self):
+        enterprise = Enterprise.objects.create(name='TimerOrg', domain='timer.com')
+        agent = User.objects.create_user(
+            username='timer_agent', email='timer@timer.com', password='Password123!',
+            role='ADMIN', enterprise=enterprise,
+        )
+        ticket = Ticket.objects.create(
+            title='Printer is down', description='It is offline', assigned_to=agent,
+        )
+        Ticket.objects.filter(pk=ticket.pk).update(
+            sla_due_date=timezone.now() - timedelta(hours=1),
+        )
+        old = InboundEmail.objects.create(
+            message_key='c' * 64, ticket=ticket, action='created',
+        )
+        InboundEmail.objects.filter(pk=old.pk).update(
+            created_at=timezone.now() - timedelta(days=91),
+        )
+
+        call_command('run_scheduler', '--once')
+
+        ticket.refresh_from_db()
+        self.assertTrue(ticket.sla_breached)
+        self.assertFalse(InboundEmail.objects.filter(pk=old.pk).exists())
+
+    def test_a_failing_job_is_logged_and_the_next_job_still_runs(self):
+        enterprise = Enterprise.objects.create(name='FailOrg', domain='fail.com')
+        agent = User.objects.create_user(
+            username='fail_agent', email='fail@fail.com', password='Password123!',
+            role='ADMIN', enterprise=enterprise,
+        )
+        ticket = Ticket.objects.create(
+            title='Printer is down', description='It is offline', assigned_to=agent,
+        )
+        old = InboundEmail.objects.create(
+            message_key='d' * 64, ticket=ticket, action='created',
+        )
+        InboundEmail.objects.filter(pk=old.pk).update(
+            created_at=timezone.now() - timedelta(days=91),
+        )
+        real_call = call_command
+
+        def fake_call(name, *args, **kwargs):
+            if name == 'check_sla_breaches':
+                raise RuntimeError('smtp is down')
+            return real_call(name, *args, **kwargs)
+
+        with mock.patch(
+            'tickets.management.commands.run_scheduler.call_command',
+            side_effect=fake_call,
+        ):
+            with self.assertLogs(
+                'tickets.management.commands.run_scheduler', level='ERROR',
+            ) as logs:
+                call_command('run_scheduler', '--once')
+
+        self.assertIn('check_sla_breaches failed', '\n'.join(logs.output))
+        self.assertFalse(InboundEmail.objects.filter(pk=old.pk).exists())
 
 
 class SlaBreachCommandTests(TestCase):
