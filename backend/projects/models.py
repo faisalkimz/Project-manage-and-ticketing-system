@@ -130,6 +130,30 @@ class Deliverable(models.Model):
     def __str__(self):
         return self.name
 
+class ProjectMember(models.Model):
+    """The role one person holds inside one project.
+
+    A person on ``Project.members`` with no row here is a MEMBER, which keeps
+    the older membership data working.
+    """
+    class Role(models.TextChoices):
+        VIEWER = 'VIEWER', 'Viewer'
+        MEMBER = 'MEMBER', 'Member'
+        MANAGER = 'MANAGER', 'Manager'
+        ADMIN = 'ADMIN', 'Admin'
+
+    project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='member_roles')
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='project_roles')
+    role = models.CharField(max_length=20, choices=Role.choices, default=Role.MEMBER)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ['project', 'user']
+
+    def __str__(self):
+        return f"{self.project.name} - {self.user.username} ({self.role})"
+
+
 class ProjectStatus(models.Model):
     """A status column a project defines for its own tasks.
 

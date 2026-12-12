@@ -260,7 +260,7 @@ This is a clear gap. A form builder is the cheapest way to win IT, HR and procur
 1. ~~**Automation triggers are silent for some trigger types.**~~ Fixed on 12 December 2026: `ASSIGNMENT`, `COMMENT_ADDED` and `DUE_DATE_APPROACHING` now fire, and a rule can no longer re-trigger itself.
 2. ~~**Custom statuses cannot be used.**~~ Fixed on 12 December 2026: `Task.status` holds a custom status of its own project, checked by the serializer. `ProjectStatus.category` says what a column means, so a done column counts as done. Still open: the `reports` app and `ai_assistant` count only `DONE`.
 3. **Automation runs inside the request.** A slow webhook blocks the save, and an action that saves the same object can re-trigger the rule.
-4. **No member removal.** A person added to a project cannot be removed through the API.
+4. ~~**No member removal.**~~ Fixed on 12 December 2026: `remove_member` and `set-member-role`, with per-project roles (viewer, member, manager, admin). A viewer cannot change tasks. The members screen does not show the new buttons yet.
 5. **`ProjectDetails.jsx` is 6,466 lines.** This slows any future change and risks regressions.
 6. **No general API rate limit.** Only the public ticket form is throttled.
 7. **Document search leaks by `is_public`.** A document attached to a private project with `is_public=True` is searchable by anyone in the company.
@@ -295,7 +295,7 @@ This is a clear gap. A form builder is the cheapest way to win IT, HR and procur
 **P0 — make what exists honest and safe (1–2 weeks)**
 1. ~~Fire the missing automation triggers and add a guard against re-entry.~~ Done on 12 December 2026.
 2. ~~Wire `ProjectStatus` into tasks.~~ Done on 12 December 2026. Follow-up: teach `reports` and `ai_assistant` about custom done columns.
-3. Add `remove_member` and per-project roles.
+3. ~~Add `remove_member` and per-project roles.~~ Done on 12 December 2026. Follow-up: add the remove button and role picker to the members screen.
 4. Add a general throttle and fix the document search visibility rule.
 5. Run the mail migrations and the scheduler; document it in `SETUP.md`.
 

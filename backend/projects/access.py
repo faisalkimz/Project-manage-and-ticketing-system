@@ -12,7 +12,11 @@ from django.db.models import Q
 
 from users.utils import user_has_role
 
-from .models import Portfolio, Program, Project
+from .models import Portfolio, Program, Project, ProjectMember
+
+# What a project role may do. A bigger role may do what a smaller one may.
+MANAGER_ROLES = (ProjectMember.Role.ADMIN, ProjectMember.Role.MANAGER)
+WRITER_ROLES = MANAGER_ROLES + (ProjectMember.Role.MEMBER,)
 
 
 def projects_for(user):
@@ -35,6 +39,36 @@ def projects_for(user):
 
 def can_access_project(user, project):
     return project is not None and projects_for(user).filter(pk=project.pk).exists()
+
+
+def project_role(user, project):
+    """The caller's role in a project, or None when they have no role.
+
+    The creator is an admin. A person on the member list without a role row is
+    a MEMBER, because they joined before roles existed.
+    """
+    if project is None:
+        return None
+    if getattr(user, 'is_superuser', False):
+        return ProjectMember.Role.ADMIN
+    if project.created_by_id == getattr(user, 'id', None):
+        return ProjectMember.Role.ADMIN
+    membership = ProjectMember.objects.filter(project=project, user=user).first()
+    if membership is not None:
+        return membership.role
+    if project.members.filter(pk=getattr(user, 'id', None)).exists():
+        return ProjectMember.Role.MEMBER
+    return None
+
+
+def can_manage_project_members(user, project):
+    """Only a project admin or manager may change the member list."""
+    return project_role(user, project) in MANAGER_ROLES
+
+
+def can_write_project_tasks(user, project):
+    """A project viewer is read-only; every other role may write tasks."""
+    return project_role(user, project) in WRITER_ROLES
 
 
 def enterprise_visible(queryset, user):

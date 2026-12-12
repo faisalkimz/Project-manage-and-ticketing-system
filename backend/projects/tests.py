@@ -5,8 +5,9 @@ from rest_framework.test import APITestCase
 from rest_framework import status
 from users.models import User, Enterprise
 from .models import (
-    Milestone, Portfolio, Project, ProjectCategory, ProjectStatus, Sprint, Tag,
-    Task,
+    Deliverable, Milestone, Portfolio, Project, ProjectCategory, ProjectGoal,
+    ProjectMember, ProjectStatus, Sprint, SprintCapacity, SprintRetrospective,
+    Tag, Task,
 )
 
 
@@ -183,6 +184,266 @@ class CustomStatusTests(APITestCase):
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.assertEqual(res.data['task_stats']['done'], 1)
         self.assertEqual(res.data['task_stats']['percentage'], 100.0)
+
+
+class ProjectMembershipTests(APITestCase):
+    """Members can be removed, and a project role decides what they may do."""
+
+    def setUp(self):
+        self.enterprise = Enterprise.objects.create(name='MemberOrg', domain='memberorg.com')
+        self.owner = User.objects.create_user(
+            username='member_owner', email='owner@memberorg.com',
+            password='Password123!', role='ADMIN', enterprise=self.enterprise,
+        )
+        self.colleague = User.objects.create_user(
+            username='member_colleague', email='colleague@memberorg.com',
+            password='Password123!', role='MEMBER', enterprise=self.enterprise,
+        )
+        self.viewer = User.objects.create_user(
+            username='member_viewer', email='viewer@memberorg.com',
+            password='Password123!', role='MEMBER', enterprise=self.enterprise,
+        )
+        self.project = Project.objects.create(
+            name='Member Board', key='MBR', created_by=self.owner,
+        )
+        self.project.members.add(self.owner)
+        self.task = Task.objects.create(project=self.project, title='First task')
+        self.client.force_authenticate(user=self.owner)
+
+    def _add(self, user, role=None):
+        data = {'user_id': user.id}
+        if role:
+            data['role'] = role
+        return self.client.post(
+            f'/api/projects/projects/{self.project.id}/add_member/', data, format='json',
+        )
+
+    def _remove(self, user):
+        return self.client.post(
+            f'/api/projects/projects/{self.project.id}/remove_member/',
+            {'user_id': user.id}, format='json',
+        )
+
+    def test_owner_adds_and_removes_a_member(self):
+        self.assertEqual(self._add(self.colleague, 'MEMBER').status_code, status.HTTP_200_OK)
+        self.assertTrue(self.project.members.filter(pk=self.colleague.pk).exists())
+
+        res = self._remove(self.colleague)
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        self.assertFalse(self.project.members.filter(pk=self.colleague.pk).exists())
+        self.assertFalse(
+            self.project.member_roles.filter(user=self.colleague).exists()
+        )
+
+    def test_removed_member_loses_access(self):
+        self._add(self.colleague, 'MEMBER')
+        self._remove(self.colleague)
+
+        self.client.force_authenticate(user=self.colleague)
+        self.assertEqual(
+            self.client.get(f'/api/projects/projects/{self.project.id}/').status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_creator_cannot_be_removed(self):
+        res = self._remove(self.owner)
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertTrue(self.project.members.filter(pk=self.owner.pk).exists())
+
+    def test_plain_member_cannot_change_the_member_list(self):
+        self._add(self.colleague, 'MEMBER')
+        self.client.force_authenticate(user=self.colleague)
+
+        self.assertEqual(self._remove(self.viewer).status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(self._add(self.viewer).status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_project_admin_can_manage_the_member_list(self):
+        self._add(self.colleague, 'ADMIN')
+        self.client.force_authenticate(user=self.colleague)
+
+        self.assertEqual(self._add(self.viewer, 'VIEWER').status_code, status.HTTP_200_OK)
+        self.assertEqual(self._remove(self.viewer).status_code, status.HTTP_200_OK)
+
+    def test_set_member_role_changes_what_the_person_may_do(self):
+        self._add(self.colleague, 'MEMBER')
+        self.client.force_authenticate(user=self.colleague)
+        self.assertEqual(
+            self.client.post('/api/projects/tasks/', {
+                'project': self.project.id, 'title': 'From a member',
+            }, format='json').status_code,
+            status.HTTP_201_CREATED,
+        )
+
+        self.client.force_authenticate(user=self.owner)
+        res = self.client.post(
+            f'/api/projects/projects/{self.project.id}/set-member-role/',
+            {'user_id': self.colleague.id, 'role': 'VIEWER'}, format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+
+        self.client.force_authenticate(user=self.colleague)
+        self.assertEqual(
+            self.client.post('/api/projects/tasks/', {
+                'project': self.project.id, 'title': 'From a viewer',
+            }, format='json').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+    def test_project_viewer_can_read_but_not_change_tasks(self):
+        self.project.members.add(self.viewer)
+        ProjectMember.objects.create(
+            project=self.project, user=self.viewer, role='VIEWER',
+        )
+        self.client.force_authenticate(user=self.viewer)
+
+        self.assertEqual(
+            self.client.get(f'/api/projects/tasks/{self.task.id}/').status_code,
+            status.HTTP_200_OK,
+        )
+        self.assertEqual(
+            self.client.patch(
+                f'/api/projects/tasks/{self.task.id}/', {'title': 'Moved'}, format='json',
+            ).status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+        self.assertEqual(
+            self.client.post('/api/projects/tasks/bulk_operation/', {
+                'ids': [self.task.id], 'operation': 'update_status', 'value': 'DONE',
+            }, format='json').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+    def test_project_viewer_is_read_only_in_settings_sprints_and_statuses(self):
+        self.project.members.add(self.viewer)
+        ProjectMember.objects.create(
+            project=self.project, user=self.viewer, role='VIEWER',
+        )
+        sprint = Sprint.objects.create(
+            project=self.project, name='Sprint 1',
+            start_date=date.today(), end_date=date.today() + timedelta(days=14),
+        )
+        status_column = ProjectStatus.objects.create(
+            project=self.project, name='QA Review', category='REVIEW',
+        )
+        self.client.force_authenticate(user=self.viewer)
+        base = f'/api/projects/projects/{self.project.id}/'
+
+        self.assertEqual(
+            self.client.patch(base, {'name': 'Renamed board'}, format='json').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+        self.assertEqual(
+            self.client.post('/api/projects/sprints/', {
+                'project': self.project.id, 'name': 'Sprint 2',
+                'start_date': str(date.today()),
+                'end_date': str(date.today() + timedelta(days=7)),
+            }, format='json').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+        self.assertEqual(
+            self.client.post(f'/api/projects/sprints/{sprint.id}/start_sprint/').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+        self.assertEqual(
+            self.client.post('/api/projects/statuses/', {
+                'project': self.project.id, 'name': 'Blocked',
+            }, format='json').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+        self.assertEqual(
+            self.client.patch(
+                f'/api/projects/statuses/{status_column.id}/',
+                {'name': 'Blocked'}, format='json',
+            ).status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+        # Reading the same records still works.
+        self.assertEqual(self.client.get(base).status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            self.client.get(
+                f'/api/projects/sprints/?project_id={self.project.id}'
+            ).status_code,
+            status.HTTP_200_OK,
+        )
+
+    def test_project_viewer_is_read_only_in_planning_records(self):
+        self.project.members.add(self.viewer)
+        ProjectMember.objects.create(
+            project=self.project, user=self.viewer, role='VIEWER',
+        )
+        sprint = Sprint.objects.create(
+            project=self.project, name='Sprint 1',
+            start_date=date.today(), end_date=date.today() + timedelta(days=14),
+        )
+        milestone = Milestone.objects.create(
+            project=self.project, name='M1', due_date=date.today() + timedelta(days=30),
+        )
+        goal = ProjectGoal.objects.create(project=self.project, title='Ship v1')
+        deliverable = Deliverable.objects.create(
+            project=self.project, name='Release notes',
+        )
+        retro = SprintRetrospective.objects.create(
+            sprint=sprint, went_well='Pace', could_be_improved='Tests',
+            action_items='Add CI',
+        )
+        capacity = SprintCapacity.objects.create(sprint=sprint, user=self.owner)
+
+        self.client.force_authenticate(user=self.viewer)
+        paths = [
+            f'/api/projects/milestones/{milestone.id}/',
+            f'/api/projects/goals/{goal.id}/',
+            f'/api/projects/deliverables/{deliverable.id}/',
+            f'/api/projects/retrospectives/{retro.id}/',
+            f'/api/projects/capacities/{capacity.id}/',
+        ]
+        for path in paths:
+            with self.subTest(path=path):
+                self.assertEqual(
+                    self.client.patch(path, {}, format='json').status_code,
+                    status.HTTP_403_FORBIDDEN,
+                )
+
+        self.assertEqual(
+            self.client.post('/api/projects/milestones/', {
+                'project': self.project.id, 'name': 'M2',
+                'due_date': str(date.today() + timedelta(days=60)),
+            }, format='json').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+        self.assertEqual(
+            self.client.post('/api/projects/goals/', {
+                'project': self.project.id, 'title': 'Ship v2',
+            }, format='json').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+        self.assertEqual(
+            self.client.post('/api/projects/deliverables/', {
+                'project': self.project.id, 'name': 'Beta notes',
+            }, format='json').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+        # The viewer can still read the planning records.
+        self.assertEqual(
+            self.client.get(f'/api/projects/milestones/?project_id={self.project.id}').status_code,
+            status.HTTP_200_OK,
+        )
+
+    def test_project_serializer_reports_the_callers_role(self):
+        self.project.members.add(self.viewer)
+        ProjectMember.objects.create(
+            project=self.project, user=self.viewer, role='VIEWER',
+        )
+        self.client.force_authenticate(user=self.viewer)
+
+        res = self.client.get(f'/api/projects/projects/{self.project.id}/')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data['my_role'], 'VIEWER')
+        self.assertEqual(
+            [m['role'] for m in res.data['member_roles'] if m['user'] == self.viewer.id],
+            ['VIEWER'],
+        )
 
 
 class ProjectObjectAuthorizationTests(APITestCase):

@@ -9,14 +9,15 @@ from django.db.models import Q
 from activity.models import AuditLog
 from .csv_import import CsvImportError, import_tasks_from_csv
 from .access import (
-    can_access_project, can_use_tenant_row, enterprise_visible,
-    portfolios_for, programs_for, projects_for, scoped_to_visible_projects,
+    can_access_project, can_manage_project_members, can_use_tenant_row,
+    can_write_project_tasks, enterprise_visible, portfolios_for, programs_for,
+    project_role, projects_for, scoped_to_visible_projects,
 )
 from .models import (
     Project, Task, TaskChecklistItem, Tag, Milestone, ProjectCategory,
     Portfolio, Program, ProjectGoal, Deliverable, ProjectStatus, Sprint,
     Release, SprintRetrospective, SprintCapacity, TaskHistory, CustomFieldDefinition,
-    Report, TaskTemplate, ScheduledReport, resolve_task_status,
+    Report, TaskTemplate, ScheduledReport, ProjectMember, resolve_task_status,
 )
 from .serializers import (
     ProjectSerializer, TaskSerializer, TaskChecklistItemSerializer, TagSerializer, MilestoneSerializer,
@@ -33,6 +34,13 @@ try:
 except Exception:
     Ticket = None
     tickets_for = None
+
+
+def _require_project_writer(user, project):
+    """A project viewer may read a project, never change it."""
+    if not can_write_project_tasks(user, project):
+        raise PermissionDenied('Your project role is read-only.')
+
 
 class ProjectCategoryViewSet(viewsets.ModelViewSet):
     queryset = ProjectCategory.objects.all()
@@ -148,15 +156,22 @@ class ProjectGoalViewSet(viewsets.ModelViewSet):
         )
 
     def perform_create(self, serializer):
-        if not can_access_project(self.request.user, serializer.validated_data.get('project')):
+        project = serializer.validated_data.get('project')
+        if not can_access_project(self.request.user, project):
             raise PermissionDenied('You do not have access to that project.')
+        _require_project_writer(self.request.user, project)
         serializer.save()
 
     def perform_update(self, serializer):
+        _require_project_writer(self.request.user, self.get_object().project)
         project = serializer.validated_data.get('project')
         if project is not None and not can_access_project(self.request.user, project):
             raise PermissionDenied('You do not have access to that project.')
         serializer.save()
+
+    def perform_destroy(self, instance):
+        _require_project_writer(self.request.user, instance.project)
+        instance.delete()
 
 class DeliverableViewSet(viewsets.ModelViewSet):
     queryset = Deliverable.objects.all()
@@ -170,15 +185,22 @@ class DeliverableViewSet(viewsets.ModelViewSet):
         )
 
     def perform_create(self, serializer):
-        if not can_access_project(self.request.user, serializer.validated_data.get('project')):
+        project = serializer.validated_data.get('project')
+        if not can_access_project(self.request.user, project):
             raise PermissionDenied('You do not have access to that project.')
+        _require_project_writer(self.request.user, project)
         serializer.save()
 
     def perform_update(self, serializer):
+        _require_project_writer(self.request.user, self.get_object().project)
         project = serializer.validated_data.get('project')
         if project is not None and not can_access_project(self.request.user, project):
             raise PermissionDenied('You do not have access to that project.')
         serializer.save()
+
+    def perform_destroy(self, instance):
+        _require_project_writer(self.request.user, instance.project)
+        instance.delete()
 
 class ProjectStatusViewSet(viewsets.ModelViewSet):
     queryset = ProjectStatus.objects.all()
@@ -192,15 +214,22 @@ class ProjectStatusViewSet(viewsets.ModelViewSet):
         )
 
     def perform_create(self, serializer):
-        if not can_access_project(self.request.user, serializer.validated_data.get('project')):
+        project = serializer.validated_data.get('project')
+        if not can_access_project(self.request.user, project):
             raise PermissionDenied('You do not have access to that project.')
+        _require_project_writer(self.request.user, project)
         serializer.save()
 
     def perform_update(self, serializer):
+        _require_project_writer(self.request.user, self.get_object().project)
         project = serializer.validated_data.get('project')
         if project is not None and not can_access_project(self.request.user, project):
             raise PermissionDenied('You do not have access to that project.')
         serializer.save()
+
+    def perform_destroy(self, instance):
+        _require_project_writer(self.request.user, instance.project)
+        instance.delete()
 
 class SprintViewSet(viewsets.ModelViewSet):
     queryset = Sprint.objects.all()
@@ -214,19 +243,27 @@ class SprintViewSet(viewsets.ModelViewSet):
         )
 
     def perform_create(self, serializer):
-        if not can_access_project(self.request.user, serializer.validated_data.get('project')):
+        project = serializer.validated_data.get('project')
+        if not can_access_project(self.request.user, project):
             raise PermissionDenied('You do not have access to that project.')
+        _require_project_writer(self.request.user, project)
         serializer.save()
 
     def perform_update(self, serializer):
+        _require_project_writer(self.request.user, self.get_object().project)
         project = serializer.validated_data.get('project')
         if project is not None and not can_access_project(self.request.user, project):
             raise PermissionDenied('You do not have access to that project.')
         serializer.save()
 
+    def perform_destroy(self, instance):
+        _require_project_writer(self.request.user, instance.project)
+        instance.delete()
+
     @action(detail=True, methods=['post'])
     def start_sprint(self, request, pk=None):
         sprint = self.get_object()
+        _require_project_writer(request.user, sprint.project)
         # Deactivate other active sprints in this project
         Sprint.objects.filter(project=sprint.project, status='ACTIVE').update(status='COMPLETED')
         sprint.status = 'ACTIVE'
@@ -237,6 +274,7 @@ class SprintViewSet(viewsets.ModelViewSet):
     def complete_sprint(self, request, pk=None):
         """Complete an active sprint and roll over unfinished tasks to the next planned sprint or backlog."""
         sprint = self.get_object()
+        _require_project_writer(request.user, sprint.project)
         sprint.status = 'COMPLETED'
         sprint.save(update_fields=['status'])
 
@@ -374,11 +412,13 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
     def perform_update(self, serializer):
         require_project_editor(self.request.user)
+        _require_project_writer(self.request.user, self.get_object())
         self._assert_related_scope(serializer)
         self._resolve_team(serializer)
         serializer.save()
 
     def perform_destroy(self, instance):
+        _require_project_writer(self.request.user, instance)
         user = self.request.user
         if not (
             user.is_superuser
@@ -439,6 +479,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
         """
         require_project_creator(request.user)
         project = self.get_object()
+        _require_project_writer(request.user, project)
         template_name = request.data.get('name') or f"{project.name} Template"
         template_desc = request.data.get('description') or f"Reusable template based on {project.name}"
         
@@ -472,17 +513,40 @@ class ProjectViewSet(viewsets.ModelViewSet):
         serializer = self.get_serializer(template)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
+    @staticmethod
+    def _member_role_value(value):
+        """A valid project role name, or None."""
+        if not value:
+            return None
+        wanted = str(value).upper()
+        for choice in ProjectMember.Role.values:
+            if choice == wanted:
+                return choice
+        return None
+
+    def _set_member_role(self, project, user_to_add, role):
+        ProjectMember.objects.update_or_create(
+            project=project, user=user_to_add, defaults={'role': role},
+        )
+
     @action(detail=True, methods=['post'])
     def add_member(self, request, pk=None):
         require_project_editor(request.user)
         project = self.get_object()
+        if not can_manage_project_members(request.user, project):
+            return Response(
+                {'error': 'Only a project admin or manager can add members.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         user_id = request.data.get('user_id')
         if not user_id:
             return Response({'error': 'user_id is required'}, status=400)
-        from users.models import CustomUser
+        role = self._member_role_value(request.data.get('role')) or ProjectMember.Role.MEMBER
+        from django.contrib.auth import get_user_model
+        User = get_user_model()
         try:
-            user_to_add = CustomUser.objects.get(id=user_id)
-        except CustomUser.DoesNotExist:
+            user_to_add = User.objects.get(id=user_id)
+        except User.DoesNotExist:
             return Response({'error': 'user not found'}, status=404)
         actor = request.user
         target_company = user_to_add.enterprise_id
@@ -494,12 +558,85 @@ class ProjectViewSet(viewsets.ModelViewSet):
             elif actor.enterprise_id and target_company != actor.enterprise_id:
                 return Response({'error': 'You can only add people from your company.'}, status=403)
         project.members.add(user_to_add)
-        return Response({'status': 'member added'})
+        self._set_member_role(project, user_to_add, role)
+        return Response({'status': 'member added', 'role': role})
+
+    @action(detail=True, methods=['post'])
+    def remove_member(self, request, pk=None):
+        """Take a person off a project.
+
+        The creator always stays on the project. Removing the last admin is
+        also refused, so a project always has someone who can manage it.
+        """
+        require_project_editor(request.user)
+        project = self.get_object()
+        if not can_manage_project_members(request.user, project):
+            return Response(
+                {'error': 'Only a project admin or manager can remove members.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        user_id = request.data.get('user_id')
+        if not user_id:
+            return Response({'error': 'user_id is required'}, status=400)
+        from django.contrib.auth import get_user_model
+        User = get_user_model()
+        try:
+            user_to_remove = User.objects.get(id=user_id)
+        except User.DoesNotExist:
+            return Response({'error': 'user not found'}, status=404)
+        if project.created_by_id == user_to_remove.id:
+            return Response(
+                {'error': 'The project creator cannot be removed.'}, status=400,
+            )
+        role = project_role(user_to_remove, project)
+        if role == ProjectMember.Role.ADMIN:
+            admins = project.member_roles.filter(role=ProjectMember.Role.ADMIN).exclude(
+                user=user_to_remove
+            ).exists()
+            if not admins and project.created_by_id != request.user.id:
+                return Response(
+                    {'error': 'A project needs at least one admin.'}, status=400,
+                )
+        ProjectMember.objects.filter(project=project, user=user_to_remove).delete()
+        project.members.remove(user_to_remove)
+        return Response({'status': 'member removed'})
+
+    @action(detail=True, methods=['post'], url_path='set-member-role')
+    def set_member_role(self, request, pk=None):
+        """Change the role a person holds inside this project."""
+        require_project_editor(request.user)
+        project = self.get_object()
+        if not can_manage_project_members(request.user, project):
+            return Response(
+                {'error': 'Only a project admin or manager can change roles.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        user_id = request.data.get('user_id')
+        role = self._member_role_value(request.data.get('role'))
+        if not user_id or role is None:
+            return Response(
+                {'error': 'user_id and a valid role are required.'}, status=400,
+            )
+        from django.contrib.auth import get_user_model
+        User = get_user_model()
+        try:
+            member = User.objects.get(id=user_id)
+        except User.DoesNotExist:
+            return Response({'error': 'user not found'}, status=404)
+        if not project.members.filter(pk=member.pk).exists():
+            return Response({'error': 'This person is not a project member.'}, status=400)
+        if project.created_by_id == member.id and role != ProjectMember.Role.ADMIN:
+            return Response(
+                {'error': 'The project creator stays a project admin.'}, status=400,
+            )
+        self._set_member_role(project, member, role)
+        return Response({'status': 'role updated', 'role': role})
 
     @action(detail=True, methods=['post'], url_path='archive')
     def archive(self, request, pk=None):
         require_project_editor(request.user)
         project = self.get_object()
+        _require_project_writer(request.user, project)
         project.is_archived = True
         project.save()
         return Response({'status': 'archived', 'is_archived': True})
@@ -508,6 +645,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
     def unarchive(self, request, pk=None):
         require_project_editor(request.user)
         project = self.get_object()
+        _require_project_writer(request.user, project)
         project.is_archived = False
         project.save()
         return Response({'status': 'unarchived', 'is_archived': False})
@@ -609,15 +747,22 @@ class MilestoneViewSet(viewsets.ModelViewSet):
         )
 
     def perform_create(self, serializer):
-        if not can_access_project(self.request.user, serializer.validated_data.get('project')):
+        project = serializer.validated_data.get('project')
+        if not can_access_project(self.request.user, project):
             raise PermissionDenied('You do not have access to that project.')
+        _require_project_writer(self.request.user, project)
         serializer.save()
 
     def perform_update(self, serializer):
+        _require_project_writer(self.request.user, self.get_object().project)
         project = serializer.validated_data.get('project')
         if project is not None and not can_access_project(self.request.user, project):
             raise PermissionDenied('You do not have access to that project.')
         serializer.save()
+
+    def perform_destroy(self, instance):
+        _require_project_writer(self.request.user, instance.project)
+        instance.delete()
 
     @action(detail=False, methods=['get'], url_path='ical')
     def ical_feed(self, request):
@@ -697,6 +842,12 @@ class TaskViewSet(viewsets.ModelViewSet):
         """A task may only be created or moved into a project you can reach."""
         if project is None or not can_access_project(self.request.user, project):
             raise PermissionDenied('You do not have access to that project.')
+        self._assert_project_role_writable(project)
+
+    def _assert_project_role_writable(self, project):
+        """A project viewer cannot change tasks."""
+        if not can_write_project_tasks(self.request.user, project):
+            raise PermissionDenied('Your project role is read-only for tasks.')
 
     def _assert_task_refs_writable(self, serializer):
         """Related tasks/sprints/milestones must live in a project you can reach.
@@ -737,6 +888,7 @@ class TaskViewSet(viewsets.ModelViewSet):
 
     def perform_destroy(self, instance):
         require_task_writer(self.request.user)
+        self._assert_project_role_writable(instance.project)
         instance.delete()
 
     @action(detail=True, methods=['post'])
@@ -755,6 +907,7 @@ class TaskViewSet(viewsets.ModelViewSet):
         from django.contrib.contenttypes.models import ContentType
 
         require_task_writer(self.request.user)
+        self._assert_project_role_writable(self.get_object().project)
         if 'project' in serializer.validated_data:
             self._assert_project_writable(serializer.validated_data['project'])
         self._assert_task_refs_writable(serializer)
@@ -835,6 +988,10 @@ class TaskViewSet(viewsets.ModelViewSet):
 
         # Only reachable tasks may be touched, never another company's.
         queryset = self.get_queryset().filter(id__in=ids)
+        project_ids = set(queryset.values_list('project_id', flat=True))
+        for project in Project.objects.filter(id__in=project_ids):
+            if not can_write_project_tasks(request.user, project):
+                raise PermissionDenied('Your project role is read-only for tasks.')
         
         if operation == 'archive':
             queryset.update(is_archived=True)
@@ -1086,13 +1243,19 @@ class SprintRetrospectiveViewSet(viewsets.ModelViewSet):
         sprint = serializer.validated_data.get('sprint')
         if sprint is None or not can_access_project(self.request.user, sprint.project):
             raise PermissionDenied('You do not have access to that sprint\'s project.')
+        _require_project_writer(self.request.user, sprint.project)
         serializer.save()
 
     def perform_update(self, serializer):
+        _require_project_writer(self.request.user, self.get_object().sprint.project)
         sprint = serializer.validated_data.get('sprint')
         if sprint is not None and not can_access_project(self.request.user, sprint.project):
             raise PermissionDenied('You do not have access to that sprint\'s project.')
         serializer.save()
+
+    def perform_destroy(self, instance):
+        _require_project_writer(self.request.user, instance.sprint.project)
+        instance.delete()
 
 class SprintCapacityViewSet(viewsets.ModelViewSet):
     queryset = SprintCapacity.objects.all()
@@ -1111,13 +1274,19 @@ class SprintCapacityViewSet(viewsets.ModelViewSet):
         sprint = serializer.validated_data.get('sprint')
         if sprint is None or not can_access_project(self.request.user, sprint.project):
             raise PermissionDenied('You do not have access to that sprint\'s project.')
+        _require_project_writer(self.request.user, sprint.project)
         serializer.save()
 
     def perform_update(self, serializer):
+        _require_project_writer(self.request.user, self.get_object().sprint.project)
         sprint = serializer.validated_data.get('sprint')
         if sprint is not None and not can_access_project(self.request.user, sprint.project):
             raise PermissionDenied('You do not have access to that sprint\'s project.')
         serializer.save()
+
+    def perform_destroy(self, instance):
+        _require_project_writer(self.request.user, instance.sprint.project)
+        instance.delete()
 
 
 class CustomFieldDefinitionViewSet(viewsets.ModelViewSet):

@@ -3,7 +3,7 @@ from .models import (
     Project, Task, TaskChecklistItem, Tag, Milestone, ProjectCategory, 
     Portfolio, Program, ProjectGoal, Deliverable, ProjectStatus, Sprint,
     Release, SprintRetrospective, SprintCapacity, TaskHistory, CustomFieldDefinition,
-    Report, TaskTemplate, ScheduledReport, done_status_values,
+    Report, TaskTemplate, ScheduledReport, ProjectMember, done_status_values,
     resolve_task_status,
 )
 from users.serializers import UserSerializer
@@ -53,6 +53,14 @@ class DeliverableSerializer(serializers.ModelSerializer):
     class Meta:
         model = Deliverable
         fields = '__all__'
+
+class ProjectMemberSerializer(serializers.ModelSerializer):
+    username = serializers.CharField(source='user.username', read_only=True)
+
+    class Meta:
+        model = ProjectMember
+        fields = ['id', 'user', 'username', 'role']
+
 
 class ProjectStatusSerializer(serializers.ModelSerializer):
     class Meta:
@@ -198,6 +206,8 @@ class ProjectSerializer(serializers.ModelSerializer):
     deliverables = DeliverableSerializer(many=True, read_only=True)
     custom_statuses = ProjectStatusSerializer(many=True, read_only=True)
     members_details = UserSerializer(source='members', many=True, read_only=True)
+    member_roles = ProjectMemberSerializer(many=True, read_only=True)
+    my_role = serializers.SerializerMethodField()
     created_by_details = UserSerializer(source='created_by', read_only=True)
     
     category_details = ProjectCategorySerializer(source='category', read_only=True)
@@ -268,6 +278,13 @@ class ProjectSerializer(serializers.ModelSerializer):
             return obj.starred_by.filter(id=request.user.id).exists()
         return False
         
+    def get_my_role(self, obj):
+        request = self.context.get('request')
+        if request and request.user.is_authenticated:
+            from .access import project_role
+            return project_role(request.user, obj)
+        return None
+
     def get_task_stats(self, obj):
         tasks = obj.tasks.all()
         total = tasks.count()
