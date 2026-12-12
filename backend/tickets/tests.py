@@ -44,6 +44,62 @@ class PruneInboundEmailsTests(TestCase):
         self.assertTrue(Ticket.objects.filter(pk=ticket.pk).exists())
 
 
+class SlaBreachCommandTests(TestCase):
+    def setUp(self):
+        self.enterprise = Enterprise.objects.create(name='SlaOrg', domain='sla.com')
+        self.agent = User.objects.create_user(
+            username='sla_agent', email='sla_agent@sla.com', password='Password123!',
+            role='ADMIN', enterprise=self.enterprise,
+        )
+        self.owner = User.objects.create_user(
+            username='sla_owner', email='sla_owner@sla.com', password='Password123!',
+            role='MEMBER', enterprise=self.enterprise,
+        )
+
+    def _overdue_ticket(self):
+        ticket = Ticket.objects.create(
+            title='Server is down', description='No response since 08:00',
+            priority='HIGH', assigned_to=self.agent, submitted_by=self.owner,
+        )
+        # Backdate without save(), so the model does not flag the breach early.
+        Ticket.objects.filter(pk=ticket.pk).update(
+            sla_due_date=timezone.now() - timedelta(hours=2),
+        )
+        ticket.refresh_from_db()
+        mail.outbox.clear()
+        return ticket
+
+    def test_marks_the_ticket_and_emails_the_assignee(self):
+        ticket = self._overdue_ticket()
+
+        call_command('check_sla_breaches')
+
+        ticket.refresh_from_db()
+        self.assertTrue(ticket.sla_breached)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ['sla_agent@sla.com'])
+        self.assertIn(f'[{ticket.ticket_number}]', mail.outbox[0].subject)
+
+    def test_a_second_run_sends_no_new_mail(self):
+        self._overdue_ticket()
+        call_command('check_sla_breaches')
+        mail.outbox.clear()
+
+        call_command('check_sla_breaches')
+
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_a_resolved_ticket_is_left_alone(self):
+        ticket = self._overdue_ticket()
+        Ticket.objects.filter(pk=ticket.pk).update(status=Ticket.Status.RESOLVED)
+
+        call_command('check_sla_breaches')
+
+        ticket.refresh_from_db()
+        self.assertFalse(ticket.sla_breached)
+        self.assertEqual(len(mail.outbox), 0)
+
+
 class TicketAndSLATests(APITestCase):
     def setUp(self):
         self.enterprise = Enterprise.objects.create(name='SupportOrg', domain='support.com')
