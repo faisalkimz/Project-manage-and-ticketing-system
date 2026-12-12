@@ -10,6 +10,7 @@ from django.db.models import Q
 
 def _visible_ids(user):
     """Map ContentType model name -> queryset of ids this user can see."""
+    from knowledge.access import visible_documents
     from projects.access import projects_for
     from projects.models import Milestone, Project, Release, Sprint, Task
     from tickets.access import tickets_for
@@ -23,10 +24,9 @@ def _visible_ids(user):
         'sprint': Sprint.objects.filter(project__in=visible_projects).values('id'),
         'milestone': Milestone.objects.filter(project__in=visible_projects).values('id'),
         'release': Release.objects.filter(project__in=visible_projects).values('id'),
-        # Documents and wiki pages use the knowledge app's own access rule.
-        'document': Document.objects.filter(
-            Q(is_public=True) | Q(uploaded_by=user) | Q(allowed_users=user)
-        ).distinct().values('id'),
+        # Documents follow the knowledge app's visibility rule, which also
+        # checks the project a document is attached to.
+        'document': visible_documents(user).values('id'),
         'wikipage': WikiPage.objects.filter(
             Q(is_public=True) | Q(created_by=user) |
             Q(allowed_viewers=user) | Q(allowed_editors=user)

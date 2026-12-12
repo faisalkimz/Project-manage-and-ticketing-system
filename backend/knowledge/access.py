@@ -41,3 +41,34 @@ def assert_project_visible(user, project):
 
     if project is not None and not can_access_project(user, project):
         raise PermissionDenied('You do not have access to that project.')
+
+
+def visible_documents(user):
+    """Documents this user may see.
+
+    A document's own sharing fields (``is_public``, ``uploaded_by``,
+    ``allowed_users``) are not enough on their own: a document that is
+    marked public but attached to a project the user cannot open must stay
+    hidden. So a public document is only visible when it is not attached to
+    a project, task, sprint, milestone or release the user cannot see.
+    """
+    from django.db.models import Q
+    from projects.access import projects_for
+    from projects.models import Milestone, Project, Release, Sprint, Task
+    from .models import Document
+
+    accessible_projects = projects_for(user)
+    visible = Q(uploaded_by=user) | Q(allowed_users=user)
+
+    public = Q(is_public=True)
+    for model_name, queryset in (
+        ('project', Project.objects.exclude(id__in=accessible_projects)),
+        ('task', Task.objects.exclude(project__in=accessible_projects)),
+        ('sprint', Sprint.objects.exclude(project__in=accessible_projects)),
+        ('milestone', Milestone.objects.exclude(project__in=accessible_projects)),
+        ('release', Release.objects.exclude(project__in=accessible_projects)),
+    ):
+        public = public & ~Q(content_type__model=model_name, object_id__in=queryset.values('id'))
+
+    visible |= public
+    return Document.objects.filter(visible).distinct()

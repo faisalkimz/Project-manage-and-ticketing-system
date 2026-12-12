@@ -205,7 +205,15 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': (
         'rest_framework.permissions.IsAuthenticated',
     ),
+    'DEFAULT_THROTTLE_CLASSES': (
+        'rest_framework.throttling.UserRateThrottle',
+        'rest_framework.throttling.AnonRateThrottle',
+    ),
     'DEFAULT_THROTTLE_RATES': {
+        # General API limit per signed-in user.
+        'user': os.environ.get('API_USER_RATE_LIMIT', '5000/hour'),
+        # General API limit for anonymous clients.
+        'anon': os.environ.get('API_ANON_RATE_LIMIT', '1000/hour'),
         # Public ticket form: one client may submit this many tickets.
         'public_submit': os.environ.get('PUBLIC_SUBMIT_RATE_LIMIT', '5/hour'),
     },

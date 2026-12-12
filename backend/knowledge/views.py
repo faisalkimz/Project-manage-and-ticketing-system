@@ -8,7 +8,7 @@ from core_api.upload_types import check_uploaded_file
 from django.db.models import Q
 from django.utils.text import slugify
 from users.permissions import is_admin
-from .access import assert_project_visible, assert_users_shareable
+from .access import assert_project_visible, assert_users_shareable, visible_documents
 from .models import Document, WikiPage, WikiPageVersion, Folder, SavedView
 from .serializers import (
     DocumentSerializer, WikiPageSerializer, WikiPageVersionSerializer,
@@ -25,12 +25,10 @@ class DocumentViewSet(viewsets.ModelViewSet):
     
     def get_queryset(self):
         user = self.request.user
-        # Show public documents or documents the user has access to
-        return Document.objects.filter(
-            Q(is_public=True) | 
-            Q(uploaded_by=user) | 
-            Q(allowed_users=user)
-        ).distinct()
+        # Visibility follows the document's own sharing fields AND the project
+        # it is attached to, so a public document on a private project stays
+        # hidden from people who cannot open that project.
+        return visible_documents(user)
     
     def _assert_payload_scope(self, serializer):
         """The attach target and permission list come from the client."""
