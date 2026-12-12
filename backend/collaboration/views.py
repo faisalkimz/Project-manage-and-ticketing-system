@@ -145,6 +145,32 @@ class DirectMessageViewSet(viewsets.ModelViewSet):
         serializer.save(sender=actor)
 
 
+def _activity_version(user):
+    """Version strings for the tickets and ticket comments this user can see.
+
+    The browser compares these strings and refetches only on a real change.
+    The same visibility rule as the ticket list applies, so another company's
+    ticket never causes a refresh.
+    """
+    from django.db.models import Count, Max
+
+    from activity.models import Comment
+    from tickets.access import tickets_for
+    from tickets.models import Ticket
+
+    tickets = tickets_for(user)
+    ticket_ids = tickets.values('id')
+    counts = tickets.aggregate(total=Count('id'), latest=Max('updated_at'))
+    comments = Comment.objects.filter(
+        content_type=ContentType.objects.get_for_model(Ticket),
+        object_id__in=ticket_ids,
+    ).aggregate(total=Count('id'), latest=Max('updated_at'))
+    return {
+        'tickets_version': f"{counts['total']}:{counts['latest'] or ''}",
+        'comments_version': f"{comments['total']}:{comments['latest'] or ''}",
+    }
+
+
 class StreamTicketView(APIView):
     """Issue the short-lived ticket the browser puts in the stream URL.
 
@@ -217,6 +243,7 @@ class RealtimeStreamView(View):
                         'type': 'heartbeat',
                         'unread_notifications': unread,
                         'unread_dms': latest_dm,
+                        **_activity_version(user),
                     })
                     yield f"event: pulse\ndata: {payload}\n\n"
                     

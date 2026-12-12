@@ -6,6 +6,7 @@ import {
     CheckCircle2, BarChart2, Activity, Timer, Zap, Inbox, Users, Trash2
 } from 'lucide-react';
 import api from '../services/api';
+import { subscribeRealtime } from '../services/realtime';
 import useAuthStore from '../store/authStore';
 import { useToast } from '../components/Toast';
 
@@ -99,6 +100,10 @@ const Tickets = () => {
     };
 
     useEffect(() => { fetchTickets(); fetchQueues(); fetchUsers(); }, []);
+
+    // Follow the shared event stream so a new ticket or comment appears in the
+    // list without a manual refresh.
+    useEffect(() => subscribeRealtime(fetchTickets), []);
 
     const handleAiTriage = async () => {
         if (!newTicket.title) { showToast('Enter a ticket title first', 'info'); return; }

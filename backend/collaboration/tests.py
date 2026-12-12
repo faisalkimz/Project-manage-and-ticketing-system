@@ -1,9 +1,12 @@
+import json
 from unittest import mock
 from rest_framework.test import APITestCase
 from rest_framework import status
 from rest_framework_simplejwt.tokens import RefreshToken
 from django.contrib.contenttypes.models import ContentType
 from users.models import User
+from activity.models import Comment
+from tickets.models import Ticket
 from .models import Notification
 
 
@@ -36,6 +39,42 @@ class CollaborationRealtimeTests(APITestCase):
         self.assertEqual(res['Content-Type'], 'text/event-stream')
         body = b''.join(res.streaming_content).decode('utf-8')
         self.assertIn('"unread_notifications": 1', body)
+
+    def _pulse(self):
+        """One snapshot pulse, parsed the way the browser reads it."""
+        ticket = self._ticket()
+        res = self.client.get(f'/api/collaboration/stream/?once=1&ticket={ticket}')
+        body = b''.join(res.streaming_content).decode('utf-8')
+        data = next(line[6:] for line in body.splitlines() if line.startswith('data: '))
+        return json.loads(data)
+
+    def test_pulse_tracks_visible_tickets_and_comments(self):
+        first = self._pulse()
+        self.assertIn('tickets_version', first)
+        self.assertIn('comments_version', first)
+
+        outsider = User.objects.create_user(
+            username='sse_outsider', email='sse_outsider@test.com', password='Password123!',
+        )
+        Ticket.objects.create(title='Other tenant', description='x', submitted_by=outsider)
+        hidden = self._pulse()
+        self.assertEqual(hidden['tickets_version'], first['tickets_version'])
+        self.assertEqual(hidden['comments_version'], first['comments_version'])
+
+        ticket = Ticket.objects.create(
+            title='Printer down', description='It smokes', submitted_by=self.user,
+        )
+        visible = self._pulse()
+        self.assertNotEqual(visible['tickets_version'], hidden['tickets_version'])
+
+        Comment.objects.create(
+            user=self.user,
+            text='An agent is looking at this.',
+            content_type=ContentType.objects.get_for_model(Ticket),
+            object_id=ticket.id,
+        )
+        commented = self._pulse()
+        self.assertNotEqual(commented['comments_version'], visible['comments_version'])
 
     def test_sse_stream_requires_auth(self):
         res = self.client.get('/api/collaboration/stream/?once=1')

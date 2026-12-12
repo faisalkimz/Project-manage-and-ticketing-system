@@ -6,6 +6,7 @@ import {
     Clock, Tag, Globe, Lock, FileText, Download, ArrowUpRight
 } from 'lucide-react';
 import api from '../services/api';
+import { subscribeRealtime } from '../services/realtime';
 import useAuthStore from '../store/authStore';
 
 const TicketDetails = () => {
@@ -51,6 +52,10 @@ const TicketDetails = () => {
         fetchTicket();
         if (user?.role !== 'EMPLOYEE') fetchMeta();
     }, [id]);
+
+    // Follow the shared event stream, so a reply or a comment by another agent
+    // shows up without a manual refresh.
+    useEffect(() => subscribeRealtime(fetchTicket), [id]);
 
     const handlePostComment = async (parentId = null) => {
         const isReply = parentId !== null && typeof parentId !== 'object';
