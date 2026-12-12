@@ -131,10 +131,24 @@ class Deliverable(models.Model):
         return self.name
 
 class ProjectStatus(models.Model):
+    """A status column a project defines for its own tasks.
+
+    ``category`` says what the column means to reports: a task in a DONE
+    column counts as finished, even when the column has its own name.
+    """
+    class Category(models.TextChoices):
+        TODO = 'TODO', 'To Do'
+        IN_PROGRESS = 'IN_PROGRESS', 'In Progress'
+        REVIEW = 'REVIEW', 'Review'
+        DONE = 'DONE', 'Done'
+
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='custom_statuses')
     name = models.CharField(max_length=50)
     color = models.CharField(max_length=20, default='#DFE1E6')
     order = models.IntegerField(default=0)
+    category = models.CharField(
+        max_length=20, choices=Category.choices, default=Category.TODO,
+    )
     
     class Meta:
         ordering = ['order']
@@ -191,7 +205,9 @@ class Task(models.Model):
     assignees = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name='multi_assigned_tasks', blank=True)
     watchers = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name='watched_tasks', blank=True)
     priority = models.CharField(max_length=20, choices=Priority.choices, default=Priority.MEDIUM)
-    status = models.CharField(max_length=20, choices=Status.choices, default=Status.TODO)
+    # Holds one of Status, or the name of a ProjectStatus of this task's
+    # project. max_length matches ProjectStatus.name.
+    status = models.CharField(max_length=50, choices=Status.choices, default=Status.TODO)
     start_date = models.DateTimeField(null=True, blank=True)
     due_date = models.DateTimeField(null=True, blank=True)
     tags = models.ManyToManyField(Tag, blank=True, related_name='tasks')
@@ -209,6 +225,23 @@ class Task(models.Model):
     
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    @property
+    def status_category(self):
+        """The report category of the current status.
+
+        A custom status takes the category its project gave it. A built-in
+        status is its own category.
+        """
+        if self.status in self.Status.values:
+            return self.status
+        if self.project_id:
+            category = self.project.custom_statuses.filter(
+                name=self.status
+            ).values_list('category', flat=True).first()
+            if category:
+                return category
+        return self.Status.TODO
 
     def __str__(self):
         return self.title
@@ -258,6 +291,38 @@ class SprintCapacity(models.Model):
 
     def __str__(self):
         return f"{self.user.username} - {self.sprint.name} Capacity"
+
+def resolve_task_status(project, value):
+    """The status name to store for a task in ``project``, or None.
+
+    A built-in status is taken as it is. Any other value must be a custom
+    status of the project, and the stored name is returned.
+    """
+    if not value:
+        return None
+    if value in Task.Status.values:
+        return value
+    if project is not None:
+        return project.custom_statuses.filter(
+            name__iexact=value
+        ).values_list('name', flat=True).first()
+    return None
+
+
+def done_status_values(project):
+    """The status values that mean finished for a project.
+
+    Always DONE, plus the name of every custom column the project marked as
+    a done column.
+    """
+    values = [Task.Status.DONE]
+    if project is not None:
+        values += list(
+            project.custom_statuses.filter(category=ProjectStatus.Category.DONE)
+            .values_list('name', flat=True)
+        )
+    return values
+
 
 class TaskHistory(models.Model):
     task = models.ForeignKey(Task, on_delete=models.CASCADE, related_name='history')

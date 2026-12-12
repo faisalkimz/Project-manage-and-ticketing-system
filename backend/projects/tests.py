@@ -5,7 +5,8 @@ from rest_framework.test import APITestCase
 from rest_framework import status
 from users.models import User, Enterprise
 from .models import (
-    Milestone, Portfolio, Project, ProjectCategory, Sprint, Tag, Task,
+    Milestone, Portfolio, Project, ProjectCategory, ProjectStatus, Sprint, Tag,
+    Task,
 )
 
 
@@ -85,6 +86,103 @@ class ProjectAndTaskApiTests(APITestCase):
         list_res = self.client.get(f'/api/projects/tasks/?project_id={self.proj_a.id}')
         self.assertEqual(list_res.status_code, status.HTTP_200_OK)
         self.assertEqual(len(list_res.data), 1)
+
+
+class CustomStatusTests(APITestCase):
+    """A project can run its tasks on its own status names."""
+
+    def setUp(self):
+        self.enterprise = Enterprise.objects.create(name='StatusOrg', domain='statusorg.com')
+        self.user = User.objects.create_user(
+            username='status_admin', email='admin@statusorg.com',
+            password='Password123!', role='ADMIN', enterprise=self.enterprise,
+        )
+        self.client.force_authenticate(user=self.user)
+        self.project = Project.objects.create(
+            name='Workflow Board', key='WFB', created_by=self.user,
+        )
+        self.other_project = Project.objects.create(
+            name='Other Board', key='OTB', created_by=self.user,
+        )
+        self.review = ProjectStatus.objects.create(
+            project=self.project, name='QA Review', category='REVIEW', order=1,
+        )
+        self.shipped = ProjectStatus.objects.create(
+            project=self.project, name='Shipped', category='DONE', order=2,
+        )
+        self.task = Task.objects.create(project=self.project, title='Wire the board')
+
+    def _patch_status(self, task, value):
+        return self.client.patch(
+            f'/api/projects/tasks/{task.id}/', {'status': value}, format='json',
+        )
+
+    def test_task_takes_a_custom_status_of_its_project(self):
+        res = self._patch_status(self.task, 'QA Review')
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        self.task.refresh_from_db()
+        self.assertEqual(self.task.status, 'QA Review')
+        self.assertEqual(res.data['status_category'], 'REVIEW')
+
+    def test_the_stored_name_wins_over_a_different_case(self):
+        res = self._patch_status(self.task, 'qa review')
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        self.task.refresh_from_db()
+        self.assertEqual(self.task.status, 'QA Review')
+
+    def test_task_refuses_another_projects_status(self):
+        ProjectStatus.objects.create(project=self.other_project, name='Foreign', category='TODO')
+        res = self._patch_status(self.task, 'Foreign')
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('status', res.data)
+        self.task.refresh_from_db()
+        self.assertEqual(self.task.status, 'TODO')
+
+    def test_task_refuses_an_unknown_status(self):
+        res = self._patch_status(self.task, 'ARCHIVED')
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('status', res.data)
+
+    def _bulk_status(self, ids, value):
+        return self.client.post('/api/projects/tasks/bulk_operation/', {
+            'ids': ids, 'operation': 'update_status', 'value': value,
+        }, format='json')
+
+    def test_bulk_update_takes_a_custom_status_of_the_project(self):
+        second = Task.objects.create(project=self.project, title='Second task')
+
+        res = self._bulk_status([self.task.id, second.id], 'Shipped')
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        self.task.refresh_from_db()
+        second.refresh_from_db()
+        self.assertEqual(self.task.status, 'Shipped')
+        self.assertEqual(second.status, 'Shipped')
+
+    def test_bulk_update_refuses_a_status_the_project_does_not_have(self):
+        res = self._bulk_status([self.task.id], 'ARCHIVED')
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.task.refresh_from_db()
+        self.assertEqual(self.task.status, 'TODO')
+
+    def test_bulk_update_refuses_when_one_project_lacks_the_status(self):
+        other_task = Task.objects.create(project=self.other_project, title='Other task')
+
+        res = self._bulk_status([self.task.id, other_task.id], 'QA Review')
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('error', res.data)
+        self.task.refresh_from_db()
+        other_task.refresh_from_db()
+        self.assertEqual(self.task.status, 'TODO')
+        self.assertEqual(other_task.status, 'TODO')
+
+    def test_a_done_column_counts_as_done_in_the_project_stats(self):
+        self.task.status = 'Shipped'
+        self.task.save()
+
+        res = self.client.get(f'/api/projects/projects/{self.project.id}/')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data['task_stats']['done'], 1)
+        self.assertEqual(res.data['task_stats']['percentage'], 100.0)
 
 
 class ProjectObjectAuthorizationTests(APITestCase):

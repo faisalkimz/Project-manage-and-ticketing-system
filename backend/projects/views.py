@@ -16,7 +16,7 @@ from .models import (
     Project, Task, TaskChecklistItem, Tag, Milestone, ProjectCategory,
     Portfolio, Program, ProjectGoal, Deliverable, ProjectStatus, Sprint,
     Release, SprintRetrospective, SprintCapacity, TaskHistory, CustomFieldDefinition,
-    Report, TaskTemplate, ScheduledReport
+    Report, TaskTemplate, ScheduledReport, resolve_task_status,
 )
 from .serializers import (
     ProjectSerializer, TaskSerializer, TaskChecklistItemSerializer, TagSerializer, MilestoneSerializer,
@@ -841,7 +841,29 @@ class TaskViewSet(viewsets.ModelViewSet):
         elif operation == 'delete':
             queryset.delete()
         elif operation == 'update_status':
-            queryset.update(status=value)
+            # Each task must get a status its own project has, so resolve the
+            # value for every project before anything is written.
+            if not value:
+                return Response(
+                    {'error': 'Choose a status.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            ids_by_status = {}
+            for task in queryset.select_related('project'):
+                stored_name = resolve_task_status(task.project, value)
+                if stored_name is None:
+                    return Response(
+                        {
+                            'error': (
+                                f'"{value}" is not a status of project '
+                                f'"{task.project.name}".'
+                            ),
+                        },
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                ids_by_status.setdefault(stored_name, []).append(task.id)
+            for stored_name, task_ids in ids_by_status.items():
+                Task.objects.filter(id__in=task_ids).update(status=stored_name)
             
         return Response({'status': 'Bulk operation successful'})
 

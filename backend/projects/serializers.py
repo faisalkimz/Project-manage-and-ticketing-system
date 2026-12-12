@@ -3,7 +3,8 @@ from .models import (
     Project, Task, TaskChecklistItem, Tag, Milestone, ProjectCategory, 
     Portfolio, Program, ProjectGoal, Deliverable, ProjectStatus, Sprint,
     Release, SprintRetrospective, SprintCapacity, TaskHistory, CustomFieldDefinition,
-    Report, TaskTemplate, ScheduledReport
+    Report, TaskTemplate, ScheduledReport, done_status_values,
+    resolve_task_status,
 )
 from users.serializers import UserSerializer
 
@@ -56,7 +57,7 @@ class DeliverableSerializer(serializers.ModelSerializer):
 class ProjectStatusSerializer(serializers.ModelSerializer):
     class Meta:
         model = ProjectStatus
-        fields = ['id', 'name', 'color', 'order']
+        fields = ['id', 'name', 'color', 'order', 'category']
 
 class TagSerializer(serializers.ModelSerializer):
     class Meta:
@@ -73,7 +74,7 @@ class SprintSerializer(serializers.ModelSerializer):
         fields = '__all__'
 
     def get_completed_tasks(self, obj):
-        return obj.tasks.filter(status='DONE').count()
+        return obj.tasks.filter(status__in=done_status_values(obj.project)).count()
 
 class ReleaseSerializer(serializers.ModelSerializer):
     class Meta:
@@ -102,7 +103,7 @@ class MilestoneSerializer(serializers.ModelSerializer):
         fields = '__all__'
 
     def get_completed_tasks(self, obj):
-        return obj.tasks.filter(status='DONE').count()
+        return obj.tasks.filter(status__in=done_status_values(obj.project)).count()
 
 class SubTaskSerializer(serializers.ModelSerializer):
     """ Simplified serializer for subtasks/dependencies to avoid deep recursion overhead """
@@ -118,6 +119,10 @@ class TaskChecklistItemSerializer(serializers.ModelSerializer):
         fields = ['id', 'task', 'text', 'is_completed', 'created_at']
 
 class TaskSerializer(serializers.ModelSerializer):
+    # A task may use a status of its own project, so the fixed choice list
+    # cannot check the value here. validate() does the check.
+    status = serializers.CharField(max_length=50, required=False)
+    status_category = serializers.CharField(read_only=True)
     assigned_to_details = UserSerializer(source='assigned_to', read_only=True)
     assignees_details = UserSerializer(source='assignees', many=True, read_only=True)
     tags_details = TagSerializer(source='tags', many=True, read_only=True)
@@ -141,6 +146,22 @@ class TaskSerializer(serializers.ModelSerializer):
         if request and request.user.is_authenticated:
             return obj.watchers.filter(id=request.user.id).exists()
         return False
+
+    def validate(self, attrs):
+        """Accept a built-in status, or a custom status of the task's project."""
+        value = attrs.get('status')
+        if value is None:
+            return attrs
+
+        project = attrs.get('project') or getattr(self.instance, 'project', None)
+        # Use the stored name, so the board column matches exactly.
+        stored_name = resolve_task_status(project, value)
+        if stored_name:
+            attrs['status'] = stored_name
+            return attrs
+        raise serializers.ValidationError({
+            'status': f'"{value}" is not a status of this project.',
+        })
         
     def to_representation(self, instance):
         rep = super().to_representation(instance)
@@ -250,7 +271,7 @@ class ProjectSerializer(serializers.ModelSerializer):
     def get_task_stats(self, obj):
         tasks = obj.tasks.all()
         total = tasks.count()
-        done = tasks.filter(status='DONE').count()
+        done = tasks.filter(status__in=done_status_values(obj)).count()
         percentage = (done / total * 100) if total > 0 else 0
         return {
             'total': total,

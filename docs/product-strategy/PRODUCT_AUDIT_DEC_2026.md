@@ -73,7 +73,7 @@
 | Multiple assignees | FULLY | `Task.assignees` M2M |
 | Rich text description | FULLY | `RichTextEditor.jsx` |
 | Priority | FULLY | 4 levels |
-| Custom statuses | **PARTIAL** | `ProjectStatus` model exists, but `Task.status` is a fixed choice list, not an FK. Custom statuses cannot be used on a task. |
+| Custom statuses | **PARTIAL** | Wired on 12 December 2026: a task takes a status of its own project, and a done column counts as done in the project, sprint and milestone stats. The `reports` app and the AI summaries still count only `DONE`. |
 | Start and due dates | FULLY | `start_date`, `due_date` |
 | Recurring tasks | PARTIAL | Next task is created when a task is marked DONE (`tasks/views.py`); `next_recurrence` is never used |
 | Labels and tags | FULLY | `Tag` scoped to company |
@@ -258,7 +258,7 @@ This is a clear gap. A form builder is the cheapest way to win IT, HR and procur
 ## 3. Broken or risky items, highest first
 
 1. ~~**Automation triggers are silent for some trigger types.**~~ Fixed on 12 December 2026: `ASSIGNMENT`, `COMMENT_ADDED` and `DUE_DATE_APPROACHING` now fire, and a rule can no longer re-trigger itself.
-2. **Custom statuses cannot be used.** `ProjectStatus` is stored but tasks ignore it.
+2. ~~**Custom statuses cannot be used.**~~ Fixed on 12 December 2026: `Task.status` holds a custom status of its own project, checked by the serializer. `ProjectStatus.category` says what a column means, so a done column counts as done. Still open: the `reports` app and `ai_assistant` count only `DONE`.
 3. **Automation runs inside the request.** A slow webhook blocks the save, and an action that saves the same object can re-trigger the rule.
 4. **No member removal.** A person added to a project cannot be removed through the API.
 5. **`ProjectDetails.jsx` is 6,466 lines.** This slows any future change and risks regressions.
@@ -294,7 +294,7 @@ This is a clear gap. A form builder is the cheapest way to win IT, HR and procur
 
 **P0 — make what exists honest and safe (1–2 weeks)**
 1. ~~Fire the missing automation triggers and add a guard against re-entry.~~ Done on 12 December 2026.
-2. Wire `ProjectStatus` into tasks, or remove the model from the UI.
+2. ~~Wire `ProjectStatus` into tasks.~~ Done on 12 December 2026. Follow-up: teach `reports` and `ai_assistant` about custom done columns.
 3. Add `remove_member` and per-project roles.
 4. Add a general throttle and fix the document search visibility rule.
 5. Run the mail migrations and the scheduler; document it in `SETUP.md`.

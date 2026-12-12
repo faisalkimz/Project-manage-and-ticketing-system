@@ -104,6 +104,7 @@ const ProjectDetails = () => {
     const [settingsForm, setSettingsForm] = useState({ name: '', description: '' });
     const [newStatusName, setNewStatusName] = useState('');
     const [newStatusColor, setNewStatusColor] = useState('#E3E6EB');
+    const [newStatusCategory, setNewStatusCategory] = useState('TODO');
 
     // Bulk operations
     const [selectedTaskIds, setSelectedTaskIds] = useState([]);
@@ -1227,6 +1228,7 @@ const ProjectDetails = () => {
                 project: id,
                 name: newStatusName,
                 color: newStatusColor,
+                category: newStatusCategory,
                 order: project.custom_statuses?.length || 0
             });
             setNewStatusName('');
@@ -5449,6 +5451,7 @@ const ProjectDetails = () => {
                                                 <div className="flex items-center gap-2">
                                                     <div className="w-3 h-3 rounded-full" style={{ backgroundColor: s.color }} />
                                                     <span className="text-sm font-medium text-[#1B1F27]">{s.name}</span>
+                                                    <span className="text-[10px] uppercase font-bold text-[#9AA2B1]">{s.category?.replace('_', ' ')}</span>
                                                 </div>
                                                 <button type="button" onClick={() => handleDeleteStatus(s.id)} className="text-[#697180] hover:text-red-500"><Trash2 size={14} /></button>
                                             </div>
@@ -5468,6 +5471,17 @@ const ProjectDetails = () => {
                                             value={newStatusColor}
                                             onChange={e => setNewStatusColor(e.target.value)}
                                         />
+                                        <select
+                                            className="p-2 border border-[#E3E6EB] rounded text-sm outline-none focus:border-[#3B54D6] bg-white"
+                                            value={newStatusCategory}
+                                            onChange={e => setNewStatusCategory(e.target.value)}
+                                            title="What this column means to reports"
+                                        >
+                                            <option value="TODO">To Do</option>
+                                            <option value="IN_PROGRESS">In Progress</option>
+                                            <option value="REVIEW">Review</option>
+                                            <option value="DONE">Done</option>
+                                        </select>
                                         <button
                                             type="button"
                                             onClick={handleCreateStatus}
