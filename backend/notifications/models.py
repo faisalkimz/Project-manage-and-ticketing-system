@@ -73,24 +73,13 @@ class EmailAlert(models.Model):
         is_new = self.pk is None
         super().save(*args, **kwargs)
         if is_new and self.status == self.Status.PENDING:
-            from django.core.mail import send_mail
-            try:
-                if self.recipient and self.recipient.email:
-                    send_mail(
-                        subject=self.subject,
-                        message=self.body,
-                        from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', 'noreply@kimz-pms.local'),
-                        recipient_list=[self.recipient.email],
-                        html_message=self.html_body or None,
-                        fail_silently=True
-                    )
-                    self.status = self.Status.SENT
-                    self.sent_at = timezone.now()
-                    super().save(update_fields=['status', 'sent_at'])
-            except Exception as e:
-                self.status = self.Status.FAILED
-                self.error_message = str(e)
-                super().save(update_fields=['status', 'error_message'])
+            # Queue the mail. A request must not wait for the mail server, and
+            # the worker retries a failure.
+            from notifications.mail_queue import enqueue
+            enqueue(
+                to=self.recipient.email if self.recipient else '',
+                subject=self.subject, body=self.body, alert=self,
+            )
 
 class PushNotification(models.Model):
     """Push notifications for mobile/web"""
@@ -250,3 +239,36 @@ class UserDeviceToken(models.Model):
     
     def __str__(self):
         return f"{self.user.username} - {self.platform}"
+
+class OutboundEmail(models.Model):
+    """A mail waiting for the worker.
+
+    A request writes a row and returns. The ``send_queued_mail`` command sends
+    it, retries a failure with a growing wait, and gives up after a few tries,
+    so a slow or dead mail server cannot block a request or lose a message.
+    """
+    class Status(models.TextChoices):
+        PENDING = 'PENDING', 'Pending'
+        SENT = 'SENT', 'Sent'
+        FAILED = 'FAILED', 'Failed'
+
+    alert = models.ForeignKey(
+        'notifications.EmailAlert', null=True, blank=True,
+        on_delete=models.CASCADE, related_name='queued_mails',
+    )
+    recipient = models.EmailField()
+    subject = models.CharField(max_length=255)
+    body = models.TextField()
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    last_error = models.TextField(blank=True)
+    next_attempt_at = models.DateTimeField(default=timezone.now)
+    sent_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at']
+        indexes = [models.Index(fields=['status', 'next_attempt_at'])]
+
+    def __str__(self):
+        return f'{self.status} mail to {self.recipient}'

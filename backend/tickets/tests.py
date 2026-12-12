@@ -11,6 +11,7 @@ from rest_framework import status
 from django.utils import timezone
 from datetime import timedelta
 from users.models import User, Enterprise
+from notifications.models import OutboundEmail
 from projects.models import Project, Tag, Task
 from .models import InboundEmail, Ticket, TicketCategory, TicketQueue, SLAPolicy
 
@@ -166,6 +167,7 @@ class SlaBreachCommandTests(TestCase):
         )
         ticket.refresh_from_db()
         mail.outbox.clear()
+        OutboundEmail.objects.all().delete()  # drop the assignment mail
         return ticket
 
     def test_marks_the_ticket_and_emails_the_assignee(self):
@@ -175,18 +177,19 @@ class SlaBreachCommandTests(TestCase):
 
         ticket.refresh_from_db()
         self.assertTrue(ticket.sla_breached)
-        self.assertEqual(len(mail.outbox), 1)
-        self.assertEqual(mail.outbox[0].to, ['sla_agent@sla.com'])
-        self.assertIn(f'[{ticket.ticket_number}]', mail.outbox[0].subject)
+        self.assertEqual(len(mail.outbox), 0)
+        queued = OutboundEmail.objects.get()
+        self.assertEqual(queued.recipient, 'sla_agent@sla.com')
+        self.assertIn(f'[{ticket.ticket_number}]', queued.subject)
 
     def test_a_second_run_sends_no_new_mail(self):
         self._overdue_ticket()
         call_command('check_sla_breaches')
-        mail.outbox.clear()
+        self.assertEqual(OutboundEmail.objects.count(), 1)
 
         call_command('check_sla_breaches')
 
-        self.assertEqual(len(mail.outbox), 0)
+        self.assertEqual(OutboundEmail.objects.count(), 1)
 
     def test_a_resolved_ticket_is_left_alone(self):
         ticket = self._overdue_ticket()
@@ -196,7 +199,7 @@ class SlaBreachCommandTests(TestCase):
 
         ticket.refresh_from_db()
         self.assertFalse(ticket.sla_breached)
-        self.assertEqual(len(mail.outbox), 0)
+        self.assertEqual(OutboundEmail.objects.count(), 0)
 
 
 class TicketAndSLATests(APITestCase):
@@ -610,14 +613,16 @@ class TicketCreatedEmailTests(APITestCase):
             )
 
         self.assertEqual(res.status_code, status.HTTP_201_CREATED)
-        self.assertEqual(len(mail.outbox), 1)
-        message = mail.outbox[0]
-        self.assertEqual(message.to, ['guest@example.com'])
+        queued = OutboundEmail.objects.get()
+        self.assertEqual(queued.recipient, 'guest@example.com')
         self.assertTrue(
-            message.subject.startswith(f"[{res.data['ticket_number']}]"),
-            message.subject,
+            queued.subject.startswith(f"[{res.data['ticket_number']}]"),
+            queued.subject,
         )
-        self.assertIn(res.data['ticket_number'], message.body)
+        self.assertIn(res.data['ticket_number'], queued.body)
+        self.assertEqual(queued.status, OutboundEmail.Status.PENDING)
+        # A request must not wait for the mail server.
+        self.assertEqual(len(mail.outbox), 0)
 
     @override_settings(INBOUND_EMAIL_SECRET='s3cret')
     def test_email_ticket_gets_a_confirmation_but_a_reply_does_not(self):
@@ -634,10 +639,11 @@ class TicketCreatedEmailTests(APITestCase):
             )
 
         self.assertEqual(first.status_code, status.HTTP_201_CREATED)
-        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(OutboundEmail.objects.count(), 1)
+        confirmation = OutboundEmail.objects.get()
         self.assertTrue(
-            mail.outbox[0].subject.startswith(f"[{first.data['ticket_number']}]"),
-            mail.outbox[0].subject,
+            confirmation.subject.startswith(f"[{first.data['ticket_number']}]"),
+            confirmation.subject,
         )
 
         reply = self.client.post(
@@ -652,7 +658,7 @@ class TicketCreatedEmailTests(APITestCase):
         )
 
         self.assertEqual(reply.data['action'], 'replied')
-        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(OutboundEmail.objects.count(), 1)
 
     def test_a_rolled_back_import_sends_no_mail(self):
         from tickets.email_inbound import handle_inbound_email
@@ -665,10 +671,10 @@ class TicketCreatedEmailTests(APITestCase):
                         '<rollback@mail.example>',
                     )
                     self.assertEqual(action, 'created')
-                    self.assertEqual(len(mail.outbox), 0)
+                    self.assertEqual(OutboundEmail.objects.count(), 0)
                     raise RuntimeError('force a rollback')
 
-        self.assertEqual(len(mail.outbox), 0)
+        self.assertEqual(OutboundEmail.objects.count(), 0)
         self.assertEqual(Ticket.objects.filter(guest_email='guest@example.com').count(), 0)
 
 

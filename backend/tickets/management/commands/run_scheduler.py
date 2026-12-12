@@ -16,10 +16,14 @@ logger = logging.getLogger(__name__)
 
 SLA_EVERY = timedelta(minutes=15)
 PRUNE_EVERY = timedelta(days=1)
+MAIL_EVERY = timedelta(minutes=1)
 
 
 class Command(BaseCommand):
-    help = 'Run check_sla_breaches every 15 minutes and prune_inbound_emails daily.'
+    help = (
+        'Run check_sla_breaches every 15 minutes, send_queued_mail every minute '
+        'and prune_inbound_emails daily.'
+    )
 
     def add_arguments(self, parser):
         parser.add_argument(
@@ -39,10 +43,12 @@ class Command(BaseCommand):
         if options['once']:
             self.run_job('check_sla_breaches')
             self.run_job('prune_inbound_emails')
+            self.run_job('send_queued_mail')
             return
 
         next_sla = timezone.now()
         next_prune = timezone.now()
+        next_mail = timezone.now()
         try:
             while True:
                 now = timezone.now()
@@ -54,6 +60,9 @@ class Command(BaseCommand):
                 if now >= next_prune:
                     self.run_job('prune_inbound_emails')
                     next_prune = now + PRUNE_EVERY
+                if now >= next_mail:
+                    self.run_job('send_queued_mail')
+                    next_mail = now + MAIL_EVERY
                 time.sleep(30)
         except KeyboardInterrupt:
             self.stdout.write('Scheduler stopped.')

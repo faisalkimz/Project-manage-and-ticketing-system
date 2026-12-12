@@ -1,43 +1,24 @@
 """Email the person who opened a ticket.
 
-The requester may be a guest with no account, so this sends directly instead of
-going through ``EmailAlert``, which needs a user. The subject carries the ticket
-number, so a reply lands on the right ticket in the inbound webhook.
+The requester may be a guest with no account, so the message is built here
+instead of going through ``EmailAlert``, which needs a user. The subject
+carries the ticket number, so a reply lands on the right ticket in the inbound
+webhook. The mail is queued, not sent in the request: a slow or dead mail
+server must not block the reply, and the worker retries a failure.
 """
-import logging
-
-from django.conf import settings
-from django.core.mail import send_mail
-
-logger = logging.getLogger(__name__)
+from notifications.mail_queue import enqueue
 
 
 def requester_address(ticket):
-    """The address that should receive the confirmation, or ''."""
+    """The address that should receive the message, or ''."""
     if ticket.guest_email:
         return ticket.guest_email.strip()
     owner = ticket.submitted_by
     return (owner.email or '').strip() if owner else ''
 
 
-def _send(subject, body, address):
-    try:
-        send_mail(
-            subject=subject,
-            message=body,
-            from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', 'noreply@kimz-pms.local'),
-            recipient_list=[address],
-            fail_silently=True,
-        )
-    except Exception:
-        # A mail outage must not fail the request that changed the ticket.
-        logger.exception('Could not send ticket mail to %s', address)
-        return False
-    return True
-
-
 def send_ticket_created_email(ticket):
-    """Tell the requester the ticket exists. Return True when mail was sent."""
+    """Tell the requester the ticket exists. Return True when it was queued."""
     address = requester_address(ticket)
     if not address:
         return False
@@ -51,11 +32,12 @@ def send_ticket_created_email(ticket):
         f'Reply to this email to add more information. Please keep '
         f'{ticket.ticket_number} in the subject so your message joins this ticket.\n'
     )
-    return _send(subject, body, address)
+    enqueue(to=address, subject=subject, body=body)
+    return True
 
 
 def send_ticket_reply_email(ticket, author_name, text):
-    """Send an agent's public reply to the requester, tagged for the thread."""
+    """Queue an agent's public reply for the requester, tagged for the thread."""
     address = requester_address(ticket)
     if not address:
         return False
@@ -67,4 +49,5 @@ def send_ticket_reply_email(ticket, author_name, text):
         f'Reply to this email to answer. Please keep {ticket.ticket_number} '
         f'in the subject so your message joins this ticket.\n'
     )
-    return _send(subject, body, address)
+    enqueue(to=address, subject=subject, body=body)
+    return True
