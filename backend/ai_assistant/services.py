@@ -404,7 +404,7 @@ class AIService:
         }
 
     @classmethod
-    def generate_retrospective(cls, sprint_name, sprint_tasks=None, user=None):
+    def generate_retrospective(cls, sprint_name, sprint_tasks=None, user=None, done_statuses=None):
         """
         Generate an AI sprint retrospective (what_went_well, what_could_be_improved, action_items).
         """
@@ -412,8 +412,9 @@ class AIService:
         client = cls._get_openai_client()
         model = os.getenv('AI_MODEL', 'gpt-4o-mini')
         tasks_list = sprint_tasks or []
-        done = [t for t in tasks_list if t.get('status') == 'DONE']
-        blocked_or_open = [t for t in tasks_list if t.get('status') != 'DONE']
+        done_set = set(done_statuses) if done_statuses else {'DONE'}
+        done = [t for t in tasks_list if t.get('status') in done_set]
+        blocked_or_open = [t for t in tasks_list if t.get('status') not in done_set]
         high_prio = [t for t in blocked_or_open if t.get('priority') in ('HIGH', 'CRITICAL')]
         context = f"Sprint: {sprint_name}\nCompleted: {len(done)}/{len(tasks_list)}\nOpen/Incomplete: {[t.get('title') for t in blocked_or_open[:10]]}"
         tokens = 0
@@ -476,12 +477,13 @@ class AIService:
         return result
 
     @classmethod
-    def balance_workload(cls, project_name, tasks=None, members=None, user=None):
+    def balance_workload(cls, project_name, tasks=None, members=None, user=None, done_statuses=None):
         """
         Analyze open task distribution across members and recommend predictive reassignments.
         """
         start_time = time.time()
-        tasks_list = [t for t in (tasks or []) if t.get('status') != 'DONE']
+        done_set = set(done_statuses) if done_statuses else {'DONE'}
+        tasks_list = [t for t in (tasks or []) if t.get('status') not in done_set]
         members_list = members or []
 
         if not members_list:

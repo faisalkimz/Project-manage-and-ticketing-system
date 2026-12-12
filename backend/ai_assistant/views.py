@@ -74,9 +74,11 @@ class AnalyzeRiskView(APIView):
                 return Response({'error': 'Project not found'}, status=status.HTTP_404_NOT_FOUND)
             try:
                 total_tasks = proj.tasks.count()
-                done_tasks = proj.tasks.filter(status='DONE').count()
-                overdue = proj.tasks.filter(due_date__lt=timezone.now()).exclude(status='DONE').count()
-                critical = proj.tasks.filter(priority='CRITICAL').exclude(status='DONE').count()
+                from projects.models import done_status_values
+                done_statuses = done_status_values(proj)
+                done_tasks = proj.tasks.filter(status__in=done_statuses).count()
+                overdue = proj.tasks.filter(due_date__lt=timezone.now()).exclude(status__in=done_statuses).count()
+                critical = proj.tasks.filter(priority='CRITICAL').exclude(status__in=done_statuses).count()
                 project_data = {
                     'project_name': proj.name,
                     'total_tasks': total_tasks,
@@ -176,9 +178,14 @@ class GenerateRetroView(APIView):
                     {'id': t.id, 'title': t.title, 'status': t.status, 'priority': t.priority}
                     for t in sprint.tasks.all()
                 ]
+                from projects.models import done_status_values
+                done_statuses = done_status_values(sprint.project)
             except Sprint.DoesNotExist:
                 return Response({'error': 'Sprint not found'}, status=status.HTTP_404_NOT_FOUND)
-        result = AIService.generate_retrospective(sprint_name, sprint_tasks, user=request.user)
+        result = AIService.generate_retrospective(
+            sprint_name, sprint_tasks, user=request.user,
+            done_statuses=done_statuses if 'done_statuses' in locals() else None,
+        )
         return Response(result)
 
 
@@ -208,6 +215,8 @@ class BalanceWorkloadView(APIView):
                         }
                         for t in proj.tasks.all()
                     ]
+                from projects.models import done_status_values
+                done_statuses = done_status_values(proj)
                 if not members_data:
                     member_objs = list(proj.members.all())
                     if proj.created_by and proj.created_by not in member_objs:
@@ -215,5 +224,8 @@ class BalanceWorkloadView(APIView):
                     members_data = [{'id': u.id, 'username': u.username} for u in member_objs]
             except Project.DoesNotExist:
                 return Response({'error': 'Project not found'}, status=status.HTTP_404_NOT_FOUND)
-        result = AIService.balance_workload(project_name, tasks_data, members_data, user=request.user)
+        result = AIService.balance_workload(
+            project_name, tasks_data, members_data, user=request.user,
+            done_statuses=done_statuses if 'done_statuses' in locals() else None,
+        )
         return Response(result)

@@ -7,7 +7,7 @@ from django.utils import timezone
 from django.http import HttpResponse
 from datetime import timedelta
 from projects.access import projects_for
-from projects.models import Project, Task, Sprint, TaskHistory
+from projects.models import Project, Task, Sprint, TaskHistory, ProjectStatus, done_status_values
 from tickets.access import tickets_for
 from core_api.csv_safety import safe_csv_row
 import csv
@@ -42,7 +42,10 @@ class ReportsViewSet(viewsets.ViewSet):
         start_of_month = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
         
         created_this_month = tasks.filter(created_at__gte=start_of_month).count()
-        completed_this_month = tasks.filter(status='DONE', updated_at__gte=start_of_month).count()
+        completed_this_month = tasks.filter(
+            Q(status='DONE') | Q(project__custom_statuses__category='DONE', project__custom_statuses__name=F('status')),
+            updated_at__gte=start_of_month,
+        ).distinct().count()
         
         return Response({
             'total_projects': projects.count(),
@@ -61,7 +64,7 @@ class ReportsViewSet(viewsets.ViewSet):
         
         for project in projects:
             total_tasks = project.tasks.count()
-            completed = project.tasks.filter(status='DONE').count()
+            completed = project.tasks.filter(status__in=done_status_values(project)).count()
             overdue = project.tasks.filter(status__in=['TODO', 'IN_PROGRESS'], due_date__lt=timezone.now().date()).count()
             
             progress = int((completed / total_tasks * 100)) if total_tasks > 0 else 0
@@ -118,10 +121,10 @@ class ReportsViewSet(viewsets.ViewSet):
             current_day = sprint.start_date + timedelta(days=i)
             
             completed_points = TaskHistory.objects.filter(
+                Q(status='DONE') | Q(task__project__custom_statuses__category='DONE', task__project__custom_statuses__name=F('status')),
                 task__sprint=sprint,
-                status='DONE',
-                changed_at__date=current_day
-            ).aggregate(total=Sum('story_points'))['total'] or 0
+                changed_at__date=current_day,
+            ).distinct().aggregate(total=Sum('story_points'))['total'] or 0
             
             current_points -= completed_points
             if current_day <= timezone.now().date():
@@ -147,7 +150,7 @@ class ReportsViewSet(viewsets.ViewSet):
         data = []
         
         for sprint in sprints:
-            completed_points = Task.objects.filter(sprint=sprint, status='DONE').aggregate(total=Sum('story_points'))['total'] or 0
+            completed_points = Task.objects.filter(sprint=sprint, status__in=done_status_values(sprint.project)).aggregate(total=Sum('story_points'))['total'] or 0
             data.append({
                 'sprint': sprint.name,
                 'points': completed_points
@@ -199,10 +202,10 @@ class ReportsViewSet(viewsets.ViewSet):
                 break
                 
             completed_that_day = TaskHistory.objects.filter(
+                Q(status='DONE') | Q(task__project__custom_statuses__category='DONE', task__project__custom_statuses__name=F('status')),
                 task__sprint=sprint,
-                status='DONE',
-                changed_at__date=current_day
-            ).aggregate(total=Sum('story_points'))['total'] or 0
+                changed_at__date=current_day,
+            ).distinct().aggregate(total=Sum('story_points'))['total'] or 0
             
             completed_acc += completed_that_day
             data.append({
@@ -249,7 +252,7 @@ class ReportsViewSet(viewsets.ViewSet):
             writer.writerow(['ID', 'Name', 'Status', 'Start Date', 'End Date', 'Total Tasks', 'Completed Tasks', 'Members'])
             for project in projects:
                 total_tasks = project.tasks.count()
-                completed = project.tasks.filter(status='DONE').count()
+                completed = project.tasks.filter(status__in=done_status_values(project)).count()
                 writer.writerow(safe_csv_row([
                     project.id,
                     project.name,
@@ -339,7 +342,7 @@ class ReportsViewSet(viewsets.ViewSet):
             
             for p in projects:
                 total = p.tasks.count()
-                done = p.tasks.filter(status='DONE').count()
+                done = p.tasks.filter(status__in=done_status_values(p)).count()
                 progress = f"{int(done/total*100)}%" if total > 0 else "0%"
                 start_date = p.start_date.strftime('%Y-%m-%d') if p.start_date else '-'
                 
@@ -414,7 +417,9 @@ class ReportsViewSet(viewsets.ViewSet):
         
         # Task Completion Rate
         total_tasks = tasks.count()
-        completed_tasks = tasks.filter(status='DONE').count()
+        completed_tasks = tasks.filter(
+            Q(status='DONE') | Q(project__custom_statuses__category='DONE', project__custom_statuses__name=F('status'))
+        ).distinct().count()
         if total_tasks > 0:
             kpis['task_completion_rate']['value'] = int((completed_tasks / total_tasks) * 100)
         
@@ -423,12 +428,15 @@ class ReportsViewSet(viewsets.ViewSet):
         if completed_sprints.exists():
             total_velocity = 0
             for sprint in completed_sprints:
-                points = Task.objects.filter(sprint=sprint, status='DONE').aggregate(total=Sum('story_points'))['total'] or 0
+                points = Task.objects.filter(sprint=sprint, status__in=done_status_values(sprint.project)).aggregate(total=Sum('story_points'))['total'] or 0
                 total_velocity += points
             kpis['average_velocity']['value'] = int(total_velocity / completed_sprints.count())
         
         # On-Time Delivery
-        completed_with_due_date = tasks.filter(status='DONE', due_date__isnull=False)
+        completed_with_due_date = tasks.filter(
+            Q(status='DONE') | Q(project__custom_statuses__category='DONE', project__custom_statuses__name=F('status')),
+            due_date__isnull=False,
+        ).distinct()
         if completed_with_due_date.exists():
             on_time = completed_with_due_date.filter(updated_at__lte=F('due_date')).count()
             kpis['on_time_delivery']['value'] = int((on_time / completed_with_due_date.count()) * 100)
