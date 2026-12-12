@@ -164,6 +164,53 @@ npm install
 **Port already in use:**
 The frontend uses port 5173 by default. If it's in use, Vite will automatically try the next available port.
 
+## Background jobs
+
+The app has no separate worker. A small scheduler runs the recurring jobs:
+
+- `check_sla_breaches` (every 15 minutes)
+- `prune_inbound_emails` (daily)
+- `send_queued_mail` (every minute) — drains the mail queue, including ticket alerts and agent replies
+- `run_due_date_automations` (every 15 minutes)
+
+### Run the jobs once
+
+```powershell
+cd backend
+.\venv\Scripts\Activate.ps1
+python manage.py run_scheduler --once
+```
+
+### Run the scheduler all the time
+
+```powershell
+cd backend
+.\venv\Scripts\Activate.ps1
+python manage.py run_scheduler
+```
+
+Press Ctrl+C to stop it. On Windows, start it at login with Task Scheduler.
+
+### Mail settings
+
+The mail queue needs a real SMTP account. Set these in `backend/.env`:
+
+```env
+DEFAULT_FROM_EMAIL=you@your-domain.com
+EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+EMAIL_HOST=smtp.your-provider.com
+EMAIL_PORT=587
+EMAIL_HOST_USER=you@your-domain.com
+EMAIL_HOST_PASSWORD=your-app-password
+EMAIL_USE_TLS=True
+```
+
+Without them, mail stays in the queue and the console backend is used in development.
+
+### Migrations
+
+After pulling new code, run `python manage.py migrate`. This applies the mail-queue tables (`notifications.0002`, `notifications.0003`) and the project role and status tables.
+
 ## CI/CD Pipeline
 
 The project includes GitHub Actions workflow (`.github/workflows/ci.yml`) that:
