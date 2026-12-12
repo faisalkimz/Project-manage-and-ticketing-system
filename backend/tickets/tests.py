@@ -72,6 +72,42 @@ class SchedulerTests(TestCase):
         self.assertTrue(ticket.sla_breached)
         self.assertFalse(InboundEmail.objects.filter(pk=old.pk).exists())
 
+    def test_the_15_minute_and_daily_timers_fire(self):
+        start = timezone.now()
+        clock = [start]
+        calls = []
+
+        def fake_now():
+            return clock[0]
+
+        def fake_sleep(seconds):
+            clock[0] += timedelta(seconds=seconds)
+            if clock[0] - start > timedelta(days=1):
+                raise KeyboardInterrupt  # stop the endless loop
+
+        def fake_call(name, *args, **kwargs):
+            calls.append((name, clock[0]))
+
+        with mock.patch(
+            'tickets.management.commands.run_scheduler.timezone.now',
+            side_effect=fake_now,
+        ), mock.patch(
+            'tickets.management.commands.run_scheduler.call_command',
+            side_effect=fake_call,
+        ), mock.patch('time.sleep', side_effect=fake_sleep):
+            call_command('run_scheduler')
+
+        sla_times = [when for name, when in calls if name == 'check_sla_breaches']
+        prune_times = [when for name, when in calls if name == 'prune_inbound_emails']
+
+        # 0, 15, 30 ... 1440 minutes: 97 runs in one day.
+        self.assertEqual(len(sla_times), 97)
+        self.assertEqual(sla_times[1] - sla_times[0], timedelta(minutes=15))
+        self.assertEqual(sla_times[-1] - sla_times[0], timedelta(days=1))
+        # One run at the start, then one a day later.
+        self.assertEqual(len(prune_times), 2)
+        self.assertEqual(prune_times[1] - prune_times[0], timedelta(days=1))
+
     def test_a_failing_job_is_logged_and_the_next_job_still_runs(self):
         enterprise = Enterprise.objects.create(name='FailOrg', domain='fail.com')
         agent = User.objects.create_user(
