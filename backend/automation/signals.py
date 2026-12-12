@@ -2,17 +2,22 @@
 Django signal handlers that wire WorkflowRules to real events on Task and Ticket.
 
 Supported trigger types:
-  - CREATED       — fired when a Task or Ticket is newly created
-  - UPDATED       — fired on every save (excluding creation)
-  - STATUS_CHANGE — fired when .status has changed value
+  - CREATED            — a Task or Ticket is newly created
+  - UPDATED            — any later save
+  - STATUS_CHANGE      — .status has a new value
+  - ASSIGNMENT         — the single assignee changes, or the assignee list changes
+  - COMMENT_ADDED      — a comment is added to a Task or Ticket
+  - DUE_DATE_APPROACHING — run by the ``run_due_date_automations`` command
 
 The heavy lifting (condition evaluation + action dispatch) lives in utils.py
 (evaluate_rules_for_object → execute_workflow_rule → execute_action).
 Signals here are intentionally thin: capture old state, detect the trigger
 type, delegate to utils.
 """
-from django.db.models.signals import pre_save, post_save
+from django.db.models.signals import m2m_changed, pre_save, post_save
 from django.dispatch import receiver
+
+TASK_LIKE = ('Task', 'Ticket')
 
 
 # ---------------------------------------------------------------------------
@@ -21,8 +26,8 @@ from django.dispatch import receiver
 
 @receiver(pre_save)
 def _capture_old_values(sender, instance, **kwargs):
-    """Stash pre-save field values on the instance for STATUS_CHANGE detection."""
-    if sender.__name__ not in ('Task', 'Ticket') or not instance.pk:
+    """Stash pre-save field values on the instance for change detection."""
+    if sender.__name__ not in TASK_LIKE or not instance.pk:
         return
     try:
         old = sender.objects.get(pk=instance.pk)
@@ -34,41 +39,73 @@ def _capture_old_values(sender, instance, **kwargs):
 
 
 # ---------------------------------------------------------------------------
+# Shared helper: run the matching rules without breaking the save
+# ---------------------------------------------------------------------------
+
+def _evaluate(obj, trigger_type):
+    """Evaluate rules for ``obj``. An automation error never fails the save."""
+    if obj is None:
+        return
+    try:
+        from .utils import evaluate_rules_for_object, is_executing_actions
+
+        # A save made by a rule action must not start another round of rules.
+        if is_executing_actions():
+            return
+        evaluate_rules_for_object(obj, trigger_type)
+    except Exception as exc:
+        import logging
+        logging.getLogger('automation').warning(
+            'Automation signal error (trigger=%s pk=%s): %s',
+            trigger_type, getattr(obj, 'pk', None), exc
+        )
+
+
+# ---------------------------------------------------------------------------
 # post_save: evaluate rules after the write has succeeded
 # ---------------------------------------------------------------------------
 
 @receiver(post_save)
 def _trigger_automation_rules(sender, instance, created, **kwargs):
-    """
-    After saving a Task or Ticket, evaluate all active WorkflowRules
-    whose target_content_type matches and whose trigger_type applies.
-    """
-    if sender.__name__ not in ('Task', 'Ticket'):
+    """Evaluate the rules that apply to this save."""
+    name = sender.__name__
+
+    # A comment fires the rules of the task or ticket it belongs to.
+    if name == 'Comment':
+        if created:
+            _evaluate(instance.content_object, 'COMMENT_ADDED')
         return
 
-    # Determine which trigger types apply to this save event
-    applicable_triggers = set()
+    if name not in TASK_LIKE:
+        return
 
     if created:
-        applicable_triggers.add('CREATED')
-    else:
-        applicable_triggers.add('UPDATED')
+        _evaluate(instance, 'CREATED')
+        # A task created with an assignee already is also an assignment.
+        if getattr(instance, 'assigned_to_id', None):
+            _evaluate(instance, 'ASSIGNMENT')
+        return
 
-        # STATUS_CHANGE: only if status actually changed
-        old_status = getattr(instance, '_pre_save_status', None)
-        if old_status is not None and old_status != instance.status:
-            applicable_triggers.add('STATUS_CHANGE')
+    _evaluate(instance, 'UPDATED')
 
-    # Evaluate each applicable trigger — catch all exceptions so signals never
-    # propagate errors back to the view that saved the object.
-    for trigger_type in applicable_triggers:
-        try:
-            from .utils import evaluate_rules_for_object
-            evaluate_rules_for_object(instance, trigger_type)
-        except Exception as exc:
-            # Log but do not re-raise — automations must not break core saves
-            import logging
-            logging.getLogger('automation').warning(
-                'Automation signal error (sender=%s trigger=%s pk=%s): %s',
-                sender.__name__, trigger_type, instance.pk, exc
-            )
+    old_status = getattr(instance, '_pre_save_status', None)
+    if old_status is not None and old_status != instance.status:
+        _evaluate(instance, 'STATUS_CHANGE')
+
+    old_assigned = getattr(instance, '_pre_save_assigned', None)
+    if old_assigned != getattr(instance, 'assigned_to_id', None):
+        _evaluate(instance, 'ASSIGNMENT')
+
+
+# ---------------------------------------------------------------------------
+# M2M: the second assignee list on a task
+# ---------------------------------------------------------------------------
+
+@receiver(m2m_changed)
+def _trigger_assignment_on_assignees(sender, instance, action, reverse, **kwargs):
+    """The assignee list is ManyToMany, so it needs its own signal."""
+    if reverse or action not in ('post_add', 'post_remove', 'post_clear'):
+        return
+    if instance.__class__.__name__ != 'Task':
+        return
+    _evaluate(instance, 'ASSIGNMENT')

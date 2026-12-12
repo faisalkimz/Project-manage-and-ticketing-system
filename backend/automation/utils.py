@@ -2,6 +2,21 @@ from django.utils import timezone
 from .models import WorkflowExecution, WebhookLog
 from .net import delivery_target
 import json
+import threading
+
+
+# Set while a rule action runs on this thread. A save inside an action must not
+# start another round of rules, or one rule could keep triggering itself.
+_guard = threading.local()
+
+
+def _action_depth():
+    return getattr(_guard, 'depth', 0)
+
+
+def is_executing_actions():
+    """True while a workflow action is running on this thread."""
+    return _action_depth() > 0
 
 
 def is_success_status(status_code):
@@ -12,9 +27,47 @@ def is_success_status(status_code):
     """
     return 200 <= status_code < 300
 
+def object_enterprise_id(obj):
+    """The company that owns ``obj``, or None for data with no company.
+
+    A Task takes the company of its project (team first, then project owner).
+    A Ticket takes the company of its queue, then the reporter, then the
+    assignee. This is the same rule the ticket and project access code uses.
+    """
+    if obj is None:
+        return None
+    direct = getattr(obj, 'enterprise_id', None)
+    if direct:
+        return direct
+
+    project = getattr(obj, 'project', None)
+    if project is not None:
+        team = getattr(project, 'team', None)
+        if team is not None and team.enterprise_id:
+            return team.enterprise_id
+        return getattr(getattr(project, 'created_by', None), 'enterprise_id', None)
+
+    queue = getattr(obj, 'queue', None)
+    if queue is not None and queue.enterprise_id:
+        return queue.enterprise_id
+    for attr in ('submitted_by', 'assigned_to'):
+        person = getattr(obj, attr, None)
+        if person is not None and person.enterprise_id:
+            return person.enterprise_id
+    return None
+
+
+def rule_owner_enterprise_id(rule):
+    """The company that owns a rule, taken from the user who created it."""
+    return getattr(getattr(rule, 'created_by', None), 'enterprise_id', None)
+
+
 def evaluate_rules_for_object(obj, trigger_type: str, triggered_by=None):
     """
     Evaluate all active WorkflowRules for the given object and trigger.
+
+    Only the rules of the object's own company run. A rule from one company
+    never matches another company's task or ticket.
     """
     from .models import WorkflowRule
     from django.contrib.contenttypes.models import ContentType
@@ -23,7 +76,8 @@ def evaluate_rules_for_object(obj, trigger_type: str, triggered_by=None):
     rules = WorkflowRule.objects.filter(
         is_active=True,
         trigger_type=trigger_type,
-        target_content_type=ct
+        target_content_type=ct,
+        created_by__enterprise_id=object_enterprise_id(obj),
     )
     
     executions = []
@@ -59,17 +113,22 @@ def execute_workflow_rule(rule, target_object, triggered_by=None):
             execution_log.append("Conditions not met, skipping execution")
             status = 'PARTIAL'
         else:
-            # Execute each action
-            for action_config in rule.actions:
-                action_type = action_config.get('type')
-                action_result = execute_action(action_type, action_config, target_object)
-                
-                actions_executed.append({
-                    'type': action_type,
-                    'config': action_config,
-                    'result': action_result
-                })
-                execution_log.append(f"Executed action: {action_type}")
+            # Execute each action. The depth guard stops a save made by one of
+            # the actions from triggering the rules again.
+            _guard.depth = _action_depth() + 1
+            try:
+                for action_config in rule.actions:
+                    action_type = action_config.get('type')
+                    action_result = execute_action(action_type, action_config, target_object)
+
+                    actions_executed.append({
+                        'type': action_type,
+                        'config': action_config,
+                        'result': action_result
+                    })
+                    execution_log.append(f"Executed action: {action_type}")
+            finally:
+                _guard.depth = _action_depth() - 1
         
         # Update rule stats
         rule.execution_count += 1

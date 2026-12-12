@@ -2,7 +2,6 @@ from django.db.models.signals import post_save, pre_save
 from django.dispatch import receiver
 from .models import Task, Project
 from collaboration.utils import create_notification
-from automation.utils import evaluate_rules_for_object
 
 
 @receiver(post_save, sender=Task)
@@ -29,14 +28,9 @@ def task_post_save(sender, instance, created, **kwargs):
                 description=f'Task: {instance.title}'
             )
 
-    # 2. Automation Workflow Rule Evaluation
-    trigger_type = 'CREATED' if created else 'UPDATED'
-    try:
-        evaluate_rules_for_object(instance, trigger_type=trigger_type)
-        if instance.status == 'DONE':
-            evaluate_rules_for_object(instance, trigger_type='STATUS_CHANGED')
-    except Exception as e:
-        print(f"Workflow automation error on task save: {e}")
+    # 2. Automation workflow rules are evaluated by automation.signals, which
+    # owns every trigger type. Calling it here too would run CREATE and UPDATE
+    # rules twice for the same save.
 
     # 3. Ticket->Task Pipeline Auto-Resolve (US-015)
     # When task moves to DONE, linked source ticket is automatically moved to RESOLVED

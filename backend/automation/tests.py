@@ -1,5 +1,7 @@
 import os
 import socket
+from datetime import timedelta
+from io import StringIO
 from unittest.mock import ANY, Mock, patch
 
 import requests
@@ -9,11 +11,16 @@ from rest_framework.test import APITestCase
 from rest_framework import status
 from rest_framework.exceptions import ValidationError
 from django.contrib.contenttypes.models import ContentType
+from django.core.management import call_command
+from django.utils import timezone
+from activity.models import Comment
+from collaboration.models import Notification
 from knowledge.models import Document
 from users.models import Enterprise, User
-from projects.models import Task
+from projects.models import Project, Task
 from .models import (
-    AutomationTemplate, BackgroundJob, Webhook, WebhookLog, WorkflowRule,
+    AutomationTemplate, BackgroundJob, Webhook, WebhookLog, WorkflowExecution,
+    WorkflowRule,
 )
 from .net import DeliveryTarget, _PinnedAddressAdapter, delivery_target
 from .utils import execute_workflow_rule, send_webhook
@@ -494,3 +501,162 @@ class AutomationObjectScopeTests(APITestCase):
             AutomationTemplate.objects.get(id=res.data['id']).enterprise_id,
             self.company_a.id,
         )
+
+
+class AutomationTriggerTests(APITestCase):
+    """The triggers that need a signal or a scan, and the loop guard."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username='trigger_user', email='trigger@test.com',
+            password='Password123!', role='ADMIN',
+        )
+        self.client.force_authenticate(user=self.user)
+        self.task_ct = ContentType.objects.get_for_model(Task)
+        self.project = Project.objects.create(name='Trigger project', created_by=self.user)
+        self.task = Task.objects.create(project=self.project, title='Ship the release')
+
+    def _rule(self, trigger_type, actions=None, conditions=None):
+        return WorkflowRule.objects.create(
+            name=f'{trigger_type} rule',
+            target_content_type=self.task_ct,
+            trigger_type=trigger_type,
+            trigger_conditions=conditions or {},
+            actions=actions or [
+                {'type': 'send_notification', 'user_ids': [self.user.id], 'message': 'Heads up'},
+            ],
+            created_by=self.user,
+            is_active=True,
+        )
+
+    def test_assignment_trigger_fires_when_the_task_gets_an_assignee(self):
+        rule = self._rule('ASSIGNMENT')
+        self.assertEqual(WorkflowExecution.objects.filter(rule=rule).count(), 0)
+
+        self.task.assigned_to = self.user
+        self.task.save()
+
+        self.assertEqual(
+            WorkflowExecution.objects.filter(rule=rule, status='SUCCESS').count(), 1,
+        )
+        self.assertEqual(Notification.objects.filter(user=self.user).count(), 1)
+
+    def test_assignee_list_fires_the_assignment_trigger(self):
+        rule = self._rule('ASSIGNMENT')
+        self.task.assignees.add(self.user)
+        self.assertEqual(WorkflowExecution.objects.filter(rule=rule).count(), 1)
+
+    def test_comment_trigger_fires_for_the_task(self):
+        rule = self._rule('COMMENT_ADDED')
+
+        Comment.objects.create(
+            user=self.user, text='First look', content_type=self.task_ct,
+            object_id=self.task.id,
+        )
+        self.assertEqual(WorkflowExecution.objects.filter(rule=rule).count(), 1)
+
+        Comment.objects.create(
+            user=self.user, text='Second look', content_type=self.task_ct,
+            object_id=self.task.id,
+        )
+        self.assertEqual(WorkflowExecution.objects.filter(rule=rule).count(), 2)
+
+    def test_due_date_command_alerts_once_per_day(self):
+        rule = self._rule('DUE_DATE_APPROACHING')
+        self.task.due_date = timezone.now() + timedelta(hours=6)
+        self.task.save()
+
+        call_command('run_due_date_automations', stdout=StringIO())
+        self.assertEqual(WorkflowExecution.objects.filter(rule=rule).count(), 1)
+
+        # The timer runs again 15 minutes later: the same task is not alerted twice.
+        call_command('run_due_date_automations', stdout=StringIO())
+        self.assertEqual(WorkflowExecution.objects.filter(rule=rule).count(), 1)
+
+    def test_due_date_rule_honours_its_own_window(self):
+        rule = self._rule('DUE_DATE_APPROACHING', conditions={'days_before': 7})
+        self.task.due_date = timezone.now() + timedelta(days=5)
+        self.task.save()
+
+        call_command('run_due_date_automations', stdout=StringIO())
+        self.assertEqual(WorkflowExecution.objects.filter(rule=rule).count(), 1)
+
+    def test_due_date_command_skips_finished_work(self):
+        rule = self._rule('DUE_DATE_APPROACHING')
+        self.task.status = 'DONE'
+        self.task.due_date = timezone.now() + timedelta(hours=6)
+        self.task.save()
+
+        call_command('run_due_date_automations', stdout=StringIO())
+        self.assertEqual(WorkflowExecution.objects.filter(rule=rule).count(), 0)
+
+    def test_action_does_not_retrigger_its_own_rule(self):
+        rule = self._rule(
+            'STATUS_CHANGE', actions=[{'type': 'update_status', 'status': 'REVIEW'}],
+        )
+
+        self.task.status = 'IN_PROGRESS'
+        self.task.save()
+
+        # The action changes the status again; that save must not run the rule.
+        self.assertEqual(WorkflowExecution.objects.filter(rule=rule).count(), 1)
+        self.task.refresh_from_db()
+        self.assertEqual(self.task.status, 'REVIEW')
+
+
+class AutomationRuleCompanyScopeTests(APITestCase):
+    """A rule only runs on the data of the company that owns it."""
+
+    def setUp(self):
+        self.company_a = Enterprise.objects.create(name='Scope A', domain='scope-a.test')
+        self.company_b = Enterprise.objects.create(name='Scope B', domain='scope-b.test')
+        self.admin_a = User.objects.create_user(
+            username='scope_a', email='a@scope-a.test', password='Password123!',
+            role='ADMIN', enterprise=self.company_a,
+        )
+        self.admin_b = User.objects.create_user(
+            username='scope_b', email='b@scope-b.test', password='Password123!',
+            role='ADMIN', enterprise=self.company_b,
+        )
+        self.project_a = Project.objects.create(name='Company A project', created_by=self.admin_a)
+        self.project_b = Project.objects.create(name='Company B project', created_by=self.admin_b)
+        self.task_ct = ContentType.objects.get_for_model(Task)
+
+    def _rule(self, trigger_type, conditions=None):
+        return WorkflowRule.objects.create(
+            name=f'Company A {trigger_type} rule',
+            target_content_type=self.task_ct,
+            trigger_type=trigger_type,
+            trigger_conditions=conditions or {},
+            actions=[
+                {'type': 'send_notification', 'user_ids': [self.admin_a.id], 'message': 'Heads up'},
+            ],
+            created_by=self.admin_a,
+            is_active=True,
+        )
+
+    def test_rule_does_not_run_on_another_companys_task(self):
+        rule = self._rule('CREATED')
+
+        Task.objects.create(project=self.project_b, title='Other company work')
+        self.assertEqual(WorkflowExecution.objects.filter(rule=rule).count(), 0)
+
+        Task.objects.create(project=self.project_a, title='Our work')
+        self.assertEqual(WorkflowExecution.objects.filter(rule=rule).count(), 1)
+
+    def test_due_date_scan_does_not_alert_another_company(self):
+        rule = self._rule('DUE_DATE_APPROACHING')
+
+        Task.objects.create(
+            project=self.project_b, title='Other company deadline',
+            due_date=timezone.now() + timedelta(hours=6),
+        )
+        call_command('run_due_date_automations', stdout=StringIO())
+        self.assertEqual(WorkflowExecution.objects.filter(rule=rule).count(), 0)
+
+        Task.objects.create(
+            project=self.project_a, title='Our deadline',
+            due_date=timezone.now() + timedelta(hours=6),
+        )
+        call_command('run_due_date_automations', stdout=StringIO())
+        self.assertEqual(WorkflowExecution.objects.filter(rule=rule).count(), 1)

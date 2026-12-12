@@ -1,0 +1,356 @@
+# PRODUCT AUDIT — DECEMBER 2026
+## Evidence-based audit of the existing application
+
+**Scope:** the code as it stands on branch `main`, commit `69ac35d`.
+**Method:** direct inspection of models, serializers, views, URLs, pages and tests. No file was changed for this audit.
+**Status labels:**
+- **FULLY** — backend, API and UI work, with persistence and permissions.
+- **PARTIAL** — some layer is missing or limited.
+- **UI ONLY** — the screen exists, but it is not backed by real data or actions.
+- **BROKEN** — present but does not work as expected.
+- **MISSING** — no implementation.
+
+---
+
+## 1. What exists
+
+| Area | Apps / files | State |
+|---|---|---|
+| Backend | 14 Django apps, 8,035 lines of models/views/urls/serializers | Working, tested |
+| Frontend | 30 pages, 13 components, React 19 + Vite + Tailwind | Working, builds |
+| Database | 13 apps with migrations, SQLite in dev | Working |
+| Tests | 208 tests in 13 test files | `Ran 208 tests ... OK (skipped=2)` on 12 Dec 2026 |
+
+---
+
+## 2. Feature matrix
+
+### A. Workspace and organisation
+
+| Feature | Status | Evidence |
+|---|---|---|
+| Enterprise (tenant) | FULLY | `users/models.py:Enterprise`, every scoped queryset uses `enterprise_id` |
+| Teams and departments | FULLY | `Team` model, `TeamViewSet`, `/team` page |
+| Workspaces | PARTIAL | `Workspace` model + `WorkspaceViewSet`; `/workspace/:id` route exists but is not in the sidebar |
+| Projects | FULLY | `ProjectViewSet`, `projects_for()` visibility rule |
+| Folders for projects | PARTIAL | Only `Project.parent_project` and `Program`; no project folder tree |
+| Project templates | FULLY | `save_as_template`, `create_from_template` |
+| Members | FULLY | `Project.members`, `add_member` action |
+| Member removal | MISSING | No `remove_member` action; only `add_member` |
+| Guests | PARTIAL | `GUEST` role and public ticket portal; no per-project guest scope |
+| Roles | PARTIAL | One `User.role` field for the whole company; no per-project role (viewer / editor / admin) |
+| Audit history | FULLY | `activity.AuditLog`, `Project.recent_activity`, `users/<id>/activity/` |
+| Workspace settings | FULLY | `EnterpriseSettingsView`, `/settings` |
+| Soft delete / restore | MISSING | Deletes are hard deletes with cascade |
+
+### B. Project management
+
+| Feature | Status | Evidence |
+|---|---|---|
+| Project CRUD | FULLY | `ProjectViewSet` |
+| Description and objectives | FULLY | `description`, `ProjectGoal` |
+| Owner | FULLY | `created_by` |
+| Dates, status, health | FULLY | `start_date`, `end_date`, `status`, `health_status` |
+| Progress | FULLY | `reports/project_health` |
+| Milestones | FULLY | `Milestone`, `MilestoneViewSet` |
+| Deliverables | PARTIAL | Model and API; little UI |
+| Sprints and capacity | FULLY | `Sprint`, `SprintCapacity`, retro, `start_sprint` / `complete_sprint` |
+| Releases | PARTIAL | `Release` model and API; no page section found |
+| Dependencies between projects | FULLY | `Project.dependencies`, `toggle_dependency` |
+| Budget and cost | MISSING | No model |
+| Risks and issues register | MISSING | Only the AI risk endpoint; no stored risk records |
+| Baselines and critical path | MISSING | Not modelled |
+| Project approvals | MISSING | Only timesheet approvals exist |
+| Portfolios and programs | FULLY | `Portfolio`, `Program`, `/portfolios`, `portfolio_report` |
+| Archive | FULLY | `archive` / `unarchive` |
+
+### C. Task management
+
+| Feature | Status | Evidence |
+|---|---|---|
+| CRUD, duplicate, bulk | FULLY | `TaskViewSet`, `duplicate`, `bulk_operation` |
+| Subtasks | FULLY | `parent_task`, subtree filtering in the UI |
+| Multiple assignees | FULLY | `Task.assignees` M2M |
+| Rich text description | FULLY | `RichTextEditor.jsx` |
+| Priority | FULLY | 4 levels |
+| Custom statuses | **PARTIAL** | `ProjectStatus` model exists, but `Task.status` is a fixed choice list, not an FK. Custom statuses cannot be used on a task. |
+| Start and due dates | FULLY | `start_date`, `due_date` |
+| Recurring tasks | PARTIAL | Next task is created when a task is marked DONE (`tasks/views.py`); `next_recurrence` is never used |
+| Labels and tags | FULLY | `Tag` scoped to company |
+| Custom fields | FULLY | `CustomFieldDefinition` + `Task.custom_fields` JSON |
+| Checklists | FULLY | `TaskChecklistItem`, toggle action |
+| Attachments | FULLY | `activity.Attachment`, protected media |
+| Comments and threads | FULLY | `Comment.parent`, `@mentions` |
+| Watchers | FULLY | `Task.watchers`, `toggle_watch` |
+| Activity history | FULLY | `AuditLog` + `TaskHistory` |
+| Dependencies | PARTIAL | M2M exists, no cycle check and no "blocked" state |
+| Estimates | FULLY | `estimated_hours`, `story_points` |
+| Actual time | FULLY | `TimeEntry` |
+| Human task key | MISSING | No `PRJ-12` identifier; only numeric ids |
+| Task approval workflow | MISSING | No model or endpoint |
+| Per-task permission | PARTIAL | Any user who can reach the project can delete any task (`require_task_writer`) |
+
+### D. Views
+
+| View | Status | Evidence |
+|---|---|---|
+| Board (drag and drop) | FULLY | `onDrop` → PATCH `/projects/tasks/:id/` |
+| List | FULLY | Project tab |
+| Calendar | FULLY | `CalendarView.jsx`, with `.ics` export |
+| Timeline / Gantt | FULLY | `GanttChart.jsx`, drag to reschedule |
+| Table | FULLY | `TaskTableView.jsx` |
+| Workload | FULLY | Workload tab + `reports/workload` |
+| Roadmap, overview, grid, mind map, whiteboard | PARTIAL | Tabs exist; slide-based, not all data-driven |
+| My tasks | PARTIAL | Dashboard filter only, not a dedicated page |
+| Backlog | FULLY | Backlog handling in `ProjectDetails.jsx` and `Jira.jsx` |
+| Saved views | FULLY | `SavedView` model, used in `Jira.jsx` and search |
+| One shared data source | FULLY | All views read `Task` records |
+
+**Maintainability risk:** `ProjectDetails.jsx` is 6,466 lines with 10 view modes. This is the single largest technical debt item.
+
+### E. Collaboration
+
+| Feature | Status | Evidence |
+|---|---|---|
+| Comments and threads | FULLY | `activity` app |
+| Mentions | FULLY | `_process_mentions` in `activity/views.py` |
+| Notifications | FULLY | `Notification`, SSE pulse |
+| Direct messages | FULLY | `DirectMessage` + `/messages` |
+| Team chat | FULLY | `ChatMessage` with visibility filter |
+| Announcements | FULLY | `Announcement` |
+| Activity feed | FULLY | `universal-timeline` endpoint |
+| Read and unread | FULLY | `is_read` on notifications and DMs |
+| Presence | MISSING | — |
+| Meeting notes, check-ins | MISSING | — |
+| Email alerts | PARTIAL | `EmailAlert` + queue + worker; needs a running scheduler and an SMTP account |
+
+### F. Documents and knowledge
+
+| Feature | Status | Evidence |
+|---|---|---|
+| Wiki pages and versions | FULLY | `WikiPage`, `WikiPageVersion`, restore |
+| Document vault, versions, permissions | FULLY | `Document`, `create_version`, `allowed_users` |
+| Folders | PARTIAL | `Folder` model; project folders only |
+| Rich text editor | FULLY | `RichTextEditor.jsx` |
+| Document comments | MISSING | Comments are not wired to `Document` |
+| Document approval | MISSING | — |
+| Export to PDF | MISSING | PDF export exists for reports only |
+| Collaborative editing | MISSING | — |
+
+### G. Automation
+
+| Feature | Status | Evidence |
+|---|---|---|
+| Rules with triggers and actions | FULLY | `WorkflowRule`, `automation/views.py` |
+| Trigger-action execution | FULLY | `automation/signals.py` fires `CREATED`, `UPDATED`, `STATUS_CHANGE`, `ASSIGNMENT` (single and list assignees) and `COMMENT_ADDED`. `DUE_DATE_APPROACHING` runs from the `run_due_date_automations` command, which `run_scheduler` calls every 15 minutes. `WEBHOOK` is still inbound-only. |
+| Conditions | PARTIAL | `evaluate_conditions` compares exact equality only |
+| Actions | PARTIAL | `update_status`, `assign_to`, `send_notification`, `trigger_webhook`. No create-task, due-date or priority action. |
+| Scheduled rules | FULLY | `run-scheduled` action |
+| Execution history | FULLY | `WorkflowExecution` |
+| Webhooks | FULLY | SSRF-safe delivery, redirects refused, logs, retries |
+| Enable and disable | FULLY | `toggle_active` |
+| Permission-aware execution | PARTIAL | Rules are company-scoped, but actions run without the actor's rights |
+| Loop prevention | FULLY | A depth guard in `automation/utils.py` stops a save made by an action from running the rules again. Rate and volume limits are still missing. |
+| Async execution | MISSING | Rules run inside the request that saved the task. A slow webhook slows the save. |
+
+### H. Dashboards and reports
+
+| Feature | Status | Evidence |
+|---|---|---|
+| Dashboard stats and KPIs | FULLY | `reports/dashboard_stats`, `kpis` |
+| Health, burndown, burnup, velocity | FULLY | `reports/views.py` |
+| Workload | FULLY | `reports/workload` |
+| CSV export | FULLY | `export_csv`, with CSV-injection guard |
+| PDF export | FULLY | `export_pdf` (ReportLab) |
+| Custom dashboard | PARTIAL | `CustomDashboard.jsx` + `Report` model |
+| Scheduled reports | PARTIAL | `ScheduledReport` model; no worker command found that sends them |
+| Date-range filters | PARTIAL | Only some endpoints |
+| All numbers from real data | FULLY | No mock values found (search for `Math.random` found only the toast id) |
+| Query cost | RISK | `project_health` runs per-project queries in a loop |
+
+### I. Time and resources
+
+| Feature | Status | Evidence |
+|---|---|---|
+| Timer, manual entry | FULLY | `start_timer`, `stop_timer`, `log_manual` |
+| Overlapping timers blocked | FULLY | A running timer is stopped before a new one starts |
+| Entry edit and delete | FULLY | Owner or manager only |
+| Approvals | FULLY | `approve` / `reject`, `/approvals` page |
+| Schedules and holidays | FULLY | `WorkSchedule`, `ResourceHoliday` |
+| CSV export | FULLY | `export-csv` |
+| Overlapping manual entries | PARTIAL | Not checked for hand-entered times |
+| Timesheet period submission | MISSING | Approval is per entry, not per week |
+| Forecast and capacity planning | PARTIAL | Capacity of a sprint only |
+
+### J. Forms and requests
+
+| Feature | Status | Evidence |
+|---|---|---|
+| Form builder | MISSING | No model, app or URL |
+| Form submissions → task | MISSING | — |
+| Public request form | PARTIAL | `public_submit` on tickets and `/portal`, with a 5/hour throttle |
+| Approval workflows | MISSING | Only timesheets |
+
+This is a clear gap. A form builder is the cheapest way to win IT, HR and procurement teams.
+
+### K. Search and navigation
+
+| Feature | Status | Evidence |
+|---|---|---|
+| Global search | FULLY | `search/views.py` across projects, tasks, tickets, users, documents, wiki |
+| Natural-language filters | FULLY | `_parse_nl_intent` |
+| Command palette | FULLY | Ctrl/Cmd+K in `App.jsx`, `GlobalSearch.jsx` |
+| Project-scoped search | FULLY | `project_id` |
+| Saved searches | FULLY | `SavedView` |
+| Favourites | PARTIAL | Starred projects only |
+| Recent items | MISSING | — |
+| Multi-condition filter builder | MISSING | Single query string only |
+| Result permission safety | PARTIAL | Documents use `is_public`, not project visibility |
+
+### L. Integrations and API
+
+| Feature | Status | Evidence |
+|---|---|---|
+| OAuth connection records | PARTIAL | `OAuthConnection`, `/users/oauth/`. Stores tokens; no sync job exists. |
+| GitHub, GitLab, Slack sync | MISSING | No code reads or writes remote records |
+| Slack message send | FULLY | `send_slack` with an incoming webhook |
+| Outgoing webhooks | FULLY | `Webhook` + logs + retry |
+| Inbound email to ticket | FULLY | `inbound-email`, `InboundEmail` dedupe |
+| CSV task import | FULLY | `import-csv` |
+| Trello / Jira import | MISSING | `/jira` page is a Jira-style task board, not an importer |
+| Public API tokens | MISSING | JWT only; no per-user API keys |
+| API docs | FULLY | Swagger at `/api/docs/` |
+
+### M. AI
+
+| Feature | Status | Evidence |
+|---|---|---|
+| Provider integration | FULLY | OpenAI or Gemini through `OPENAI_API_KEY` / `GEMINI_API_KEY` |
+| No-key behaviour | PARTIAL | Falls back to a template summary. This is honest, but the output is not real AI. |
+| Summaries, breakdown, risk, retro, workload | FULLY | `ai_assistant/services.py` |
+| Record-changing actions | PARTIAL | Subtask creation only, no confirmation step |
+| Workspace question answering | MISSING | No retrieval over documents or tasks |
+| Prompt templates and logs | FULLY | `AIPromptTemplate`, `AIRequestLog` with tokens |
+
+### N. Security and administration
+
+| Feature | Status | Evidence |
+|---|---|---|
+| JWT auth | FULLY | SimpleJWT, 1-day access token |
+| Tenant isolation | FULLY | `projects_for`, `tickets_for`, `visible_content_filter`, tests |
+| RBAC | PARTIAL | Company-wide role only |
+| 2FA | FULLY | Setup, verify, disable, backup codes |
+| Social login | PARTIAL | `SocialLoginView`; depends on external provider keys |
+| SSO (OIDC / SAML) | PARTIAL | Config fields only (`sso_enabled`, `sso_provider`, `sso_metadata`); no login flow |
+| SCIM | FULLY | `/users/scim/v2/Users` |
+| Session management | FULLY | `UserSession`, revoke |
+| IP allowlist | FULLY | Per user and per enterprise |
+| Rate limiting | PARTIAL | Only `public_submit` |
+| File protection | FULLY | `protected_media` checks visibility |
+| CSV injection | FULLY | `safe_csv_row` |
+| Webhook SSRF | FULLY | `automation/net.py` |
+| Password reset | FULLY | Request + confirm pages |
+| Soft delete | MISSING | — |
+| Data export of a whole workspace | MISSING | Only per-module CSV |
+
+---
+
+## 3. Broken or risky items, highest first
+
+1. ~~**Automation triggers are silent for some trigger types.**~~ Fixed on 12 December 2026: `ASSIGNMENT`, `COMMENT_ADDED` and `DUE_DATE_APPROACHING` now fire, and a rule can no longer re-trigger itself.
+2. **Custom statuses cannot be used.** `ProjectStatus` is stored but tasks ignore it.
+3. **Automation runs inside the request.** A slow webhook blocks the save, and an action that saves the same object can re-trigger the rule.
+4. **No member removal.** A person added to a project cannot be removed through the API.
+5. **`ProjectDetails.jsx` is 6,466 lines.** This slows any future change and risks regressions.
+6. **No general API rate limit.** Only the public ticket form is throttled.
+7. **Document search leaks by `is_public`.** A document attached to a private project with `is_public=True` is searchable by anyone in the company.
+8. **SSO is configuration only.** The UI implies SSO works.
+9. **`next_recurrence` is dead data.** Recurrence happens only when someone marks the task DONE.
+10. **Dev database is SQLite** and two mail-queue migrations are not applied on this machine.
+
+---
+
+## 4. Missing features that competitors treat as standard
+
+| Gap | Competitor baseline | Effort |
+|---|---|---|
+| Form builder → task / ticket | ClickUp, Asana, Monday | Medium |
+| Custom task statuses per project (wired) | Jira, Linear, Monday | Small |
+| Project budgets, costs, risks | ClickUp, Monday, Asana | Medium |
+| Task keys (`PRJ-12`) and deep links | Jira, Linear | Small |
+| Per-project roles | all | Medium |
+| Real SSO login (OIDC/SAML) | all enterprise tiers | Medium |
+| Public API keys and webhooks for users | Jira, Linear, ClickUp | Small |
+| Recent items, multi-filter builder | Linear, Jira | Small |
+| Document comments and PDF export | ClickUp | Small |
+| Presence and live cursors | ClickUp, Monday | Large |
+| GitHub sync (issue ↔ task) | Jira, Linear | Large |
+| Full workspace export or importer | all | Medium |
+| Mobile app | all | Large |
+
+---
+
+## 5. Suggested order of work
+
+**P0 — make what exists honest and safe (1–2 weeks)**
+1. ~~Fire the missing automation triggers and add a guard against re-entry.~~ Done on 12 December 2026.
+2. Wire `ProjectStatus` into tasks, or remove the model from the UI.
+3. Add `remove_member` and per-project roles.
+4. Add a general throttle and fix the document search visibility rule.
+5. Run the mail migrations and the scheduler; document it in `SETUP.md`.
+
+**P1 — close the competitive gaps (4–8 weeks)**
+6. Form builder with submissions that create tasks or tickets.
+7. Task keys, recent items, multi-condition filters.
+8. Project risks, budget fields, date-range reports.
+9. Real SSO login flow.
+10. Split `ProjectDetails.jsx` into modules per view.
+11. Document comments, PDF export, scheduled report delivery.
+
+**P2 — differentiation (after P1)**
+12. GitHub / GitLab sync, Trello / Jira import.
+13. AI workspace Q&A over real data, with confirmation for writes.
+14. Presence and live collaboration.
+
+---
+
+## 6. Score
+
+| Dimension | Score |
+|---|---|
+| Core task management | 8/10 |
+| Project planning | 7/10 |
+| Views | 8/10 |
+| Collaboration | 7/10 |
+| Automation | 5/10 (engine exists, triggers are incomplete) |
+| Reporting | 8/10 |
+| Time tracking | 8/10 |
+| Ticketing and SLA | 9/10 |
+| Knowledge base | 7/10 |
+| Search | 7/10 |
+| Integrations | 3/10 |
+| AI | 6/10 |
+| Enterprise readiness | 6/10 |
+| UX consistency | 7/10 |
+| Maintainability | 4/10 |
+
+**Weighted view:** the product is a genuine mid-market platform. It is not behind on features as much as on finishing: several subsystems are built but only half-connected. Finishing those beats adding new modules.
+
+---
+
+## 7. What this audit did not check
+
+- No browser run. Page behaviour, responsiveness and accessibility were read from code, not seen.
+- PDF, mail and AI output were not generated.
+- No load test.
+- Competitor scores are qualitative, not measured.
+
+---
+
+## 8. Test suite
+
+208 tests in 13 apps: users 40, tickets 41, automation 32, projects 22, activity 14, knowledge 13, notifications 12, ai_assistant 10, collaboration 9, timetracking 6, reports 4, search 3, audit 0.
+
+Full run on 12 December 2026: `manage.py test` → 208 tests, OK, 2 skipped, exit 0, 180 seconds.
+
+Gaps in coverage: the audit app has no tests and no test covers a custom status on a task. `AutomationTriggerTests` now covers the assignment, comment and due-date triggers and the loop guard.
