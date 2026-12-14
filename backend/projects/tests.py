@@ -1138,13 +1138,15 @@ class TemplateCardStatusTests(APITestCase):
         self.assertEqual(Task.objects.get(project=saved, title='Ship it').status, 'Backlog')
         self.assertEqual(Task.objects.get(project=saved, title='Done card').status, 'Shipped')
 
-    def test_project_from_template_keeps_a_status_the_new_board_shows(self):
+    def test_project_from_template_copies_the_columns(self):
         template_project = Project.objects.create(
             name='Old Template', key='OLDT', created_by=self.owner, is_template=True,
         )
         template_project.members.add(self.owner)
         ProjectStatus.objects.create(project=template_project, name='Backlog', category='TODO', order=0)
+        ProjectStatus.objects.create(project=template_project, name='Shipped', category='DONE', order=1)
         Task.objects.create(project=template_project, title='Old card', status='Backlog')
+        Task.objects.create(project=template_project, title='Done card', status='Shipped')
 
         res = self.client.post(
             f'/api/projects/projects/{template_project.id}/create_from_template/',
@@ -1153,6 +1155,9 @@ class TemplateCardStatusTests(APITestCase):
 
         self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
         new_project = Project.objects.get(name='Fresh Board')
-        task = Task.objects.get(project=new_project, title='Old card')
-        self.assertEqual(task.status, 'TODO')
-        self.assertIn(task.status, ['TODO', 'IN_PROGRESS', 'REVIEW', 'DONE'])
+        self.assertEqual(
+            list(new_project.custom_statuses.order_by('order').values_list('name', flat=True)),
+            ['Backlog', 'Shipped'],
+        )
+        self.assertEqual(Task.objects.get(project=new_project, title='Old card').status, 'Backlog')
+        self.assertEqual(Task.objects.get(project=new_project, title='Done card').status, 'Shipped')

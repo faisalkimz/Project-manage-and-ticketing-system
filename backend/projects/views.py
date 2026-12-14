@@ -548,6 +548,17 @@ class ProjectViewSet(viewsets.ModelViewSet):
         )
         new_project.members.add(request.user)
 
+        # Keep the board columns of the template, so the copied cards stay
+        # on the same columns.
+        for column in template.custom_statuses.order_by('order', 'id'):
+            ProjectStatus.objects.create(
+                project=new_project,
+                name=column.name,
+                category=column.category,
+                color=column.color,
+                order=column.order,
+            )
+
         # Clone template tasks without assignees
         for task in template.tasks.all():
             Task.objects.create(
