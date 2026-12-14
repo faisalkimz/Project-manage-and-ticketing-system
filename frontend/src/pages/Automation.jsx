@@ -20,6 +20,7 @@ import {
     Loader2
 } from 'lucide-react';
 import api from '../services/api';
+import { Skeleton } from '../components/Skeleton';
 import { SkeletonList } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
 
@@ -304,7 +305,7 @@ const Automation = () => {
                                 className="btn btn-secondary shrink-0"
                             >
                                 {isGeneratingAiRule
-                                    ? <><Loader2 size={13} className="animate-spin" /> Drafting…</>
+                                    ? <><Skeleton className="w-3 h-3 rounded-full" /> Drafting…</>
                                     : <><Sparkles size={13} strokeWidth={1.9} /> Draft rule</>}
                             </button>
                         </div>

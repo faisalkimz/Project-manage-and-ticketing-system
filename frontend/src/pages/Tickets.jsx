@@ -6,6 +6,7 @@ import {
     CheckCircle2, BarChart2, Activity, Timer, Zap, Inbox, Users, Trash2
 } from 'lucide-react';
 import api from '../services/api';
+import { Skeleton } from '../components/Skeleton';
 import { subscribeRealtime } from '../services/realtime';
 import useAuthStore from '../store/authStore';
 import { useToast } from '../components/Toast';
@@ -718,7 +719,7 @@ const Tickets = () => {
                                             disabled={isTriaging}
                                             className="px-3 py-1.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white rounded text-xs font-bold flex items-center gap-1.5 shadow-sm"
                                         >
-                                            {isTriaging ? <><Loader2 size={13} className="animate-spin" /> Analyzing...</> : <><Sparkles size={13} /> AI Auto-Triage & Predict SLA</>}
+                                            {isTriaging ? <><Skeleton className="w-3 h-3 rounded-full" /> Analyzing...</> : <><Sparkles size={13} /> AI Auto-Triage & Predict SLA</>}
                                         </button>
                                     </div>
                                 </div>

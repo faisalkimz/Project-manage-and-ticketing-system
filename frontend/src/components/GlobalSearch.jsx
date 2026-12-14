@@ -5,6 +5,7 @@ import {
     MessageSquare, BookOpen, Clock, Tag, Bookmark, Trash2
 } from 'lucide-react';
 import api from '../services/api';
+import { Skeleton } from './Skeleton';
 
 const CATEGORIES = [
     { id: 'all', label: 'All' },
@@ -155,7 +156,7 @@ const GlobalSearch = ({ onClose }) => {
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
                     />
-                    {loading && <Loader size={15} className="text-[#9AA2B1] animate-spin shrink-0" />}
+                    {loading && <Skeleton className="w-[15px] h-[15px] rounded-full shrink-0" />}
                     {query.trim().length >= 2 && (
                         <button
                             onClick={handleSaveSearch}

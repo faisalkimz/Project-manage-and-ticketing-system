@@ -42,7 +42,7 @@ const TimerWidget = () => {
     const fetchRecentTasks = async () => {
         try {
             const res = await api.get('/projects/tasks/');
-            const tasks = res.data.filter(t => t.status !== 'DONE').slice(0, 5);
+            const tasks = res.data.filter(t => (t.status_category || t.status) !== 'DONE').slice(0, 5);
             setRecentTasks(tasks);
         } catch (error) { }
     };
@@ -129,7 +129,7 @@ const TimerWidget = () => {
                         <p className="text-xs text-[#697180]">No active timer</p>
                     </div>
 
-                    {recentTasks.length > 0 && (
+                    {recentTasks.length > 0 ? (
                         <div className="space-y-2">
                             <p className="text-xs font-semibold text-[#697180] uppercase mb-2">Quick Start</p>
                             {recentTasks.map(task => (
@@ -146,6 +146,8 @@ const TimerWidget = () => {
                                 </button>
                             ))}
                         </div>
+                    ) : (
+                        <p className="text-xs text-[#697180]">No open tasks to start a timer.</p>
                     )}
                 </div>
             )}
@@ -159,7 +161,7 @@ const TimerWidget = () => {
                 <span>Export Timesheet CSV</span>
             </button>
 
-            {recentEntries.length > 0 && (
+            {recentEntries.length > 0 ? (
                 <div className="space-y-1.5 pt-1">
                     <p className="text-[11px] font-bold text-[#697180] uppercase">Recent Logs</p>
                     {recentEntries.map(entry => (
@@ -176,9 +178,12 @@ const TimerWidget = () => {
                                 <Edit2 size={12} />
                             </button>
                         </div>
-                    ))}
+                                        ))}
                 </div>
+            ) : (
+                <p className="text-xs text-[#697180]">No recent time logs yet.</p>
             )}
+
 
             <EditTimeEntryModal
                 isOpen={Boolean(editingEntry)}

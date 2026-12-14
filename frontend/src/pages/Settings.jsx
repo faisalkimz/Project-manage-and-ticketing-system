@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import useAuthStore from '../store/authStore';
 import api from '../services/api';
+import { Skeleton } from '../components/Skeleton';
 import { apiUrl, mediaUrl } from '../services/urls';
 import { useToast } from '../components/Toast';
 
@@ -1312,7 +1313,7 @@ const Settings = () => {
                                                     onClick={() => handleStart2FASetup(false)}
                                                     className="px-4 py-2 bg-[#3B54D6] text-white text-sm font-semibold rounded hover:bg-[#4A62E0] transition-colors disabled:opacity-50"
                                                 >
-                                                    {twoFactorLoading ? 'Loading...' : 'Enable 2FA'}
+                                                    {twoFactorLoading ? <Skeleton className="w-16 h-3 rounded" /> : 'Enable 2FA'}
                                                 </button>
                                             )}
                                         </div>

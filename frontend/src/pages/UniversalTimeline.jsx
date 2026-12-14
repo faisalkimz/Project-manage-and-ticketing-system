@@ -9,6 +9,7 @@ import {
     RefreshCw
 } from 'lucide-react';
 import api from '../services/api';
+import { Skeleton } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
 
 const FILTERS = [
@@ -160,7 +161,7 @@ const UniversalTimeline = () => {
                             title="Refresh activity"
                             aria-label="Refresh activity"
                         >
-                            <RefreshCw size={15} strokeWidth={1.9} className={loading ? 'animate-spin' : ''} />
+                            {loading ? <Skeleton className="w-[15px] h-[15px] rounded-full" /> : <RefreshCw size={15} strokeWidth={1.9} />}
                         </button>
                         <button
                             type="button"

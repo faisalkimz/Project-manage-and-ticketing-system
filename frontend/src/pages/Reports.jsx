@@ -23,6 +23,7 @@ import {
     Zap
 } from 'lucide-react';
 import api from '../services/api';
+import { Skeleton } from '../components/Skeleton';
 
 const Reports = () => {
     const { showToast } = useToast();
@@ -399,7 +400,7 @@ const Reports = () => {
                         className="p-2 text-slate-500 hover:text-slate-800 bg-white border border-slate-200 rounded-lg shadow-sm hover:bg-slate-50 transition"
                         title="Refresh Analytics"
                     >
-                        <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+                        {loading ? <Skeleton className="w-4 h-4 rounded-full" /> : <RefreshCw className="w-4 h-4" />}
                     </button>
 
                     {/* Export Dropdown / Buttons */}
