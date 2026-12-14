@@ -324,12 +324,23 @@ def resolve_task_status(project, value):
     """
     if not value:
         return None
+    value = value.strip()
+    columns = project.custom_statuses.all() if project is not None else None
+    if columns is not None and columns.exists():
+        # The board shows only the project's own columns, so a built-in value
+        # must become the column of the same kind. Otherwise the card would
+        # be saved with a status that no column shows.
+        for lookup in (
+            columns.filter(name=value),
+            columns.filter(name__iexact=value),
+            columns.filter(category=value),
+        ):
+            name = lookup.values_list('name', flat=True).first()
+            if name:
+                return name
+        return None
     if value in Task.Status.values:
         return value
-    if project is not None:
-        return project.custom_statuses.filter(
-            name__iexact=value
-        ).values_list('name', flat=True).first()
     return None
 
 

@@ -1,5 +1,7 @@
+import importlib
 from datetime import date, timedelta
 
+from django.apps import apps as django_apps
 from django.core.files.uploadedfile import SimpleUploadedFile
 from rest_framework.test import APITestCase
 from rest_framework import status
@@ -1029,3 +1031,59 @@ class StatusColumnTests(APITestCase):
         self.assertTrue(
             set(self.project.tasks.values_list('status', flat=True)) <= column_names
         )
+
+
+class BoardStatusRepairTests(APITestCase):
+    """A card with an old status value finds a column again."""
+
+    def setUp(self):
+        self.enterprise = Enterprise.objects.create(name='Repair Co', domain='repair.test')
+        self.owner = User.objects.create_user(
+            username='repair_owner', email='owner@repair.test',
+            password='Password123!', role='ADMIN', enterprise=self.enterprise,
+        )
+        self.project = Project.objects.create(name='Repair Board', key='REPR', created_by=self.owner)
+        self.project.members.add(self.owner)
+        self.client.force_authenticate(user=self.owner)
+
+    def _run_repair(self):
+        module = importlib.import_module(
+            'projects.migrations.0024_put_old_task_statuses_on_the_board'
+        )
+        module.put_old_statuses_on_the_board(django_apps, None)
+
+    def test_old_status_values_move_onto_a_column(self):
+        ProjectStatus.objects.create(project=self.project, name='To Do', category='TODO', order=0)
+        ProjectStatus.objects.create(project=self.project, name='Done', category='DONE', order=1)
+        Task.objects.create(project=self.project, title='Old lower', status='todo')
+        Task.objects.create(project=self.project, title='Old built-in', status='DONE')
+        Task.objects.create(project=self.project, title='Old deleted column', status='Legacy')
+
+        self._run_repair()
+
+        self.assertEqual(Task.objects.get(title='Old lower').status, 'To Do')
+        self.assertEqual(Task.objects.get(title='Old built-in').status, 'Done')
+        self.assertEqual(Task.objects.get(title='Old deleted column').status, 'To Do')
+        column_names = set(self.project.custom_statuses.values_list('name', flat=True))
+        self.assertTrue(
+            set(self.project.tasks.values_list('status', flat=True)) <= column_names
+        )
+
+    def test_old_status_values_on_a_built_in_board(self):
+        Task.objects.create(project=self.project, title='Old lower', status='done')
+        Task.objects.create(project=self.project, title='Old unknown', status='Somewhere')
+
+        self._run_repair()
+
+        self.assertEqual(Task.objects.get(title='Old lower').status, 'DONE')
+        self.assertEqual(Task.objects.get(title='Old unknown').status, 'TODO')
+
+    def test_a_new_card_with_a_built_in_status_lands_on_the_column(self):
+        ProjectStatus.objects.create(project=self.project, name='To Do', category='TODO', order=0)
+
+        res = self.client.post('/api/projects/tasks/', {
+            'title': 'New card', 'project': self.project.id, 'status': 'TODO',
+        }, format='json')
+
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+        self.assertEqual(res.data['status'], 'To Do')
