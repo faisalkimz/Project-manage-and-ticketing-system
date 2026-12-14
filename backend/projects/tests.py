@@ -1218,6 +1218,19 @@ class NewCardStatusPathsTests(APITestCase):
         self.task.refresh_from_db()
         self.assertEqual(self.task.status, 'Shipped')
 
+    def test_mark_done_on_a_board_without_a_done_column_keeps_the_card(self):
+        project = Project.objects.create(name='No Done Board', key='NDON', created_by=self.user)
+        project.members.add(self.user)
+        ProjectStatus.objects.create(project=project, name='Backlog', category='TODO', order=0)
+        task = Task.objects.create(project=project, title='Stays', status='Backlog')
+        self.client.force_authenticate(user=self.user)
+
+        res = self.client.post(f'/api/projects/tasks/{task.id}/mark_done/')
+
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        task.refresh_from_db()
+        self.assertEqual(task.status, 'Backlog')
+
     def test_recurrence_creates_the_next_card_on_a_column(self):
         from datetime import date, timedelta
         recurring = Task.objects.create(

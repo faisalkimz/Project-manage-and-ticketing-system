@@ -2,7 +2,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import AuthenticationFailed
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from .models import User, TeamInvite, Team, OAuthConnection, UserSession
-from projects.models import Project
+from projects.models import Project, done_status_values
 from django.core.exceptions import ValidationError
 
 class UserSerializer(serializers.ModelSerializer):
@@ -117,7 +117,7 @@ class TeamProjectSerializer(serializers.ModelSerializer):
     def get_task_stats(self, obj):
         tasks = obj.tasks.all()
         total = tasks.count()
-        done = tasks.filter(status='DONE').count()
+        done = tasks.filter(status__in=done_status_values(obj)).count()
         percentage = (done / total * 100) if total > 0 else 0
         return {
             'total': total,

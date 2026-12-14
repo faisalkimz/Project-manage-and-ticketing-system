@@ -5,7 +5,7 @@ from rest_framework.response import Response
 from users.utils import user_has_role, user_role_in
 from users.permissions import require_project_creator, require_project_editor, require_task_writer
 from django.utils import timezone
-from django.db.models import Q
+from django.db.models import Q, F
 from activity.models import AuditLog
 from .csv_import import CsvImportError, import_tasks_from_csv
 from .access import (
@@ -101,10 +101,16 @@ class PortfolioViewSet(viewsets.ModelViewSet):
         projects = portfolio.projects.filter(pk__in=projects_for(request.user))
         tasks = Task.objects.filter(project__in=projects)
         total_tasks = tasks.count()
-        completed_tasks = tasks.filter(status='DONE').count()
+        done_q = Q(status='DONE') | Q(
+            project__custom_statuses__category='DONE',
+            project__custom_statuses__name=F('status'),
+        )
+        completed_tasks = tasks.filter(done_q).count()
         in_progress_tasks = tasks.filter(status='IN_PROGRESS').count()
         todo_tasks = tasks.filter(status='TODO').count()
-        overdue_tasks = tasks.filter(due_date__lt=timezone.now().date()).exclude(status='DONE').count()
+        overdue_tasks = tasks.filter(
+            due_date__lt=timezone.now().date(),
+        ).exclude(done_q).count()
         total_budget = sum(float(getattr(p, 'budget', 0) or 0) for p in projects)
         member_ids = set()
         for p in projects:
@@ -127,7 +133,7 @@ class PortfolioViewSet(viewsets.ModelViewSet):
                     'name': p.name,
                     'status': p.status,
                     'task_count': p.tasks.count(),
-                    'done_count': p.tasks.filter(status='DONE').count(),
+                    'done_count': p.tasks.filter(status__in=done_status_values(p)).count(),
                 }
                 for p in projects
             ]
@@ -1221,7 +1227,12 @@ class TaskViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'])
     def mark_done(self, request, pk=None):
         task = self.get_object()
-        task.status = resolve_task_status(task.project, 'DONE') or 'DONE'
+        resolved = resolve_task_status(task.project, 'DONE')
+        if resolved is None:
+            # No Done column on this board: keep the card where it is instead
+            # of moving it to a status that no column shows.
+            resolved = task.status
+        task.status = resolved
         task.save()
         TaskHistory.objects.create(task=task, status=task.status, story_points=task.story_points, changed_by=request.user)
         AuditLog.objects.create(user=request.user, action='MARK_DONE_TASK', content_object=task, details={})
