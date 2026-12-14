@@ -235,6 +235,19 @@ class ProjectMembershipTests(APITestCase):
             self.project.member_roles.filter(user=self.colleague).exists()
         )
 
+    def test_add_member_saves_the_chosen_role(self):
+        res = self._add(self.colleague, 'MANAGER')
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        self.assertEqual(res.data['role'], 'MANAGER')
+
+        row = self.project.member_roles.get(user=self.colleague)
+        self.assertEqual(row.role, 'MANAGER')
+
+    def test_add_member_without_a_role_uses_member(self):
+        res = self._add(self.colleague)
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        self.assertEqual(self.project.member_roles.get(user=self.colleague).role, 'MEMBER')
+
     def test_removed_member_loses_access(self):
         self._add(self.colleague, 'MEMBER')
         self._remove(self.colleague)
@@ -288,6 +301,31 @@ class ProjectMembershipTests(APITestCase):
             }, format='json').status_code,
             status.HTTP_403_FORBIDDEN,
         )
+
+    def test_project_detail_exposes_roles_for_the_member_screen(self):
+        self._add(self.colleague, 'MANAGER')
+
+        res = self.client.get(f'/api/projects/projects/{self.project.id}/')
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        self.assertEqual(res.data['my_role'], 'ADMIN')
+        roles = {row['user']: row['role'] for row in res.data['member_roles']}
+        self.assertEqual(roles[self.colleague.id], 'MANAGER')
+
+    def test_set_member_role_rejects_an_unknown_role(self):
+        self._add(self.colleague, 'MEMBER')
+
+        res = self.client.post(
+            f'/api/projects/projects/{self.project.id}/set-member-role/',
+            {'user_id': self.colleague.id, 'role': 'OWNER'}, format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST, res.data)
+
+    def test_set_member_role_keeps_the_creator_as_admin(self):
+        res = self.client.post(
+            f'/api/projects/projects/{self.project.id}/set-member-role/',
+            {'user_id': self.owner.id, 'role': 'VIEWER'}, format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST, res.data)
 
     def test_project_viewer_can_read_but_not_change_tasks(self):
         self.project.members.add(self.viewer)

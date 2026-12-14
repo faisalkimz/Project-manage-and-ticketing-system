@@ -71,6 +71,8 @@ const ProjectDetails = () => {
     const [importResult, setImportResult] = useState(null);
     const [showMoreMenu, setShowMoreMenu] = useState(false);
     const [showMembersModal, setShowMembersModal] = useState(false);
+    const [pendingMemberId, setPendingMemberId] = useState(null);
+    const [newMemberRole, setNewMemberRole] = useState('MEMBER');
     const [showLabelsModal, setShowLabelsModal] = useState(false);
     const [showDatesModal, setShowDatesModal] = useState(false);
     const [showAttachmentModal, setShowAttachmentModal] = useState(false);
@@ -630,17 +632,54 @@ const ProjectDetails = () => {
         }
     };
 
-    const handleAssignMember = async (userId) => {
+    const handleAssignMember = async (userId, role = 'MEMBER') => {
         try {
             if (selectedTask) {
                 await handleUpdateTask(selectedTask.id, { assigned_to: userId });
+                setShowMembersModal(false);
             } else {
-                await api.post(`/projects/projects/${id}/add_member/`, { user_id: userId });
-                fetchProjectDetails();
+                await api.post(`/projects/projects/${id}/add_member/`, { user_id: userId, role });
+                setPendingMemberId(null);
+                setNewMemberRole('MEMBER');
+                await fetchProjectDetails();
+                showToast('Member added', 'success');
             }
-            setShowMembersModal(false);
         } catch (error) {
             console.error("Failed to update members", error);
+            showToast(error?.response?.data?.error || 'Could not add the member', 'error');
+        }
+    };
+
+    const canManageProjectMembers = ['ADMIN', 'MANAGER'].includes(project?.my_role);
+    const memberRoleValue = (memberId) => {
+        if (String(memberId) === String(project?.created_by)) return 'ADMIN';
+        return project?.member_roles?.find(r => String(r.user) === String(memberId))?.role || 'MEMBER';
+    };
+
+    const handleSetMemberRole = async (userId, role) => {
+        try {
+            await api.post(`/projects/projects/${id}/set-member-role/`, { user_id: userId, role });
+            await fetchProjectDetails();
+            showToast('Role updated', 'success');
+        } catch (error) {
+            showToast(error?.response?.data?.error || 'Could not update the role', 'error');
+        }
+    };
+
+    const handleRemoveProjectMember = async (member) => {
+        const ok = await confirm({
+            title: 'Remove member',
+            message: `Remove ${member.username} from this project?`,
+            confirmText: 'Remove',
+            isDanger: true,
+        });
+        if (!ok) return;
+        try {
+            await api.post(`/projects/projects/${id}/remove_member/`, { user_id: member.id });
+            await fetchProjectDetails();
+            showToast('Member removed', 'success');
+        } catch (error) {
+            showToast(error?.response?.data?.error || 'Could not remove the member', 'error');
         }
     };
 
@@ -5008,7 +5047,9 @@ const ProjectDetails = () => {
                                                     <p className="text-sm font-bold text-[#1B1F27]">{member.username}</p>
                                                     <p className="text-xs text-[#697180]">{member.email}</p>
                                                 </div>
-                                                <span className="px-2 py-1 bg-[#EEF0F4] text-xs font-bold text-[#697180] rounded">{member.role || 'Member'}</span>
+                                                <span className="px-2 py-1 bg-[#EEF0F4] text-xs font-bold text-[#697180] rounded">
+                                                    {memberRoleValue(member.id).charAt(0) + memberRoleValue(member.id).slice(1).toLowerCase()}
+                                                </span>
                                             </div>
                                         ))}
                                     </div>
@@ -5095,6 +5136,7 @@ const ProjectDetails = () => {
                                     .filter(u => u.username.toLowerCase().includes(memberSearchQuery.toLowerCase()))
                                     .map((member) => {
                                         const isProjectMember = project.members?.includes(member.id);
+                                        const isCreator = String(member.id) === String(project.created_by);
                                         const isAssigned = selectedTask ? (
                                             (selectedTask.assignees_details && selectedTask.assignees_details.some(a => a.id === member.id)) ||
                                             (selectedTask.assignees && selectedTask.assignees.some(a => (typeof a === 'object' ? a.id : a) === member.id)) ||
@@ -5102,31 +5144,93 @@ const ProjectDetails = () => {
                                         ) : false;
 
                                         return (
-                                            <button
+                                            <div
                                                 key={member.id}
-                                                type="button"
-                                                onClick={() => {
-                                                    if (selectedTask) {
-                                                        handleToggleAssignee(member.id);
-                                                    } else {
-                                                        handleAssignMember(member.id);
-                                                    }
-                                                }}
-                                                className={`w-full flex items-center gap-3 p-2 rounded transition-colors ${
-                                                    isAssigned ? 'bg-[#EAEDFB] text-[#3B54D6] font-bold' : 'hover:bg-[#F6F7F9]'
-                                                }`}
+                                                className={`flex items-center gap-2 p-2 rounded transition-colors ${isAssigned ? 'bg-[#EAEDFB]' : 'hover:bg-[#F6F7F9]'
+                                                    }`}
                                             >
                                                 <div className="w-8 h-8 rounded-full bg-[#3B54D6] text-white flex items-center justify-center text-xs font-semibold">
                                                     {member.username?.[0]?.toUpperCase()}
                                                 </div>
-                                                <div className="flex-1 text-left">
-                                                    <p className="text-sm text-[#1B1F27]">{member.username}</p>
+                                                <div className="flex-1 min-w-0 text-left">
+                                                    <p className="text-sm text-[#1B1F27] truncate">{member.username}</p>
                                                     {isProjectMember && !selectedTask && <p className="text-[10px] text-[#00875A] font-bold uppercase">Member</p>}
                                                 </div>
-                                                {(isAssigned || (isProjectMember && !selectedTask)) && (
-                                                    <span className="ml-auto text-[#3B54D6] font-bold">✓</span>
-                                                )}
-                                            </button>
+                                                {selectedTask ? (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleToggleAssignee(member.id)}
+                                                        className={`px-2 py-1 rounded text-xs font-bold ${isAssigned ? 'text-[#3B54D6]' : 'text-[#697180] hover:bg-[#EEF0F4]'}`}
+                                                    >
+                                                        {isAssigned ? '✓' : 'Add'}
+                                                    </button>
+                                                ) : isProjectMember ? (
+                                                    canManageProjectMembers && !isCreator ? (
+                                                        <div className="flex items-center gap-1">
+                                                            <select
+                                                                value={memberRoleValue(member.id)}
+                                                                onChange={(e) => handleSetMemberRole(member.id, e.target.value)}
+                                                                className="px-1.5 py-1 bg-white border border-[#E3E6EB] rounded text-[11px] font-bold text-[#1B1F27] outline-none focus:border-[#3B54D6] cursor-pointer"
+                                                                title={`Role for ${member.username}`}
+                                                            >
+                                                                <option value="VIEWER">Viewer</option>
+                                                                <option value="MEMBER">Member</option>
+                                                                <option value="MANAGER">Manager</option>
+                                                                <option value="ADMIN">Admin</option>
+                                                            </select>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => handleRemoveProjectMember(member)}
+                                                                className="p-1 text-[#697180] hover:text-red-600 hover:bg-red-50 rounded transition-colors"
+                                                                title={`Remove ${member.username}`}
+                                                            >
+                                                                <Trash2 size={14} />
+                                                            </button>
+                                                        </div>
+                                                    ) : (
+                                                        <span className="px-2 py-1 bg-[#EEF0F4] text-[10px] font-bold text-[#697180] uppercase rounded">
+                                                            {memberRoleValue(member.id)}
+                                                        </span>
+                                                    )
+                                                ) : pendingMemberId === member.id ? (
+                                                    <div className="flex items-center gap-1">
+                                                        <select
+                                                            value={newMemberRole}
+                                                            onChange={(e) => setNewMemberRole(e.target.value)}
+                                                            className="px-1.5 py-1 bg-white border border-[#E3E6EB] rounded text-[11px] font-bold text-[#1B1F27] outline-none focus:border-[#3B54D6] cursor-pointer"
+                                                            title={`Role for ${member.username}`}
+                                                        >
+                                                            <option value="VIEWER">Viewer</option>
+                                                            <option value="MEMBER">Member</option>
+                                                            <option value="MANAGER">Manager</option>
+                                                            <option value="ADMIN">Admin</option>
+                                                        </select>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleAssignMember(member.id, newMemberRole)}
+                                                            className="px-2 py-1 bg-[#3B54D6] hover:bg-[#2E42B4] text-white text-[11px] font-bold rounded"
+                                                        >
+                                                            Add
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => { setPendingMemberId(null); setNewMemberRole('MEMBER'); }}
+                                                            className="p-1 text-[#697180] hover:bg-[#EEF0F4] rounded"
+                                                            title="Cancel"
+                                                        >
+                                                            <X size={12} />
+                                                        </button>
+                                                    </div>
+                                                ) : canManageProjectMembers ? (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => { setPendingMemberId(member.id); setNewMemberRole('MEMBER'); }}
+                                                        className="px-2 py-1 text-[11px] font-bold text-[#3B54D6] hover:bg-[#EAEDFB] rounded"
+                                                    >
+                                                        Add
+                                                    </button>
+                                                ) : null}
+                                            </div>
                                         );
                                     })}
                             </div>
