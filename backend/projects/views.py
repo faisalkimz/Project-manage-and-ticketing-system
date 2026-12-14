@@ -590,6 +590,17 @@ class ProjectViewSet(viewsets.ModelViewSet):
         )
         template.members.add(request.user)
 
+        # Keep the board columns of the source project, so the copied cards
+        # stay visible on the template board.
+        for column in project.custom_statuses.order_by('order', 'id'):
+            ProjectStatus.objects.create(
+                project=template,
+                name=column.name,
+                category=column.category,
+                color=column.color,
+                order=column.order,
+            )
+
         # Clone project tasks into template without assignees
         for task in project.tasks.all():
             Task.objects.create(
@@ -597,7 +608,8 @@ class ProjectViewSet(viewsets.ModelViewSet):
                 title=task.title,
                 description=task.description,
                 priority=task.priority,
-                status='TODO',
+                status=resolve_task_status(template, task.status)
+                or new_card_status(template),
                 issue_type=task.issue_type,
                 story_points=task.story_points
             )

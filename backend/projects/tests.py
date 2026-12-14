@@ -1118,6 +1118,26 @@ class TemplateCardStatusTests(APITestCase):
         task = Task.objects.get(project=self.project, title='Release checklist')
         self.assertEqual(task.status, 'Backlog')
 
+    def test_save_as_template_keeps_the_card_column(self):
+        ProjectStatus.objects.create(project=self.project, name='Backlog', category='TODO', order=0)
+        ProjectStatus.objects.create(project=self.project, name='Shipped', category='DONE', order=1)
+        Task.objects.create(project=self.project, title='Ship it', status='Backlog')
+        Task.objects.create(project=self.project, title='Done card', status='Shipped')
+
+        res = self.client.post(
+            f'/api/projects/projects/{self.project.id}/save-as-template/',
+            {'name': 'Ship Template'}, format='json',
+        )
+
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+        saved = Project.objects.get(name='Ship Template')
+        self.assertEqual(
+            list(saved.custom_statuses.order_by('order').values_list('name', flat=True)),
+            ['Backlog', 'Shipped'],
+        )
+        self.assertEqual(Task.objects.get(project=saved, title='Ship it').status, 'Backlog')
+        self.assertEqual(Task.objects.get(project=saved, title='Done card').status, 'Shipped')
+
     def test_project_from_template_keeps_a_status_the_new_board_shows(self):
         template_project = Project.objects.create(
             name='Old Template', key='OLDT', created_by=self.owner, is_template=True,
