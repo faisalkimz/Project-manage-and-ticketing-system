@@ -3,6 +3,7 @@ import { Bell, AlertCircle, Calendar, Ticket } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import api from '../services/api';
 import { useToast } from '../components/Toast';
+import { SkeletonList } from '../components/Skeleton';
 
 const RemindersCard = () => {
     const [items, setItems] = useState([]);
@@ -79,7 +80,7 @@ const RemindersCard = () => {
             </div>
 
             {loading ? (
-                <div className="text-xs text-[#697180]">Loading reminders…</div>
+                <div className="p-1"><SkeletonList items={3} /></div>
             ) : items.length === 0 ? (
                 <div className="text-sm text-[#697180]">No critical reminders — great job! ✅</div>
             ) : (

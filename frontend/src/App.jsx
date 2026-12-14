@@ -144,7 +144,7 @@ const RootPage = () => {
   if (loading) {
     return (
       <div className="h-screen w-full flex items-center justify-center bg-white">
-        <div className="w-6 h-6 border-2 border-[#E3E6EB] border-t-[#3B54D6] rounded-full animate-spin" />
+        <div className="w-8 h-8 rounded-full bg-[#E8EAEE] animate-pulse" />
       </div>
     );
   }

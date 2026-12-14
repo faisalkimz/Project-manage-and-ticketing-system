@@ -29,8 +29,8 @@ export const SkeletonCard = ({ className = '' }) => (
     </div>
 );
 
-export const SkeletonAvatar = ({ size = 8, className = '' }) => (
-    <Skeleton className={`rounded-full w-${size} h-${size} ${className}`} />
+export const SkeletonAvatar = ({ size = 32, className = '' }) => (
+    <Skeleton className={`rounded-full ${className}`} style={{ width: size, height: size }} />
 );
 
 export const SkeletonTable = ({ rows = 5, cols = 4, className = '' }) => (
