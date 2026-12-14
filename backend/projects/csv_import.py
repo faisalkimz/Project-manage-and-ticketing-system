@@ -17,7 +17,7 @@ from django.db.models import Q
 from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
 
-from .models import Task, TaskHistory
+from .models import Task, TaskHistory, new_card_status, resolve_task_status
 
 MAX_ROWS = 2000
 MAX_REPORTED_ERRORS = 50
@@ -110,6 +110,36 @@ def _choice(value, aliases, label, allowed):
     if key.upper() in allowed:
         return key.upper()
     raise CsvImportError(f'"{value}" is not a valid {label} ({", ".join(sorted(allowed))})')
+
+
+def _resolve_status(value, project):
+    """Map a CSV status value onto a column of the project's board."""
+    text = (value or '').strip()
+    columns = list(project.custom_statuses.order_by('order', 'id').values_list('name', flat=True))
+
+    if not text:
+        return new_card_status(project)
+
+    for column in columns:
+        if column.casefold() == text.casefold():
+            return column
+
+    key = _norm(text)
+    if key in STATUS_ALIASES:
+        resolved = resolve_task_status(project, STATUS_ALIASES[key])
+        if resolved:
+            return resolved
+        return new_card_status(project)
+
+    if text.upper() in Task.Status.values:
+        resolved = resolve_task_status(project, text.upper())
+        if resolved:
+            return resolved
+        return new_card_status(project)
+
+    raise CsvImportError(
+        f'"{value}" is not a valid status ({", ".join(sorted(set(columns) or set(Task.Status.values)))})'
+    )
 
 
 def _parse_when(value):
@@ -227,7 +257,7 @@ def import_tasks_from_csv(project, upload, actor):
                 project=project,
                 title=title,
                 description=description,
-                status=_choice(value_of(row, 'status'), STATUS_ALIASES, 'status', statuses) or Task.Status.TODO,
+                status=_resolve_status(value_of(row, 'status'), project),
                 priority=_choice(value_of(row, 'priority'), PRIORITY_ALIASES, 'priority', priorities) or Task.Priority.MEDIUM,
                 issue_type=_choice(value_of(row, 'issue_type'), TYPE_ALIASES, 'issue type', types) or Task.IssueType.TASK,
                 due_date=due_date,

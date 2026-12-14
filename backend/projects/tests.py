@@ -918,6 +918,30 @@ class TaskCsvImportTests(APITestCase):
         self.assertFalse(Task.objects.filter(title='Hidden row').exists())
 
 
+    def test_import_onto_a_board_with_custom_columns(self):
+        project = Project.objects.create(
+            name='Custom Import Board', key='CIMP', created_by=self.user, visibility='PRIVATE',
+        )
+        project.members.add(self.user)
+        ProjectStatus.objects.create(project=project, name='Backlog', category='TODO', order=0)
+        ProjectStatus.objects.create(project=project, name='Shipped', category='DONE', order=1)
+
+        csv_text = (
+            'title,status\n'
+            'No status row,\n'
+            'Todo row,Todo\n'
+            'Done row,Done\n'
+            'Custom row,Backlog\n'
+        )
+        res = self._post(csv_text, project=project)
+
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+        self.assertEqual(res.data['imported'], 4)
+        self.assertEqual(Task.objects.get(project=project, title='No status row').status, 'Backlog')
+        self.assertEqual(Task.objects.get(project=project, title='Todo row').status, 'Backlog')
+        self.assertEqual(Task.objects.get(project=project, title='Done row').status, 'Shipped')
+        self.assertEqual(Task.objects.get(project=project, title='Custom row').status, 'Backlog')
+
 class StatusColumnTests(APITestCase):
     """A board's columns can be created, renamed, reordered and deleted."""
 
@@ -1161,3 +1185,55 @@ class TemplateCardStatusTests(APITestCase):
         )
         self.assertEqual(Task.objects.get(project=new_project, title='Old card').status, 'Backlog')
         self.assertEqual(Task.objects.get(project=new_project, title='Done card').status, 'Shipped')
+
+
+class NewCardStatusPathsTests(APITestCase):
+    """Duplicate, mark-done and recurrence keep the card on the board."""
+
+    def setUp(self):
+        self.enterprise = Enterprise.objects.create(name='Paths Co', domain='paths.test')
+        self.user = User.objects.create_user(
+            username='paths_admin', email='a@paths.test', password='Password123!',
+            role='ADMIN', enterprise=self.enterprise,
+        )
+        self.project = Project.objects.create(
+            name='Paths Board', key='PATH', created_by=self.user,
+        )
+        self.project.members.add(self.user)
+        ProjectStatus.objects.create(project=self.project, name='Backlog', category='TODO', order=0)
+        ProjectStatus.objects.create(project=self.project, name='Shipped', category='DONE', order=1)
+        self.task = Task.objects.create(project=self.project, title='Original', status='Backlog')
+        self.client.force_authenticate(user=self.user)
+
+    def test_duplicate_lands_on_a_column(self):
+        res = self.client.post(f'/api/projects/tasks/{self.task.id}/duplicate/')
+
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+        self.assertEqual(Task.objects.get(title='Original (Copy)').status, 'Backlog')
+
+    def test_mark_done_moves_to_a_done_column(self):
+        res = self.client.post(f'/api/projects/tasks/{self.task.id}/mark_done/')
+
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        self.task.refresh_from_db()
+        self.assertEqual(self.task.status, 'Shipped')
+
+    def test_recurrence_creates_the_next_card_on_a_column(self):
+        from datetime import date, timedelta
+        recurring = Task.objects.create(
+            project=self.project, title='Recurring', status='Backlog',
+            is_recurring=True, recurrence_rule='DAILY',
+            due_date=date.today() + timedelta(days=1),
+        )
+
+        res = self.client.patch(
+            f'/api/projects/tasks/{recurring.id}/',
+            {'status': 'Shipped'}, format='json',
+        )
+
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        follow_up = Task.objects.filter(
+            project=self.project, title='Recurring',
+        ).exclude(id=recurring.id).first()
+        self.assertIsNotNone(follow_up)
+        self.assertEqual(follow_up.status, 'Backlog')

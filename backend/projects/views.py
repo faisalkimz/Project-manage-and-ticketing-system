@@ -1069,7 +1069,17 @@ class TaskViewSet(viewsets.ModelViewSet):
                 )
         
         # Handle Task Recurrence
-        if 'status' in changes and changes['status']['new'] == 'DONE' and new_instance.is_recurring:
+        new_status_name = changes.get('status', {}).get('new')
+        moved_to_done = (
+            new_status_name == 'DONE'
+            or (
+                new_status_name is not None
+                and ProjectStatus.objects.filter(
+                    project=new_instance.project, name=new_status_name, category='DONE',
+                ).exists()
+            )
+        )
+        if 'status' in changes and moved_to_done and new_instance.is_recurring:
             from django.utils import timezone
             from datetime import timedelta
             
@@ -1088,7 +1098,7 @@ class TaskViewSet(viewsets.ModelViewSet):
                 project=new_instance.project,
                 title=new_instance.title,
                 description=new_instance.description,
-                status='TODO',
+                status=new_card_status(new_instance.project),
                 priority=new_instance.priority,
                 issue_type=new_instance.issue_type,
                 story_points=new_instance.story_points,
@@ -1211,7 +1221,7 @@ class TaskViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'])
     def mark_done(self, request, pk=None):
         task = self.get_object()
-        task.status = 'DONE'
+        task.status = resolve_task_status(task.project, 'DONE') or 'DONE'
         task.save()
         TaskHistory.objects.create(task=task, status=task.status, story_points=task.story_points, changed_by=request.user)
         AuditLog.objects.create(user=request.user, action='MARK_DONE_TASK', content_object=task, details={})
@@ -1227,7 +1237,7 @@ class TaskViewSet(viewsets.ModelViewSet):
             priority=task.priority,
             issue_type=task.issue_type,
             story_points=task.story_points,
-            status='TODO',
+            status=new_card_status(task.project),
             assigned_to=task.assigned_to,
             sprint=task.sprint,
             milestone=task.milestone,
