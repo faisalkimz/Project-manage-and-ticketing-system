@@ -9,7 +9,7 @@ from users.models import User, Enterprise
 from .models import (
     Deliverable, Milestone, Portfolio, Project, ProjectCategory, ProjectGoal,
     ProjectMember, ProjectStatus, Sprint, SprintCapacity, SprintRetrospective,
-    Tag, Task,
+    Tag, Task, TaskTemplate,
 )
 
 
@@ -1087,3 +1087,52 @@ class BoardStatusRepairTests(APITestCase):
 
         self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
         self.assertEqual(res.data['status'], 'To Do')
+
+
+class TemplateCardStatusTests(APITestCase):
+    """A card made from a template shows in a column of the project board."""
+
+    def setUp(self):
+        self.enterprise = Enterprise.objects.create(name='Template Co', domain='template.test')
+        self.owner = User.objects.create_user(
+            username='template_owner', email='owner@template.test',
+            password='Password123!', role='ADMIN', enterprise=self.enterprise,
+        )
+        self.project = Project.objects.create(name='Template Board', key='TMPL', created_by=self.owner)
+        self.project.members.add(self.owner)
+        self.template = TaskTemplate.objects.create(
+            name='Release checklist', description='Steps to ship', created_by=self.owner,
+        )
+        self.client.force_authenticate(user=self.owner)
+
+    def test_apply_template_uses_the_project_column(self):
+        ProjectStatus.objects.create(project=self.project, name='Backlog', category='TODO', order=0)
+        ProjectStatus.objects.create(project=self.project, name='Shipped', category='DONE', order=1)
+
+        res = self.client.post(
+            f'/api/projects/task-templates/{self.template.id}/apply/',
+            {'project': self.project.id}, format='json',
+        )
+
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+        task = Task.objects.get(project=self.project, title='Release checklist')
+        self.assertEqual(task.status, 'Backlog')
+
+    def test_project_from_template_keeps_a_status_the_new_board_shows(self):
+        template_project = Project.objects.create(
+            name='Old Template', key='OLDT', created_by=self.owner, is_template=True,
+        )
+        template_project.members.add(self.owner)
+        ProjectStatus.objects.create(project=template_project, name='Backlog', category='TODO', order=0)
+        Task.objects.create(project=template_project, title='Old card', status='Backlog')
+
+        res = self.client.post(
+            f'/api/projects/projects/{template_project.id}/create_from_template/',
+            {'name': 'Fresh Board'}, format='json',
+        )
+
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+        new_project = Project.objects.get(name='Fresh Board')
+        task = Task.objects.get(project=new_project, title='Old card')
+        self.assertEqual(task.status, 'TODO')
+        self.assertIn(task.status, ['TODO', 'IN_PROGRESS', 'REVIEW', 'DONE'])

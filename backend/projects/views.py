@@ -18,6 +18,7 @@ from .models import (
     Portfolio, Program, ProjectGoal, Deliverable, ProjectStatus, Sprint,
     Release, SprintRetrospective, SprintCapacity, TaskHistory, CustomFieldDefinition,
     Report, TaskTemplate, ScheduledReport, ProjectMember, resolve_task_status,
+    new_card_status,
 )
 from .serializers import (
     ProjectSerializer, TaskSerializer, TaskChecklistItemSerializer, TagSerializer, MilestoneSerializer,
@@ -555,7 +556,8 @@ class ProjectViewSet(viewsets.ModelViewSet):
                 description=task.description,
                 priority=task.priority,
                 issue_type=task.issue_type,
-                status=task.status,
+                status=resolve_task_status(new_project, task.status)
+                or new_card_status(new_project),
                 story_points=task.story_points
             )
 
@@ -1469,7 +1471,7 @@ class TaskTemplateViewSet(viewsets.ModelViewSet):
             issue_type=template.issue_type,
             estimated_hours=template.estimated_hours,
             assigned_to=request.user,
-            status='TODO',
+            status=new_card_status(project),
         )
         for item in (template.checklist_items or []):
             text = item.get('text') if isinstance(item, dict) else str(item)
