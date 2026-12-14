@@ -1,5 +1,6 @@
 import { Navigate } from 'react-router-dom';
 import useAuthStore from '../store/authStore';
+import { Skeleton } from './Skeleton';
 
 const ProtectedRoute = ({ children }) => {
     const { isAuthenticated, loading } = useAuthStore();
@@ -7,7 +8,7 @@ const ProtectedRoute = ({ children }) => {
     if (loading) {
         return (
             <div className="h-screen w-full flex items-center justify-center bg-white">
-                <div className="w-8 h-8 border-4 border-[#3B54D6] border-t-transparent rounded-full animate-spin"></div>
+                <Skeleton className="w-8 h-8 rounded-full" />
             </div>
         );
     }

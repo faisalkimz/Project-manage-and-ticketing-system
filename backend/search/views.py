@@ -2,7 +2,7 @@ from rest_framework import viewsets
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.decorators import action
-from django.db.models import Q
+from django.db.models import Q, F
 from django.utils import timezone
 from knowledge.access import visible_documents, visible_wiki_pages
 from projects.access import projects_for
@@ -90,7 +90,12 @@ class SearchViewSet(viewsets.ViewSet):
             if intent['issue_type']:
                 task_qs = task_qs.filter(issue_type=intent['issue_type'])
             if intent['overdue']:
-                task_qs = task_qs.filter(due_date__lt=timezone.now()).exclude(status='DONE')
+                task_qs = task_qs.filter(due_date__lt=timezone.now()).exclude(
+                    Q(status='DONE') | Q(
+                        project__custom_statuses__category='DONE',
+                        project__custom_statuses__name=F('status'),
+                    )
+                )
             if intent['mine']:
                 task_qs = task_qs.filter(assigned_to=user)
 

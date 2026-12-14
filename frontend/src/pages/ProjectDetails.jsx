@@ -8,7 +8,7 @@ import {
     Sparkles, Loader2, Copy, Archive, Repeat, BookmarkPlus, Search, Upload
 } from 'lucide-react';
 import api from '../services/api';
-import { SkeletonBoard } from '../components/Skeleton';
+import { SkeletonBoard, SkeletonList } from '../components/Skeleton';
 import useAuthStore from '../store/authStore';
 import CalendarView from '../components/CalendarView';
 import GanttChart from '../components/GanttChart';
@@ -1524,11 +1524,8 @@ const ProjectDetails = () => {
 
     if (!project) {
         return (
-            <div className="h-screen flex items-center justify-center bg-[#FBFBFC]">
-                <div className="flex flex-col items-center gap-4">
-                    <div className="w-12 h-12 border-4 border-[#3B54D6] border-t-transparent rounded-full animate-spin"></div>
-                    <p className="text-[#697180] font-bold animate-pulse">Loading board details...</p>
-                </div>
+            <div className="p-8 bg-[#FBFBFC] min-h-screen">
+                <SkeletonBoard columns={4} cardsPerColumn={3} />
             </div>
         );
     }
@@ -2367,9 +2364,7 @@ const ProjectDetails = () => {
                                     </div>
                                 )}
                                 {isLoadingReports ? (
-                                    <div className="flex items-center justify-center py-20">
-                                        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#3B54D6]"></div>
-                                    </div>
+                                    <div className="py-6"><SkeletonList items={3} /></div>
                                 ) : (
                                     <div className="grid gap-6">
                                         {reportData.workload.map(u => (
@@ -2873,7 +2868,7 @@ const ProjectDetails = () => {
                                             <div className="h-80 w-full relative bg-[#F6F7F9]/30 rounded-lg border border-[#E3E6EB]/50 p-4">
                                                 {isLoadingReports ? (
                                                     <div className="absolute inset-0 flex items-center justify-center bg-white/50 z-10">
-                                                        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#3B54D6]"></div>
+                                                        <div className="h-8 w-8 rounded-full bg-[#E8EAEE] animate-pulse" />
                                                     </div>
                                                 ) : (
                                                     <div className="w-full h-full relative">
@@ -6577,11 +6572,7 @@ const ProjectDetails = () => {
 
                         <div className="p-5">
                             {isSuggestingTasks ? (
-                                <div className="py-12 flex flex-col items-center justify-center text-center space-y-3">
-                                    <Loader2 size={32} className="animate-spin text-purple-600" />
-                                    <p className="text-sm font-semibold text-[#1B1F27]">Analyzing project context & backlog...</p>
-                                    <p className="text-xs text-[#697180]">Synthesizing next high-impact sprint recommendations</p>
-                                </div>
+                                <div className="py-6"><SkeletonList items={3} /></div>
                             ) : aiSuggestedTasks.length === 0 ? (
                                 <div className="py-8 text-center text-sm text-[#697180]">
                                     No suggestions generated. Click retry to generate again.

@@ -1,5 +1,6 @@
 import React from 'react';
 import { Sparkles, X, Target, Loader2, AlertTriangle, ShieldCheck, CheckCircle2, TrendingUp, AlertCircle } from 'lucide-react';
+import { SkeletonList } from './Skeleton';
 
 const AiRiskModal = ({
     isOpen,
@@ -71,11 +72,7 @@ const AiRiskModal = ({
 
                 {/* Content */}
                 {isLoading ? (
-                    <div className="py-16 flex flex-col items-center justify-center text-center space-y-3">
-                        <Loader2 size={36} className="animate-spin text-purple-600" />
-                        <p className="text-base font-bold text-[#1B1F27]">Running Delivery Risk Heuristics...</p>
-                        <p className="text-xs text-[#697180] max-w-sm">Assessing task completion velocity, unresolved critical blockers, and team distribution</p>
-                    </div>
+                    <div className="py-6"><SkeletonList items={4} /></div>
                 ) : riskData ? (
                     <div className="py-5 space-y-5 max-h-[60vh] overflow-y-auto custom-scrollbar pr-1">
                         {/* Risk Score Card */}

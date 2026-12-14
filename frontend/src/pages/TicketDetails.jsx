@@ -6,6 +6,7 @@ import {
     Clock, Tag, Globe, Lock, FileText, Download, ArrowUpRight
 } from 'lucide-react';
 import api from '../services/api';
+import { SkeletonList } from '../components/Skeleton';
 import { subscribeRealtime } from '../services/realtime';
 import useAuthStore from '../store/authStore';
 
@@ -122,8 +123,8 @@ const TicketDetails = () => {
     };
 
     if (!ticket) return (
-        <div className="h-screen w-full flex items-center justify-center bg-white text-[#697180]">
-            Loading ticket...
+        <div className="p-8 bg-[#FBFBFC] min-h-screen">
+            <SkeletonList items={4} />
         </div>
     );
 

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import AuthShell from '../components/AuthShell';
 import api from '../services/api';
+import { Skeleton } from '../components/Skeleton';
 import { Loader, AlertCircle, CheckCircle } from 'lucide-react';
 
 const PasswordResetConfirm = () => {
@@ -43,7 +44,7 @@ const PasswordResetConfirm = () => {
     if (valid === null) {
         return (
             <AuthShell>
-                <div className="flex items-center gap-2 text-[#697180]"><Loader size={16} className="animate-spin" /> Validating link…</div>
+                <Skeleton className="h-4 w-48" />
             </AuthShell>
         );
     }

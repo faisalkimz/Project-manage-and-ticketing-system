@@ -6,6 +6,7 @@ import {
     X, Search, Check, Plus
 } from 'lucide-react';
 import api from '../services/api';
+import { SkeletonBoard } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
 
 const PortfolioDetails = () => {
@@ -38,8 +39,8 @@ const PortfolioDetails = () => {
 
     if (loading) {
         return (
-            <div className="flex items-center justify-center min-h-screen bg-[#FBFBFC]">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#3B54D6]"></div>
+            <div className="p-8 bg-[#FBFBFC] min-h-screen">
+                <SkeletonBoard columns={3} cardsPerColumn={2} />
             </div>
         );
     }

@@ -375,7 +375,12 @@ class SprintViewSet(viewsets.ModelViewSet):
         sprint.status = 'COMPLETED'
         sprint.save(update_fields=['status'])
 
-        unfinished = Task.objects.filter(sprint=sprint).exclude(status='DONE')
+        unfinished = Task.objects.filter(sprint=sprint).exclude(
+            Q(status='DONE') | Q(
+                project__custom_statuses__category='DONE',
+                project__custom_statuses__name=F('status'),
+            )
+        )
         rollover_to = request.data.get('rollover_to', 'next_sprint')  # 'next_sprint' | 'backlog' | <sprint_id>
         target_sprint = None
 
@@ -1314,7 +1319,12 @@ class RemindersViewSet(viewsets.ViewSet):
             project__in=projects_for(request.user), is_archived=False
         ).filter(
             Q(priority='CRITICAL') | Q(due_date__lte=window_dt)
-        ).exclude(status='DONE').order_by('due_date')[:50]
+        ).exclude(
+            Q(status='DONE') | Q(
+                project__custom_statuses__category='DONE',
+                project__custom_statuses__name=F('status'),
+            )
+        ).order_by('due_date')[:50]
         for t in tasks_qs:
             items.append({
                 'id': t.id,

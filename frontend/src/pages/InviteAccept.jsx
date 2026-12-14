@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { CheckCircle, XCircle, Mail, User, Briefcase, Shield, Loader } from 'lucide-react';
 import api from '../services/api';
+import { Skeleton } from '../components/Skeleton';
 
 const InviteAccept = () => {
     const [searchParams] = useSearchParams();
@@ -86,8 +87,8 @@ const InviteAccept = () => {
                     {/* Loading */}
                     {status === 'loading' && (
                         <div className="flex flex-col items-center gap-3 py-8">
-                            <Loader size={32} className="text-[#3B54D6] animate-spin" />
-                            <p className="text-[#697180] text-sm">Verifying your invitation...</p>
+                            <Skeleton className="h-8 w-8 rounded-full" />
+                            <Skeleton className="h-4 w-40" />
                         </div>
                     )}
 
