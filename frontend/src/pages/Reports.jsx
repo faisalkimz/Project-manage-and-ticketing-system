@@ -424,6 +424,13 @@ const Reports = () => {
                 </div>
             </div>
 
+            {/* Empty state when there is no data yet */}
+            {(stats?.total_tasks ?? 0) === 0 && (projectHealth?.length ?? 0) === 0 && (
+                <div className="bg-white border border-dashed border-slate-300 rounded-lg p-6 text-center text-sm text-slate-500">
+                    No tasks or projects to report on yet. Create a project and add some tasks to see your KPIs here.
+                </div>
+            )}
+
             {/* Top KPI Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="bg-white p-5 rounded-lg border border-slate-200/80 shadow-sm flex flex-col justify-between">
@@ -475,14 +482,14 @@ const Reports = () => {
                     </div>
                     <div className="mt-4">
                         <div className="text-[20px] font-semibold text-slate-900">
-                            {kpis?.on_time_delivery?.value ?? 100}%
+                            {kpis?.on_time_delivery?.value ?? 0}%
                         </div>
                         <p className="text-xs text-slate-400 mt-1">Tasks resolved within schedule</p>
                     </div>
                     <div className="mt-3 w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
                         <div
                             className="bg-amber-500 h-1.5 rounded-full"
-                            style={{ width: `${kpis?.on_time_delivery?.value || 100}%` }}
+                            style={{ width: `${kpis?.on_time_delivery?.value || 0}%` }}
                         ></div>
                     </div>
                 </div>
