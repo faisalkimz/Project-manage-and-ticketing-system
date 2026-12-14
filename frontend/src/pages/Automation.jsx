@@ -20,6 +20,7 @@ import {
     Loader2
 } from 'lucide-react';
 import api from '../services/api';
+import { SkeletonList } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
 
 const Automation = () => {
@@ -310,7 +311,7 @@ const Automation = () => {
                     </div>
                     {loading ? (
                         <div className="py-12 text-center text-[#697180] flex items-center justify-center gap-2">
-                            <RefreshCw size={18} className="animate-spin text-[#3B54D6]" /> Loading automation rules...
+                            <div className="p-4"><SkeletonList items={4} /></div>
                         </div>
                     ) : rules.length === 0 ? (
                         <div className="empty-state bg-white border border-dashed border-[#E3E6EB] rounded">

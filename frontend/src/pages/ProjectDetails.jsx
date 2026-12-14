@@ -8,6 +8,7 @@ import {
     Sparkles, Loader2, Copy, Archive, Repeat, BookmarkPlus, Search, Upload
 } from 'lucide-react';
 import api from '../services/api';
+import { SkeletonBoard } from '../components/Skeleton';
 import useAuthStore from '../store/authStore';
 import CalendarView from '../components/CalendarView';
 import GanttChart from '../components/GanttChart';
@@ -1440,7 +1441,7 @@ const ProjectDetails = () => {
         } catch (error) { console.error('Drop failed', error); }
     };
 
-    if (!project) return <div className="h-screen w-full flex items-center justify-center bg-[#FBFBFC]"><div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#3B54D6]"></div></div>;
+    if (!project) return <div className="p-8 bg-[#FBFBFC] min-h-screen"><SkeletonBoard columns={4} cardsPerColumn={3} /></div>;
 
     const columns = project.custom_statuses?.length > 0
         ? project.custom_statuses.map(s => ({ id: s.name, title: s.name, color: s.color, isCustom: true }))

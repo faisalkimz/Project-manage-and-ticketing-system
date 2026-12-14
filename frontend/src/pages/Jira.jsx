@@ -6,6 +6,7 @@ import {
     Calendar, User, Tag, ChevronRight, MoreVertical, Trash2
 } from 'lucide-react';
 import api from '../services/api';
+import { SkeletonList } from '../components/Skeleton';
 import { Link } from 'react-router-dom';
 import { useToast } from '../components/Toast';
 import { useConfirm } from '../components/ConfirmModal';
@@ -264,7 +265,7 @@ const Jira = () => {
 
     if (loading) return (
         <div className="flex items-center justify-center h-screen bg-[#FBFBFC]">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#3B54D6]"></div>
+            <div className="p-4"><SkeletonList items={4} /></div>
         </div>
     );
 

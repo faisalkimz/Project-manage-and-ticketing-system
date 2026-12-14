@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import api from '../services/api';
 import useAuthStore from '../store/authStore';
+import { SkeletonBoard } from '../components/Skeleton';
 
 const Workspace = () => {
     const { id } = useParams();
@@ -29,8 +30,8 @@ const Workspace = () => {
     }, [id]);
 
     if (loading) return (
-        <div className="flex items-center justify-center h-screen bg-[#FBFBFC]">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#3B54D6]"></div>
+        <div className="p-8 bg-[#FBFBFC] min-h-screen">
+            <SkeletonBoard columns={3} cardsPerColumn={2} />
         </div>
     );
 

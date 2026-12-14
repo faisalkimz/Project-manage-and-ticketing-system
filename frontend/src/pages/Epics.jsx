@@ -5,6 +5,7 @@ import {
     AlertTriangle, Clock, Tag, Users, Calendar, BarChart2, X, Search
 } from 'lucide-react';
 import api from '../services/api';
+import { SkeletonList } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
 
 const STATUS_COLORS = {
@@ -276,7 +277,7 @@ const Epics = () => {
                 {loading ? (
                     <div className="p-12 text-center text-slate-400">
                         <Layers size={32} className="mx-auto mb-3 text-slate-200 animate-pulse" />
-                        <p>Loading epics...</p>
+                        <div className="p-4"><SkeletonList items={4} /></div>
                     </div>
                 ) : filtered.length === 0 ? (
                     <div className="p-12 text-center text-slate-400">

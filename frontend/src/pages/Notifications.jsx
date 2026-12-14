@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Bell, Check, Clock, Info, AlertTriangle, CheckCircle, Settings, Trash2 } from 'lucide-react';
 import api from '../services/api';
+import { SkeletonList } from '../components/Skeleton';
 import useAuthStore from '../store/authStore';
 
 const Notifications = () => {
@@ -97,7 +98,7 @@ const Notifications = () => {
                         </button>
                     </div>
                     {isLoading ? (
-                        <div className="p-8 text-center text-[#697180]">Loading...</div>
+                        <div className="p-4"><SkeletonList items={4} /></div>
                     ) : notifications.length === 0 ? (
                         <div className="p-12 text-center text-[#697180] italic">
                             No notifications yet.

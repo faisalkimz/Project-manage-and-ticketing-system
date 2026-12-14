@@ -24,6 +24,7 @@ import {
     Shield
 } from 'lucide-react';
 import api from '../services/api';
+import { SkeletonList } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
 import { useConfirm } from '../components/ConfirmModal';
 
@@ -379,7 +380,7 @@ const Knowledge = () => {
                         </div>
 
                         {loadingWiki ? (
-                            <div className="py-8 text-center text-xs text-[#697180]">Loading articles...</div>
+                            <div className="p-4"><SkeletonList items={4} /></div>
                         ) : filteredWikiPages.length === 0 ? (
                             <div className="py-8 text-center text-xs text-[#697180] border-2 border-dashed border-[#E3E6EB] rounded-lg">
                                 No articles found. Click "New Wiki Page" to create one.
@@ -600,7 +601,7 @@ const Knowledge = () => {
                     </div>
 
                     {loadingDocs ? (
-                        <div className="py-12 text-center text-xs text-[#697180]">Loading documents...</div>
+                        <div className="p-4"><SkeletonList items={4} /></div>
                     ) : filteredDocs.length === 0 ? (
                         <div className="py-12 text-center bg-white border-2 border-dashed border-[#E3E6EB] rounded-lg p-8">
                             <FolderIcon size={32} className="mx-auto text-blue-500 mb-3" />

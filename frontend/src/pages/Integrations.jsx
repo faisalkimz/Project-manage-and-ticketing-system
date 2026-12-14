@@ -27,6 +27,7 @@ import {
     Lock
 } from 'lucide-react';
 import api from '../services/api';
+import { SkeletonList } from '../components/Skeleton';
 import { apiDocsUrl, apiUrl } from '../services/urls';
 import { useToast } from '../components/Toast';
 import { useConfirm } from '../components/ConfirmModal';
@@ -430,8 +431,7 @@ const Integrations = () => {
                     {/* Webhooks List */}
                     {loadingWebhooks ? (
                         <div className="bg-white p-12 rounded-lg border border-[#E3E6EB] text-center text-[#697180]">
-                            <RefreshCw size={24} className="animate-spin mx-auto mb-2 text-[#3B54D6]" />
-                            <p className="text-sm font-medium">Loading configured webhooks...</p>
+                            <div className="p-4"><SkeletonList items={3} /></div>
                         </div>
                     ) : webhooks.length === 0 ? (
                         <div className="bg-white p-12 rounded-lg border-2 border-dashed border-[#E3E6EB] text-center">
@@ -985,8 +985,7 @@ const Integrations = () => {
                         <div className="p-5 overflow-y-auto space-y-3 flex-1">
                             {loadingLogs ? (
                                 <div className="py-12 text-center text-[#697180]">
-                                    <RefreshCw size={24} className="animate-spin mx-auto mb-2 text-[#3B54D6]" />
-                                    <p className="text-sm font-medium">Fetching delivery attempts...</p>
+                                    <div className="p-4"><SkeletonList items={3} /></div>
                                 </div>
                             ) : webhookLogs.length === 0 ? (
                                 <div className="py-12 text-center border-2 border-dashed border-[#E3E6EB] rounded-lg">
