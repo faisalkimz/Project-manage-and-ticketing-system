@@ -20,7 +20,7 @@ from projects.access import (
     can_use_tenant_row, enterprise_visible, projects_for,
 )
 from django.db.models import Q
-from projects.models import Task, Project
+from projects.models import Task, Project, new_card_status
 
 class TicketCategoryViewSet(viewsets.ModelViewSet):
     """Ticket categories: shared platform rows plus the caller's company."""
@@ -199,8 +199,7 @@ class TicketViewSet(viewsets.ModelViewSet):
             title=ticket.title,
             description=ticket.description,
             priority=ticket.priority,
-            status='TODO',
-            created_by=ticket.submitted_by or request.user
+            status=new_card_status(project),
         )
         
         ticket.project_task = task
@@ -263,7 +262,7 @@ class TicketViewSet(viewsets.ModelViewSet):
                     title=f"[SLA ESCALATION] {ticket.title}",
                     description=f"Auto-generated from Breached Support Ticket #{ticket.ticket_number}\n\nCustomer Issue: {ticket.description}",
                     priority='CRITICAL',
-                    status='TODO',
+                    status=new_card_status(target_project),
                     assigned_to=request.user
                 )
                 ticket.project_task = task

@@ -826,6 +826,9 @@ const ProjectDetails = () => {
             return;
         }
         setIsAddingAiTasks(true);
+        // Use the first column of this board, so the new card never keeps a
+        // built-in status that no column shows.
+        const boardStatus = project?.custom_statuses?.[0]?.name || 'TODO';
         try {
             for (const task of tasksToAdd) {
                 await api.post('/projects/tasks/', {
@@ -833,7 +836,7 @@ const ProjectDetails = () => {
                     description: task.description || '',
                     priority: task.priority || 'MEDIUM',
                     project: id,
-                    status: 'TODO',
+                    status: boardStatus,
                     story_points: task.estimated_hours || 2
                 });
             }

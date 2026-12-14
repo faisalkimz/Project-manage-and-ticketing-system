@@ -344,6 +344,24 @@ def resolve_task_status(project, value):
     return None
 
 
+def new_card_status(project):
+    """The status to store for a new card on the project's board.
+
+    Uses the To Do column when the board has one, else the first column, so
+    a new card never keeps a status that no column shows.
+    """
+    name = resolve_task_status(project, Task.Status.TODO)
+    if name:
+        return name
+    if project is not None:
+        first = project.custom_statuses.order_by('order', 'id').values_list(
+            'name', flat=True
+        ).first()
+        if first:
+            return first
+    return Task.Status.TODO
+
+
 def done_status_values(project):
     """The status values that mean finished for a project.
 

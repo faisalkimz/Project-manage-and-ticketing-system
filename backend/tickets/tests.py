@@ -12,7 +12,7 @@ from django.utils import timezone
 from datetime import timedelta
 from users.models import User, Enterprise
 from notifications.models import OutboundEmail
-from projects.models import Project, Tag, Task
+from projects.models import Project, ProjectStatus, Tag, Task
 from .models import InboundEmail, Ticket, TicketCategory, TicketQueue, SLAPolicy
 
 
@@ -907,3 +907,47 @@ class PublicSubmitThrottleTests(APITestCase):
             self.post('198.51.100.7', forwarded='5.6.7.8').status_code,
             status.HTTP_429_TOO_MANY_REQUESTS,
         )
+
+
+class TicketConversionBoardStatusTests(APITestCase):
+    """A task made from a ticket lands on a column the board shows."""
+
+    def setUp(self):
+        self.enterprise = Enterprise.objects.create(name='Convert Co', domain='convert.test')
+        self.user = User.objects.create_user(
+            username='convert_agent', email='agent@convert.test',
+            password='Password123!', role='ADMIN', enterprise=self.enterprise,
+        )
+        self.project = Project.objects.create(
+            name='Convert Board', key='CNVT', created_by=self.user,
+        )
+        self.project.members.add(self.user)
+        self.client.force_authenticate(user=self.user)
+
+    def _convert(self):
+        ticket = Ticket.objects.create(
+            title='Printer is down', description='It is offline',
+            submitted_by=self.user,
+        )
+        res = self.client.post(
+            f'/api/tickets/tickets/{ticket.id}/convert-to-task/',
+            {'project_id': self.project.id}, format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        ticket.refresh_from_db()
+        return ticket.project_task
+
+    def test_converted_task_uses_the_to_do_column(self):
+        ProjectStatus.objects.create(project=self.project, name='Backlog', category='TODO', order=0)
+        ProjectStatus.objects.create(project=self.project, name='Shipped', category='DONE', order=1)
+
+        task = self._convert()
+
+        self.assertEqual(task.status, 'Backlog')
+
+    def test_converted_task_uses_a_column_when_the_board_has_no_to_do(self):
+        ProjectStatus.objects.create(project=self.project, name='Doing', category='IN_PROGRESS', order=0)
+
+        task = self._convert()
+
+        self.assertEqual(task.status, 'Doing')
