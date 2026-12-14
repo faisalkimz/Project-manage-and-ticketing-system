@@ -13,6 +13,7 @@ from .serializers import (
     TwoFactorTokenObtainPairSerializer,
 )
 from .models import User, TeamInvite, Team, OAuthConnection, UserSession
+from .directory import people_you_can_reach
 from .permissions import is_admin
 from .security import get_client_ip, ip_allowlist_allows
 from django.conf import settings
@@ -265,10 +266,7 @@ class UserListView(generics.ListAPIView):
 
     def get_queryset(self):
         """People directory never crosses company boundaries."""
-        user = self.request.user
-        if user.enterprise_id:
-            return User.objects.filter(enterprise_id=user.enterprise_id, is_active=True)
-        return User.objects.filter(is_active=True)
+        return people_you_can_reach(self.request.user).filter(is_active=True)
 
 class UserDetailView(generics.RetrieveUpdateDestroyAPIView):
     """Account management for the owner and company admins only.

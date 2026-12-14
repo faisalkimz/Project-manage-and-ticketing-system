@@ -65,7 +65,7 @@ class ProjectMemberSerializer(serializers.ModelSerializer):
 class ProjectStatusSerializer(serializers.ModelSerializer):
     class Meta:
         model = ProjectStatus
-        fields = ['id', 'name', 'color', 'order', 'category']
+        fields = ['id', 'project', 'name', 'color', 'order', 'category']
 
 class TagSerializer(serializers.ModelSerializer):
     class Meta:

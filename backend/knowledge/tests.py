@@ -91,6 +91,52 @@ class KnowledgeSharingScopeTests(APITestCase):
         self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
         self.assertFalse(page.allowed_editors.exists())
 
+    def _wiki_ids(self):
+        res = self.client.get('/api/knowledge/wiki/')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        return [row['id'] for row in res.data]
+
+    def test_wiki_list_hides_another_companys_public_page(self):
+        page = WikiPage.objects.create(
+            title='Foreign runbook', slug='foreign-runbook', content='secret',
+            created_by=self.outsider_b, is_public=True,
+        )
+        self.assertNotIn(page.id, self._wiki_ids())
+        self.assertEqual(
+            self.client.get(f'/api/knowledge/wiki/{page.slug}/').status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_wiki_list_shows_a_colleagues_public_page(self):
+        page = WikiPage.objects.create(
+            title='Team runbook', slug='team-runbook', content='how we deploy',
+            created_by=self.colleague_a, is_public=True,
+        )
+        self.assertIn(page.id, self._wiki_ids())
+
+    def test_wiki_page_stays_private_when_accounts_have_no_company(self):
+        lonely = User.objects.create_user(
+            username='know_lonely', email='lonely@one.test',
+            password='Password123!', role='MEMBER',
+        )
+        stranger = User.objects.create_user(
+            username='know_stranger', email='stranger@two.test',
+            password='Password123!', role='MEMBER',
+        )
+        page = WikiPage.objects.create(
+            title='Private notebook', slug='private-notebook', content='x',
+            created_by=stranger, is_public=True,
+        )
+        self.client.force_authenticate(user=lonely)
+        self.assertEqual(self._wiki_ids(), [])
+        self.assertEqual(
+            self.client.get('/api/knowledge/wiki/private-notebook/').status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+        # Its own author still sees it.
+        self.client.force_authenticate(user=stranger)
+        self.assertIn(page.id, self._wiki_ids())
+
     # --- documents --------------------------------------------------------
 
     def test_document_cannot_attach_to_another_companys_project(self):

@@ -1353,16 +1353,65 @@ const ProjectDetails = () => {
 
     const handleDeleteStatus = async (statusId) => {
         const ok = await confirm({
-            title: 'Delete Custom Status',
-            message: 'Are you sure? Tasks currently in this status may need to be transitioned to a different column.',
-            confirmText: 'Delete Status',
+            title: 'Delete column',
+            message: 'Delete this column? It must be empty first.',
+            confirmText: 'Delete column',
             isDanger: true,
         });
         if (!ok) return;
         try {
             await api.delete(`/projects/statuses/${statusId}/`);
-            fetchProjectDetails();
-        } catch (error) { showToast("Failed to delete status", "error"); }
+            await fetchProjectDetails();
+            showToast('Column deleted', 'success');
+        } catch (error) {
+            showToast(error?.response?.data?.detail || 'Could not delete the column', 'error');
+        }
+    };
+
+    const handleRenameStatus = async (status, name) => {
+        const clean = (name || '').trim();
+        if (!clean || clean === status.name) return;
+        try {
+            await api.patch(`/projects/statuses/${status.id}/`, { name: clean });
+            await fetchProjectDetails();
+            showToast('Column renamed', 'success');
+        } catch (error) {
+            const message = error?.response?.data?.name;
+            showToast(Array.isArray(message) ? message[0] : (message || 'Could not rename the column'), 'error');
+        }
+    };
+
+    const handleUpdateStatusField = async (status, patch) => {
+        try {
+            await api.patch(`/projects/statuses/${status.id}/`, patch);
+            await fetchProjectDetails();
+        } catch (error) {
+            showToast('Could not update the column', 'error');
+        }
+    };
+
+    const handleMoveStatus = async (status, direction) => {
+        const list = [...(project.custom_statuses || [])];
+        const index = list.findIndex(s => s.id === status.id);
+        const target = index + direction;
+        if (index < 0 || target < 0 || target >= list.length) return;
+        try {
+            await api.patch(`/projects/statuses/${list[index].id}/`, { order: target });
+            await api.patch(`/projects/statuses/${list[target].id}/`, { order: index });
+            await fetchProjectDetails();
+        } catch (error) {
+            showToast('Could not move the column', 'error');
+        }
+    };
+
+    const handleSeedDefaultStatuses = async () => {
+        try {
+            await api.post('/projects/statuses/from-defaults/', { project: id });
+            await fetchProjectDetails();
+            showToast('Columns are editable now', 'success');
+        } catch (error) {
+            showToast(error?.response?.data?.error || 'Could not make the columns editable', 'error');
+        }
     };
 
     // Drag and Drop Handlers
@@ -1527,10 +1576,7 @@ const ProjectDetails = () => {
                         {/* Status Stats */}
                         <div className="hidden 2xl:flex items-center gap-4 border-r border-[#E3E6EB] pr-5">
                             {columns.map(col => {
-                                const count = tasks.filter(t =>
-                                    t.status === col.id ||
-                                    t.status?.toUpperCase() === col.id?.toUpperCase()
-                                ).length;
+                                const count = tasks.filter(t => t.status === col.id).length;
                                 return (
                                     <div key={col.id} className="flex flex-col items-start whitespace-nowrap">
                                         <span className="text-[10px] font-medium text-[#9AA2B1] leading-none mb-1">{col.title}</span>
@@ -1755,6 +1801,14 @@ const ProjectDetails = () => {
                                     <option key={u.id} value={u.id}>{u.username}</option>
                                 ))}
                             </select>
+                            <button
+                                onClick={openSettings}
+                                className="h-6 px-2 ml-1 text-[12px] font-semibold text-[#4B5563] border border-[#E3E6EB] rounded bg-white hover:border-[#3B54D6] hover:text-[#3B54D6] flex items-center gap-1"
+                                title="Add, rename or reorder board columns"
+                            >
+                                <Plus size={12} />
+                                <span>Columns</span>
+                            </button>
                         </div>
                         <div className="flex items-center gap-4">
                             <span className="text-[11.5px] text-[#9AA2B1] tabular">{filteredProjectTasks.length} of {tasks.length} shown</span>
@@ -1788,10 +1842,7 @@ const ProjectDetails = () => {
                                                         {col.title}
                                                     </h3>
                                                     <span className="bg-white border border-[#E3E6EB] text-[#697180] text-[10px] font-semibold px-1.5 h-[17px] rounded tabular flex items-center">
-                                                        {groupTasks.filter(t =>
-                                                            t.status === col.id ||
-                                                            t.status?.toUpperCase() === col.id?.toUpperCase()
-                                                        ).length}
+                                                        {groupTasks.filter(t => t.status === col.id).length}
                                                     </span>
                                                 </div>
                                             </div>
@@ -1842,10 +1893,7 @@ const ProjectDetails = () => {
                                                     )}
                                                 </div>
 
-                                                {groupTasks.filter(t =>
-                                                    t.status === col.id ||
-                                                    t.status?.toUpperCase() === col.id?.toUpperCase()
-                                                ).map((task) => (
+                                                {groupTasks.filter(t => t.status === col.id).map((task) => (
                                                     <div
                                                         key={task.id}
                                                         draggable
@@ -5548,19 +5596,82 @@ const ProjectDetails = () => {
                                 </div>
 
                                 <div className="border-t border-[#E3E6EB] pt-4">
-                                    <label className="block text-xs font-bold text-[#697180] uppercase mb-3">Custom Workflow (Statuses)</label>
-                                    <div className="space-y-2 mb-4">
-                                        {project.custom_statuses?.map(s => (
-                                            <div key={s.id} className="flex items-center justify-between p-2 bg-[#F6F7F9] rounded">
-                                                <div className="flex items-center gap-2">
-                                                    <div className="w-3 h-3 rounded-full" style={{ backgroundColor: s.color }} />
-                                                    <span className="text-sm font-medium text-[#1B1F27]">{s.name}</span>
-                                                    <span className="text-[10px] uppercase font-bold text-[#9AA2B1]">{s.category?.replace('_', ' ')}</span>
+                                    <label className="block text-xs font-bold text-[#697180] uppercase mb-3">Board Columns</label>
+                                    {project.custom_statuses?.length > 0 ? (
+                                        <div className="space-y-2 mb-4">
+                                            {project.custom_statuses.map((s, index) => (
+                                                <div key={s.id} className="flex items-center gap-2 p-2 bg-[#F6F7F9] rounded">
+                                                    <input
+                                                        type="color"
+                                                        value={s.color}
+                                                        onChange={(e) => handleUpdateStatusField(s, { color: e.target.value })}
+                                                        className="w-6 h-6 p-0.5 border border-[#E3E6EB] rounded bg-white cursor-pointer shrink-0"
+                                                        title="Column colour"
+                                                    />
+                                                    <input
+                                                        type="text"
+                                                        key={`${s.id}-${s.name}`}
+                                                        defaultValue={s.name}
+                                                        onBlur={(e) => handleRenameStatus(s, e.target.value)}
+                                                        onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+                                                        className="flex-1 min-w-0 px-1.5 py-1 border border-transparent hover:border-[#E3E6EB] focus:border-[#3B54D6] bg-transparent focus:bg-white rounded text-sm font-medium text-[#1B1F27] outline-none"
+                                                        title="Rename this column"
+                                                    />
+                                                    <select
+                                                        value={s.category}
+                                                        onChange={(e) => handleUpdateStatusField(s, { category: e.target.value })}
+                                                        className="px-1 py-1 text-[11px] border border-[#E3E6EB] rounded bg-white text-[#4B5563] outline-none focus:border-[#3B54D6]"
+                                                        title="What reports count this column as"
+                                                    >
+                                                        <option value="TODO">To Do</option>
+                                                        <option value="IN_PROGRESS">In Progress</option>
+                                                        <option value="REVIEW">Review</option>
+                                                        <option value="DONE">Done</option>
+                                                    </select>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleMoveStatus(s, -1)}
+                                                        disabled={index === 0}
+                                                        className="px-1 text-[#697180] hover:text-[#1B1F27] disabled:opacity-30"
+                                                        title="Move left"
+                                                    >
+                                                        ←
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleMoveStatus(s, 1)}
+                                                        disabled={index === project.custom_statuses.length - 1}
+                                                        className="px-1 text-[#697180] hover:text-[#1B1F27] disabled:opacity-30"
+                                                        title="Move right"
+                                                    >
+                                                        →
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleDeleteStatus(s.id)}
+                                                        className="p-1 text-[#697180] hover:text-red-500"
+                                                        title="Delete this column"
+                                                    >
+                                                        <Trash2 size={14} />
+                                                    </button>
                                                 </div>
-                                                <button type="button" onClick={() => handleDeleteStatus(s.id)} className="text-[#697180] hover:text-red-500"><Trash2 size={14} /></button>
-                                            </div>
-                                        ))}
-                                    </div>
+                                            ))}
+                                        </div>
+                                    ) : (
+                                        <div className="p-3 mb-4 bg-[#F6F7F9] border border-[#E3E6EB] rounded">
+                                            <p className="text-xs text-[#4B5563] mb-2">
+                                                This board uses the four built-in columns: To Do, In Progress, Ready for Review and Done.
+                                                Make them editable to rename, recolor or reorder them, and to add your own.
+                                            </p>
+                                            <button
+                                                type="button"
+                                                onClick={handleSeedDefaultStatuses}
+                                                className="px-3 py-1.5 bg-white border border-[#E3E6EB] rounded text-xs font-bold text-[#3B54D6] hover:border-[#3B54D6]"
+                                            >
+                                                Make columns editable
+                                            </button>
+                                        </div>
+                                    )}
                                     <div className="flex gap-2">
                                         <input
                                             type="text"
@@ -5594,7 +5705,9 @@ const ProjectDetails = () => {
                                             Add
                                         </button>
                                     </div>
-                                    <p className="text-[10px] text-[#697180] mt-2 italic">Note: Creating custom statuses will override the default To Do/In Progress/Done columns.</p>
+                                    <p className="text-[10px] text-[#697180] mt-2 italic">
+                                        Renaming a column moves its cards with it. A column that still holds cards cannot be deleted.
+                                    </p>
                                 </div>
 
                                 {/* Save as Template & Archive Actions */}

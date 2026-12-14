@@ -10,11 +10,11 @@ from django.db.models import Q
 
 def _visible_ids(user):
     """Map ContentType model name -> queryset of ids this user can see."""
-    from knowledge.access import visible_documents
+    from knowledge.access import visible_documents, visible_wiki_pages
     from projects.access import projects_for
     from projects.models import Milestone, Project, Release, Sprint, Task
     from tickets.access import tickets_for
-    from knowledge.models import Document, WikiPage
+    from knowledge.models import Document
 
     visible_projects = projects_for(user)
     return {
@@ -27,10 +27,7 @@ def _visible_ids(user):
         # Documents follow the knowledge app's visibility rule, which also
         # checks the project a document is attached to.
         'document': visible_documents(user).values('id'),
-        'wikipage': WikiPage.objects.filter(
-            Q(is_public=True) | Q(created_by=user) |
-            Q(allowed_viewers=user) | Q(allowed_editors=user)
-        ).distinct().values('id'),
+        'wikipage': visible_wiki_pages(user).values('id'),
     }
 
 

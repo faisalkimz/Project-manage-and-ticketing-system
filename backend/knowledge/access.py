@@ -11,14 +11,9 @@ from rest_framework.exceptions import PermissionDenied
 
 def shareable_users(user):
     """Accounts the caller may grant access to: their own company's people."""
-    from users.models import User
+    from users.directory import people_you_can_reach
 
-    qs = User.objects.filter(is_active=True)
-    if user.is_superuser:
-        return qs
-    if user.enterprise_id:
-        return qs.filter(enterprise_id=user.enterprise_id)
-    return qs.filter(Q(id=user.id) | Q(teams__in=user.teams.all())).distinct()
+    return people_you_can_reach(user).filter(is_active=True)
 
 
 def assert_users_shareable(user, users, label='item'):
@@ -41,6 +36,38 @@ def assert_project_visible(user, project):
 
     if project is not None and not can_access_project(user, project):
         raise PermissionDenied('You do not have access to that project.')
+
+
+def visible_wiki_pages(user):
+    """Wiki pages this user may read.
+
+    A page is readable when the user wrote it, it is shared with them, it
+    belongs to a project they can open, or it is public inside their own
+    company. A page marked public is not visible to another company, and an
+    account with no company reads only its own pages, its shared pages and the
+    pages of projects it can open.
+    """
+    from .models import WikiPage
+
+    if getattr(user, 'is_superuser', False):
+        return WikiPage.objects.all()
+
+    from projects.access import projects_for
+
+    accessible_projects = projects_for(user)
+    scope = Q(created_by=user) | Q(allowed_viewers=user) | Q(allowed_editors=user)
+    scope |= Q(project__in=accessible_projects)
+    if user.enterprise_id:
+        scope |= Q(is_public=True, created_by__enterprise_id=user.enterprise_id)
+
+    visible = WikiPage.objects.filter(scope).distinct()
+    # A page filed under a project the user cannot open stays hidden, even
+    # from the person who wrote it.
+    return visible.exclude(
+        pk__in=WikiPage.objects.filter(project__isnull=False)
+        .exclude(project__in=accessible_projects)
+        .values('pk')
+    )
 
 
 def visible_documents(user):

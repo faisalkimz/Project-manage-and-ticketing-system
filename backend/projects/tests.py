@@ -263,6 +263,52 @@ class ProjectMembershipTests(APITestCase):
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertTrue(self.project.members.filter(pk=self.owner.pk).exists())
 
+    def test_cannot_add_a_person_with_no_company(self):
+        """Two accounts without a company are not in the same workspace."""
+        solo = User.objects.create_user(
+            username='member_solo', email='solo@own.test',
+            password='Password123!', role='ADMIN',
+        )
+        stranger = User.objects.create_user(
+            username='member_stranger', email='stranger@else.test',
+            password='Password123!', role='MEMBER',
+        )
+        project = Project.objects.create(name='Solo board', key='SOLO', created_by=solo)
+        project.members.add(solo)
+        self.client.force_authenticate(user=solo)
+
+        res = self.client.post(
+            f'/api/projects/projects/{project.id}/add_member/',
+            {'user_id': stranger.id}, format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN, res.data)
+        self.assertFalse(project.members.filter(pk=stranger.pk).exists())
+
+    def test_public_project_without_a_team_stays_in_its_workspace(self):
+        creator = User.objects.create_user(
+            username='public_creator', email='creator@one.test',
+            password='Password123!', role='ADMIN',
+        )
+        stranger = User.objects.create_user(
+            username='public_stranger', email='stranger@two.test',
+            password='Password123!', role='MEMBER',
+        )
+        project = Project.objects.create(
+            name='Public board', key='PUBL', created_by=creator,
+            visibility='PUBLIC',
+        )
+        project.members.add(creator)
+
+        self.client.force_authenticate(user=stranger)
+        self.assertNotIn(
+            project.id,
+            [row['id'] for row in self.client.get('/api/projects/projects/').data],
+        )
+        self.assertEqual(
+            self.client.get(f'/api/projects/projects/{project.id}/').status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+
     def test_plain_member_cannot_change_the_member_list(self):
         self._add(self.colleague, 'MEMBER')
         self.client.force_authenticate(user=self.colleague)
@@ -868,3 +914,118 @@ class TaskCsvImportTests(APITestCase):
         self.assertEqual(self._post(csv_text).status_code, status.HTTP_403_FORBIDDEN)
 
         self.assertFalse(Task.objects.filter(title='Hidden row').exists())
+
+
+class StatusColumnTests(APITestCase):
+    """A board's columns can be created, renamed, reordered and deleted."""
+
+    def setUp(self):
+        self.enterprise = Enterprise.objects.create(name='Columns Co', domain='columns.test')
+        self.owner = User.objects.create_user(
+            username='columns_owner', email='owner@columns.test',
+            password='Password123!', role='ADMIN', enterprise=self.enterprise,
+        )
+        self.project = Project.objects.create(name='Columns Board', key='COLS', created_by=self.owner)
+        self.project.members.add(self.owner)
+        self.client.force_authenticate(user=self.owner)
+        self.url = '/api/projects/statuses/'
+
+    def test_create_a_column(self):
+        res = self.client.post(self.url, {
+            'project': self.project.id, 'name': 'Blocked',
+            'color': '#FF0000', 'category': 'IN_PROGRESS', 'order': 0,
+        }, format='json')
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+        column = ProjectStatus.objects.get(project=self.project, name='Blocked')
+        self.assertEqual(column.category, 'IN_PROGRESS')
+
+    def test_duplicate_column_name_is_refused(self):
+        ProjectStatus.objects.create(project=self.project, name='Blocked', category='TODO')
+        res = self.client.post(self.url, {
+            'project': self.project.id, 'name': 'blocked',
+        }, format='json')
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(self.project.custom_statuses.filter(name__iexact='blocked').count(), 1)
+
+    def test_rename_moves_the_cards_with_the_column(self):
+        column = ProjectStatus.objects.create(project=self.project, name='QA', category='REVIEW')
+        task = Task.objects.create(project=self.project, title='Check the build', status='QA')
+
+        res = self.client.patch(f'{self.url}{column.id}/', {'name': 'Ready for QA'}, format='json')
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        column.refresh_from_db()
+        task.refresh_from_db()
+        self.assertEqual(column.name, 'Ready for QA')
+        self.assertEqual(task.status, 'Ready for QA')
+
+    def test_rename_moves_cards_with_a_different_status_case(self):
+        column = ProjectStatus.objects.create(project=self.project, name='QA', category='REVIEW')
+        Task.objects.create(project=self.project, title='Lower case card', status='qa')
+
+        res = self.client.patch(f'{self.url}{column.id}/', {'name': 'Ready for QA'}, format='json')
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+
+        task = Task.objects.get(title='Lower case card')
+        self.assertEqual(task.status, 'Ready for QA')
+        # Every card now names a column on the board, so none drops off it.
+        column_names = set(self.project.custom_statuses.values_list('name', flat=True))
+        self.assertEqual(set(self.project.tasks.values_list('status', flat=True)), column_names)
+
+    def test_rename_to_an_existing_name_is_refused(self):
+        first = ProjectStatus.objects.create(project=self.project, name='QA', category='REVIEW')
+        ProjectStatus.objects.create(project=self.project, name='Blocked', category='TODO')
+        res = self.client.patch(f'{self.url}{first.id}/', {'name': 'Blocked'}, format='json')
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_delete_refuses_a_column_that_still_holds_cards(self):
+        column = ProjectStatus.objects.create(project=self.project, name='QA', category='REVIEW')
+        Task.objects.create(project=self.project, title='Still here', status='QA')
+
+        res = self.client.delete(f'{self.url}{column.id}/')
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertTrue(ProjectStatus.objects.filter(pk=column.pk).exists())
+
+        Task.objects.filter(project=self.project).update(status='TODO')
+        self.assertEqual(
+            self.client.delete(f'{self.url}{column.id}/').status_code,
+            status.HTTP_204_NO_CONTENT,
+        )
+
+    def test_reorder_changes_the_column_order(self):
+        first = ProjectStatus.objects.create(project=self.project, name='One', category='TODO', order=0)
+        second = ProjectStatus.objects.create(project=self.project, name='Two', category='DONE', order=1)
+
+        self.client.patch(f'{self.url}{first.id}/', {'order': 1}, format='json')
+        self.client.patch(f'{self.url}{second.id}/', {'order': 0}, format='json')
+        names = list(self.project.custom_statuses.values_list('name', flat=True))
+        self.assertEqual(names, ['Two', 'One'])
+
+    def test_from_defaults_seeds_columns_and_keeps_cards(self):
+        Task.objects.create(project=self.project, title='Old open', status='TODO')
+        Task.objects.create(project=self.project, title='Old done', status='DONE')
+
+        res = self.client.post(f'{self.url}from-defaults/', {'project': self.project.id}, format='json')
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+        names = list(self.project.custom_statuses.values_list('name', flat=True))
+        self.assertEqual(names, ['To Do', 'In Progress', 'Ready for Review', 'Done'])
+
+        self.assertEqual(
+            Task.objects.get(title='Old open').status, 'To Do'
+        )
+        self.assertEqual(Task.objects.get(title='Old done').status, 'Done')
+
+        # Running it again is refused, so columns are never doubled.
+        again = self.client.post(f'{self.url}from-defaults/', {'project': self.project.id}, format='json')
+        self.assertEqual(again.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_from_defaults_keeps_cards_with_a_lowercase_status(self):
+        Task.objects.create(project=self.project, title='Lower open', status='todo')
+
+        res = self.client.post(f'{self.url}from-defaults/', {'project': self.project.id}, format='json')
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+
+        self.assertEqual(Task.objects.get(title='Lower open').status, 'To Do')
+        column_names = set(self.project.custom_statuses.values_list('name', flat=True))
+        self.assertTrue(
+            set(self.project.tasks.values_list('status', flat=True)) <= column_names
+        )

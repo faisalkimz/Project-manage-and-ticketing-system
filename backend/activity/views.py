@@ -169,33 +169,16 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
         if user.is_superuser:
             qs = AuditLog.objects.all().order_by('-timestamp')
         else:
-            from projects.models import Task
-            from projects.access import projects_for
-            from tickets.access import tickets_for
             from django.db.models import Q
-            from django.contrib.contenttypes.models import ContentType
 
-            # Use the same visibility rules as the project and ticket lists:
-            # a colleague in the same company must not read a PRIVATE project's
-            # history, and ticket ids must match what the ticket list shows.
-            accessible_projects = projects_for(user)
-            accessible_task_ids = Task.objects.filter(
-                project__in=accessible_projects
-            ).values_list('id', flat=True)
+            from .access import visible_content_filter
 
-            project_ct = ContentType.objects.filter(model='project').first()
-            task_ct = ContentType.objects.filter(model='task').first()
-            ticket_ct = ContentType.objects.filter(model='ticket').first()
-
-            q_filter = Q(user=user)
-            if project_ct:
-                q_filter |= (Q(content_type=project_ct) & Q(object_id__in=accessible_projects.values('id')))
-            if task_ct:
-                q_filter |= (Q(content_type=task_ct) & Q(object_id__in=accessible_task_ids))
-            if ticket_ct:
-                accessible_ticket_ids = tickets_for(user).values_list('id', flat=True)
-                q_filter |= (Q(content_type=ticket_ct) & Q(object_id__in=accessible_ticket_ids))
-
+            # A row is readable only when its target is readable, using the
+            # same rules as the project, task and ticket lists. A row whose
+            # target was deleted, or now belongs to another company, stays
+            # hidden. Notes with no target belong to the person who wrote them.
+            q_filter = visible_content_filter(user)
+            q_filter |= Q(user=user, content_type__isnull=True)
             qs = AuditLog.objects.filter(q_filter).order_by('-timestamp')
 
         if content_type and object_id:

@@ -8,7 +8,10 @@ from core_api.upload_types import check_uploaded_file
 from django.db.models import Q
 from django.utils.text import slugify
 from users.permissions import is_admin
-from .access import assert_project_visible, assert_users_shareable, visible_documents
+from .access import (
+    assert_project_visible, assert_users_shareable, visible_documents,
+    visible_wiki_pages,
+)
 from .models import Document, WikiPage, WikiPageVersion, Folder, SavedView
 from .serializers import (
     DocumentSerializer, WikiPageSerializer, WikiPageVersionSerializer,
@@ -59,8 +62,9 @@ class DocumentViewSet(viewsets.ModelViewSet):
         if user.is_superuser or document.uploaded_by_id == user.id:
             return True
         # Admins only moderate documents inside their own company.
-        return (
+        return bool(
             is_admin(user)
+            and user.enterprise_id is not None
             and document.uploaded_by is not None
             and document.uploaded_by.enterprise_id == user.enterprise_id
         )
@@ -126,13 +130,9 @@ class WikiPageViewSet(viewsets.ModelViewSet):
     lookup_field = 'slug'
     
     def get_queryset(self):
-        user = self.request.user
-        return WikiPage.objects.filter(
-            Q(is_public=True) | 
-            Q(created_by=user) | 
-            Q(allowed_viewers=user) |
-            Q(allowed_editors=user)
-        ).distinct()
+        # Public means "public inside the author's company", so a wiki page
+        # never crosses a company boundary.
+        return visible_wiki_pages(self.request.user)
     
     def _assert_payload_scope(self, serializer):
         """A page may only belong to a visible project or parent page, and be
@@ -178,8 +178,9 @@ class WikiPageViewSet(viewsets.ModelViewSet):
             return True
         if page.allowed_editors.filter(id=user.id).exists():
             return True
-        return (
+        return bool(
             is_admin(user)
+            and user.enterprise_id is not None
             and page.created_by is not None
             and page.created_by.enterprise_id == user.enterprise_id
         )

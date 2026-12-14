@@ -5,7 +5,7 @@ from rest_framework.test import APITestCase
 
 from collaboration.models import Notification
 from knowledge.models import Document
-from projects.models import Project
+from projects.models import Project, Task
 from users.models import Enterprise, Team, User
 
 from .models import Attachment, AuditLog, Comment
@@ -141,13 +141,19 @@ class MentionNotificationVisibilityTests(APITestCase):
         self.assertFalse(Notification.objects.filter(user=self.member_a).exists())
         self.assertTrue(Notification.objects.filter(user=admin_a).exists())
 
-    def test_mentions_on_a_shared_target_still_notify(self):
+    def test_mentions_on_a_public_target_reach_colleagues_only(self):
         self.project.visibility = 'PUBLIC'
         self.project.save(update_fields=['visibility'])
 
-        res = self._comment('@mention_outsider_b sharing this with you')
+        res = self._comment(
+            '@mention_outsider_a @mention_outsider_b sharing this with you'
+        )
         self.assertEqual(res.status_code, status.HTTP_201_CREATED)
-        self.assertTrue(Notification.objects.filter(user=self.outsider_b).exists())
+        # Public means "open inside the author's company", so the colleague
+        # who is not a member can now open the project and sees the mention.
+        self.assertTrue(Notification.objects.filter(user=self.outsider_a).exists())
+        # It never reaches another company.
+        self.assertFalse(Notification.objects.filter(user=self.outsider_b).exists())
 
 
 class AuditLogScopeTests(APITestCase):
@@ -186,6 +192,37 @@ class AuditLogScopeTests(APITestCase):
             self.client.get(f'{self.url}?content_type=project&object_id={self.project.id}').data,
             [],
         )
+
+    def test_foreign_company_history_stays_hidden(self):
+        other_company = Enterprise.objects.create(name='Other', domain='other.test')
+        stranger = User.objects.create_user(
+            username='stranger', email='stranger@other.test',
+            password='Password123!', role='MEMBER', enterprise=other_company,
+        )
+        task = Task.objects.create(project=self.project, title='Private task')
+        log = AuditLog.objects.create(
+            user=stranger, action='UPDATE_TASK',
+            content_type=ContentType.objects.get_for_model(Task),
+            object_id=task.id, details={'title': 'Private task'},
+        )
+        self.client.force_authenticate(user=stranger)
+        res = self.client.get(self.url)
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertNotIn(log.id, [row['id'] for row in res.data])
+
+    def test_history_of_a_deleted_target_is_hidden(self):
+        task = Task.objects.create(project=self.project, title='Gone soon')
+        log = AuditLog.objects.create(
+            user=self.owner, action='UPDATE_TASK',
+            content_type=ContentType.objects.get_for_model(Task),
+            object_id=task.id, details={'title': 'Gone soon'},
+        )
+        task.delete()
+
+        self.client.force_authenticate(user=self.owner)
+        res = self.client.get(self.url)
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertNotIn(log.id, [row['id'] for row in res.data])
 
     def test_member_still_reads_their_own_project_history(self):
         self.client.force_authenticate(user=self.owner)

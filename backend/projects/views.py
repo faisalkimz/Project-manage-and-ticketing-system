@@ -218,18 +218,108 @@ class ProjectStatusViewSet(viewsets.ModelViewSet):
         if not can_access_project(self.request.user, project):
             raise PermissionDenied('You do not have access to that project.')
         _require_project_writer(self.request.user, project)
+        self._assert_name_is_free(
+            project, serializer.validated_data.get('name', '')
+        )
         serializer.save()
 
     def perform_update(self, serializer):
-        _require_project_writer(self.request.user, self.get_object().project)
-        project = serializer.validated_data.get('project')
-        if project is not None and not can_access_project(self.request.user, project):
-            raise PermissionDenied('You do not have access to that project.')
-        serializer.save()
+        status_column = self.get_object()
+        project = status_column.project
+        _require_project_writer(self.request.user, project)
+        new_project = serializer.validated_data.get('project')
+        if new_project is not None and new_project.pk != project.pk:
+            raise PermissionDenied('A status cannot be moved to another project.')
+
+        old_name = status_column.name
+        new_name = serializer.validated_data.get('name', old_name)
+        if new_name.strip().lower() != old_name.strip().lower():
+            self._assert_name_is_free(project, new_name, exclude_pk=status_column.pk)
+
+        updated = serializer.save()
+        # Tasks store the column name, so a rename must move the cards with it.
+        # The board matches status and column name exactly, so match the old
+        # name without regard to case; otherwise cards stay behind and vanish.
+        if updated.name != old_name:
+            Task.objects.filter(project=project, status__iexact=old_name).update(
+                status=updated.name
+            )
+
+    def _assert_name_is_free(self, project, name, exclude_pk=None):
+        clash = ProjectStatus.objects.filter(
+            project=project, name__iexact=name.strip()
+        )
+        if exclude_pk is not None:
+            clash = clash.exclude(pk=exclude_pk)
+        if clash.exists():
+            from rest_framework.exceptions import ValidationError
+
+            raise ValidationError({
+                'name': 'Another column on this board already uses that name.'
+            })
 
     def perform_destroy(self, instance):
         _require_project_writer(self.request.user, instance.project)
+        # Cards in this column would be left without a column, so ask the user
+        # to move them first.
+        in_use = Task.objects.filter(
+            project=instance.project, status=instance.name
+        ).count()
+        if in_use:
+            from rest_framework.exceptions import ValidationError
+
+            raise ValidationError({
+                'detail': (
+                    f'{in_use} card(s) still use this column. Move them to '
+                    'another column first.'
+                )
+            })
         instance.delete()
+
+    @action(detail=False, methods=['post'], url_path='from-defaults')
+    def from_defaults(self, request):
+        """Turn the built-in board columns into editable columns.
+
+        The four built-in columns become ordinary status rows, and the cards
+        that used the built-in names are moved to the new names in the same
+        step, so nothing disappears from the board.
+        """
+        from django.db import transaction
+
+        project = projects_for(request.user).filter(
+            pk=request.data.get('project')
+        ).first()
+        if project is None:
+            return Response({'error': 'Project not found'}, status=404)
+        _require_project_writer(request.user, project)
+        if project.custom_statuses.exists():
+            return Response(
+                {'error': 'This board already has its own columns.'}, status=400
+            )
+
+        defaults = [
+            ('TODO', 'To Do', '#E3E6EB', ProjectStatus.Category.TODO),
+            ('IN_PROGRESS', 'In Progress', '#EAEDFB', ProjectStatus.Category.IN_PROGRESS),
+            ('REVIEW', 'Ready for Review', '#F0EDFB', ProjectStatus.Category.REVIEW),
+            ('DONE', 'Done', '#E6F4EC', ProjectStatus.Category.DONE),
+        ]
+        with transaction.atomic():
+            for order, (value, name, color, category) in enumerate(defaults):
+                ProjectStatus.objects.create(
+                    project=project, name=name, color=color,
+                    category=category, order=order,
+                )
+                # Match the built-in value without regard to case, so no card
+                # is left with a status that matches no column.
+                Task.objects.filter(
+                    project=project, status__iexact=value
+                ).update(status=name)
+        return Response(
+            ProjectStatusSerializer(
+                project.custom_statuses.all(), many=True
+            ).data,
+            status=201,
+        )
 
 class SprintViewSet(viewsets.ModelViewSet):
     queryset = Sprint.objects.all()
@@ -552,11 +642,20 @@ class ProjectViewSet(viewsets.ModelViewSet):
         target_company = user_to_add.enterprise_id
         project_company = project.team.enterprise_id if project.team_id else None
         if not actor.is_superuser:
+            from users.directory import can_reach_user
+
             if project_company:
                 if target_company != project_company:
                     return Response({'error': 'You can only add people from the project company.'}, status=403)
             elif actor.enterprise_id and target_company != actor.enterprise_id:
                 return Response({'error': 'You can only add people from your company.'}, status=403)
+            elif not can_reach_user(actor, user_to_add):
+                # No company on either side. Only the caller and their own
+                # teammates may join the project.
+                return Response(
+                    {'error': 'You can only add people from your company or your team.'},
+                    status=403,
+                )
         project.members.add(user_to_add)
         self._set_member_role(project, user_to_add, role)
         return Response({'status': 'member added', 'role': role})

@@ -5,8 +5,8 @@ only thing keeping it private:
 
 * PRIVATE      the creator and the explicit project members
 * TEAM_ONLY    the creator, the members, and the owning team
-* PUBLIC       the owning team's company (or any signed-in user when the
-               project has no company)
+* PUBLIC       the owning team's company, or the people the creator can
+               reach when the project has no team
 """
 from django.db.models import Q
 
@@ -24,6 +24,8 @@ def projects_for(user):
     if user.is_superuser:
         return Project.objects.all()
 
+    from users.directory import people_you_can_reach
+
     scope = Q(created_by=user) | Q(members=user)
     scope |= Q(visibility=Project.Visibility.TEAM_ONLY) & (
         Q(team__members=user) | Q(team__lead=user)
@@ -33,7 +35,13 @@ def projects_for(user):
             visibility=Project.Visibility.PUBLIC,
             team__enterprise_id=user.enterprise_id,
         )
-    scope |= Q(visibility=Project.Visibility.PUBLIC, team__isnull=True)
+    # A public project with no team is not public to the world: it belongs to
+    # the workspace of the person who created it.
+    scope |= Q(
+        visibility=Project.Visibility.PUBLIC,
+        team__isnull=True,
+        created_by__in=people_you_can_reach(user).values('pk'),
+    )
     return Project.objects.filter(scope).distinct()
 
 

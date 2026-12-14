@@ -10,8 +10,53 @@ from datetime import timedelta
 from rest_framework_simplejwt.tokens import RefreshToken
 from .middleware import SecurityMiddleware
 from .models import (
-    OAuthConnection, User, Enterprise, TeamInvite, SubscriptionPlan,
+    OAuthConnection, User, Enterprise, Team, TeamInvite, SubscriptionPlan,
 )
+
+
+class PeopleDirectoryScopeTests(APITestCase):
+    """The people list never shows another company's accounts."""
+
+    def setUp(self):
+        self.company_a = Enterprise.objects.create(name='Dir A', domain='dir-a.test')
+        self.company_b = Enterprise.objects.create(name='Dir B', domain='dir-b.test')
+        self.staff_a = User.objects.create_user(
+            username='dir_staff_a', email='staff@dir-a.test',
+            password='Password123!', role='MEMBER', enterprise=self.company_a,
+        )
+        self.mate_a = User.objects.create_user(
+            username='dir_mate_a', email='mate@dir-a.test',
+            password='Password123!', role='MEMBER', enterprise=self.company_a,
+        )
+        self.staff_b = User.objects.create_user(
+            username='dir_staff_b', email='staff@dir-b.test',
+            password='Password123!', role='MEMBER', enterprise=self.company_b,
+        )
+        self.solo = User.objects.create_user(
+            username='dir_solo', email='solo@one.test',
+            password='Password123!', role='MEMBER',
+        )
+        self.other_solo = User.objects.create_user(
+            username='dir_other_solo', email='other@two.test',
+            password='Password123!', role='MEMBER',
+        )
+
+    def _usernames(self, user):
+        self.client.force_authenticate(user=user)
+        res = self.client.get('/api/users/list/')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        return {row['username'] for row in res.data}
+
+    def test_company_user_sees_only_their_company(self):
+        self.assertEqual(self._usernames(self.staff_a), {'dir_staff_a', 'dir_mate_a'})
+
+    def test_account_without_a_company_sees_only_itself(self):
+        self.assertEqual(self._usernames(self.solo), {'dir_solo'})
+
+    def test_teammates_without_a_company_can_see_each_other(self):
+        team = Team.objects.create(name='Solo pod', enterprise=self.company_a)
+        team.members.add(self.solo, self.other_solo)
+        self.assertEqual(self._usernames(self.solo), {'dir_solo', 'dir_other_solo'})
 
 
 class UserAuthAndEnterpriseTests(APITestCase):

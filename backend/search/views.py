@@ -4,7 +4,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.decorators import action
 from django.db.models import Q
 from django.utils import timezone
-from knowledge.access import visible_documents
+from knowledge.access import visible_documents, visible_wiki_pages
 from projects.access import projects_for
 from projects.models import Task
 from tickets.access import tickets_for
@@ -166,9 +166,8 @@ class SearchViewSet(viewsets.ViewSet):
                     'url': '/knowledge'
                 })
                 
-            wiki_pages = WikiPage.objects.filter(
-                (Q(title__icontains=query) | Q(content__icontains=query)) &
-                (Q(is_public=True) | Q(created_by=user) | Q(project__in=accessible_projects))
+            wiki_pages = visible_wiki_pages(user).filter(
+                Q(title__icontains=query) | Q(content__icontains=query)
             ).distinct()[:10]
             
             for w in wiki_pages:
