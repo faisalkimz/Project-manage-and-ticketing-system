@@ -65,6 +65,9 @@ class Project(models.Model):
     health_status = models.CharField(max_length=20, choices=Health.choices, default=Health.HEALTHY)
     
     background_color = models.CharField(max_length=20, default='#0079BF')
+    budget = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    budget_currency = models.CharField(max_length=3, default='USD')
+    actual_cost = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     is_template = models.BooleanField(default=False)
     is_archived = models.BooleanField(default=False)
     
@@ -130,6 +133,41 @@ def next_project_key(name, exclude_pk=None):
         key = f'{base[:3]}{count}'
         count += 1
     return key
+
+class ProjectRisk(models.Model):
+    """One stored risk in a project's risk register."""
+    class Status(models.TextChoices):
+        OPEN = 'OPEN', 'Open'
+        MITIGATING = 'MITIGATING', 'Mitigating'
+        ACCEPTED = 'ACCEPTED', 'Accepted'
+        CLOSED = 'CLOSED', 'Closed'
+
+    project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='risks')
+    title = models.CharField(max_length=255)
+    description = models.TextField(blank=True)
+    probability = models.PositiveSmallIntegerField(default=3)
+    impact = models.PositiveSmallIntegerField(default=3)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.OPEN)
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='owned_risks',
+    )
+    mitigation_plan = models.TextField(blank=True)
+    due_date = models.DateField(null=True, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='created_risks',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    @property
+    def score(self):
+        return self.probability * self.impact
+
+    def __str__(self):
+        return f"{self.project.name} - {self.title}"
+
 
 class ProjectGoal(models.Model):
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='goals')

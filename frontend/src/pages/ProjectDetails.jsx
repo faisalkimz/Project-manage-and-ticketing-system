@@ -27,6 +27,7 @@ import { ReportsView } from './project-details/ReportsView';
 import { CollaborationView } from './project-details/CollaborationView';
 import { TimesheetsView } from './project-details/TimesheetsView';
 import { OverviewView } from './project-details/OverviewView';
+import { RisksView } from './project-details/RisksView';
 
 const ProjectDetails = () => {
     const { id, taskId } = useParams();
@@ -113,7 +114,7 @@ const ProjectDetails = () => {
     const [shareEmail, setShareEmail] = useState('');
     const [showBackgroundModal, setShowBackgroundModal] = useState(false);
     const [showSettingsModal, setShowSettingsModal] = useState(false);
-    const [settingsForm, setSettingsForm] = useState({ name: '', description: '' });
+    const [settingsForm, setSettingsForm] = useState({ name: '', description: '', budget: '', budget_currency: 'USD', actual_cost: '' });
     const [newStatusName, setNewStatusName] = useState('');
     const [newStatusColor, setNewStatusColor] = useState('#E3E6EB');
     const [newStatusCategory, setNewStatusCategory] = useState('TODO');
@@ -1113,7 +1114,13 @@ const ProjectDetails = () => {
     };
 
     const openSettings = () => {
-        setSettingsForm({ name: project.name, description: project.description });
+        setSettingsForm({
+            name: project.name,
+            description: project.description,
+            budget: project.budget ?? '',
+            budget_currency: project.budget_currency || 'USD',
+            actual_cost: project.actual_cost ?? '',
+        });
         setShowSettingsModal(true);
         setShowMoreMenu(false);
     };
@@ -1212,8 +1219,14 @@ const ProjectDetails = () => {
     const handleUpdateProjectSettings = async (e) => {
         e.preventDefault();
         try {
-            await api.patch(`/projects/projects/${id}/`, settingsForm);
-            setProject({ ...project, ...settingsForm });
+            const payload = {
+                ...settingsForm,
+                budget: settingsForm.budget === '' ? null : settingsForm.budget,
+                actual_cost: settingsForm.actual_cost === '' ? null : settingsForm.actual_cost,
+                budget_currency: (settingsForm.budget_currency || 'USD').toUpperCase(),
+            };
+            const res = await api.patch(`/projects/projects/${id}/`, payload);
+            setProject({ ...project, ...(res.data || payload) });
             setShowSettingsModal(false);
             showToast('Settings updated!', 'success');
         } catch (error) { showToast('Failed to update settings', 'error'); }
@@ -1702,6 +1715,9 @@ const ProjectDetails = () => {
                         <button onClick={() => setViewMode('overview')} className={`px-2.5 h-9 flex items-center border-b-2 text-[13px] font-medium transition-colors ${viewMode === 'overview' ? 'border-[#1B1F27] text-[#1B1F27]' : 'border-transparent text-[#697180] hover:text-[#1B1F27]'}`}>
                             Overview
                         </button>
+                        <button onClick={() => setViewMode('risks')} className={`px-2.5 h-9 flex items-center border-b-2 text-[13px] font-medium transition-colors ${viewMode === 'risks' ? 'border-[#1B1F27] text-[#1B1F27]' : 'border-transparent text-[#697180] hover:text-[#1B1F27]'}`}>
+                            Risks
+                        </button>
                         <button onClick={() => setViewMode('calendar')} className={`px-2.5 h-9 flex items-center border-b-2 text-[13px] font-medium transition-colors ${viewMode === 'calendar' ? 'border-[#1B1F27] text-[#1B1F27]' : 'border-transparent text-[#697180] hover:text-[#1B1F27]'}`}>
                             Calendar
                         </button>
@@ -1971,6 +1987,14 @@ const ProjectDetails = () => {
                         capacities={capacities}
                         setShowCapacityModal={setShowCapacityModal}
                         timeEntries={timeEntries}
+                    />
+                )}
+
+                {viewMode === 'risks' && (
+                    <RisksView
+                        project={project}
+                        openSettings={openSettings}
+                        showToast={showToast}
                     />
                 )}
 
@@ -3706,6 +3730,42 @@ const ProjectDetails = () => {
                                         value={settingsForm.description}
                                         onChange={e => setSettingsForm({ ...settingsForm, description: e.target.value })}
                                     />
+                                </div>
+                                <div className="grid grid-cols-3 gap-3">
+                                    <div>
+                                        <label className="block text-xs font-bold text-[#697180] uppercase mb-1">Budget</label>
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            step="0.01"
+                                            placeholder="0.00"
+                                            className="w-full p-2 border border-[#E3E6EB] rounded text-[#1B1F27] focus:border-[#3B54D6] outline-none"
+                                            value={settingsForm.budget}
+                                            onChange={e => setSettingsForm({ ...settingsForm, budget: e.target.value })}
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-bold text-[#697180] uppercase mb-1">Currency</label>
+                                        <input
+                                            type="text"
+                                            maxLength={3}
+                                            className="w-full p-2 border border-[#E3E6EB] rounded text-[#1B1F27] focus:border-[#3B54D6] outline-none uppercase"
+                                            value={settingsForm.budget_currency}
+                                            onChange={e => setSettingsForm({ ...settingsForm, budget_currency: e.target.value.toUpperCase() })}
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-bold text-[#697180] uppercase mb-1">Actual cost</label>
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            step="0.01"
+                                            placeholder="0.00"
+                                            className="w-full p-2 border border-[#E3E6EB] rounded text-[#1B1F27] focus:border-[#3B54D6] outline-none"
+                                            value={settingsForm.actual_cost}
+                                            onChange={e => setSettingsForm({ ...settingsForm, actual_cost: e.target.value })}
+                                        />
+                                    </div>
                                 </div>
 
                                 <div className="border-t border-[#E3E6EB] pt-4">

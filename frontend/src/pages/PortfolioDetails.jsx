@@ -70,7 +70,7 @@ const PortfolioDetails = () => {
         setIsLinkModalOpen(true);
         setSelectedProjectIds([]);
         try {
-            const res = await api.get('/projects/');
+            const res = await api.get('/projects/projects/');
             // Filter out projects already in this portfolio
             // Assuming portfolio.id is number/string matching params
             const currentId = parseInt(id);

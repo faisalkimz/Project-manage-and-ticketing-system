@@ -5,9 +5,12 @@ from rest_framework.permissions import IsAuthenticated
 from django.db.models import Count, Q, Avg, F, Sum
 from django.utils import timezone
 from django.http import HttpResponse
-from datetime import timedelta
+from datetime import date, timedelta
 from projects.access import projects_for
-from projects.models import Project, Task, Sprint, TaskHistory, ProjectStatus, done_status_values
+from projects.models import (
+    Project, ProjectRisk, Task, Sprint, TaskHistory, ProjectStatus,
+    done_status_values,
+)
 from tickets.access import tickets_for
 from core_api.csv_safety import safe_csv_row
 import csv
@@ -24,6 +27,45 @@ def get_accessible_projects_qs(user):
     return projects_for(user)
 
 
+def parse_date_range(request):
+    """Read start_date and end_date as YYYY-MM-DD values.
+
+    Returns (start, end, error_response). The dates are optional.
+    """
+    start_raw = (request.query_params.get('start_date') or '').strip()
+    end_raw = (request.query_params.get('end_date') or '').strip()
+    try:
+        start = date.fromisoformat(start_raw) if start_raw else None
+        end = date.fromisoformat(end_raw) if end_raw else None
+    except ValueError:
+        return None, None, Response(
+            {'error': 'Dates must use the YYYY-MM-DD format.'}, status=400,
+        )
+    if start and end and start > end:
+        return None, None, Response(
+            {'error': 'start_date must not be after end_date.'}, status=400,
+        )
+    return start, end, None
+
+
+def filter_created_range(queryset, start, end):
+    """Keep rows whose created_at date is inside the range."""
+    if start:
+        queryset = queryset.filter(created_at__date__gte=start)
+    if end:
+        queryset = queryset.filter(created_at__date__lte=end)
+    return queryset
+
+
+def filter_date_range(queryset, field, start, end):
+    """Keep rows whose date field is inside the range."""
+    if start:
+        queryset = queryset.filter(**{f'{field}__gte': start})
+    if end:
+        queryset = queryset.filter(**{f'{field}__lte': end})
+    return queryset
+
+
 class ReportsViewSet(viewsets.ViewSet):
     permission_classes = [IsAuthenticated]
 
@@ -31,10 +73,15 @@ class ReportsViewSet(viewsets.ViewSet):
     def dashboard_stats(self, request):
         """Aggregate stats for the main dashboard"""
         user = request.user
+        start, end, error = parse_date_range(request)
+        if error:
+            return error
         
         # Determine scope
         projects = get_accessible_projects_qs(user)
+        projects = filter_date_range(projects, 'start_date', start, end)
         tasks = Task.objects.filter(project__in=projects)
+        tasks = filter_created_range(tasks, start, end)
         tickets = tickets_for(user)
         
         # KPI 1: Task Completion Rate (This Month)
@@ -59,13 +106,18 @@ class ReportsViewSet(viewsets.ViewSet):
     @action(detail=False, methods=['get'])
     def project_health(self, request):
         """Health metrics for all projects"""
+        start, end, error = parse_date_range(request)
+        if error:
+            return error
         projects = get_accessible_projects_qs(request.user)
+        projects = filter_date_range(projects, 'start_date', start, end)
         data = []
         
         for project in projects:
-            total_tasks = project.tasks.count()
-            completed = project.tasks.filter(status__in=done_status_values(project)).count()
-            overdue = project.tasks.filter(status__in=['TODO', 'IN_PROGRESS'], due_date__lt=timezone.now().date()).count()
+            tasks = filter_created_range(project.tasks, start, end)
+            total_tasks = tasks.count()
+            completed = tasks.filter(status__in=done_status_values(project)).count()
+            overdue = tasks.filter(status__in=['TODO', 'IN_PROGRESS'], due_date__lt=timezone.now().date()).count()
             
             progress = int((completed / total_tasks * 100)) if total_tasks > 0 else 0
             
@@ -161,12 +213,18 @@ class ReportsViewSet(viewsets.ViewSet):
     @action(detail=False, methods=['get'])
     def workload(self, request):
         """Detailed workload by user"""
+        start, end, error = parse_date_range(request)
+        if error:
+            return error
         project_id = request.query_params.get('project_id')
         projects = get_accessible_projects_qs(request.user)
         if project_id:
             projects = projects.filter(id=project_id)
             
-        distribution = Task.objects.filter(project__in=projects).exclude(assigned_to=None).values(
+        workload_tasks = filter_created_range(
+            Task.objects.filter(project__in=projects), start, end,
+        )
+        distribution = workload_tasks.exclude(assigned_to=None).values(
             'assigned_to__username', 'assigned_to__id'
         ).annotate(
             total_tasks=Count('id'),
@@ -221,18 +279,27 @@ class ReportsViewSet(viewsets.ViewSet):
         """Export reports to CSV"""
         report_type = request.query_params.get('type', 'tasks')
         project_id = request.query_params.get('project_id')
+        start, end, error = parse_date_range(request)
+        if error:
+            return error
         
         response = HttpResponse(content_type='text/csv')
         response['Content-Disposition'] = f'attachment; filename="{report_type}_report.csv"'
         
         writer = csv.writer(response)
-        projects = get_accessible_projects_qs(request.user)
+        all_projects = get_accessible_projects_qs(request.user)
         if project_id:
-            projects = projects.filter(id=project_id)
+            all_projects = all_projects.filter(id=project_id)
+        projects = filter_date_range(all_projects, 'start_date', start, end)
         
         if report_type == 'tasks':
-            # Export tasks
-            tasks = Task.objects.filter(project__in=projects).distinct()
+            # Export tasks created inside the date range
+            tasks = filter_created_range(
+                Task.objects.filter(project__in=all_projects).select_related(
+                    'project', 'assigned_to',
+                ).distinct(),
+                start, end,
+            )
             
             writer.writerow(['ID', 'Title', 'Project', 'Status', 'Priority', 'Assigned To', 'Due Date', 'Story Points'])
             for task in tasks:
@@ -248,8 +315,12 @@ class ReportsViewSet(viewsets.ViewSet):
                 ]))
         
         elif report_type == 'projects':
-            # Export projects
-            writer.writerow(['ID', 'Name', 'Status', 'Start Date', 'End Date', 'Total Tasks', 'Completed Tasks', 'Members'])
+            # Export projects started inside the date range
+            writer.writerow([
+                'ID', 'Name', 'Status', 'Start Date', 'End Date',
+                'Budget', 'Currency', 'Actual Cost',
+                'Total Tasks', 'Completed Tasks', 'Members',
+            ])
             for project in projects:
                 total_tasks = project.tasks.count()
                 completed = project.tasks.filter(status__in=done_status_values(project)).count()
@@ -259,14 +330,20 @@ class ReportsViewSet(viewsets.ViewSet):
                     project.status,
                     project.start_date.strftime('%Y-%m-%d'),
                     project.end_date.strftime('%Y-%m-%d') if project.end_date else '',
+                    project.budget if project.budget is not None else '',
+                    project.budget_currency,
+                    project.actual_cost if project.actual_cost is not None else '',
                     total_tasks,
                     completed,
                     project.members.count()
                 ]))
         
         elif report_type == 'workload':
-            # Export workload
-            distribution = Task.objects.filter(project__in=projects).exclude(assigned_to=None).values(
+            # Export workload for tasks created inside the date range
+            workload_tasks = filter_created_range(
+                Task.objects.filter(project__in=all_projects), start, end,
+            )
+            distribution = workload_tasks.exclude(assigned_to=None).values(
                 'assigned_to__username'
             ).annotate(
                 total_tasks=Count('id'),
@@ -282,6 +359,32 @@ class ReportsViewSet(viewsets.ViewSet):
                     item['open_tasks'],
                     item['total_points'] or 0
                 ]))
+
+        elif report_type == 'risks':
+            # Export project risks raised inside the date range
+            risks = filter_created_range(
+                ProjectRisk.objects.filter(project__in=all_projects).select_related(
+                    'project', 'owner',
+                ),
+                start, end,
+            ).order_by('project__name', '-id')
+            writer.writerow([
+                'ID', 'Project', 'Title', 'Status', 'Probability', 'Impact',
+                'Score', 'Owner', 'Due Date', 'Mitigation Plan',
+            ])
+            for risk in risks:
+                writer.writerow(safe_csv_row([
+                    risk.id,
+                    risk.project.name,
+                    risk.title,
+                    risk.status,
+                    risk.probability,
+                    risk.impact,
+                    risk.score,
+                    risk.owner.username if risk.owner else 'Unassigned',
+                    risk.due_date.strftime('%Y-%m-%d') if risk.due_date else '',
+                    risk.mitigation_plan,
+                ]))
         
         return response
     
@@ -290,6 +393,9 @@ class ReportsViewSet(viewsets.ViewSet):
         """Export reports to PDF"""
         report_type = request.query_params.get('type', 'tasks')
         project_id = request.query_params.get('project_id')
+        start, end, error = parse_date_range(request)
+        if error:
+            return error
         
         response = HttpResponse(content_type='application/pdf')
         response['Content-Disposition'] = f'attachment; filename="{report_type}_report.pdf"'
@@ -298,15 +404,18 @@ class ReportsViewSet(viewsets.ViewSet):
         elements = []
         styles = getSampleStyleSheet()
         
-        projects = get_accessible_projects_qs(request.user)
+        all_projects = get_accessible_projects_qs(request.user)
         if project_id:
-            projects = projects.filter(id=project_id)
+            all_projects = all_projects.filter(id=project_id)
+        projects = filter_date_range(all_projects, 'start_date', start, end)
         
         # Title
         title_text = f"{report_type.title()} Report"
+        if start or end:
+            title_text += f" ({start or '...'} to {end or '...'})"
         if project_id:
             try:
-                project = projects.get(id=project_id)
+                project = all_projects.get(id=project_id)
                 title_text += f" - {project.name}"
             except Project.DoesNotExist:
                 pass
@@ -322,7 +431,12 @@ class ReportsViewSet(viewsets.ViewSet):
             data.append(headers)
             
             # Content
-            tasks = Task.objects.filter(project__in=projects).distinct()
+            tasks = filter_created_range(
+                Task.objects.filter(project__in=all_projects).select_related(
+                    'project', 'assigned_to',
+                ).distinct(),
+                start, end,
+            )
                 
             for task in tasks:
                 assignee = task.assigned_to.username if task.assigned_to else 'Unassigned'
@@ -337,7 +451,7 @@ class ReportsViewSet(viewsets.ViewSet):
                 ])
                 
         elif report_type == 'projects':
-            headers = ['Name', 'Status', 'Start Date', 'Tasks', 'Progress']
+            headers = ['Name', 'Status', 'Start Date', 'Budget', 'Tasks', 'Progress']
             data.append(headers)
             
             for p in projects:
@@ -345,13 +459,36 @@ class ReportsViewSet(viewsets.ViewSet):
                 done = p.tasks.filter(status__in=done_status_values(p)).count()
                 progress = f"{int(done/total*100)}%" if total > 0 else "0%"
                 start_date = p.start_date.strftime('%Y-%m-%d') if p.start_date else '-'
+                budget = f"{p.budget_currency} {p.budget:,.2f}" if p.budget is not None else '-'
                 
                 data.append([
                     p.name,
                     p.status,
                     start_date,
+                    budget,
                     f"{done}/{total}",
                     progress
+                ])
+
+        elif report_type == 'risks':
+            headers = ['Project', 'Risk', 'Status', 'P', 'I', 'Score', 'Owner', 'Due Date']
+            data.append(headers)
+            risks = filter_created_range(
+                ProjectRisk.objects.filter(project__in=all_projects).select_related(
+                    'project', 'owner',
+                ),
+                start, end,
+            ).order_by('project__name', '-id')
+            for risk in risks:
+                data.append([
+                    risk.project.name[:24],
+                    risk.title[:30] + '...' if len(risk.title) > 30 else risk.title,
+                    risk.status,
+                    str(risk.probability),
+                    str(risk.impact),
+                    str(risk.score),
+                    risk.owner.username if risk.owner else 'Unassigned',
+                    risk.due_date.strftime('%Y-%m-%d') if risk.due_date else '-',
                 ])
         
         # Create Table
@@ -380,8 +517,13 @@ class ReportsViewSet(viewsets.ViewSet):
     def kpis(self, request):
         """Get Key Performance Indicators"""
         user = request.user
+        start, end, error = parse_date_range(request)
+        if error:
+            return error
         projects = get_accessible_projects_qs(user)
-        tasks = Task.objects.filter(project__in=projects)
+        tasks = filter_created_range(
+            Task.objects.filter(project__in=projects), start, end,
+        )
         
         now = timezone.now()
         start_of_week = now - timedelta(days=now.weekday())
@@ -424,7 +566,10 @@ class ReportsViewSet(viewsets.ViewSet):
             kpis['task_completion_rate']['value'] = int((completed_tasks / total_tasks) * 100)
         
         # Average Velocity
-        completed_sprints = Sprint.objects.filter(project__in=projects, status='COMPLETED')
+        completed_sprints = filter_date_range(
+            Sprint.objects.filter(project__in=projects, status='COMPLETED'),
+            'end_date', start, end,
+        )
         if completed_sprints.exists():
             total_velocity = 0
             for sprint in completed_sprints:

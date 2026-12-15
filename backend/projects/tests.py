@@ -8,8 +8,8 @@ from rest_framework import status
 from users.models import User, Enterprise
 from .models import (
     Deliverable, Milestone, Portfolio, Project, ProjectCategory, ProjectGoal,
-    ProjectMember, ProjectStatus, Sprint, SprintCapacity, SprintRetrospective,
-    Tag, Task, TaskTemplate,
+    ProjectMember, ProjectRisk, ProjectStatus, Sprint, SprintCapacity,
+    SprintRetrospective, Tag, Task, TaskTemplate,
 )
 
 
@@ -44,6 +44,125 @@ class ProjectCreatorRoleTests(APITestCase):
         )
         self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
         self.assertFalse(Project.objects.filter(name='Guest Project').exists())
+
+
+class ProjectRiskAndBudgetTests(APITestCase):
+    """A project stores budget fields and a risk register managed by project writers."""
+
+    def setUp(self):
+        self.enterprise = Enterprise.objects.create(name='Risk Co', domain='risk.test')
+        self.other_enterprise = Enterprise.objects.create(name='Other Risk Co', domain='other-risk.test')
+        self.owner = User.objects.create_user(
+            username='risk_owner', email='owner@risk.test', password='Password123!',
+            role='ADMIN', enterprise=self.enterprise,
+        )
+        self.viewer = User.objects.create_user(
+            username='risk_viewer', email='viewer@risk.test', password='Password123!',
+            role='MEMBER', enterprise=self.enterprise,
+        )
+        self.outsider = User.objects.create_user(
+            username='risk_outsider', email='outsider@other-risk.test', password='Password123!',
+            role='ADMIN', enterprise=self.other_enterprise,
+        )
+        self.project = Project.objects.create(
+            name='Risk Board', key='RISK', created_by=self.owner,
+        )
+        self.project.members.add(self.owner, self.viewer)
+        ProjectMember.objects.create(project=self.project, user=self.viewer, role='VIEWER')
+        self.client.force_authenticate(user=self.owner)
+
+    def test_project_budget_fields_are_saved_and_negative_values_are_refused(self):
+        res = self.client.patch(
+            f'/api/projects/projects/{self.project.id}/',
+            {'budget': '25000.00', 'budget_currency': 'EUR', 'actual_cost': '12000.50'},
+            format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        self.project.refresh_from_db()
+        self.assertEqual(str(self.project.budget), '25000.00')
+        self.assertEqual(self.project.budget_currency, 'EUR')
+        self.assertEqual(str(self.project.actual_cost), '12000.50')
+
+        bad = self.client.patch(
+            f'/api/projects/projects/{self.project.id}/', {'budget': '-5'}, format='json',
+        )
+        self.assertEqual(bad.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('budget', bad.data)
+
+    def test_risk_is_created_with_a_score_and_listed_by_project(self):
+        res = self.client.post('/api/projects/risks/', {
+            'project': self.project.id,
+            'title': 'Vendor delay',
+            'probability': 4,
+            'impact': 5,
+            'owner': self.owner.id,
+        }, format='json')
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+        self.assertEqual(res.data['score'], 20)
+        self.assertEqual(res.data['status'], 'OPEN')
+        self.assertEqual(res.data['owner_details']['username'], 'risk_owner')
+        risk = ProjectRisk.objects.get(pk=res.data['id'])
+        self.assertEqual(risk.created_by, self.owner)
+
+        listed = self.client.get(f'/api/projects/risks/?project_id={self.project.id}')
+        self.assertEqual(listed.status_code, status.HTTP_200_OK)
+        self.assertEqual([row['id'] for row in listed.data], [risk.id])
+
+    def test_risk_probability_and_impact_must_be_between_one_and_five(self):
+        res = self.client.post('/api/projects/risks/', {
+            'project': self.project.id, 'title': 'Bad risk', 'probability': 6,
+        }, format='json')
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('probability', res.data)
+
+        res = self.client.post('/api/projects/risks/', {
+            'project': self.project.id, 'title': 'Bad risk', 'impact': 0,
+        }, format='json')
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('impact', res.data)
+
+    def test_project_viewer_can_read_risks_but_not_change_them(self):
+        risk = ProjectRisk.objects.create(
+            project=self.project, title='Read only risk', created_by=self.owner,
+        )
+        self.client.force_authenticate(user=self.viewer)
+        self.assertEqual(
+            self.client.get(f'/api/projects/risks/?project_id={self.project.id}').status_code,
+            status.HTTP_200_OK,
+        )
+        self.assertEqual(
+            self.client.patch(f'/api/projects/risks/{risk.id}/', {'status': 'CLOSED'}, format='json').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+        self.assertEqual(
+            self.client.post('/api/projects/risks/', {
+                'project': self.project.id, 'title': 'Viewer risk',
+            }, format='json').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+        self.assertEqual(
+            self.client.delete(f'/api/projects/risks/{risk.id}/').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+    def test_other_company_cannot_see_or_change_a_risk(self):
+        risk = ProjectRisk.objects.create(
+            project=self.project, title='Private risk', created_by=self.owner,
+        )
+        self.client.force_authenticate(user=self.outsider)
+        self.assertEqual(
+            self.client.get(f'/api/projects/risks/?project_id={self.project.id}').status_code,
+            status.HTTP_200_OK,
+        )
+        self.assertEqual(self.client.get('/api/projects/risks/').data, [])
+        self.assertEqual(
+            self.client.patch(f'/api/projects/risks/{risk.id}/', {'title': 'Hijacked'}, format='json').status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+        self.assertEqual(
+            self.client.delete(f'/api/projects/risks/{risk.id}/').status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
 
 
 class TaskKeyReuseTests(APITestCase):

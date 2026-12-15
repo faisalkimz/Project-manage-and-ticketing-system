@@ -6,7 +6,7 @@ from .views import (
     ProjectGoalViewSet, DeliverableViewSet, ProjectStatusViewSet,
     SprintViewSet, ReleaseViewSet, SprintRetrospectiveViewSet, SprintCapacityViewSet,
     RemindersViewSet, CustomFieldDefinitionViewSet, TaskTemplateViewSet,
-    ReportViewSet, ScheduledReportViewSet
+    ReportViewSet, ScheduledReportViewSet, ProjectRiskViewSet
 )
 
 router = DefaultRouter()
@@ -16,6 +16,7 @@ router.register(r'checklists', TaskChecklistItemViewSet)
 router.register(r'tags', TagViewSet)
 router.register(r'custom-fields', CustomFieldDefinitionViewSet)
 router.register(r'milestones', MilestoneViewSet)
+router.register(r'risks', ProjectRiskViewSet)
 router.register(r'categories', ProjectCategoryViewSet)
 router.register(r'portfolios', PortfolioViewSet)
 router.register(r'programs', ProgramViewSet)

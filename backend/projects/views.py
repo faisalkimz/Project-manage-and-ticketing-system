@@ -17,8 +17,8 @@ from .models import (
     Project, Task, TaskChecklistItem, Tag, Milestone, ProjectCategory,
     Portfolio, Program, ProjectGoal, Deliverable, ProjectStatus, Sprint,
     Release, SprintRetrospective, SprintCapacity, TaskHistory, CustomFieldDefinition,
-    Report, TaskTemplate, ScheduledReport, ProjectMember, resolve_task_status,
-    new_card_status, next_project_key,
+    Report, TaskTemplate, ScheduledReport, ProjectMember, ProjectRisk,
+    resolve_task_status, new_card_status, next_project_key,
 )
 from .serializers import (
     ProjectSerializer, TaskSerializer, TaskChecklistItemSerializer, TagSerializer, MilestoneSerializer,
@@ -26,7 +26,8 @@ from .serializers import (
     ProjectGoalSerializer, DeliverableSerializer, ProjectStatusSerializer,
     SprintSerializer, ReleaseSerializer, SprintRetrospectiveSerializer,
     SprintCapacitySerializer, ReminderSerializer, CustomFieldDefinitionSerializer,
-    ReportSerializer, TaskTemplateSerializer, ScheduledReportSerializer
+    ReportSerializer, TaskTemplateSerializer, ScheduledReportSerializer,
+    ProjectRiskSerializer,
 )
 # Import Ticket model lazily to avoid circular imports in some test setups
 try:
@@ -859,6 +860,47 @@ class ProjectViewSet(viewsets.ModelViewSet):
         project.visibility = visibility
         project.save(update_fields=['visibility'])
         return Response({'status': 'updated', 'visibility': project.visibility})
+
+class ProjectRiskViewSet(viewsets.ModelViewSet):
+    """Stored project risks, limited to the projects the caller can see."""
+    queryset = ProjectRisk.objects.all()
+    serializer_class = ProjectRiskSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        return scoped_to_visible_projects(
+            ProjectRisk.objects.select_related('project', 'owner'),
+            self.request.user,
+            project_id=self.request.query_params.get('project_id'),
+        )
+
+    def _check_owner(self, owner):
+        if owner is None or self.request.user.is_superuser:
+            return
+        if owner.enterprise_id != self.request.user.enterprise_id:
+            raise PermissionDenied('You can only assign a risk to a person in your company.')
+
+    def perform_create(self, serializer):
+        project = serializer.validated_data.get('project')
+        if not can_access_project(self.request.user, project):
+            raise PermissionDenied('You do not have access to that project.')
+        _require_project_writer(self.request.user, project)
+        self._check_owner(serializer.validated_data.get('owner'))
+        serializer.save(created_by=self.request.user)
+
+    def perform_update(self, serializer):
+        risk = self.get_object()
+        _require_project_writer(self.request.user, risk.project)
+        project = serializer.validated_data.get('project')
+        if project is not None and not can_access_project(self.request.user, project):
+            raise PermissionDenied('You do not have access to that project.')
+        self._check_owner(serializer.validated_data.get('owner'))
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        _require_project_writer(self.request.user, instance.project)
+        instance.delete()
+
 
 class MilestoneViewSet(viewsets.ModelViewSet):
     queryset = Milestone.objects.all()

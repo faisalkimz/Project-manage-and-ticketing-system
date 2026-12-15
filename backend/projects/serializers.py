@@ -4,7 +4,7 @@ from .models import (
     Portfolio, Program, ProjectGoal, Deliverable, ProjectStatus, Sprint,
     Release, SprintRetrospective, SprintCapacity, TaskHistory, CustomFieldDefinition,
     Report, TaskTemplate, ScheduledReport, ProjectMember, RetiredProjectKey,
-    done_status_values, resolve_task_status,
+    ProjectRisk, done_status_values, resolve_task_status,
 )
 from users.serializers import UserSerializer
 
@@ -43,6 +43,26 @@ class ProgramSerializer(serializers.ModelSerializer):
     class Meta:
         model = Program
         fields = '__all__'
+
+class ProjectRiskSerializer(serializers.ModelSerializer):
+    owner_details = UserSerializer(source='owner', read_only=True)
+    score = serializers.IntegerField(read_only=True)
+
+    class Meta:
+        model = ProjectRisk
+        fields = '__all__'
+        read_only_fields = ['created_by', 'created_at', 'updated_at']
+
+    def validate_probability(self, value):
+        if not 1 <= value <= 5:
+            raise serializers.ValidationError('Probability must be between 1 and 5.')
+        return value
+
+    def validate_impact(self, value):
+        if not 1 <= value <= 5:
+            raise serializers.ValidationError('Impact must be between 1 and 5.')
+        return value
+
 
 class ProjectGoalSerializer(serializers.ModelSerializer):
     class Meta:
@@ -217,6 +237,7 @@ class ProjectSerializer(serializers.ModelSerializer):
     parent_project_details = serializers.SerializerMethodField()
     child_projects_details = serializers.SerializerMethodField()
     dependencies_details = serializers.SerializerMethodField()
+    risks = ProjectRiskSerializer(many=True, read_only=True)
     
     # Extra field for dashboard
     active_members = serializers.SerializerMethodField()
@@ -299,6 +320,16 @@ class ProjectSerializer(serializers.ModelSerializer):
             'in_progress': tasks.filter(status='IN_PROGRESS').count(),
         }
 
+    def validate_budget(self, value):
+        if value is not None and value < 0:
+            raise serializers.ValidationError('Budget cannot be negative.')
+        return value
+
+    def validate_actual_cost(self, value):
+        if value is not None and value < 0:
+            raise serializers.ValidationError('Actual cost cannot be negative.')
+        return value
+
     def validate_key(self, value):
         if value and RetiredProjectKey.objects.filter(
             key=value.strip().upper()
@@ -309,12 +340,11 @@ class ProjectSerializer(serializers.ModelSerializer):
         return value
 
     def to_internal_value(self, data):
-        # Clean empty strings for dates
+        # Clean empty strings for dates and money fields
         new_data = data.copy()
-        if new_data.get('start_date') == '':
-            new_data.pop('start_date')
-        if new_data.get('end_date') == '':
-            new_data.pop('end_date')
+        for field in ('start_date', 'end_date', 'budget', 'actual_cost'):
+            if new_data.get(field) == '':
+                new_data.pop(field)
         return super().to_internal_value(new_data)
 
 

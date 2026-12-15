@@ -46,6 +46,17 @@ const Reports = () => {
     const [workSchedules, setWorkSchedules] = useState([]);
     const [resourceHolidays, setResourceHolidays] = useState([]);
     const [isExporting, setIsExporting] = useState(false);
+    const [dateFrom, setDateFrom] = useState('');
+    const [dateTo, setDateTo] = useState('');
+    const [exportType, setExportType] = useState('tasks');
+    const [risks, setRisks] = useState([]);
+
+    const dateParams = () => {
+        const params = {};
+        if (dateFrom) params.start_date = dateFrom;
+        if (dateTo) params.end_date = dateTo;
+        return params;
+    };
 
     // Initial load: projects & overall stats
     useEffect(() => {
@@ -82,7 +93,8 @@ const Reports = () => {
         }
         fetchDashboardStats();
         fetchWorkload();
-    }, [selectedProjectId]);
+        fetchRisks();
+    }, [selectedProjectId, dateFrom, dateTo]);
 
     // When sprint changes, fetch burndown and burnup
     useEffect(() => {
@@ -98,12 +110,13 @@ const Reports = () => {
     const fetchInitialData = async () => {
         setLoading(true);
         try {
+            const range = dateParams();
             const [projRes, statsRes, kpiRes, healthRes, workRes] = await Promise.allSettled([
-                api.get('/projects/'),
-                api.get('/reports/analytics/dashboard_stats/'),
-                api.get('/reports/analytics/kpis/'),
-                api.get('/reports/analytics/project_health/'),
-                api.get('/reports/analytics/workload/')
+                api.get('/projects/projects/'),
+                api.get('/reports/analytics/dashboard_stats/', { params: range }),
+                api.get('/reports/analytics/kpis/', { params: range }),
+                api.get('/reports/analytics/project_health/', { params: range }),
+                api.get('/reports/analytics/workload/', { params: range })
             ]);
 
             if (projRes.status === 'fulfilled') {
@@ -132,7 +145,7 @@ const Reports = () => {
 
     const fetchDashboardStats = async () => {
         try {
-            const res = await api.get('/reports/analytics/dashboard_stats/');
+            const res = await api.get('/reports/analytics/dashboard_stats/', { params: dateParams() });
             setStats(res.data);
         } catch (err) {
             console.error(err);
@@ -141,11 +154,31 @@ const Reports = () => {
 
     const fetchWorkload = async () => {
         try {
-            const params = selectedProjectId ? { project_id: selectedProjectId } : {};
+            const params = {
+                ...dateParams(),
+                ...(selectedProjectId ? { project_id: selectedProjectId } : {}),
+            };
             const res = await api.get('/reports/analytics/workload/', { params });
             setWorkload(res.data || []);
         } catch (err) {
             console.error(err);
+        }
+    };
+
+    const fetchRisks = async () => {
+        try {
+            const params = selectedProjectId ? { project_id: selectedProjectId } : {};
+            const res = await api.get('/projects/risks/', { params });
+            const rows = Array.isArray(res.data) ? res.data : (res.data?.results || []);
+            setRisks(rows.filter((risk) => {
+                const day = (risk.created_at || '').slice(0, 10);
+                if (dateFrom && day < dateFrom) return false;
+                if (dateTo && day > dateTo) return false;
+                return true;
+            }));
+        } catch (err) {
+            console.error(err);
+            setRisks([]);
         }
     };
 
@@ -197,7 +230,7 @@ const Reports = () => {
     const handleExportCSV = async (type) => {
         try {
             setIsExporting(true);
-            const params = { type };
+            const params = { type, ...dateParams() };
             if (selectedProjectId) params.project_id = selectedProjectId;
 
             const res = await api.get('/reports/analytics/export_csv/', {
@@ -224,7 +257,7 @@ const Reports = () => {
     const handleExportPDF = async (type) => {
         try {
             setIsExporting(true);
-            const params = { type };
+            const params = { type, ...dateParams() };
             if (selectedProjectId) params.project_id = selectedProjectId;
 
             const res = await api.get('/reports/analytics/export_pdf/', {
@@ -377,6 +410,37 @@ const Reports = () => {
 
                 {/* Controls & Export */}
                 <div className="flex flex-wrap items-center gap-3">
+                    {/* Date Range */}
+                    <div className="flex items-center gap-1.5">
+                        <input
+                            type="date"
+                            value={dateFrom}
+                            onChange={(e) => setDateFrom(e.target.value)}
+                            title="Report start date"
+                            aria-label="Report start date"
+                            className="text-xs font-semibold bg-white border border-slate-200 rounded-lg px-2.5 py-2 text-slate-700 shadow-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                        />
+                        <span className="text-xs text-slate-400">to</span>
+                        <input
+                            type="date"
+                            value={dateTo}
+                            onChange={(e) => setDateTo(e.target.value)}
+                            title="Report end date"
+                            aria-label="Report end date"
+                            className="text-xs font-semibold bg-white border border-slate-200 rounded-lg px-2.5 py-2 text-slate-700 shadow-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                        />
+                        {(dateFrom || dateTo) && (
+                            <button
+                                type="button"
+                                onClick={() => { setDateFrom(''); setDateTo(''); }}
+                                className="text-[11px] font-semibold text-slate-500 hover:text-slate-800 px-1.5"
+                                title="Clear date range"
+                            >
+                                Clear
+                            </button>
+                        )}
+                    </div>
+
                     {/* Project Selector */}
                     <div className="relative">
                         <select
@@ -405,8 +469,20 @@ const Reports = () => {
 
                     {/* Export Dropdown / Buttons */}
                     <div className="flex items-center gap-1.5">
+                        <select
+                            value={exportType}
+                            onChange={(e) => setExportType(e.target.value)}
+                            title="Report to export"
+                            aria-label="Report to export"
+                            className="text-xs font-semibold bg-white border border-slate-200 rounded-lg px-2.5 py-2 text-slate-700 shadow-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                        >
+                            <option value="tasks">Tasks</option>
+                            <option value="projects">Projects</option>
+                            <option value="risks">Risks</option>
+                            <option value="workload">Workload</option>
+                        </select>
                         <button
-                            onClick={() => handleExportCSV('tasks')}
+                            onClick={() => handleExportCSV(exportType)}
                             disabled={isExporting}
                             className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition shadow-sm"
                         >
@@ -414,7 +490,7 @@ const Reports = () => {
                             CSV
                         </button>
                         <button
-                            onClick={() => handleExportPDF('tasks')}
+                            onClick={() => handleExportPDF(exportType)}
                             disabled={isExporting}
                             className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition shadow-sm"
                         >
@@ -561,6 +637,17 @@ const Reports = () => {
                 >
                     <Users className="w-4 h-4" />
                     Team Workload
+                </button>
+                <button
+                    onClick={() => setActiveTab('risks')}
+                    className={`px-4 py-2.5 text-sm font-semibold transition border-b-2 -mb-px flex items-center gap-2 ${
+                        activeTab === 'risks'
+                            ? 'border-indigo-600 text-indigo-600'
+                            : 'border-transparent text-slate-500 hover:text-slate-800'
+                    }`}
+                >
+                    <ShieldAlert className="w-4 h-4" />
+                    Risks & Budget
                 </button>
                 <button
                     onClick={() => setActiveTab('time')}
@@ -849,7 +936,123 @@ const Reports = () => {
                 </div>
             )}
 
-            {/* Tab 5: Custom Report Builder & Scheduled Reports */}
+            {/* Tab 5: Risks & Budget */}
+            {activeTab === 'risks' && (() => {
+                const budgetProjects = projects.filter(p =>
+                    !selectedProjectId || String(p.id) === String(selectedProjectId)
+                );
+                const openRisks = risks.filter(r => r.status !== 'CLOSED' && r.status !== 'ACCEPTED');
+                const highRisks = openRisks.filter(r => (r.score || 0) >= 15);
+                const money = (value, currency) => (
+                    value === null || value === undefined || value === ''
+                        ? '—'
+                        : `${currency || 'USD'} ${Number(value).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                );
+                return (
+                    <div className="space-y-6">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                            <div className="bg-white p-5 rounded-lg border border-slate-200">
+                                <p className="text-xs font-semibold text-slate-500 uppercase">Open Risks</p>
+                                <p className="text-[20px] font-semibold text-slate-900 mt-1">{openRisks.length}</p>
+                            </div>
+                            <div className="bg-white p-5 rounded-lg border border-slate-200">
+                                <p className="text-xs font-semibold text-slate-500 uppercase">High Risks (score 15+)</p>
+                                <p className={`text-[20px] font-semibold mt-1 ${highRisks.length ? 'text-rose-600' : 'text-emerald-600'}`}>{highRisks.length}</p>
+                            </div>
+                            <div className="bg-white p-5 rounded-lg border border-slate-200">
+                                <p className="text-xs font-semibold text-slate-500 uppercase">Projects with Budget</p>
+                                <p className="text-[20px] font-semibold text-slate-900 mt-1">
+                                    {budgetProjects.filter(p => p.budget !== null && p.budget !== undefined).length}
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
+                            <div className="px-6 py-4 border-b border-slate-200">
+                                <h3 className="font-bold text-slate-900 text-sm">Project Budgets</h3>
+                                <p className="text-xs text-slate-500 mt-0.5">Planned budget and actual cost for each project.</p>
+                            </div>
+                            {budgetProjects.length === 0 ? (
+                                <div className="p-10 text-center text-sm text-slate-500">No projects to show.</div>
+                            ) : (
+                                <div className="overflow-x-auto">
+                                    <table className="w-full text-sm text-left">
+                                        <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+                                            <tr>
+                                                <th className="px-4 py-3">Project</th>
+                                                <th className="px-4 py-3">Budget</th>
+                                                <th className="px-4 py-3">Actual Cost</th>
+                                                <th className="px-4 py-3">Remaining</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-slate-100">
+                                            {budgetProjects.map(p => {
+                                                const hasBoth = p.budget !== null && p.budget !== undefined && p.actual_cost !== null && p.actual_cost !== undefined;
+                                                const remaining = hasBoth ? Number(p.budget) - Number(p.actual_cost) : null;
+                                                return (
+                                                    <tr key={p.id} className="hover:bg-slate-50">
+                                                        <td className="px-4 py-3 font-medium text-slate-800">{p.name}</td>
+                                                        <td className="px-4 py-3 text-slate-600">{money(p.budget, p.budget_currency)}</td>
+                                                        <td className="px-4 py-3 text-slate-600">{money(p.actual_cost, p.budget_currency)}</td>
+                                                        <td className={`px-4 py-3 font-semibold ${remaining !== null && remaining < 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
+                                                            {money(remaining, p.budget_currency)}
+                                                        </td>
+                                                    </tr>
+                                                );
+                                            })}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
+                            <div className="px-6 py-4 border-b border-slate-200">
+                                <h3 className="font-bold text-slate-900 text-sm">Risk Register</h3>
+                                <p className="text-xs text-slate-500 mt-0.5">
+                                    {dateFrom || dateTo ? 'Risks raised in the selected date range.' : 'All risks on the projects you can see.'}
+                                </p>
+                            </div>
+                            {risks.length === 0 ? (
+                                <div className="p-10 text-center text-sm text-slate-500">No risks recorded yet.</div>
+                            ) : (
+                                <div className="overflow-x-auto">
+                                    <table className="w-full text-sm text-left">
+                                        <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+                                            <tr>
+                                                <th className="px-4 py-3">Risk</th>
+                                                <th className="px-4 py-3">Project</th>
+                                                <th className="px-4 py-3">Score</th>
+                                                <th className="px-4 py-3">Status</th>
+                                                <th className="px-4 py-3">Owner</th>
+                                                <th className="px-4 py-3">Due Date</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-slate-100">
+                                            {risks.map(risk => (
+                                                <tr key={risk.id} className="hover:bg-slate-50">
+                                                    <td className="px-4 py-3 font-medium text-slate-800">{risk.title}</td>
+                                                    <td className="px-4 py-3 text-slate-600">{projects.find(p => p.id === risk.project)?.name || `Project #${risk.project}`}</td>
+                                                    <td className="px-4 py-3">
+                                                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${(risk.score || 0) >= 15 ? 'bg-rose-50 text-rose-700' : (risk.score || 0) >= 8 ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'}`}>
+                                                            {risk.score}
+                                                        </span>
+                                                    </td>
+                                                    <td className="px-4 py-3 text-slate-600">{risk.status}</td>
+                                                    <td className="px-4 py-3 text-slate-600">{risk.owner_details?.username || 'Unassigned'}</td>
+                                                    <td className="px-4 py-3 text-slate-500">{risk.due_date || '—'}</td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                );
+            })()}
+
+            {/* Tab 6: Custom Report Builder & Scheduled Reports */}
             {activeTab === 'custom' && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div className="bg-white border border-slate-200 rounded-lg p-6 space-y-4">
