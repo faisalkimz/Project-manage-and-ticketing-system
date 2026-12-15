@@ -1,4 +1,4 @@
-from rest_framework import generics, permissions, status, filters, viewsets
+from rest_framework import generics, permissions, status, filters, viewsets, serializers
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.decorators import action
 from rest_framework.exceptions import (
@@ -201,19 +201,31 @@ class TeamInviteViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         role_name = self.request.data.get('role_name', 'EMPLOYEE')
+        email = serializer.validated_data.get('email')
+        # Do not send a second pending invite to the same address.
+        if TeamInvite.objects.filter(email=email, status='PENDING').exists():
+            raise serializers.ValidationError(
+                {'email': 'A pending invitation already exists for this email.'}
+            )
         import uuid
         # Token is read-only on the serializer, so generate it here.
         invite = serializer.save(invited_by=self.request.user, role=role_name, token=str(uuid.uuid4()))
-        
+
         # Send invitation email
         join_link = f"{settings.FRONTEND_URL}/invite/accept?token={invite.token}"
-        send_mail(
-            subject='Invitation to Join Mbabali PMS',
-            message=f'You have been invited to join Mbabali PMS.\n\nRole: {role_name}\n\nClick the link to join:\n{join_link}',
-            from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', 'noreply@kimz-pms.local'),
-            recipient_list=[invite.email],
-            fail_silently=False
-        )
+        try:
+            send_mail(
+                subject='Invitation to Join Mbabali PMS',
+                message=f'You have been invited to join Mbabali PMS.\n\nRole: {role_name}\n\nClick the link to join:\n{join_link}',
+                from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', 'noreply@kimz-pms.local'),
+                recipient_list=[invite.email],
+                fail_silently=False
+            )
+        except Exception as exc:
+            invite.delete()
+            raise serializers.ValidationError(
+                {'detail': f'Could not send the invitation email: {exc}'}
+            )
 
     def get_queryset(self):
         user = self.request.user

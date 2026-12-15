@@ -1114,7 +1114,8 @@ const ProjectDetails = () => {
             setShowShareModal(false);
             fetchProjectDetails();
         } catch (error) {
-            showToast('Failed to send invitation. Please try again.', 'error');
+            const data = error?.response?.data || {};
+            showToast(data.detail || data.error || (Array.isArray(data.email) ? data.email[0] : null) || 'Failed to send invitation. Please try again.', 'error');
         }
     };
 
@@ -2053,6 +2054,10 @@ const ProjectDetails = () => {
                                                     </div>
                                                 ))}
 
+                                                {groupTasks.filter(t => t.status === col.id).length === 0 && (
+                                                    <p className="text-[11px] text-[#9AA2B1] text-center py-4">No cards yet</p>
+                                                )}
+
                                             </div>
                                         </div>
                                     ))}
@@ -2265,6 +2270,9 @@ const ProjectDetails = () => {
                                                         {t.title}
                                                     </div>
                                                 ))}
+                                                {tasks.filter(t => t.status === statusKey).length === 0 && (
+                                                    <p className="text-[11px] text-[#9AA2B1] text-center py-2">No tasks</p>
+                                                )}
                                             </div>
                                         </div>
                                     ))}
@@ -2276,6 +2284,7 @@ const ProjectDetails = () => {
 
                 {viewMode === 'whiteboard' && (
                     <div className="flex-1 p-4 bg-white">
+                        <p className="text-xs text-[#697180] mb-2">No content yet — start drawing on the whiteboard below.</p>
                         <iframe
                             title="Project Whiteboard"
                             src="https://excalidraw.com/"

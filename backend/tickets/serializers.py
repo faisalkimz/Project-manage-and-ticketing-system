@@ -78,6 +78,11 @@ class TicketSerializer(serializers.ModelSerializer):
         diff = obj.sla_due_date - end_time
         return round(diff.total_seconds() / 3600, 1)
 
+    def validate_title(self, value):
+        if not value or not str(value).strip():
+            raise serializers.ValidationError('Enter a title for the ticket.')
+        return str(value).strip()
+
     def get_sla_status(self, obj):
         if not obj.sla_due_date:
             return 'NO_SLA'

@@ -130,6 +130,9 @@ const CalendarView = ({ tasks, onTaskClick }) => {
                 </div>
             </header>
             <div className="flex-1 overflow-y-auto custom-scrollbar">
+                {tasks.filter(t => t.due_date).length === 0 && (
+                    <p className="text-sm text-[#697180] text-center py-4">No tasks with due dates yet.</p>
+                )}
                 {renderCalendar()}
             </div>
         </div>

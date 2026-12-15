@@ -31,7 +31,10 @@ class TwoFactorTokenObtainPairSerializer(TokenObtainPairSerializer):
     """Issue tokens only after the account's TOTP code checks out."""
 
     def validate(self, attrs):
-        data = super().validate(attrs)
+        try:
+            data = super().validate(attrs)
+        except AuthenticationFailed:
+            raise AuthenticationFailed('Username or password is incorrect.', code='no_active_account')
         if not self.user.is_2fa_enabled:
             return data
 

@@ -147,7 +147,9 @@ const Tickets = () => {
                 'success'
             );
         } catch (err) {
-            showToast('Failed to create ticket', 'error');
+            const data = err?.response?.data || {};
+            const message = data.detail || data.error || (Array.isArray(data.title) ? data.title[0] : null) || 'Failed to create ticket';
+            showToast(message, 'error');
         }
     };
 
