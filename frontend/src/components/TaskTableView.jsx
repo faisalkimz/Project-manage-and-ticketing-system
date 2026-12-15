@@ -52,7 +52,7 @@ const TaskTableView = ({
     };
 
     const filteredTasks = tasks.filter(t => {
-        const key = `${project?.key || 'TASK'}-${t.id}`;
+        const key = t.key || `${project?.key || 'TASK'}-${t.id}`;
         const matchesSearch = !search ||
             t.title?.toLowerCase().includes(search.toLowerCase()) ||
             key.toLowerCase().includes(search.toLowerCase());
@@ -74,7 +74,7 @@ const TaskTableView = ({
     const exportCSV = () => {
         const headers = ['Key', 'Title', 'Status', 'Priority', 'Type', 'Story Points', 'Estimated Hours', 'Assignee', 'Due Date'];
         const rows = filteredTasks.map(t => [
-            `${project?.key || 'TASK'}-${t.id}`,
+            t.key || `${project?.key || 'TASK'}-${t.id}`,
             t.title || '',
             t.status,
             t.priority,
@@ -192,7 +192,7 @@ const TaskTableView = ({
                         {filteredTasks.map(task => (
                             <tr key={task.id} className="hover:bg-[#F6F7F9] group transition-colors">
                                 <td className="py-2 px-3 border-r border-[#E3E6EB] font-mono font-bold text-[#3B54D6] whitespace-nowrap">
-                                    {project?.key || 'TASK'}-{task.id}
+                                    {task.key || `${project?.key || 'TASK'}-${task.id}`}
                                 </td>
                                 <td
                                     className="py-2 px-3 border-r border-[#E3E6EB] font-medium text-[#1B1F27] cursor-pointer hover:text-[#3B54D6]"

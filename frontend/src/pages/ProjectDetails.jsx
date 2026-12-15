@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { Plus, Star, MoreHorizontal, X, Users, Share2, Clock, Paperclip, Tag, ChevronDown, GitMerge, CheckSquare, Trash2, Flag, TrendingUp, AlertCircle, Layers, PieChart, Kanban, Check, Sparkles, Loader2, Copy, Archive, Repeat, BookmarkPlus, Upload } from 'lucide-react';
 import api from '../services/api';
+import { recordRecent } from '../services/recent';
 import { SkeletonBoard, SkeletonList } from '../components/Skeleton';
 import useAuthStore from '../store/authStore';
 
@@ -410,14 +411,27 @@ const ProjectDetails = () => {
         }
     }, [tasks]);
 
+    useEffect(() => {
+        if (project?.id) recordRecent('PROJECT', project.id);
+    }, [project?.id]);
+
+    useEffect(() => {
+        if (selectedTask?.id) recordRecent('TASK', selectedTask.id);
+    }, [selectedTask?.id]);
+
     // Deep links (/projects/:id/tasks/:taskId and ?task=) open that task once,
     // so later renders (task edits) do not pull focus back to the linked task.
+    // The link accepts the numeric id or the task key, such as PRJ-12.
     const linkedTaskId = taskId || searchParams.get('task');
     const openedLinkRef = useRef(null);
     useEffect(() => {
         if (!linkedTaskId || tasks.length === 0) return;
         if (openedLinkRef.current === String(linkedTaskId)) return;
-        const target = tasks.find(t => String(t.id) === String(linkedTaskId));
+        const wanted = String(linkedTaskId).trim().toLowerCase();
+        const target = tasks.find(t =>
+            String(t.id) === String(linkedTaskId) ||
+            (t.key && t.key.toLowerCase() === wanted)
+        );
         if (!target) return;
         openedLinkRef.current = String(linkedTaskId);
         setSelectedTask(target);
@@ -2053,6 +2067,9 @@ const ProjectDetails = () => {
                             {/* Modal Header */}
                             <div className="p-6">
                                 <div className="flex items-start gap-3">
+                                    <span className="mt-2 text-xs font-bold text-[#3B54D6] tabular whitespace-nowrap">
+                                        {selectedTask.key || `${project?.key || 'TASK'}-${selectedTask.id}`}
+                                    </span>
                                     <div className="mt-1">
                                         <select
                                             className="bg-transparent border-none outline-none cursor-pointer hover:bg-white rounded p-1 transition-colors"
@@ -4531,7 +4548,7 @@ const ProjectDetails = () => {
                                         onChange={e => setNewTimeEntry({ ...newTimeEntry, task: e.target.value })}
                                     >
                                         <option value="">Select a task</option>
-                                        {tasks.map(t => <option key={t.id} value={t.id}>[{project.key}-{t.id}] {t.title}</option>)}
+                                        {tasks.map(t => <option key={t.id} value={t.id}>[{t.key || `${project.key}-${t.id}`}] {t.title}</option>)}
                                     </select>
                                 </div>
                                 <div className="grid grid-cols-2 gap-4">

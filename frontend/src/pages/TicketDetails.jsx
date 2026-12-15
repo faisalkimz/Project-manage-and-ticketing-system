@@ -6,6 +6,7 @@ import {
     Clock, Tag, Globe, Lock, FileText, Download, ArrowUpRight
 } from 'lucide-react';
 import api from '../services/api';
+import { recordRecent } from '../services/recent';
 import { SkeletonList } from '../components/Skeleton';
 import { subscribeRealtime } from '../services/realtime';
 import useAuthStore from '../store/authStore';
@@ -57,6 +58,10 @@ const TicketDetails = () => {
     // Follow the shared event stream, so a reply or a comment by another agent
     // shows up without a manual refresh.
     useEffect(() => subscribeRealtime(fetchTicket), [id]);
+
+    useEffect(() => {
+        if (ticket?.id) recordRecent('TICKET', ticket.id);
+    }, [ticket?.id]);
 
     const handlePostComment = async (parentId = null) => {
         const isReply = parentId !== null && typeof parentId !== 'object';

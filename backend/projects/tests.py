@@ -46,6 +46,52 @@ class ProjectCreatorRoleTests(APITestCase):
         self.assertFalse(Project.objects.filter(name='Guest Project').exists())
 
 
+class TaskKeyReuseTests(APITestCase):
+    """A deleted project key stays reserved, so old task keys are not reused."""
+
+    def setUp(self):
+        self.enterprise = Enterprise.objects.create(name='Key Co', domain='key.test')
+        self.owner = User.objects.create_user(
+            username='key_owner', email='owner@key.test', password='Password123!',
+            role='ADMIN', enterprise=self.enterprise,
+        )
+        self.client.force_authenticate(user=self.owner)
+
+    def test_a_new_project_does_not_reuse_the_key_of_a_deleted_project(self):
+        old_project = Project.objects.create(name='Collide Test', created_by=self.owner)
+        old_key = old_project.key
+        old_task = Task.objects.create(project=old_project, title='Old task')
+
+        res = self.client.delete(f'/api/projects/projects/{old_project.id}/')
+        self.assertEqual(res.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(Task.objects.filter(pk=old_task.pk).exists())
+
+        res = self.client.post(
+            '/api/projects/projects/', {'name': 'Collide Test'}, format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+        new_project = Project.objects.get(pk=res.data['id'])
+        self.assertNotEqual(new_project.key, old_key)
+
+        res = self.client.post('/api/projects/tasks/', {
+            'project': new_project.id, 'title': 'New task',
+        }, format='json')
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+        self.assertNotEqual(res.data['key'], old_task.key)
+
+    def test_a_deleted_project_key_cannot_be_given_again(self):
+        project = Project.objects.create(
+            name='Collide Test', key='OLDP', created_by=self.owner,
+        )
+        project.delete()
+
+        res = self.client.post('/api/projects/projects/', {
+            'name': 'Another Name', 'key': 'OLDP',
+        }, format='json')
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('key', res.data)
+
+
 class ProjectAndTaskApiTests(APITestCase):
     def setUp(self):
         self.enterprise = Enterprise.objects.create(name='TestOrg', domain='testorg.com')

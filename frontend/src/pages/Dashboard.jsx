@@ -70,13 +70,14 @@ const TaskRow = ({ task, project }) => {
     const due = dueLabel(task.due_date);
     return (
         <Link
-            to={project ? `/projects/${project.id}?tab=board` : '/projects'}
+            to={project ? `/projects/${project.id}/tasks/${task.key || task.id}` : '/projects'}
             className="group flex items-center gap-3 h-10 px-4 hover:bg-[#F6F7F9] transition-colors"
         >
             {task.status === 'IN_PROGRESS'
                 ? <Circle size={13} className="text-[#3B54D6] shrink-0" fill="#3B54D6" fillOpacity={0.15} />
                 : <Circle size={13} className="text-[#C9CFD9] shrink-0" />}
             <span className="text-[13px] text-[#1B1F27] truncate flex-1 group-hover:text-[#3B54D6] transition-colors">
+                {task.key && <span className="text-[11px] text-[#9AA2B1] mr-1.5 tabular">{task.key}</span>}
                 {task.title}
             </span>
             <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${PRIORITY_DOT[task.priority] || PRIORITY_DOT.MEDIUM}`}

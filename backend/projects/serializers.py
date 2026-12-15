@@ -3,8 +3,8 @@ from .models import (
     Project, Task, TaskChecklistItem, Tag, Milestone, ProjectCategory, 
     Portfolio, Program, ProjectGoal, Deliverable, ProjectStatus, Sprint,
     Release, SprintRetrospective, SprintCapacity, TaskHistory, CustomFieldDefinition,
-    Report, TaskTemplate, ScheduledReport, ProjectMember, done_status_values,
-    resolve_task_status,
+    Report, TaskTemplate, ScheduledReport, ProjectMember, RetiredProjectKey,
+    done_status_values, resolve_task_status,
 )
 from users.serializers import UserSerializer
 
@@ -119,7 +119,7 @@ class SubTaskSerializer(serializers.ModelSerializer):
     
     class Meta:
         model = Task
-        fields = ['id', 'title', 'status', 'priority', 'assigned_to_details', 'due_date', 'issue_type']
+        fields = ['id', 'key', 'title', 'status', 'priority', 'assigned_to_details', 'due_date', 'issue_type']
 
 class TaskChecklistItemSerializer(serializers.ModelSerializer):
     class Meta:
@@ -148,6 +148,7 @@ class TaskSerializer(serializers.ModelSerializer):
     class Meta:
         model = Task
         fields = '__all__'
+        read_only_fields = ['key']
         
     def get_is_watching(self, obj):
         request = self.context.get('request')
@@ -297,6 +298,15 @@ class ProjectSerializer(serializers.ModelSerializer):
             'todo': tasks.filter(status='TODO').count(),
             'in_progress': tasks.filter(status='IN_PROGRESS').count(),
         }
+
+    def validate_key(self, value):
+        if value and RetiredProjectKey.objects.filter(
+            key=value.strip().upper()
+        ).exists():
+            raise serializers.ValidationError(
+                'This project key belonged to a deleted project. Choose another key.'
+            )
+        return value
 
     def to_internal_value(self, data):
         # Clean empty strings for dates

@@ -8,7 +8,7 @@ from knowledge.models import Document
 from projects.models import Project, Task
 from users.models import Enterprise, Team, User
 
-from .models import Attachment, AuditLog, Comment
+from .models import Attachment, AuditLog, Comment, RecentItem
 
 
 class CommentAttachmentAdminScopeTests(APITestCase):
@@ -68,6 +68,99 @@ class CommentAttachmentAdminScopeTests(APITestCase):
 
         self.client.force_authenticate(user=self.admin_b)
         self.assertEqual(self.client.delete(detail).status_code, status.HTTP_204_NO_CONTENT)
+
+
+class RecentItemApiTests(APITestCase):
+    """Recent items are private to one user and only show items they can open."""
+
+    def setUp(self):
+        self.company = Enterprise.objects.create(name='Recent Co', domain='recent.test')
+        self.user = User.objects.create_user(
+            username='recent_user', email='recent@recent.test',
+            password='Password123!', role='MEMBER', enterprise=self.company,
+        )
+        self.colleague = User.objects.create_user(
+            username='recent_colleague', email='colleague@recent.test',
+            password='Password123!', role='MEMBER', enterprise=self.company,
+        )
+        self.outsider = User.objects.create_user(
+            username='recent_outsider', email='out@recent.test',
+            password='Password123!', role='MEMBER', enterprise=self.company,
+        )
+        self.project = Project.objects.create(
+            name='Recent Project', key='RCNT', created_by=self.user,
+            visibility='PRIVATE',
+        )
+        self.project.members.add(self.user)
+        self.task = Task.objects.create(project=self.project, title='Recent Task')
+        self.private_project = Project.objects.create(
+            name='Colleague Private', key='CLG', created_by=self.colleague,
+            visibility='PRIVATE',
+        )
+        self.private_project.members.add(self.colleague)
+        self.url = '/api/activity/recent/'
+
+    def test_user_records_lists_and_clears_recent_items(self):
+        self.client.force_authenticate(user=self.user)
+
+        res = self.client.post(self.url, {
+            'item_type': 'PROJECT', 'object_id': self.project.id,
+        }, format='json')
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+        self.assertEqual(res.data['url'], f'/projects/{self.project.id}')
+
+        res = self.client.post(self.url, {
+            'item_type': 'TASK', 'object_id': self.task.id,
+        }, format='json')
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+        self.assertEqual(res.data['url'], f'/projects/{self.project.id}/tasks/{self.task.key}')
+
+        res = self.client.get(self.url)
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            [row['item_type'] for row in res.data], ['TASK', 'PROJECT']
+        )
+
+        # Another user does not see these rows.
+        self.client.force_authenticate(user=self.colleague)
+        self.assertEqual(self.client.get(self.url).data, [])
+
+        self.client.force_authenticate(user=self.user)
+        res = self.client.delete(f'{self.url}clear/')
+        self.assertEqual(res.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertEqual(self.client.get(self.url).data, [])
+
+    def test_cannot_record_or_keep_items_you_cannot_open(self):
+        self.client.force_authenticate(user=self.outsider)
+        res = self.client.post(self.url, {
+            'item_type': 'PROJECT', 'object_id': self.private_project.id,
+        }, format='json')
+        self.assertEqual(res.status_code, status.HTTP_404_NOT_FOUND)
+        res = self.client.post(self.url, {
+            'item_type': 'TASK', 'object_id': self.task.id,
+        }, format='json')
+        self.assertEqual(res.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertFalse(RecentItem.objects.exists())
+
+        # A saved item disappears when the target is deleted or access is lost.
+        self.client.force_authenticate(user=self.user)
+        self.client.post(self.url, {
+            'item_type': 'TASK', 'object_id': self.task.id,
+        }, format='json')
+        self.task.delete()
+        self.assertEqual(self.client.get(self.url).data, [])
+
+        shared = Project.objects.create(
+            name='Shared Until Removed', key='SHRD', created_by=self.colleague,
+            visibility='PRIVATE',
+        )
+        shared.members.add(self.colleague, self.user)
+        self.client.post(self.url, {
+            'item_type': 'PROJECT', 'object_id': shared.id,
+        }, format='json')
+        self.assertEqual(len(self.client.get(self.url).data), 1)
+        shared.members.remove(self.user)
+        self.assertEqual(self.client.get(self.url).data, [])
 
 
 class MentionNotificationVisibilityTests(APITestCase):

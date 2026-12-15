@@ -18,7 +18,7 @@ from .models import (
     Portfolio, Program, ProjectGoal, Deliverable, ProjectStatus, Sprint,
     Release, SprintRetrospective, SprintCapacity, TaskHistory, CustomFieldDefinition,
     Report, TaskTemplate, ScheduledReport, ProjectMember, resolve_task_status,
-    new_card_status,
+    new_card_status, next_project_key,
 )
 from .serializers import (
     ProjectSerializer, TaskSerializer, TaskChecklistItemSerializer, TagSerializer, MilestoneSerializer,
@@ -498,18 +498,13 @@ class ProjectViewSet(viewsets.ModelViewSet):
         require_project_creator(self.request.user)
         self._assert_related_scope(serializer)
 
-        # Generate a simple key if not provided (e.g., from first 3 letters of name)
-        name = self.request.data.get('name', 'PRJ')
-        key = self.request.data.get('key')
-        if not key:
-            key = (name[:3].upper() if len(name) >= 3 else name.upper())
-            # Ensure uniqueness (simple way for now)
-            import random, string
-            suffix = ''.join(random.choices(string.digits, k=2))
-            key = f"{key}{suffix}"
-
         team = self._resolve_team(serializer)
-        instance = serializer.save(created_by=self.request.user, key=key, team=team)
+        key = self.request.data.get('key')
+        save_kwargs = {'created_by': self.request.user, 'team': team}
+        if key:
+            save_kwargs['key'] = key
+        # With no key, the model makes one that no deleted project used.
+        instance = serializer.save(**save_kwargs)
         instance.members.add(self.request.user)
 
     def perform_update(self, serializer):
@@ -538,12 +533,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
             return Response({'error': 'Selected project is not marked as a template.'}, status=400)
 
         name = request.data.get('name') or f"Copy of {template.name}"
-        clean_key = ''.join(c for c in name if c.isalnum())[:4].upper() or 'PRJ'
-        base_key = clean_key
-        count = 1
-        while Project.objects.filter(key=clean_key).exists():
-            clean_key = f"{base_key[:3]}{count}"
-            count += 1
+        clean_key = next_project_key(name)
 
         new_project = Project.objects.create(
             name=name,
@@ -604,7 +594,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
             created_by=request.user,
             is_template=True,
             status='ACTIVE',
-            key=''.join(c for c in template_name if c.isalnum())[:4].upper() or 'TMPL',
+            key=next_project_key(template_name),
             team=project.team,
             visibility='PUBLIC' if (request.data.get('is_org_wide', True) and project.team_id) else 'PRIVATE',
             background_color=project.background_color,
@@ -929,10 +919,11 @@ class TaskViewSet(viewsets.ModelViewSet):
     serializer_class = TaskSerializer
     permission_classes = [permissions.IsAuthenticated]
     filter_backends = [filters.SearchFilter]
-    search_fields = ['title', 'description']
+    search_fields = ['key', 'title', 'description']
 
     def get_queryset(self):
         project_id = self.request.query_params.get('project_id')
+        task_key = self.request.query_params.get('key')
         user = self.request.user
         
         accessible_projects = projects_for(user)
@@ -942,7 +933,9 @@ class TaskViewSet(viewsets.ModelViewSet):
         ).prefetch_related('tags', 'dependencies').filter(
             project__in=accessible_projects
         ).distinct()
-            
+
+        if task_key:
+            qs = qs.filter(key__iexact=task_key.strip())
         if project_id:
             return qs.filter(project_id=project_id)
         return qs

@@ -80,7 +80,7 @@ const CalendarView = ({ tasks, onTaskClick }) => {
                                                         task.status === 'DONE' ? 'bg-[#E6F4EC] border-[#ABF5D1] text-[#1F6B4A] line-through opacity-70' :
                                                             'bg-[#EAEDFB] border-[#C5CFF5] text-[#2E42B4]'}`}
                                             >
-                                                MB-{task.id} {task.title}
+                                                {task.key || `MB-${task.id}`} {task.title}
                                             </div>
                                         ))}
                                     </div>

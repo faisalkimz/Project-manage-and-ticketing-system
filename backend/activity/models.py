@@ -1,5 +1,6 @@
 from django.db import models
 from django.conf import settings
+from django.utils import timezone
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
 
@@ -64,6 +65,32 @@ class Attachment(models.Model):
 
     def __str__(self):
         return f"Attachment for {self.content_object}"
+
+class RecentItem(models.Model):
+    """An item a user opened recently, shown in the search palette."""
+
+    class ItemType(models.TextChoices):
+        PROJECT = 'PROJECT', 'Project'
+        TASK = 'TASK', 'Task'
+        TICKET = 'TICKET', 'Ticket'
+        DOCUMENT = 'DOCUMENT', 'Document'
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='recent_items',
+    )
+    item_type = models.CharField(max_length=20, choices=ItemType.choices)
+    object_id = models.PositiveIntegerField()
+    title = models.CharField(max_length=255)
+    url = models.CharField(max_length=500)
+    viewed_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ['-viewed_at']
+        unique_together = ['user', 'item_type', 'object_id']
+
+    def __str__(self):
+        return f'{self.user} - {self.item_type} {self.object_id}'
+
 
 class AuditLog(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)

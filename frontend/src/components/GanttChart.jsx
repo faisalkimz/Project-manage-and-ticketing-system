@@ -278,7 +278,7 @@ const GanttChart = ({ tasks, onTaskClick, onUpdateTask }) => {
                                         <div className="w-[300px] p-3 border-r border-[#E3E6EB] text-sm font-medium text-[#1B1F27] truncate sticky left-0 bg-white group-hover:bg-[#F6F7F9] z-30 flex items-center gap-3 shadow-[2px_0_5px_rgba(0,0,0,0.02)]">
                                             <div className={`w-3 h-3 rounded-[2px] shrink-0 ${task.priority === 'HIGH' ? 'bg-[#C24734]' : task.priority === 'MEDIUM' ? 'bg-[#D08A2C]' : 'bg-[#3B54D6]'}`} />
                                             <span className="truncate cursor-pointer hover:text-[#3B54D6] font-bold" onClick={() => onTaskClick?.(task)}>
-                                                <span className="text-[#697180] mr-2 text-xs">TASK-{task.id}</span>
+                                                <span className="text-[#697180] mr-2 text-xs">{task.key || `TASK-${task.id}`}</span>
                                                 {task.title}
                                             </span>
                                         </div>

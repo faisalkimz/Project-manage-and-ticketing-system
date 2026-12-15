@@ -1,7 +1,14 @@
-from django.db.models.signals import post_save, pre_save
+from django.db.models.signals import post_delete, post_save, pre_save
 from django.dispatch import receiver
-from .models import Task, Project
+from .models import Task, Project, RetiredProjectKey
 from collaboration.utils import create_notification
+
+
+@receiver(post_delete, sender=Project)
+def project_post_delete(sender, instance, **kwargs):
+    """Reserve the key of a deleted project, so task keys are not reused."""
+    if instance.key:
+        RetiredProjectKey.objects.get_or_create(key=instance.key.strip().upper())
 
 
 @receiver(post_save, sender=Task)

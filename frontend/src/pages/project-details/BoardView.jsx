@@ -227,7 +227,7 @@ export function BoardView({ navigate, project, setSelectedTask, isAddingCard, se
                                                                 <div className="flex items-center gap-2">
                                                                     {getIssueTypeIcon(task.issue_type)}
                                                                     <span className="text-[10px] font-bold text-[#697180]">
-                                                                        {project.key || 'TASK'}-{task.id}
+                                                                        {task.key || `${project.key || 'TASK'}-${task.id}`}
                                                                     </span>
                                                                     {task.source_ticket_number && (
                                                                         <span

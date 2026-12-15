@@ -8,7 +8,7 @@ export function GridView({ project, tasks, setSelectedTask, setIsTaskModalOpen, 
                                 {(rootTasks.length > 0 ? rootTasks : tasks).length > 0 ? (rootTasks.length > 0 ? rootTasks : tasks).map(task => (
                                     <div key={task.id} onClick={() => setSelectedTask(task)} className="bg-white border border-[#E3E6EB] rounded-sm p-4 hover:shadow-md transition-shadow cursor-pointer">
                                         <div className="flex items-center justify-between mb-2">
-                                            <span className="text-[10px] font-bold text-[#697180] uppercase tracking-wider">{project.key}-{task.id}</span>
+                                            <span className="text-[10px] font-bold text-[#697180] uppercase tracking-wider">{task.key || `${project.key}-${task.id}`}</span>
                                             {getIssueTypeIcon(task.issue_type)}
                                         </div>
                                         {/* Tag chips in grid */}

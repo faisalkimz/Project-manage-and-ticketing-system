@@ -1,12 +1,16 @@
-from rest_framework import viewsets, permissions
+from rest_framework import viewsets, permissions, mixins, status
 from rest_framework.decorators import action
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import PermissionDenied, NotFound, ValidationError
 from rest_framework.response import Response
 from django.contrib.contenttypes.models import ContentType
+from django.utils import timezone
 from users.utils import user_role_in
 from users.permissions import is_admin
-from .models import Comment, Attachment, AuditLog
-from .serializers import CommentSerializer, AttachmentSerializer, AuditLogSerializer
+from .models import Comment, Attachment, AuditLog, RecentItem
+from .serializers import (
+    CommentSerializer, AttachmentSerializer, AuditLogSerializer,
+    RecentItemSerializer,
+)
 from .access import (
     assert_content_target_visible, can_view_content_target, visible_content_filter,
 )
@@ -155,6 +159,108 @@ class AttachmentViewSet(viewsets.ModelViewSet):
         if content_type and object_id:
             queryset = queryset.filter(content_type__model=content_type, object_id=object_id)
         return queryset
+
+class RecentItemViewSet(
+    mixins.ListModelMixin,
+    mixins.DestroyModelMixin,
+    viewsets.GenericViewSet,
+):
+    """The signed-in user's recently opened projects, tasks and tickets."""
+
+    serializer_class = RecentItemSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        return RecentItem.objects.filter(user=self.request.user)
+
+    def _target_for(self, user, item_type, object_id):
+        """Return (title, url) for an item the user may open, else None."""
+        from projects.access import projects_for
+        from projects.models import Task
+
+        if item_type == RecentItem.ItemType.PROJECT:
+            project = projects_for(user).filter(pk=object_id).first()
+            if project is None:
+                return None
+            return project.name, f'/projects/{project.id}'
+        if item_type == RecentItem.ItemType.TASK:
+            task = Task.objects.filter(
+                pk=object_id, project__in=projects_for(user),
+            ).select_related('project').first()
+            if task is None:
+                return None
+            return task.title, f'/projects/{task.project_id}/tasks/{task.key or task.id}'
+        if item_type == RecentItem.ItemType.TICKET:
+            from tickets.access import tickets_for
+
+            ticket = tickets_for(user).filter(pk=object_id).first()
+            if ticket is None:
+                return None
+            return ticket.title, f'/tickets/{ticket.id}'
+        if item_type == RecentItem.ItemType.DOCUMENT:
+            from knowledge.access import visible_documents
+
+            document = visible_documents(user).filter(pk=object_id).first()
+            if document is None:
+                return None
+            return document.title, '/knowledge'
+        return None
+
+    def _visible_ids(self, user):
+        from projects.access import projects_for
+        from projects.models import Task
+
+        project_ids = set(projects_for(user).values_list('id', flat=True))
+        task_ids = set(
+            Task.objects.filter(project_id__in=project_ids).values_list('id', flat=True)
+        )
+        from tickets.access import tickets_for
+        from knowledge.access import visible_documents
+
+        ticket_ids = set(tickets_for(user).values_list('id', flat=True))
+        document_ids = set(visible_documents(user).values_list('id', flat=True))
+        return {
+            RecentItem.ItemType.PROJECT: project_ids,
+            RecentItem.ItemType.TASK: task_ids,
+            RecentItem.ItemType.TICKET: ticket_ids,
+            RecentItem.ItemType.DOCUMENT: document_ids,
+        }
+
+    def list(self, request, *args, **kwargs):
+        visible = self._visible_ids(request.user)
+        rows = []
+        for item in self.get_queryset()[:60]:
+            if item.object_id in visible.get(item.item_type, set()):
+                rows.append(item)
+            if len(rows) >= 20:
+                break
+        return Response(RecentItemSerializer(rows, many=True).data)
+
+    def create(self, request, *args, **kwargs):
+        item_type = str(request.data.get('item_type', '')).upper()
+        try:
+            object_id = int(request.data.get('object_id'))
+        except (TypeError, ValueError):
+            raise ValidationError({'object_id': 'A numeric id is required.'})
+        target = self._target_for(request.user, item_type, object_id)
+        if target is None:
+            raise NotFound('This item is not available.')
+        title, url = target
+        item, created = RecentItem.objects.update_or_create(
+            user=request.user, item_type=item_type, object_id=object_id,
+            defaults={'title': title[:255], 'url': url, 'viewed_at': timezone.now()},
+        )
+        serializer = self.get_serializer(item)
+        return Response(
+            serializer.data,
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
+
+    @action(detail=False, methods=['delete'])
+    def clear(self, request):
+        self.get_queryset().delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
 
 class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = AuditLog.objects.all().order_by('-timestamp')

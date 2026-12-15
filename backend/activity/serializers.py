@@ -1,6 +1,6 @@
 from rest_framework import serializers
 from django.contrib.contenttypes.models import ContentType
-from .models import Comment, Attachment, AuditLog
+from .models import Comment, Attachment, AuditLog, RecentItem
 from users.serializers import UserSerializer
 from core_api.media import media_url
 from core_api.upload_types import validate_uploaded_file
@@ -48,6 +48,13 @@ class AttachmentSerializer(serializers.ModelSerializer):
             instance.file.name if instance.file else None, user, request
         )
         return data
+
+class RecentItemSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = RecentItem
+        fields = ['id', 'item_type', 'object_id', 'title', 'url', 'viewed_at']
+        read_only_fields = ['title', 'url', 'viewed_at']
+
 
 class AuditLogSerializer(serializers.ModelSerializer):
     user_details = UserSerializer(source='user', read_only=True)

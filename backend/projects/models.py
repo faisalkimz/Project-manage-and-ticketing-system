@@ -56,6 +56,7 @@ class Project(models.Model):
 
     name = models.CharField(max_length=255)
     key = models.CharField(max_length=10, unique=True, blank=True, null=True)
+    task_sequence = models.PositiveIntegerField(default=0)
     description = models.TextField(blank=True)
     start_date = models.DateField(default=timezone.now) # Django handles datetime -> date conversion
     end_date = models.DateField(null=True, blank=True)
@@ -84,8 +85,51 @@ class Project(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    def save(self, *args, **kwargs):
+        if not self.key:
+            self.key = next_project_key(self.name, exclude_pk=self.pk)
+        super().save(*args, **kwargs)
+
     def __str__(self):
         return self.name
+
+
+class RetiredProjectKey(models.Model):
+    """A project key that belonged to a deleted project.
+
+    Task keys start with the key of their project. If a new project gets the
+    key of a deleted project, its tasks get task keys that were used before,
+    such as OLD-1. An old link would then open a different task. So a deleted
+    project key stays reserved.
+    """
+    key = models.CharField(max_length=10, unique=True)
+    retired_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.key
+
+
+def project_key_is_free(key, exclude_pk=None):
+    key = (key or '').strip()
+    if not key:
+        return False
+    qs = Project.objects.filter(key__iexact=key)
+    if exclude_pk:
+        qs = qs.exclude(pk=exclude_pk)
+    if qs.exists():
+        return False
+    return not RetiredProjectKey.objects.filter(key=key.upper()).exists()
+
+
+def next_project_key(name, exclude_pk=None):
+    """Return a project key that no live or deleted project has used."""
+    base = ''.join(c for c in (name or '') if c.isalnum())[:4].upper() or 'PRJ'
+    key = base
+    count = 1
+    while not project_key_is_free(key, exclude_pk=exclude_pk):
+        key = f'{base[:3]}{count}'
+        count += 1
+    return key
 
 class ProjectGoal(models.Model):
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='goals')
@@ -219,6 +263,7 @@ class Task(models.Model):
         FEATURE = 'FEATURE', 'Feature Request'
 
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='tasks')
+    key = models.CharField(max_length=32, unique=True, null=True, blank=True)
     issue_type = models.CharField(max_length=20, choices=IssueType.choices, default=IssueType.TASK)
     story_points = models.IntegerField(default=0, blank=True)
     estimated_hours = models.DecimalField(max_digits=6, decimal_places=2, default=0.0, blank=True, null=True)
@@ -249,6 +294,11 @@ class Task(models.Model):
     
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    def save(self, *args, **kwargs):
+        if not self.key:
+            self.key = allocate_task_key(self.project)
+        super().save(*args, **kwargs)
 
     @property
     def status_category(self):
@@ -315,6 +365,26 @@ class SprintCapacity(models.Model):
 
     def __str__(self):
         return f"{self.user.username} - {self.sprint.name} Capacity"
+
+def allocate_task_key(project):
+    """Return the next task key for a project, such as PRJ-12."""
+    from django.db import transaction
+
+    if project is None:
+        return None
+    with transaction.atomic():
+        locked = Project.objects.select_for_update().get(pk=project.pk)
+        prefix = (locked.key or f'PRJ{locked.id}').strip().upper()
+        number = locked.task_sequence or 0
+        while True:
+            number += 1
+            candidate = f'{prefix}-{number}'
+            if not Task.objects.filter(key=candidate).exists():
+                break
+        locked.task_sequence = number
+        locked.save(update_fields=['task_sequence'])
+        return candidate
+
 
 def resolve_task_status(project, value):
     """The status name to store for a task in ``project``, or None.

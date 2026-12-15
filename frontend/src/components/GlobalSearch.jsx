@@ -2,7 +2,8 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
     Search, X, Briefcase, User, Layers, ArrowRight, Loader,
-    MessageSquare, BookOpen, Clock, Tag, Bookmark, Trash2
+    MessageSquare, BookOpen, Clock, Tag, Bookmark, Trash2,
+    SlidersHorizontal, Plus
 } from 'lucide-react';
 import api from '../services/api';
 import { Skeleton } from './Skeleton';
@@ -16,6 +17,109 @@ const CATEGORIES = [
     { id: 'users', label: 'Team', icon: User },
 ];
 
+const OPERATOR_LABELS = {
+    contains: 'contains',
+    not_contains: 'does not contain',
+    equals: 'is',
+    not_equals: 'is not',
+    starts_with: 'starts with',
+    is_empty: 'is empty',
+    is_not_empty: 'is not empty',
+    gt: 'is more than',
+    gte: 'is at least',
+    lt: 'is less than',
+    lte: 'is at most',
+    before: 'is before',
+    after: 'is after',
+    on: 'is on',
+    overdue: 'is overdue',
+};
+
+const NO_VALUE_OPS = ['is_empty', 'is_not_empty', 'overdue'];
+
+const KIND_OPERATORS = {
+    text: ['contains', 'not_contains', 'equals', 'not_equals', 'starts_with', 'is_empty', 'is_not_empty'],
+    enum: ['equals', 'not_equals', 'is_empty', 'is_not_empty'],
+    number: ['equals', 'not_equals', 'gt', 'gte', 'lt', 'lte', 'is_empty', 'is_not_empty'],
+    date: ['before', 'after', 'on', 'is_empty', 'is_not_empty'],
+};
+
+const TASK_FIELDS = [
+    { value: 'title', label: 'Title', kind: 'text' },
+    { value: 'key', label: 'Key', kind: 'text' },
+    { value: 'description', label: 'Description', kind: 'text' },
+    {
+        value: 'status', label: 'Status', kind: 'enum',
+        options: [['TODO', 'To Do'], ['IN_PROGRESS', 'In Progress'], ['REVIEW', 'Review'], ['DONE', 'Done']],
+    },
+    {
+        value: 'priority', label: 'Priority', kind: 'enum',
+        options: [['LOW', 'Low'], ['MEDIUM', 'Medium'], ['HIGH', 'High'], ['CRITICAL', 'Critical']],
+    },
+    {
+        value: 'issue_type', label: 'Type', kind: 'enum',
+        options: [['EPIC', 'Epic'], ['STORY', 'User Story'], ['TASK', 'Task'], ['BUG', 'Bug'], ['FEATURE', 'Feature Request']],
+    },
+    {
+        value: 'assigned_to', label: 'Assignee', kind: 'enum',
+        options: [['me', 'Me'], ['unassigned', 'Unassigned']],
+    },
+    { value: 'due_date', label: 'Due date', kind: 'date', extraOps: ['overdue'] },
+    { value: 'story_points', label: 'Story points', kind: 'number' },
+    { value: 'estimated_hours', label: 'Estimated hours', kind: 'number' },
+];
+
+const PROJECT_FIELDS = [
+    { value: 'name', label: 'Name', kind: 'text' },
+    { value: 'key', label: 'Key', kind: 'text' },
+    { value: 'description', label: 'Description', kind: 'text' },
+    {
+        value: 'status', label: 'Status', kind: 'enum',
+        options: [['PLANNING', 'Planning'], ['ACTIVE', 'Active'], ['ON_HOLD', 'On Hold'], ['COMPLETED', 'Completed'], ['CANCELLED', 'Cancelled']],
+    },
+    {
+        value: 'health_status', label: 'Health', kind: 'enum',
+        options: [['HEALTHY', 'Healthy'], ['AT_RISK', 'At Risk'], ['OFF_TRACK', 'Off Track']],
+    },
+    {
+        value: 'visibility', label: 'Visibility', kind: 'enum',
+        options: [['PRIVATE', 'Private'], ['TEAM_ONLY', 'Team Only'], ['PUBLIC', 'Public']],
+    },
+];
+
+const TICKET_FIELDS = [
+    { value: 'title', label: 'Title', kind: 'text' },
+    { value: 'ticket_number', label: 'Ticket number', kind: 'text' },
+    { value: 'description', label: 'Description', kind: 'text' },
+    {
+        value: 'status', label: 'Status', kind: 'enum',
+        options: [['OPEN', 'Open'], ['IN_PROGRESS', 'In Progress'], ['RESOLVED', 'Resolved'], ['CLOSED', 'Closed']],
+    },
+    {
+        value: 'priority', label: 'Priority', kind: 'enum',
+        options: [['LOW', 'Low'], ['MEDIUM', 'Medium'], ['HIGH', 'High'], ['CRITICAL', 'Critical']],
+    },
+    {
+        value: 'category', label: 'Category', kind: 'enum',
+        options: [['BUG', 'Bug'], ['FEATURE', 'Feature Request'], ['IT_SUPPORT', 'IT Support']],
+    },
+];
+
+const fieldsForCategory = (category) => {
+    if (category === 'projects') return PROJECT_FIELDS;
+    if (category === 'tickets') return TICKET_FIELDS;
+    return TASK_FIELDS;
+};
+
+const operatorsForField = (field) => [
+    ...(KIND_OPERATORS[field.kind] || []),
+    ...(field.extraOps || []),
+];
+
+const activeConditionsOf = (conditions) => conditions
+    .filter(c => NO_VALUE_OPS.includes(c.operator) || String(c.value ?? '').trim() !== '')
+    .map(c => ({ field: c.field, operator: c.operator, value: c.value }));
+
 const GlobalSearch = ({ onClose }) => {
     const [query, setQuery] = useState('');
     const [category, setCategory] = useState('all');
@@ -27,17 +131,28 @@ const GlobalSearch = ({ onClose }) => {
             return [];
         }
     });
+    const [recentItems, setRecentItems] = useState([]);
     const [savedSearches, setSavedSearches] = useState([]);
     const [loading, setLoading] = useState(false);
     const [activeIndex, setActiveIndex] = useState(0);
+    const [showFilters, setShowFilters] = useState(false);
+    const [matchMode, setMatchMode] = useState('all');
+    const [conditions, setConditions] = useState([]);
     const navigate = useNavigate();
     const inputRef = useRef(null);
 
-    // Saved search views belong to the server, so they are fetched on open.
+    const supportsFilters = ['all', 'tasks', 'projects', 'tickets'].includes(category);
+    const filterFields = fieldsForCategory(category);
+    const activeConditions = activeConditionsOf(conditions);
+
+    // Saved search views and recent items belong to the server.
     useEffect(() => {
         api.get('/knowledge/saved-views/', { params: { view_type: 'search' } })
             .then(res => setSavedSearches(Array.isArray(res.data) ? res.data : (res.data?.results || [])))
             .catch(() => setSavedSearches([]));
+        api.get('/activity/recent/')
+            .then(res => setRecentItems(Array.isArray(res.data) ? res.data : []))
+            .catch(() => setRecentItems([]));
     }, []);
 
     useEffect(() => {
@@ -46,29 +161,38 @@ const GlobalSearch = ({ onClose }) => {
     }, []);
 
     useEffect(() => {
+        const text = query.trim();
+        const active = activeConditionsOf(conditions);
+        if (text.length < 2 && active.length === 0) {
+            setResults([]);
+            setLoading(false);
+            return undefined;
+        }
+        let cancelled = false;
         const fetchResults = async () => {
-            if (query.trim().length < 2) {
-                setResults([]);
-                return;
-            }
             setLoading(true);
             try {
-                const res = await api.get('/search/search/', {
-                    params: { q: query.trim(), type: category }
-                });
-                setResults(res.data || []);
-                setActiveIndex(0);
+                const params = { q: text, type: category };
+                if (active.length > 0) {
+                    params.conditions = JSON.stringify(active);
+                    params.match = matchMode;
+                }
+                const res = await api.get('/search/search/', { params });
+                if (!cancelled) {
+                    setResults(res.data || []);
+                    setActiveIndex(0);
+                }
             } catch (err) {
                 console.error('Search query failed:', err);
-                setResults([]);
+                if (!cancelled) setResults([]);
             } finally {
-                setLoading(false);
+                if (!cancelled) setLoading(false);
             }
         };
 
         const timer = setTimeout(fetchResults, 250);
-        return () => clearTimeout(timer);
-    }, [query, category]);
+        return () => { cancelled = true; clearTimeout(timer); };
+    }, [query, category, conditions, matchMode]);
 
     const saveRecentSearch = (text) => {
         try {
@@ -79,15 +203,29 @@ const GlobalSearch = ({ onClose }) => {
     };
 
     const handleSaveSearch = async () => {
-        if (query.trim().length < 2) return;
+        if (query.trim().length < 2 && activeConditions.length === 0) return;
         try {
+            const filters = { q: query.trim(), type: category };
+            if (activeConditions.length > 0) {
+                filters.conditions = activeConditions;
+                filters.match = matchMode;
+            }
             const res = await api.post('/knowledge/saved-views/', {
-                name: query.trim(),
+                name: query.trim() || `Filtered ${category}`,
                 view_type: 'search',
-                filters: { q: query.trim(), type: category }
+                filters,
             });
             setSavedSearches(prev => [res.data, ...prev]);
         } catch (e) { console.error('Failed to save search', e); }
+    };
+
+    const applySavedSearch = (saved) => {
+        const filters = saved.filters || {};
+        setCategory(filters.type || 'all');
+        setQuery(filters.q || '');
+        setConditions(Array.isArray(filters.conditions) ? filters.conditions : []);
+        setMatchMode(filters.match === 'any' ? 'any' : 'all');
+        if (Array.isArray(filters.conditions) && filters.conditions.length > 0) setShowFilters(true);
     };
 
     const handleDeleteSavedSearch = async (id, e) => {
@@ -98,7 +236,52 @@ const GlobalSearch = ({ onClose }) => {
         } catch (err) { console.error(err); }
     };
 
+    const handleClearRecentItems = async () => {
+        try {
+            await api.delete('/activity/recent/clear/');
+            setRecentItems([]);
+        } catch (err) { console.error(err); }
+    };
+
+    const selectCategory = (next) => {
+        setCategory(next);
+        setConditions([]);
+        if (!['all', 'tasks', 'projects', 'tickets'].includes(next)) setShowFilters(false);
+    };
+
+    const makeCondition = () => {
+        const field = filterFields[0];
+        const operator = operatorsForField(field)[0];
+        return { field: field.value, operator, value: '' };
+    };
+
+    const addCondition = () => {
+        setConditions(prev => [...prev, makeCondition()]);
+        setShowFilters(true);
+    };
+
+    const updateCondition = (index, patch) => {
+        setConditions(prev => prev.map((c, i) => (i === index ? { ...c, ...patch } : c)));
+    };
+
+    const updateConditionField = (index, fieldValue) => {
+        const field = filterFields.find(f => f.value === fieldValue) || filterFields[0];
+        updateCondition(index, {
+            field: field.value,
+            operator: operatorsForField(field)[0],
+            value: '',
+        });
+    };
+
+    const removeCondition = (index) => {
+        setConditions(prev => prev.filter((_, i) => i !== index));
+    };
+
     const handleKeyDown = (e) => {
+        if (e.target?.tagName === 'INPUT' || e.target?.tagName === 'SELECT' || e.target?.tagName === 'TEXTAREA') {
+            if (e.key === 'Escape') onClose();
+            return;
+        }
         if (e.key === 'ArrowDown') {
             e.preventDefault();
             setActiveIndex(prev => (prev + 1) % (results.length || 1));
@@ -135,6 +318,8 @@ const GlobalSearch = ({ onClose }) => {
         }
     };
 
+    const showResultArea = query.trim().length >= 2 || activeConditions.length > 0;
+
     return (
         <div
             className="fixed inset-0 z-[120] flex items-start justify-center pt-[12vh] p-4 animate-fade-in"
@@ -157,7 +342,23 @@ const GlobalSearch = ({ onClose }) => {
                         onChange={(e) => setQuery(e.target.value)}
                     />
                     {loading && <Skeleton className="w-[15px] h-[15px] rounded-full shrink-0" />}
-                    {query.trim().length >= 2 && (
+                    {supportsFilters && (
+                        <button
+                            onClick={() => setShowFilters(v => !v)}
+                            title="Filter builder"
+                            className={`relative flex items-center gap-1 px-1.5 py-1 rounded text-[11px] font-medium transition-colors ${
+                                showFilters || activeConditions.length > 0
+                                    ? 'bg-[#EAEDFB] text-[#3B54D6]'
+                                    : 'text-[#9AA2B1] hover:text-[#1B1F27] hover:bg-[#F6F7F9]'
+                            }`}
+                        >
+                            <SlidersHorizontal size={13} />
+                            {activeConditions.length > 0 && (
+                                <span className="tabular">{activeConditions.length}</span>
+                            )}
+                        </button>
+                    )}
+                    {showResultArea && (
                         <button
                             onClick={handleSaveSearch}
                             title="Save this search"
@@ -181,7 +382,7 @@ const GlobalSearch = ({ onClose }) => {
                     {CATEGORIES.map((cat) => (
                         <button
                             key={cat.id}
-                            onClick={() => setCategory(cat.id)}
+                            onClick={() => selectCategory(cat.id)}
                             className={`chip shrink-0 border-transparent ${category === cat.id ? '!bg-[#1B1F27] !text-white' : 'bg-transparent'}`}
                         >
                             {cat.label}
@@ -189,11 +390,136 @@ const GlobalSearch = ({ onClose }) => {
                     ))}
                 </div>
 
+                {/* Multi-condition filter builder */}
+                {showFilters && supportsFilters && (
+                    <div className="px-3 py-2.5 border-b border-[#E3E6EB] bg-[#FBFBFC] space-y-2">
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                            <div className="flex items-center gap-1.5 text-[11px] text-[#697180]">
+                                <span>Match</span>
+                                <select
+                                    value={matchMode}
+                                    onChange={(e) => setMatchMode(e.target.value)}
+                                    className="h-7 px-1.5 border border-[#E3E6EB] rounded bg-white text-[11.5px] text-[#1B1F27] outline-none focus:border-[#3B54D6]"
+                                >
+                                    <option value="all">all conditions</option>
+                                    <option value="any">any condition</option>
+                                </select>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                                <button
+                                    onClick={addCondition}
+                                    className="inline-flex items-center gap-1 px-2 h-7 rounded border border-[#E3E6EB] bg-white text-[11.5px] font-medium text-[#4B5563] hover:border-[#3B54D6] hover:text-[#3B54D6]"
+                                >
+                                    <Plus size={12} /> Add condition
+                                </button>
+                                {conditions.length > 0 && (
+                                    <button
+                                        onClick={() => setConditions([])}
+                                        className="text-[11px] text-[#9AA2B1] hover:text-[#4B5563] px-1"
+                                    >
+                                        Clear
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+                        {conditions.length === 0 ? (
+                            <p className="text-[11.5px] text-[#9AA2B1]">
+                                Add a condition to filter {category === 'projects' ? 'projects' : category === 'tickets' ? 'tickets' : 'tasks'} with or without a search word.
+                            </p>
+                        ) : conditions.map((condition, index) => {
+                            const field = filterFields.find(f => f.value === condition.field) || filterFields[0];
+                            const operators = operatorsForField(field);
+                            const needsValue = !NO_VALUE_OPS.includes(condition.operator);
+                            return (
+                                <div key={index} className="flex items-center gap-1.5">
+                                    <select
+                                        value={condition.field}
+                                        onChange={(e) => updateConditionField(index, e.target.value)}
+                                        className="h-7 px-1.5 border border-[#E3E6EB] rounded bg-white text-[11.5px] text-[#1B1F27] outline-none focus:border-[#3B54D6]"
+                                    >
+                                        {filterFields.map(f => (
+                                            <option key={f.value} value={f.value}>{f.label}</option>
+                                        ))}
+                                    </select>
+                                    <select
+                                        value={condition.operator}
+                                        onChange={(e) => updateCondition(index, { operator: e.target.value })}
+                                        className="h-7 px-1.5 border border-[#E3E6EB] rounded bg-white text-[11.5px] text-[#1B1F27] outline-none focus:border-[#3B54D6]"
+                                    >
+                                        {operators.map(op => (
+                                            <option key={op} value={op}>{OPERATOR_LABELS[op] || op}</option>
+                                        ))}
+                                    </select>
+                                    {needsValue && (field.options ? (
+                                        <select
+                                            value={condition.value}
+                                            onChange={(e) => updateCondition(index, { value: e.target.value })}
+                                            className="h-7 flex-1 min-w-0 px-1.5 border border-[#E3E6EB] rounded bg-white text-[11.5px] text-[#1B1F27] outline-none focus:border-[#3B54D6]"
+                                        >
+                                            <option value="">Select value...</option>
+                                            {field.options.map(([value, label]) => (
+                                                <option key={value} value={value}>{label}</option>
+                                            ))}
+                                        </select>
+                                    ) : (
+                                        <input
+                                            type={field.kind === 'number' ? 'number' : field.kind === 'date' ? 'date' : 'text'}
+                                            value={condition.value}
+                                            onChange={(e) => updateCondition(index, { value: e.target.value })}
+                                            placeholder="Value"
+                                            className="h-7 flex-1 min-w-0 px-1.5 border border-[#E3E6EB] rounded bg-white text-[11.5px] text-[#1B1F27] outline-none focus:border-[#3B54D6]"
+                                        />
+                                    ))}
+                                    <button
+                                        onClick={() => removeCondition(index)}
+                                        title="Remove condition"
+                                        className="p-1 text-[#9AA2B1] hover:text-[#C0442E] rounded hover:bg-white"
+                                    >
+                                        <X size={12} />
+                                    </button>
+                                </div>
+                            );
+                        })}
+                    </div>
+                )}
+
                 {/* Content Area */}
                 <div className="overflow-y-auto p-2 bg-white flex-1 min-h-[220px]">
-                    {/* Empty Query: Saved & Recent Searches */}
-                    {query.trim().length < 2 && (
+                    {/* Empty Query: Recent Items, Saved & Recent Searches */}
+                    {!showResultArea && (
                         <div className="p-2 space-y-4">
+                            {recentItems.length > 0 && (
+                                <div>
+                                    <div className="flex items-center justify-between mb-2">
+                                        <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                                            Recent items
+                                        </span>
+                                        <button
+                                            onClick={handleClearRecentItems}
+                                            className="text-[11px] text-slate-400 hover:text-slate-600"
+                                        >
+                                            Clear
+                                        </button>
+                                    </div>
+                                    <div className="space-y-0.5">
+                                        {recentItems.map((item) => (
+                                            <button
+                                                key={`${item.item_type}-${item.object_id}`}
+                                                onClick={() => handleSelect(item)}
+                                                className="w-full flex items-center gap-2.5 px-2 h-9 text-left rounded hover:bg-[#F6F7F9] text-[#4B5563] transition-colors"
+                                            >
+                                                <div className="w-6 h-6 bg-white border border-[#E3E6EB] rounded flex items-center justify-center shrink-0">
+                                                    {getTypeIcon(item.item_type)}
+                                                </div>
+                                                <span className="text-[12.5px] text-[#1B1F27] truncate flex-1">{item.title}</span>
+                                                <span className="text-[10px] font-medium uppercase tracking-[0.06em] text-[#9AA2B1]">
+                                                    {item.item_type}
+                                                </span>
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
                             {savedSearches.length > 0 && (
                                 <div>
                                     <span className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-2">
@@ -203,10 +529,7 @@ const GlobalSearch = ({ onClose }) => {
                                         {savedSearches.map((s) => (
                                             <button
                                                 key={s.id}
-                                                onClick={() => {
-                                                    setCategory(s.filters?.type || 'all');
-                                                    setQuery(s.filters?.q || s.name);
-                                                }}
+                                                onClick={() => applySavedSearch(s)}
                                                 className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold rounded-lg transition"
                                             >
                                                 <Bookmark size={12} />
@@ -250,11 +573,14 @@ const GlobalSearch = ({ onClose }) => {
                                         ))}
                                     </div>
                                 </div>
-                            ) : (
+                            ) : recentItems.length === 0 && savedSearches.length === 0 && (
                                 <div className="text-center py-10">
                                     <Search className="w-5 h-5 mx-auto text-[#C9CFD9] mb-2" />
                                     <p className="text-[12.5px] text-[#697180]">
                                         Type at least two characters to search the workspace.
+                                    </p>
+                                    <p className="text-[11.5px] text-[#9AA2B1] mt-1">
+                                        Or open the filter builder to search without a word.
                                     </p>
                                 </div>
                             )}
@@ -262,7 +588,7 @@ const GlobalSearch = ({ onClose }) => {
                     )}
 
                     {/* Results Found */}
-                    {query.trim().length >= 2 && results.length > 0 && (
+                    {showResultArea && results.length > 0 && (
                         <div className="space-y-1">
                             {results.map((item, index) => (
                                 <button
@@ -302,9 +628,11 @@ const GlobalSearch = ({ onClose }) => {
                     )}
 
                     {/* No Results */}
-                    {query.trim().length >= 2 && results.length === 0 && !loading && (
+                    {showResultArea && results.length === 0 && !loading && (
                         <div className="text-center py-12">
-                            <p className="text-[12.5px] text-[#4B5563]">No results for “{query}”</p>
+                            <p className="text-[12.5px] text-[#4B5563]">
+                                {query.trim().length >= 2 ? `No results for “${query}”` : 'No results for these filters'}
+                            </p>
                             <p className="text-[11.5px] text-[#9AA2B1] mt-0.5">Try another category or a shorter term.</p>
                         </div>
                     )}

@@ -569,7 +569,7 @@ const Jira = () => {
                                                 <div className="flex items-center gap-2">
                                                     <div className={`w-3 h-3 rounded-sm ${task.priority === 'HIGH' ? 'bg-[#C24734]' : task.priority === 'MEDIUM' ? 'bg-[#D08A2C]' : 'bg-[#3B54D6]'}`} title={task.priority} />
                                                     <span className="text-[10px] font-bold text-[#697180] hover:underline">
-                                                        MB-{task.id}
+                                                        {task.key || `MB-${task.id}`}
                                                     </span>
                                                 </div>
                                                 <div className="flex items-center gap-2">
@@ -629,7 +629,7 @@ const Jira = () => {
                                             >
                                                 <div className="flex items-center gap-2 min-w-[100px]">
                                                     <CheckCircle2 size={16} className={col.id === 'DONE' ? 'text-green-500' : 'text-[#E3E6EB]'} />
-                                                    <span className="text-xs font-bold text-[#697180] group-hover:underline">MB-{task.id}</span>
+                                                    <span className="text-xs font-bold text-[#697180] group-hover:underline">{task.key || `MB-${task.id}`}</span>
                                                 </div>
                                                 <span className="text-sm text-[#1B1F27] flex-1 truncate font-medium">{task.title}</span>
                                                 <div className="flex items-center gap-3 shrink-0">
