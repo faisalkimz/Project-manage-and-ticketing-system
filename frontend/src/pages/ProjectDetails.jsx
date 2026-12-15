@@ -114,7 +114,7 @@ const ProjectDetails = () => {
     const [shareEmail, setShareEmail] = useState('');
     const [showBackgroundModal, setShowBackgroundModal] = useState(false);
     const [showSettingsModal, setShowSettingsModal] = useState(false);
-    const [settingsForm, setSettingsForm] = useState({ name: '', description: '', budget: '', budget_currency: 'USD', actual_cost: '' });
+    const [settingsForm, setSettingsForm] = useState({ name: '', description: '', budget: '', budget_currency: 'USD', hourly_rate: '', actual_cost: '' });
     const [newStatusName, setNewStatusName] = useState('');
     const [newStatusColor, setNewStatusColor] = useState('#E3E6EB');
     const [newStatusCategory, setNewStatusCategory] = useState('TODO');
@@ -1119,6 +1119,7 @@ const ProjectDetails = () => {
             description: project.description,
             budget: project.budget ?? '',
             budget_currency: project.budget_currency || 'USD',
+            hourly_rate: project.hourly_rate ?? '',
             actual_cost: project.actual_cost ?? '',
         });
         setShowSettingsModal(true);
@@ -1222,6 +1223,7 @@ const ProjectDetails = () => {
             const payload = {
                 ...settingsForm,
                 budget: settingsForm.budget === '' ? null : settingsForm.budget,
+                hourly_rate: settingsForm.hourly_rate === '' ? null : settingsForm.hourly_rate,
                 actual_cost: settingsForm.actual_cost === '' ? null : settingsForm.actual_cost,
                 budget_currency: (settingsForm.budget_currency || 'USD').toUpperCase(),
             };
@@ -3731,7 +3733,7 @@ const ProjectDetails = () => {
                                         onChange={e => setSettingsForm({ ...settingsForm, description: e.target.value })}
                                     />
                                 </div>
-                                <div className="grid grid-cols-3 gap-3">
+                                <div className="grid grid-cols-2 gap-3">
                                     <div>
                                         <label className="block text-xs font-bold text-[#697180] uppercase mb-1">Budget</label>
                                         <input
@@ -3755,7 +3757,19 @@ const ProjectDetails = () => {
                                         />
                                     </div>
                                     <div>
-                                        <label className="block text-xs font-bold text-[#697180] uppercase mb-1">Actual cost</label>
+                                        <label className="block text-xs font-bold text-[#697180] uppercase mb-1">Hourly rate</label>
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            step="0.01"
+                                            placeholder="0.00"
+                                            className="w-full p-2 border border-[#E3E6EB] rounded text-[#1B1F27] focus:border-[#3B54D6] outline-none"
+                                            value={settingsForm.hourly_rate}
+                                            onChange={e => setSettingsForm({ ...settingsForm, hourly_rate: e.target.value })}
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-bold text-[#697180] uppercase mb-1">Other costs</label>
                                         <input
                                             type="number"
                                             min="0"
@@ -3765,6 +3779,7 @@ const ProjectDetails = () => {
                                             value={settingsForm.actual_cost}
                                             onChange={e => setSettingsForm({ ...settingsForm, actual_cost: e.target.value })}
                                         />
+                                        <p className="text-[10px] text-[#697180] mt-1">Costs not from time entries, such as tools or travel.</p>
                                     </div>
                                 </div>
 

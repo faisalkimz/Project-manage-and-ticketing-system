@@ -980,20 +980,27 @@ const Reports = () => {
                                         <thead className="bg-slate-50 text-xs uppercase text-slate-500">
                                             <tr>
                                                 <th className="px-4 py-3">Project</th>
+                                                <th className="px-4 py-3">Hourly Rate</th>
                                                 <th className="px-4 py-3">Budget</th>
+                                                <th className="px-4 py-3">Time Cost</th>
+                                                <th className="px-4 py-3">Other Costs</th>
                                                 <th className="px-4 py-3">Actual Cost</th>
                                                 <th className="px-4 py-3">Remaining</th>
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-slate-100">
                                             {budgetProjects.map(p => {
-                                                const hasBoth = p.budget !== null && p.budget !== undefined && p.actual_cost !== null && p.actual_cost !== undefined;
-                                                const remaining = hasBoth ? Number(p.budget) - Number(p.actual_cost) : null;
+                                                const actual = p.total_actual_cost ?? p.actual_cost;
+                                                const hasBoth = p.budget !== null && p.budget !== undefined && actual !== null && actual !== undefined;
+                                                const remaining = hasBoth ? Number(p.budget) - Number(actual) : null;
                                                 return (
                                                     <tr key={p.id} className="hover:bg-slate-50">
                                                         <td className="px-4 py-3 font-medium text-slate-800">{p.name}</td>
+                                                        <td className="px-4 py-3 text-slate-600">{money(p.hourly_rate, p.budget_currency)}{p.hourly_rate !== null && p.hourly_rate !== undefined ? '/h' : ''}</td>
                                                         <td className="px-4 py-3 text-slate-600">{money(p.budget, p.budget_currency)}</td>
+                                                        <td className="px-4 py-3 text-slate-600">{money(p.time_cost, p.budget_currency)}</td>
                                                         <td className="px-4 py-3 text-slate-600">{money(p.actual_cost, p.budget_currency)}</td>
+                                                        <td className="px-4 py-3 text-slate-600">{money(actual, p.budget_currency)}</td>
                                                         <td className={`px-4 py-3 font-semibold ${remaining !== null && remaining < 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
                                                             {money(remaining, p.budget_currency)}
                                                         </td>

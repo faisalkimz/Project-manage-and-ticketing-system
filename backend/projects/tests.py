@@ -89,6 +89,50 @@ class ProjectRiskAndBudgetTests(APITestCase):
         self.assertEqual(bad.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn('budget', bad.data)
 
+    def test_actual_cost_comes_from_billable_time_entries(self):
+        res = self.client.patch(
+            f'/api/projects/projects/{self.project.id}/',
+            {'hourly_rate': '50.00', 'budget': '1000.00'},
+            format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        from timetracking.models import TimeEntry
+
+        TimeEntry.objects.create(
+            project=self.project, user=self.owner, duration_minutes=120, is_billable=True,
+        )
+        TimeEntry.objects.create(
+            project=self.project, user=self.owner, duration_minutes=60, is_billable=False,
+        )
+        TimeEntry.objects.create(
+            project=self.project, user=self.owner, duration_minutes=60,
+            is_billable=True, approval_status='REJECTED',
+        )
+        TimeEntry.objects.create(
+            project=self.project, user=self.owner, duration_minutes=30,
+            is_billable=True, hourly_rate='80.00',
+        )
+
+        res = self.client.get(f'/api/projects/projects/{self.project.id}/')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        # 2h at 50 plus 0.5h at the entry rate 80 = 140.
+        self.assertEqual(res.data['time_cost'], '140.00')
+        self.assertEqual(res.data['total_actual_cost'], '140.00')
+
+    def test_negative_hourly_rate_is_refused(self):
+        res = self.client.patch(
+            f'/api/projects/projects/{self.project.id}/',
+            {'hourly_rate': '-1'}, format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('hourly_rate', res.data)
+
+        res = self.client.post('/api/timetracking/entries/', {
+            'project': self.project.id, 'duration_minutes': 60, 'hourly_rate': '-1',
+        }, format='json')
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('hourly_rate', res.data)
+
     def test_risk_is_created_with_a_score_and_listed_by_project(self):
         res = self.client.post('/api/projects/risks/', {
             'project': self.project.id,

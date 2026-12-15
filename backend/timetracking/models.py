@@ -14,6 +14,10 @@ class TimeEntry(models.Model):
     description = models.TextField(blank=True)
     is_running = models.BooleanField(default=False)
     is_billable = models.BooleanField(default=True)
+    hourly_rate = models.DecimalField(
+        max_digits=10, decimal_places=2, null=True, blank=True,
+        help_text='Rate per hour for this entry. Uses the project rate when empty.',
+    )
     is_manual = models.BooleanField(default=False)
     approval_status = models.CharField(
         max_length=20,

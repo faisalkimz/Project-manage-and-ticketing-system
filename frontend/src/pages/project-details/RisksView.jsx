@@ -110,7 +110,9 @@ export function RisksView({ project, openSettings, showToast }) {
 
     const currency = project?.budget_currency || 'USD';
     const budget = project?.budget;
-    const actual = project?.actual_cost;
+    const timeCost = project?.time_cost;
+    const otherCost = project?.actual_cost;
+    const actual = project?.total_actual_cost ?? otherCost;
     const remaining = budget !== null && budget !== undefined && actual !== null && actual !== undefined
         ? Number(budget) - Number(actual)
         : null;
@@ -131,13 +133,30 @@ export function RisksView({ project, openSettings, showToast }) {
                     </button>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
                     <div className="bg-white border border-[#E3E6EB] p-4 rounded-sm shadow-sm">
                         <div className="flex items-center justify-between mb-1">
                             <span className="text-[11px] font-bold text-[#697180] uppercase">Budget</span>
                             <Wallet size={14} className="text-[#3B54D6]" />
                         </div>
                         <p className="text-[16px] font-semibold text-[#1B1F27]">{formatMoney(budget, currency)}</p>
+                    </div>
+                    <div className="bg-white border border-[#E3E6EB] p-4 rounded-sm shadow-sm">
+                        <div className="flex items-center justify-between mb-1">
+                            <span className="text-[11px] font-bold text-[#697180] uppercase">Billable time cost</span>
+                            <Wallet size={14} className="text-[#697180]" />
+                        </div>
+                        <p className="text-[16px] font-semibold text-[#1B1F27]">{formatMoney(timeCost, currency)}</p>
+                        <p className="text-[10px] text-[#697180] mt-0.5">
+                            Rate: {project?.hourly_rate ? formatMoney(project.hourly_rate, currency) + '/h' : 'not set'}
+                        </p>
+                    </div>
+                    <div className="bg-white border border-[#E3E6EB] p-4 rounded-sm shadow-sm">
+                        <div className="flex items-center justify-between mb-1">
+                            <span className="text-[11px] font-bold text-[#697180] uppercase">Other costs</span>
+                            <Wallet size={14} className="text-[#697180]" />
+                        </div>
+                        <p className="text-[16px] font-semibold text-[#1B1F27]">{formatMoney(otherCost, currency)}</p>
                     </div>
                     <div className="bg-white border border-[#E3E6EB] p-4 rounded-sm shadow-sm">
                         <div className="flex items-center justify-between mb-1">

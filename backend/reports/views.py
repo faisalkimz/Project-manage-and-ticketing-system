@@ -318,8 +318,8 @@ class ReportsViewSet(viewsets.ViewSet):
             # Export projects started inside the date range
             writer.writerow([
                 'ID', 'Name', 'Status', 'Start Date', 'End Date',
-                'Budget', 'Currency', 'Actual Cost',
-                'Total Tasks', 'Completed Tasks', 'Members',
+                'Budget', 'Currency', 'Hourly Rate', 'Time Cost', 'Other Costs',
+                'Actual Cost', 'Total Tasks', 'Completed Tasks', 'Members',
             ])
             for project in projects:
                 total_tasks = project.tasks.count()
@@ -332,7 +332,10 @@ class ReportsViewSet(viewsets.ViewSet):
                     project.end_date.strftime('%Y-%m-%d') if project.end_date else '',
                     project.budget if project.budget is not None else '',
                     project.budget_currency,
+                    project.hourly_rate if project.hourly_rate is not None else '',
+                    project.time_cost(),
                     project.actual_cost if project.actual_cost is not None else '',
+                    project.total_actual_cost(),
                     total_tasks,
                     completed,
                     project.members.count()

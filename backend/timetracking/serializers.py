@@ -13,6 +13,11 @@ class TimeEntrySerializer(serializers.ModelSerializer):
         fields = '__all__'
         read_only_fields = ['user', 'is_running']
 
+    def validate_hourly_rate(self, value):
+        if value is not None and value < 0:
+            raise serializers.ValidationError('Hourly rate cannot be negative.')
+        return value
+
 class ResourceHolidaySerializer(serializers.ModelSerializer):
     user_details = UserSerializer(source='user', read_only=True)
     

@@ -67,6 +67,7 @@ class Project(models.Model):
     background_color = models.CharField(max_length=20, default='#0079BF')
     budget = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     budget_currency = models.CharField(max_length=3, default='USD')
+    hourly_rate = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     actual_cost = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     is_template = models.BooleanField(default=False)
     is_archived = models.BooleanField(default=False)
@@ -92,6 +93,28 @@ class Project(models.Model):
         if not self.key:
             self.key = next_project_key(self.name, exclude_pk=self.pk)
         super().save(*args, **kwargs)
+
+    def time_cost(self):
+        """Cost of billable time entries, using the entry rate or project rate."""
+        from decimal import Decimal
+
+        total = Decimal('0')
+        entries = self.time_entries.filter(is_billable=True).exclude(
+            approval_status='REJECTED',
+        )
+        for entry in entries:
+            rate = entry.hourly_rate if entry.hourly_rate is not None else self.hourly_rate
+            if rate is None:
+                continue
+            total += Decimal(entry.duration_minutes or 0) / Decimal(60) * rate
+        return total.quantize(Decimal('0.01'))
+
+    def total_actual_cost(self):
+        """Actual cost: billable time cost plus any other entered cost."""
+        from decimal import Decimal
+
+        other = self.actual_cost or Decimal('0')
+        return (self.time_cost() + other).quantize(Decimal('0.01'))
 
     def __str__(self):
         return self.name

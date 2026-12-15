@@ -238,6 +238,8 @@ class ProjectSerializer(serializers.ModelSerializer):
     child_projects_details = serializers.SerializerMethodField()
     dependencies_details = serializers.SerializerMethodField()
     risks = ProjectRiskSerializer(many=True, read_only=True)
+    time_cost = serializers.SerializerMethodField()
+    total_actual_cost = serializers.SerializerMethodField()
     
     # Extra field for dashboard
     active_members = serializers.SerializerMethodField()
@@ -320,9 +322,20 @@ class ProjectSerializer(serializers.ModelSerializer):
             'in_progress': tasks.filter(status='IN_PROGRESS').count(),
         }
 
+    def get_time_cost(self, obj):
+        return str(obj.time_cost())
+
+    def get_total_actual_cost(self, obj):
+        return str(obj.total_actual_cost())
+
     def validate_budget(self, value):
         if value is not None and value < 0:
             raise serializers.ValidationError('Budget cannot be negative.')
+        return value
+
+    def validate_hourly_rate(self, value):
+        if value is not None and value < 0:
+            raise serializers.ValidationError('Hourly rate cannot be negative.')
         return value
 
     def validate_actual_cost(self, value):

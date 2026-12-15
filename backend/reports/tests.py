@@ -7,6 +7,7 @@ from rest_framework.test import APITestCase
 from rest_framework import status
 
 from projects.models import Project, ProjectRisk, Task
+from timetracking.models import TimeEntry
 from users.models import Enterprise, Team, User
 
 
@@ -142,6 +143,24 @@ class ReportDateRangeAndRiskTests(APITestCase):
             '&start_date=2026-03-01&end_date=2026-03-31',
         )
         self.assertNotIn('Range Project', outside.content.decode())
+
+    def test_project_csv_adds_billable_time_cost(self):
+        self.client.patch(
+            f'/api/projects/projects/{self.project.id}/',
+            {'hourly_rate': '40.00'}, format='json',
+        )
+        TimeEntry.objects.create(
+            project=self.project, user=self.user, duration_minutes=90, is_billable=True,
+        )
+        res = self.client.get('/api/reports/analytics/export_csv/?type=projects')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        rows = list(csv.reader(io.StringIO(res.content.decode())))
+        headers = rows[0]
+        row = next(r for r in rows[1:] if r[1] == 'Range Project')
+        self.assertEqual(row[headers.index('Hourly Rate')], '40.00')
+        self.assertEqual(row[headers.index('Time Cost')], '60.00')
+        self.assertEqual(row[headers.index('Other Costs')], '250.00')
+        self.assertEqual(row[headers.index('Actual Cost')], '310.00')
 
     def test_risk_csv_is_scoped_and_uses_the_date_range(self):
         res = self.client.get(
