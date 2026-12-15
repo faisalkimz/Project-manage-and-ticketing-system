@@ -21,7 +21,8 @@ import {
     FileCode,
     FileSpreadsheet,
     FileCheck,
-    Shield
+    Shield,
+    MessageSquare
 } from 'lucide-react';
 import api from '../services/api';
 import { SkeletonList } from '../components/Skeleton';
@@ -64,6 +65,12 @@ const Knowledge = () => {
     const [permDoc, setPermDoc] = useState(null);
     const [permPublic, setPermPublic] = useState(true);
     const [permUsers, setPermUsers] = useState([]);
+
+    // Document comments
+    const [commentDoc, setCommentDoc] = useState(null);
+    const [docComments, setDocComments] = useState([]);
+    const [commentsLoading, setCommentsLoading] = useState(false);
+    const [newCommentText, setNewCommentText] = useState('');
 
     useEffect(() => {
         fetchWikiPages();
@@ -152,6 +159,56 @@ const Knowledge = () => {
             showToast(`Uploaded v${res.data.version}!`, 'success');
         } catch (err) {
             showToast('Failed to upload new version', 'error');
+        }
+    };
+
+    const handleExportDocPdf = async (doc) => {
+        try {
+            const res = await api.get(`/knowledge/documents/${doc.id}/export_pdf/`, { responseType: 'blob' });
+            const url = window.URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `document-${doc.id}.pdf`;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            window.URL.revokeObjectURL(url);
+        } catch (err) {
+            showToast('Failed to export PDF', 'error');
+        }
+    };
+
+    const openDocComments = async (doc) => {
+        setCommentDoc(doc);
+        setNewCommentText('');
+        setDocComments([]);
+        setCommentsLoading(true);
+        try {
+            const res = await api.get('/activity/comments/', {
+                params: { content_type: 'document', object_id: doc.id },
+            });
+            setDocComments(res.data.results || res.data || []);
+        } catch (err) {
+            showToast('Failed to load comments', 'error');
+        } finally {
+            setCommentsLoading(false);
+        }
+    };
+
+    const handleAddDocComment = async (e) => {
+        e.preventDefault();
+        if (!commentDoc || !newCommentText.trim()) return;
+        try {
+            const res = await api.post('/activity/comments/', {
+                content_type_name: 'document',
+                object_id: commentDoc.id,
+                text: newCommentText.trim(),
+            });
+            setDocComments(prev => [res.data, ...prev]);
+            setNewCommentText('');
+            showToast('Comment added', 'success');
+        } catch (err) {
+            showToast('Failed to add comment', 'error');
         }
     };
 
@@ -669,6 +726,20 @@ const Knowledge = () => {
                                             />
                                         </label>
                                         <button
+                                            onClick={() => handleExportDocPdf(doc)}
+                                            title="Export document summary as PDF"
+                                            className="p-2 text-slate-500 hover:text-[#3B54D6] hover:bg-blue-50 rounded-lg transition-colors"
+                                        >
+                                            <FileText size={14} />
+                                        </button>
+                                        <button
+                                            onClick={() => openDocComments(doc)}
+                                            title="Document comments"
+                                            className="p-2 text-slate-500 hover:text-[#3B54D6] hover:bg-blue-50 rounded-lg transition-colors"
+                                        >
+                                            <MessageSquare size={14} />
+                                        </button>
+                                        <button
                                             onClick={() => {
                                                 setPermDoc(doc);
                                                 setPermPublic(doc.is_public ?? true);
@@ -897,6 +968,57 @@ const Knowledge = () => {
                                 </button>
                             </div>
                         </form>
+                    </div>
+                </div>
+            )}
+
+            {/* Modal: Document Comments */}
+            {commentDoc && (
+                <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={() => setCommentDoc(null)}>
+                    <div className="bg-white rounded-lg shadow-2xl w-full max-w-lg overflow-hidden animate-scale-in" onClick={e => e.stopPropagation()}>
+                        <div className="p-4 border-b flex items-center justify-between bg-slate-50">
+                            <h3 className="font-bold text-[#1B1F27] text-base flex items-center gap-2">
+                                <MessageSquare size={16} className="text-[#3B54D6]" /> Comments: {commentDoc.title}
+                            </h3>
+                            <button onClick={() => setCommentDoc(null)} className="p-1 hover:bg-slate-200 rounded">
+                                <X size={18} className="text-[#697180]" />
+                            </button>
+                        </div>
+                        <div className="p-4 space-y-3">
+                            <form onSubmit={handleAddDocComment} className="space-y-2">
+                                <textarea
+                                    rows={3}
+                                    value={newCommentText}
+                                    onChange={e => setNewCommentText(e.target.value)}
+                                    placeholder="Write a comment..."
+                                    className="w-full p-2 border border-[#E3E6EB] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                />
+                                <div className="flex justify-end">
+                                    <button
+                                        type="submit"
+                                        disabled={!newCommentText.trim()}
+                                        className="px-3 py-1.5 bg-[#3B54D6] hover:bg-[#2E42B4] text-white rounded-lg text-xs font-bold disabled:opacity-50"
+                                    >
+                                        Add Comment
+                                    </button>
+                                </div>
+                            </form>
+                            <div className="max-h-64 overflow-y-auto space-y-2 border-t pt-3">
+                                {commentsLoading ? (
+                                    <p className="text-xs text-[#697180]">Loading comments...</p>
+                                ) : docComments.length === 0 ? (
+                                    <p className="text-xs text-[#697180] italic">No comments yet.</p>
+                                ) : docComments.map(comment => (
+                                    <div key={comment.id} className="p-2.5 rounded-lg bg-[#F6F7F9] border border-[#E3E6EB]">
+                                        <div className="flex items-center justify-between text-[11px] text-[#697180]">
+                                            <span className="font-semibold text-[#1B1F27]">{comment.user_details?.username || comment.author_email || 'User'}</span>
+                                            <span>{new Date(comment.created_at).toLocaleString()}</span>
+                                        </div>
+                                        <p className="mt-1 text-xs text-[#1B1F27] whitespace-pre-line">{comment.text}</p>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
                     </div>
                 </div>
             )}

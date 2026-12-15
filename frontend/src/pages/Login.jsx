@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import useAuthStore from '../store/authStore';
+import api from '../services/api';
 import { Loader, AlertCircle } from 'lucide-react';
 import SocialLoginButtons from '../components/SocialLoginButtons';
 import AuthShell from '../components/AuthShell';
@@ -11,8 +12,31 @@ const Login = () => {
     const [otp, setOtp] = useState('');
     const [requires2fa, setRequires2fa] = useState(false);
     const [error, setError] = useState('');
+    const [searchParams] = useSearchParams();
+    const [ssoEmail, setSsoEmail] = useState('');
+    const [ssoLoading, setSsoLoading] = useState(false);
+    const [ssoError, setSsoError] = useState(searchParams.get('sso_error') || '');
     const { login, loading } = useAuthStore();
     const navigate = useNavigate();
+
+    const handleSso = async (e) => {
+        e.preventDefault();
+        if (!ssoEmail.trim()) return;
+        setSsoLoading(true);
+        setSsoError('');
+        try {
+            const res = await api.get('/users/sso/start/', { params: { email: ssoEmail.trim() } });
+            if (res.data?.authorize_url) {
+                window.location.href = res.data.authorize_url;
+            } else {
+                setSsoError('Could not start single sign-on.');
+            }
+        } catch (err) {
+            setSsoError(err.response?.data?.error || 'Could not start single sign-on.');
+        } finally {
+            setSsoLoading(false);
+        }
+    };
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -59,6 +83,12 @@ const Login = () => {
                 <div className="mt-5 flex items-start gap-2 rounded border border-[#F0C9C4] bg-[#FBEAE7] px-3 py-2.5">
                     <AlertCircle size={14} className="text-[#CF4E42] mt-0.5 shrink-0" />
                     <p className="text-[12.5px] text-[#8F3A31]">{error}</p>
+                </div>
+            )}
+            {!error && ssoError && (
+                <div className="mt-5 flex items-start gap-2 rounded border border-[#F0C9C4] bg-[#FBEAE7] px-3 py-2.5">
+                    <AlertCircle size={14} className="text-[#CF4E42] mt-0.5 shrink-0" />
+                    <p className="text-[12.5px] text-[#8F3A31]">{ssoError}</p>
                 </div>
             )}
 
@@ -133,6 +163,32 @@ const Login = () => {
             {!requires2fa && (
                 <>
                     <div className="my-5 flex items-center gap-3">
+                        <div className="h-px flex-1 bg-[#E3E6EB]" />
+                        <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#9AA2B1]">or</span>
+                        <div className="h-px flex-1 bg-[#E3E6EB]" />
+                    </div>
+
+                    <form onSubmit={handleSso} className="space-y-2">
+                        <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#9AA2B1]">Company single sign-on</p>
+                        <div className="flex gap-2">
+                            <input
+                                id="sso-email"
+                                type="email"
+                                autoComplete="email"
+                                placeholder="Work email"
+                                aria-label="Work email for single sign-on"
+                                className="field min-w-0"
+                                value={ssoEmail}
+                                onChange={(e) => setSsoEmail(e.target.value)}
+                                required
+                            />
+                            <button type="submit" disabled={ssoLoading} className="btn btn-secondary h-9 px-3 whitespace-nowrap text-[12px]">
+                                {ssoLoading ? <Loader size={14} className="animate-spin" /> : 'Use SSO'}
+                            </button>
+                        </div>
+                    </form>
+
+                    <div className="my-4 flex items-center gap-3">
                         <div className="h-px flex-1 bg-[#E3E6EB]" />
                         <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#9AA2B1]">or</span>
                         <div className="h-px flex-1 bg-[#E3E6EB]" />

@@ -50,6 +50,30 @@ const Reports = () => {
     const [dateTo, setDateTo] = useState('');
     const [exportType, setExportType] = useState('tasks');
     const [risks, setRisks] = useState([]);
+    const [scheduledReports, setScheduledReports] = useState([]);
+    const [sendingReportId, setSendingReportId] = useState(null);
+
+    const fetchScheduledReports = async () => {
+        try {
+            const res = await api.get('/projects/scheduled-reports/');
+            setScheduledReports(res.data.results || res.data || []);
+        } catch (err) {
+            console.error('Failed to load scheduled reports', err);
+        }
+    };
+
+    const sendScheduledReportNow = async (report) => {
+        setSendingReportId(report.id);
+        try {
+            const res = await api.post(`/projects/scheduled-reports/${report.id}/send_now/`);
+            showToast(res.data.message || 'Scheduled report sent.', 'success');
+            fetchScheduledReports();
+        } catch (err) {
+            showToast(err.response?.data?.error || 'Failed to send scheduled report', 'error');
+        } finally {
+            setSendingReportId(null);
+        }
+    };
 
     const dateParams = () => {
         const params = {};
@@ -63,6 +87,12 @@ const Reports = () => {
         fetchInitialData();
         fetchTimeReports();
     }, []);
+
+    useEffect(() => {
+        if (activeTab === 'custom') {
+            fetchScheduledReports();
+        }
+    }, [activeTab]);
 
     const fetchTimeReports = async () => {
         try {
@@ -1061,6 +1091,7 @@ const Reports = () => {
 
             {/* Tab 6: Custom Report Builder & Scheduled Reports */}
             {activeTab === 'custom' && (
+                <div className="space-y-6">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div className="bg-white border border-slate-200 rounded-lg p-6 space-y-4">
                         <h3 className="font-bold text-slate-900">Custom Report Builder</h3>
@@ -1073,6 +1104,10 @@ const Reports = () => {
                                 const metric = fd.get('metric');
                                 const frequency = fd.get('frequency');
                                 const email = fd.get('email');
+                                if (frequency && !email) {
+                                    showToast('Add a recipient email to schedule this report', 'error');
+                                    return;
+                                }
                                 try {
                                     await api.post('/projects/reports/', {
                                         name,
@@ -1087,8 +1122,12 @@ const Reports = () => {
                                             report_config: { metric, project_id: selectedProjectId || 'all' }
                                         });
                                     }
-                                    showToast('Custom report saved & scheduled!', 'success');
+                                    showToast(
+                                        frequency && email ? 'Custom report saved & scheduled!' : 'Custom report saved!',
+                                        'success',
+                                    );
                                     e.target.reset();
+                                    fetchScheduledReports();
                                 } catch (err) {
                                     showToast('Failed to save report', 'error');
                                 }
@@ -1135,6 +1174,52 @@ const Reports = () => {
                             Generate AI Report
                         </button>
                     </div>
+                </div>
+                <div className="bg-white border border-slate-200 rounded-lg p-6">
+                    <div className="flex items-center justify-between mb-4">
+                        <div>
+                            <h3 className="font-bold text-slate-900">Scheduled Reports</h3>
+                            <p className="text-xs text-slate-500">
+                                Active schedules send by email when due. Use the server command <code>manage.py send_scheduled_reports</code> on a timer.
+                            </p>
+                        </div>
+                        <button
+                            onClick={fetchScheduledReports}
+                            className="px-3 py-1.5 border border-slate-200 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-50 flex items-center gap-1.5"
+                        >
+                            <RefreshCw size={13} /> Refresh
+                        </button>
+                    </div>
+                    {scheduledReports.length === 0 ? (
+                        <p className="text-sm text-slate-500 italic">No scheduled reports yet.</p>
+                    ) : (
+                        <div className="divide-y divide-slate-100">
+                            {scheduledReports.map(report => (
+                                <div key={report.id} className="py-3 flex flex-wrap items-center justify-between gap-3">
+                                    <div className="min-w-0">
+                                        <div className="flex items-center gap-2">
+                                            <span className="font-semibold text-sm text-slate-900">{report.name}</span>
+                                            <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600">{report.frequency}</span>
+                                            {!report.is_active && (
+                                                <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-amber-50 text-amber-700">Inactive</span>
+                                            )}
+                                        </div>
+                                        <p className="text-xs text-slate-500 mt-1">
+                                            To: {(report.recipients || []).join(', ') || 'No recipients'} · Metric: {report.report_config?.metric || 'workload'} · Last sent: {report.last_run_at ? new Date(report.last_run_at).toLocaleString() : 'Never'}
+                                        </p>
+                                    </div>
+                                    <button
+                                        onClick={() => sendScheduledReportNow(report)}
+                                        disabled={report.id === sendingReportId || !(report.recipients || []).length}
+                                        className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold disabled:opacity-50"
+                                    >
+                                        {report.id === sendingReportId ? 'Sending...' : 'Send now'}
+                                    </button>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </div>
                 </div>
             )}
 

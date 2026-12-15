@@ -1592,4 +1592,22 @@ class ScheduledReportViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         serializer.save(created_by=self.request.user)
 
+    @action(detail=True, methods=['post'], url_path='send_now')
+    def send_now(self, request, pk=None):
+        """Send this scheduled report now, even when it is not due yet."""
+        from .report_delivery import deliver_report
+
+        report = self.get_object()
+        result = deliver_report(report, force=True)
+        if not result.get('processed'):
+            if result.get('reason') == 'no_recipients':
+                message = 'Add at least one recipient before sending.'
+            else:
+                message = 'This scheduled report is inactive.'
+            return Response({'error': message}, status=status.HTTP_400_BAD_REQUEST)
+        message = f"Report queued for {result['queued']} recipient(s)."
+        if result.get('failed'):
+            message += f" {result['failed']} delivery attempt(s) failed and will retry."
+        return Response({**result, 'message': message})
+
 

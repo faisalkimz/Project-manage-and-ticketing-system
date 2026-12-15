@@ -87,7 +87,12 @@ def visible_documents(user):
     accessible_projects = projects_for(user)
     visible = Q(uploaded_by=user) | Q(allowed_users=user)
 
-    public = Q(is_public=True)
+    # Public means public inside the uploader's company. A document marked
+    # public must never cross a company boundary.
+    if user.enterprise_id:
+        public = Q(is_public=True, uploaded_by__enterprise_id=user.enterprise_id)
+    else:
+        public = Q(pk__in=[])
     for model_name, queryset in (
         ('project', Project.objects.exclude(id__in=accessible_projects)),
         ('task', Task.objects.exclude(project__in=accessible_projects)),

@@ -1547,11 +1547,9 @@ const Settings = () => {
                                                                 className="w-full px-3 py-2 border border-[#E3E6EB] rounded text-sm focus:border-[#3B54D6] outline-none bg-white"
                                                             >
                                                                 <option value="">Select Provider</option>
-                                                                <option value="SAML">SAML 2.0</option>
-                                                                <option value="OIDC">OpenID Connect (OIDC)</option>
+                                                                <option value="GOOGLE">Google Workspace</option>
                                                                 <option value="OKTA">Okta</option>
-                                                                <option value="AZURE_AD">Microsoft Entra ID (Azure AD)</option>
-                                                                <option value="GOOGLE_WORKSPACE">Google Workspace</option>
+                                                                <option value="AZURE">Microsoft Entra ID (Azure AD)</option>
                                                             </select>
                                                         </div>
                                                         <div>
@@ -1570,9 +1568,14 @@ const Settings = () => {
                                                                 rows={3}
                                                                 value={brandingForm.sso_metadata}
                                                                 onChange={e => setBrandingForm({ ...brandingForm, sso_metadata: e.target.value })}
-                                                                placeholder='{"entity_id": "https://idp.example.com", "sso_url": "..."}'
+                                                                placeholder='{"client_id": "...", "client_secret": "...", "issuer": "https://idp.example.com/oauth2/default"}'
                                                                 className="w-full px-3 py-2 border border-[#E3E6EB] rounded text-xs font-mono focus:border-[#3B54D6] outline-none"
                                                             />
+                                                            <p className="mt-1.5 text-[11px] leading-4 text-[#697180]">
+                                                                Add client_id, client_secret and issuer. You can also set authorize_url, token_url, userinfo_url and redirect_uri.
+                                                                Register this callback URL with your provider: {'{your API URL}'}/api/users/sso/callback/.
+                                                                Users sign in on the Log in page with their work email.
+                                                            </p>
                                                         </div>
                                                     </div>
                                                 )}

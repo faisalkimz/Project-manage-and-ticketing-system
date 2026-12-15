@@ -10,6 +10,7 @@ from .views import (
     EmailStatusView, SendTestEmailView, PasswordResetRequestView, PasswordResetConfirmView
 )
 from .scim import SCIMUsersView, SCIMUserDetailView
+from .sso_views import SsoStartView, SsoCallbackView, SsoExchangeView
 
 router = DefaultRouter()
 router.register(r'invites', TeamInviteViewSet)
@@ -39,6 +40,9 @@ urlpatterns = [
     path('enterprise/', EnterpriseSettingsView.as_view(), name='enterprise-settings'),
     path('billing/', SubscriptionPlanView.as_view(), name='billing-plans'),
     path('social-login/', SocialLoginView.as_view(), name='social-login'),
+    path('sso/start/', SsoStartView.as_view(), name='sso-start'),
+    path('sso/callback/', SsoCallbackView.as_view(), name='sso-callback'),
+    path('sso/exchange/', SsoExchangeView.as_view(), name='sso-exchange'),
     path('scim/v2/Users', SCIMUsersView.as_view(), name='scim-users'),
     path('scim/v2/Users/<int:pk>', SCIMUserDetailView.as_view(), name='scim-user-detail'),
 ]

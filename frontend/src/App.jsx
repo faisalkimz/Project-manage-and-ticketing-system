@@ -14,6 +14,7 @@ import Settings from './pages/Settings';
 import Jira from './pages/Jira';
 import Landing from './pages/Landing';
 import Login from './pages/Login';
+import SsoCallback from './pages/SsoCallback';
 import PasswordReset from './pages/PasswordReset';
 import PasswordResetConfirm from './pages/PasswordResetConfirm';
 import Signup from './pages/Signup';
@@ -168,6 +169,7 @@ function App() {
           <Routes>
           {/* Public Routes */}
           <Route path="/login" element={<Login />} />
+          <Route path="/sso/callback" element={<SsoCallback />} />
           <Route path="/password-reset" element={<PasswordReset />} />
           <Route path="/password-reset/confirm/:uidb64/:token" element={<PasswordResetConfirm />} />
           <Route path="/signup" element={<Signup />} />

@@ -4,6 +4,12 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.parsers import JSONParser, MultiPartParser, FormParser
+import io
+from xml.sax.saxutils import escape as xml_escape
+from django.http import HttpResponse
+from reportlab.lib.pagesizes import letter
+from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
 from core_api.upload_types import check_uploaded_file
 from django.db.models import Q
 from django.utils.text import slugify
@@ -107,6 +113,31 @@ class DocumentViewSet(viewsets.ModelViewSet):
         
         return Response(DocumentSerializer(new_version).data, status=status.HTTP_201_CREATED)
     
+    @action(detail=True, methods=['get'], url_path='export_pdf')
+    def export_pdf(self, request, pk=None):
+        """Download a document's metadata and description as a PDF."""
+        document = self.get_object()
+        buffer = io.BytesIO()
+        pdf = SimpleDocTemplate(buffer, pagesize=letter, title=document.title)
+        styles = getSampleStyleSheet()
+        uploaded_by = document.uploaded_by.username if document.uploaded_by else 'Unknown'
+        meta = (
+            f'Category: {document.get_category_display()} | '
+            f'Version: {document.version} | Uploaded by: {uploaded_by} | '
+            f'Created: {document.created_at:%Y-%m-%d %H:%M}'
+        )
+        story = [
+            Paragraph(xml_escape(document.title), styles['Title']),
+            Spacer(1, 8),
+            Paragraph(xml_escape(meta), styles['Normal']),
+            Spacer(1, 14),
+            Paragraph(xml_escape(document.description or 'No description provided.'), styles['BodyText']),
+        ]
+        pdf.build(story)
+        response = HttpResponse(buffer.getvalue(), content_type='application/pdf')
+        response['Content-Disposition'] = f'attachment; filename="document-{document.pk}.pdf"'
+        return response
+
     @action(detail=False, methods=['get'])
     def search(self, request):
         """Search documents by title, description, or tags"""
