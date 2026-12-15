@@ -1,23 +1,31 @@
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
-import {
-    Plus, Star, MoreHorizontal, X, Users, Share2, Clock, MessageSquare,
-    Paperclip, Tag, ChevronDown, ChevronRight, ChevronUp, List, Calendar as CalendarIcon, Layout, GitMerge, CheckSquare, Trash2,
-    Flag, Target, TrendingUp, Shield, HelpCircle, AlertCircle, Package, BarChart, History,
-    Layers, Activity, Briefcase, Share, PieChart, Info, Kanban, Settings, User, Edit2, Check, Circle,
-    Sparkles, Loader2, Copy, Archive, Repeat, BookmarkPlus, Search, Upload
-} from 'lucide-react';
+import { Plus, Star, MoreHorizontal, X, Users, Share2, Clock, Paperclip, Tag, ChevronDown, GitMerge, CheckSquare, Trash2, Flag, TrendingUp, AlertCircle, Layers, PieChart, Kanban, Check, Sparkles, Loader2, Copy, Archive, Repeat, BookmarkPlus, Upload } from 'lucide-react';
 import api from '../services/api';
 import { SkeletonBoard, SkeletonList } from '../components/Skeleton';
 import useAuthStore from '../store/authStore';
-import CalendarView from '../components/CalendarView';
-import GanttChart from '../components/GanttChart';
+
 import { useToast } from '../components/Toast';
 import { useConfirm } from '../components/ConfirmModal';
-import TaskTableView from '../components/TaskTableView';
+
 import AiRiskModal from '../components/AiRiskModal';
 import RichTextEditor from '../components/RichTextEditor';
-import EditTimeEntryModal from '../components/EditTimeEntryModal';
+
+import { BoardFilters, BoardView } from './project-details/BoardView';
+import { ListView } from './project-details/ListView';
+import { CalendarTab } from './project-details/CalendarTab';
+import { TimelineTab } from './project-details/TimelineTab';
+import { MindMapView } from './project-details/MindMapView';
+import { WhiteboardView } from './project-details/WhiteboardView';
+import { WorkloadAIBalance, WorkloadResources } from './project-details/WorkloadView';
+import { GridView } from './project-details/GridView';
+import { TableView } from './project-details/TableView';
+import { RoadmapView } from './project-details/RoadmapView';
+import { ReleasesView } from './project-details/ReleasesView';
+import { ReportsView } from './project-details/ReportsView';
+import { CollaborationView } from './project-details/CollaborationView';
+import { TimesheetsView } from './project-details/TimesheetsView';
+import { OverviewView } from './project-details/OverviewView';
 
 const ProjectDetails = () => {
     const { id, taskId } = useParams();
@@ -1058,7 +1066,6 @@ const ProjectDetails = () => {
         } catch (error) { }
     };
 
-
     // More Menu Actions
     const copyBoardLink = () => {
         const link = window.location.href;
@@ -1098,7 +1105,6 @@ const ProjectDetails = () => {
     };
 
     // Share Functionality removed duplicate state
-
 
     const handleShareBoard = async (e) => {
         e.preventDefault();
@@ -1747,2154 +1753,236 @@ const ProjectDetails = () => {
 
             <main className="flex-1 overflow-auto bg-[#F6F7F9] flex flex-col">
                 {viewMode === 'board' && (
-                    <div className="px-4 md:px-6 h-11 bg-white border-b border-[#E3E6EB] flex flex-wrap items-center justify-between gap-3 shrink-0">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-[11px] font-medium text-[#9AA2B1] mr-1">Group</span>
-                            {['none', 'assignee', 'priority', 'sprint'].map(mode => (
-                                <button
-                                    key={mode}
-                                    onClick={() => setGroupBy(mode)}
-                                    className="chip capitalize"
-                                    data-active={groupBy === mode}
-                                >
-                                    {mode === 'none' ? 'Status' : mode}
-                                </button>
-                            ))}
-                            <div className="relative ml-1">
-                                <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#9AA2B1]" />
-                                <input
-                                    type="text"
-                                    value={projectSearchQuery}
-                                    onChange={(e) => setProjectSearchQuery(e.target.value)}
-                                    placeholder="Search tasks"
-                                    className="h-6 pl-7 pr-2 w-40 text-[12px] border border-[#E3E6EB] rounded bg-white outline-none focus:border-[#3B54D6] placeholder:text-[#9AA2B1]"
-                                />
-                            </div>
-                            <select
-                                value={filterPriority}
-                                onChange={(e) => setFilterPriority(e.target.value)}
-                                className="h-6 pl-1.5 pr-5 text-[12px] text-[#4B5563] border border-[#E3E6EB] rounded bg-white outline-none focus:border-[#3B54D6]"
-                            >
-                                <option value="ALL">All Priorities</option>
-                                <option value="CRITICAL">Critical</option>
-                                <option value="HIGH">High</option>
-                                <option value="MEDIUM">Medium</option>
-                                <option value="LOW">Low</option>
-                            </select>
-                            <select
-                                value={filterType}
-                                onChange={(e) => setFilterType(e.target.value)}
-                                className="h-6 pl-1.5 pr-5 text-[12px] text-[#4B5563] border border-[#E3E6EB] rounded bg-white outline-none focus:border-[#3B54D6]"
-                            >
-                                <option value="ALL">All Types</option>
-                                <option value="EPIC">Epic</option>
-                                <option value="STORY">Story</option>
-                                <option value="TASK">Task</option>
-                                <option value="BUG">Bug</option>
-                            </select>
-                            <select
-                                value={filterAssignee}
-                                onChange={(e) => setFilterAssignee(e.target.value)}
-                                className="h-6 pl-1.5 pr-5 text-[12px] text-[#4B5563] border border-[#E3E6EB] rounded bg-white outline-none focus:border-[#3B54D6]"
-                            >
-                                <option value="ALL">All Assignees</option>
-                                <option value="UNASSIGNED">Unassigned</option>
-                                {allUsers.map(u => (
-                                    <option key={u.id} value={u.id}>{u.username}</option>
-                                ))}
-                            </select>
-                            <button
-                                onClick={openSettings}
-                                className="h-6 px-2 ml-1 text-[12px] font-semibold text-[#4B5563] border border-[#E3E6EB] rounded bg-white hover:border-[#3B54D6] hover:text-[#3B54D6] flex items-center gap-1"
-                                title="Add, rename or reorder board columns"
-                            >
-                                <Plus size={12} />
-                                <span>Columns</span>
-                            </button>
-                        </div>
-                        <div className="flex items-center gap-4">
-                            <span className="text-[11.5px] text-[#9AA2B1] tabular">{filteredProjectTasks.length} of {tasks.length} shown</span>
-                        </div>
-                    </div>
+                    <BoardFilters
+                        tasks={tasks}
+                        allUsers={allUsers}
+                        groupBy={groupBy}
+                        setGroupBy={setGroupBy}
+                        projectSearchQuery={projectSearchQuery}
+                        setProjectSearchQuery={setProjectSearchQuery}
+                        filterPriority={filterPriority}
+                        setFilterPriority={setFilterPriority}
+                        filterAssignee={filterAssignee}
+                        setFilterAssignee={setFilterAssignee}
+                        filterType={filterType}
+                        setFilterType={setFilterType}
+                        openSettings={openSettings}
+                        filteredProjectTasks={filteredProjectTasks}
+                    />
                 )}
 
                 {viewMode === 'board' && (
-                    <div className="flex-1 overflow-y-auto p-4 md:p-5 space-y-6 custom-scrollbar">
-                        {swimlanes().map(([groupName, groupTasks]) => (
-                            <div key={groupName} className="space-y-4">
-                                {groupBy !== 'none' && (
-                                    <div className="flex items-center gap-2 pb-2 border-b border-[#E3E6EB]">
-                                        <ChevronDown size={13} className="text-[#9AA2B1]" />
-                                        <h2 className="text-[12px] font-semibold text-[#4B5563]">{groupName}</h2>
-                                        <span className="text-[11px] text-[#9AA2B1] tabular">{groupTasks.length}</span>
-                                    </div>
-                                )}
-                                <div className="flex gap-3 overflow-x-auto pb-2 custom-scrollbar">
-                                    {columns.map((col) => (
-                                        <div
-                                            key={col.id}
-                                            onDragOver={onDragOver}
-                                            onDrop={(e) => onDrop(e, col.id)}
-                                            className="flex flex-col w-[276px] md:w-[296px] shrink-0 min-h-[180px] group/col rounded-lg bg-[#F2F3F6] border border-[#E3E6EB]"
-                                        >
-                                            {/* List Header (Only if no swimlanes or top row) */}
-                                            <div className="px-3 h-10 flex items-center justify-between group shrink-0">
-                                                <div className="flex items-center gap-2">
-                                                    <h3 className="text-[11.5px] font-semibold text-[#4B5563] uppercase tracking-[0.04em]">
-                                                        {col.title}
-                                                    </h3>
-                                                    <span className="bg-white border border-[#E3E6EB] text-[#697180] text-[10px] font-semibold px-1.5 h-[17px] rounded tabular flex items-center">
-                                                        {groupTasks.filter(t => t.status === col.id).length}
-                                                    </span>
-                                                </div>
-                                            </div>
-
-                                            {/* Cards Container */}
-                                            <div className="flex-1 px-2 pb-2 space-y-1.5 min-h-[100px]">
-                                                {/* Inline Quick Add */}
-                                                <div className="mb-2">
-                                                    {isAddingCard.columnId === col.id ? (
-                                                        <div className="bg-white p-2 rounded shadow-sm border border-[#3B54D6] animate-in fade-in slide-in-from-top-1">
-                                                            <textarea
-                                                                autoFocus
-                                                                className="w-full p-2 text-sm border-none outline-none resize-none min-h-[60px]"
-                                                                placeholder="Enter a title for this card..."
-                                                                value={isAddingCard.title}
-                                                                onChange={(e) => setIsAddingCard({ ...isAddingCard, title: e.target.value })}
-                                                                onKeyDown={(e) => {
-                                                                    if (e.key === 'Enter' && !e.shiftKey) {
-                                                                        e.preventDefault();
-                                                                        handleQuickAddCard(col.id);
-                                                                    }
-                                                                    if (e.key === 'Escape') setIsAddingCard({ columnId: null, title: '' });
-                                                                }}
-                                                            />
-                                                            <div className="flex items-center gap-2 mt-2">
-                                                                <button
-                                                                    onClick={() => handleQuickAddCard(col.id)}
-                                                                    className="px-3 py-1.5 bg-[#3B54D6] text-white rounded text-xs font-bold hover:bg-[#2E42B4]"
-                                                                >
-                                                                    Add card
-                                                                </button>
-                                                                <button
-                                                                    onClick={() => setIsAddingCard({ columnId: null, title: '' })}
-                                                                    className="p-1.5 hover:bg-[#EEF0F4] rounded text-[#697180]"
-                                                                >
-                                                                    <X size={16} />
-                                                                </button>
-                                                            </div>
-                                                        </div>
-                                                    ) : (
-                                                        <button
-                                                            onClick={() => setIsAddingCard({ columnId: col.id, title: '' })}
-                                                            className="w-full flex items-center gap-1.5 h-7 px-2 rounded text-[12px] text-[#697180] hover:bg-white hover:text-[#1B1F27] transition-colors"
-                                                        >
-                                                            <Plus size={13} />
-                                                            <span>Add a card</span>
-                                                        </button>
-                                                    )}
-                                                </div>
-
-                                                {groupTasks.filter(t => t.status === col.id).map((task) => (
-                                                    <div
-                                                        key={task.id}
-                                                        draggable
-                                                        onDragStart={(e) => onDragStart(e, task.id)}
-                                                        onClick={(e) => {
-                                                            if (isBulkMode) {
-                                                                e.stopPropagation();
-                                                                const newSelected = selectedTaskIds.includes(task.id)
-                                                                    ? selectedTaskIds.filter(id => id !== task.id)
-                                                                    : [...selectedTaskIds, task.id];
-                                                                setSelectedTaskIds(newSelected);
-                                                                if (newSelected.length === 0) setIsBulkMode(false);
-                                                            } else {
-                                                                setSelectedTask(task);
-                                                            }
-                                                        }}
-                                                        className={`bg-white rounded-md border shadow-[0_1px_2px_rgba(20,24,29,0.04)] ${selectedTaskIds.includes(task.id) ? 'border-[#3B54D6]' : 'border-[#E3E6EB]'} hover:border-[#C9CFD9] transition-colors cursor-grab active:cursor-grabbing p-2.5 group relative`}
-                                                    >
-                                                        {/* Bulk Selection Checkbox */}
-                                                        <div
-                                                            className={`absolute top-2 right-2 z-10 ${selectedTaskIds.includes(task.id) || isBulkMode ? 'block' : 'hidden group-hover:block'}`}
-                                                            onClick={(e) => {
-                                                                e.stopPropagation();
-                                                                setIsBulkMode(true);
-                                                                const newSelected = selectedTaskIds.includes(task.id)
-                                                                    ? selectedTaskIds.filter(id => id !== task.id)
-                                                                    : [...selectedTaskIds, task.id];
-                                                                setSelectedTaskIds(newSelected);
-                                                                if (newSelected.length === 0) setIsBulkMode(false);
-                                                            }}
-                                                        >
-                                                            <div className={`w-4 h-4 rounded border ${selectedTaskIds.includes(task.id) ? 'bg-[#3B54D6] border-[#3B54D6]' : 'bg-white border-[#E3E6EB]'} flex items-center justify-center text-white transition-colors`}>
-                                                                {selectedTaskIds.includes(task.id) && <Check size={10} />}
-                                                            </div>
-                                                        </div>
-
-                                                        <div className="flex flex-col gap-2">
-                                                            {/* Tag chips (up to 3, then +N more) */}
-                                                            {(() => {
-                                                                const cardTags = (task.tags_details && task.tags_details.length > 0)
-                                                                    ? task.tags_details
-                                                                    : (task.tags || []).map(t => typeof t === 'object' ? t : availableTags.find(at => at.id === t)).filter(Boolean);
-
-                                                                if (!cardTags || cardTags.length === 0) return null;
-
-                                                                return (
-                                                                    <div className="flex flex-wrap gap-1 items-center">
-                                                                        {cardTags.slice(0, 3).map(tag => (
-                                                                            <span
-                                                                                key={tag.id}
-                                                                                className="text-[10px] font-bold px-2 py-0.5 rounded-full text-white tracking-tight shadow-xs"
-                                                                                style={{ backgroundColor: tag.color || '#3B54D6' }}
-                                                                            >
-                                                                                {tag.name}
-                                                                            </span>
-                                                                        ))}
-                                                                        {cardTags.length > 3 && (
-                                                                            <span className="text-[10px] font-bold text-[#697180] bg-[#EEF0F4] px-1.5 py-0.5 rounded-full">
-                                                                                +{cardTags.length - 3} more
-                                                                            </span>
-                                                                        )}
-                                                                    </div>
-                                                                );
-                                                            })()}
-
-                                                            <p className="text-sm text-[#1B1F27] leading-snug">{task.title}</p>
-
-                                                            <div className="flex items-center justify-between mt-1">
-                                                                <div className="flex items-center gap-2">
-                                                                    {getIssueTypeIcon(task.issue_type)}
-                                                                    <span className="text-[10px] font-bold text-[#697180]">
-                                                                        {project.key || 'TASK'}-{task.id}
-                                                                    </span>
-                                                                    {task.source_ticket_number && (
-                                                                        <span
-                                                                            onClick={(e) => {
-                                                                                e.stopPropagation();
-                                                                                navigate(`/tickets/${task.source_ticket_id}`);
-                                                                            }}
-                                                                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 hover:bg-amber-200 border border-amber-300 transition cursor-pointer"
-                                                                            title={`Originated from Support Ticket #${task.source_ticket_number}`}
-                                                                        >
-                                                                            🎫 {task.source_ticket_number}
-                                                                        </span>
-                                                                    )}
-                                                                    {task.story_points > 0 && (
-                                                                        <span className="ml-1 bg-[#E3E6EB] text-[#4B5563] text-[10px] font-bold px-1.5 py-0.5 rounded-full" title="Story Points">
-                                                                            {task.story_points}
-                                                                        </span>
-                                                                    )}
-                                                                    {task.estimated_hours > 0 && (
-                                                                        <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200" title="Estimated Hours">
-                                                                            <Clock size={10} /> {task.estimated_hours}h
-                                                                        </span>
-                                                                    )}
-                                                                    {task.checklist_items?.length > 0 && (
-                                                                        <span
-                                                                            className={`inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded ${
-                                                                                task.checklist_items.every(i => i.is_completed)
-                                                                                    ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
-                                                                                    : 'bg-[#E3E6EB] text-[#4B5563]'
-                                                                            }`}
-                                                                            title="Checklist items completed"
-                                                                        >
-                                                                            <CheckSquare size={10} />
-                                                                            {task.checklist_items.filter(i => i.is_completed).length}/{task.checklist_items.length}
-                                                                        </span>
-                                                                    )}
-                                                                </div>
-                                                                <div className="flex items-center gap-2">
-                                                                    {task.comment_count > 0 && (
-                                                                        <div className="flex items-center gap-1 text-[10px] text-[#697180]">
-                                                                            <MessageSquare size={12} />
-                                                                            {task.comment_count}
-                                                                        </div>
-                                                                    )}
-                                                                    {/* Stacked avatar circles for all assignees (up to 3, then +N) */}
-                                                                    {(() => {
-                                                                        const cardAssignees = (task.assignees_details && task.assignees_details.length > 0)
-                                                                            ? task.assignees_details
-                                                                            : (task.assigned_to_details ? [task.assigned_to_details] : []);
-
-                                                                        if (cardAssignees.length === 0) {
-                                                                            return (
-                                                                                <div className="w-6 h-6 rounded-full bg-[#EEF0F4] text-[#697180] flex items-center justify-center" title="Unassigned">
-                                                                                    <Users size={12} />
-                                                                                </div>
-                                                                            );
-                                                                        }
-
-                                                                        return (
-                                                                            <div className="flex -space-x-1.5 items-center">
-                                                                                {cardAssignees.slice(0, 3).map((assignee, idx) => (
-                                                                                    <div
-                                                                                        key={assignee.id || idx}
-                                                                                        className="w-6 h-6 rounded-full bg-[#3B54D6] text-white flex items-center justify-center text-[9px] font-bold ring-2 ring-white shadow-xs"
-                                                                                        title={assignee.username}
-                                                                                    >
-                                                                                        {assignee.username?.[0]?.toUpperCase() || '?'}
-                                                                                    </div>
-                                                                                ))}
-                                                                                {cardAssignees.length > 3 && (
-                                                                                    <div
-                                                                                        className="w-6 h-6 rounded-full bg-[#EEF0F4] text-[#4B5563] flex items-center justify-center text-[9px] font-bold ring-2 ring-white shadow-xs"
-                                                                                        title={`${cardAssignees.length - 3} more assignees`}
-                                                                                    >
-                                                                                        +{cardAssignees.length - 3}
-                                                                                    </div>
-                                                                                )}
-                                                                            </div>
-                                                                        );
-                                                                    })()}
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                ))}
-
-                                                {groupTasks.filter(t => t.status === col.id).length === 0 && (
-                                                    <p className="text-[11px] text-[#9AA2B1] text-center py-4">No cards yet</p>
-                                                )}
-
-                                            </div>
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-                        ))}
-                    </div>
+                    <BoardView
+                        navigate={navigate}
+                        project={project}
+                        setSelectedTask={setSelectedTask}
+                        isAddingCard={isAddingCard}
+                        setIsAddingCard={setIsAddingCard}
+                        selectedTaskIds={selectedTaskIds}
+                        setSelectedTaskIds={setSelectedTaskIds}
+                        isBulkMode={isBulkMode}
+                        setIsBulkMode={setIsBulkMode}
+                        groupBy={groupBy}
+                        availableTags={availableTags}
+                        handleQuickAddCard={handleQuickAddCard}
+                        onDragStart={onDragStart}
+                        onDragOver={onDragOver}
+                        onDrop={onDrop}
+                        columns={columns}
+                        swimlanes={swimlanes}
+                        getIssueTypeIcon={getIssueTypeIcon}
+                    />
                 )}
 
                 {viewMode === 'list' && (
-                    <div className="flex-1 flex flex-col p-6 overflow-hidden">
-                        <div className="border border-[#E3E6EB] rounded-sm overflow-hidden flex flex-col bg-white">
-                            <div className="bg-[#FBFBFC] border-b border-[#E3E6EB] flex items-center justify-between h-10 px-4">
-                                <h3 className="text-xs font-bold text-[#697180] uppercase tracking-wider">Project Backlog</h3>
-                                <button
-                                    onClick={() => setShowSprintModal(true)}
-                                    className="px-2 py-1 hover:bg-[#EEF0F4] rounded text-[11px] font-bold text-[#3B54D6] flex items-center gap-1.5 transition-colors"
-                                >
-                                    <Plus size={14} /> Create sprint
-                                </button>
-                            </div>
-
-                            {/* Sprints List */}
-                            <div className="flex-1 overflow-y-auto custom-scrollbar">
-                                {sprints.filter(s => s.status !== 'COMPLETED').map(sprint => (
-                                    <div key={sprint.id} className="border-b border-[#E3E6EB] bg-white group/sprint">
-                                        <div className="bg-[#F6F7F9] px-4 py-2 flex items-center justify-between sticky top-0 z-20">
-                                            <div className="flex items-center gap-3">
-                                                <ChevronRight size={14} className="text-[#697180] group-hover/sprint:text-[#3B54D6]" />
-                                                <span className="text-xs font-bold text-[#1B1F27]">{sprint.name}</span>
-                                                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded uppercase ${sprint.status === 'ACTIVE' ? 'bg-[#E6F4EC] text-[#1F6B4A]' : 'bg-[#EEF0F4] text-[#4B5563]'}`}>
-                                                    {sprint.status}
-                                                </span>
-                                                <span className="text-[10px] text-[#697180]">{tasks.filter(t => t.sprint === sprint.id).length} issues</span>
-                                                <span className="text-[10px] font-bold text-[#3B54D6] bg-[#EAEDFB] px-1.5 py-0.5 rounded">
-                                                    {tasks.filter(t => t.sprint === sprint.id).reduce((sum, t) => sum + (t.story_points || 0), 0)} pts
-                                                </span>
-                                            </div>
-                                            <div className="flex items-center gap-4">
-                                                <span className="text-[10px] text-[#697180] font-medium">{new Date(sprint.start_date).toLocaleDateString()} - {new Date(sprint.end_date).toLocaleDateString()}</span>
-                                                {sprint.status === 'PLANNED' && (
-                                                    <button onClick={async () => {
-                                                        await api.post(`/projects/sprints/${sprint.id}/start_sprint/`);
-                                                        fetchProjectDetails();
-                                                    }} className="px-3 py-1 bg-[#3B54D6] text-white text-[10px] font-bold rounded hover:bg-[#2E42B4] transition-colors">
-                                                        Start sprint
-                                                    </button>
-                                                )}
-                                                {sprint.status === 'ACTIVE' && (
-                                                    <button onClick={async () => {
-                                                        const nextPlanned = sprints.find(s => s.status === 'PLANNED' && s.id !== sprint.id);
-                                                        const ok = await confirm({
-                                                            title: 'Complete Sprint & Auto-Rollover',
-                                                            message: nextPlanned
-                                                                ? `Complete "${sprint.name}" and automatically roll over unfinished tasks to "${nextPlanned.name}"?`
-                                                                : `Complete "${sprint.name}" and move unfinished tasks back to the Backlog?`,
-                                                            confirmText: 'Complete Sprint',
-                                                            isDanger: false,
-                                                        });
-                                                        if (ok) {
-                                                            const res = await api.post(`/projects/sprints/${sprint.id}/complete_sprint/`, {
-                                                                rollover_to: nextPlanned ? 'next_sprint' : 'backlog'
-                                                            });
-                                                            showToast(
-                                                                `Sprint completed! ${res.data.rolled_over_count} unfinished task(s) moved to ${res.data.target_sprint_name}.`,
-                                                                'success'
-                                                            );
-                                                            fetchProjectDetails();
-                                                        }
-                                                    }} className="px-3 py-1 bg-[#F6F7F9] border border-[#E3E6EB] text-[#1B1F27] text-[10px] font-bold rounded hover:bg-[#EEF0F4]">
-                                                        Complete sprint
-                                                    </button>
-                                                )}
-                                            </div>
-                                        </div>
-                                        <div className="divide-y divide-[#F6F7F9]">
-                                            {tasks.filter(t => t.sprint === sprint.id).map(task => (
-                                                <div key={task.id} onClick={() => setSelectedTask(task)} className="px-10 py-2 flex items-center justify-between hover:bg-[#FBFBFC] cursor-pointer group/item">
-                                                    <div className="flex items-center gap-3 min-w-0">
-                                                        {getIssueTypeIcon(task.issue_type)}
-                                                        <span className={`text-xs truncate group-hover/item:text-[#3B54D6] transition-colors ${task.status === 'DONE' ? 'line-through text-[#697180]' : 'text-[#1B1F27]'}`}>{task.title}</span>
-                                                    </div>
-                                                    <div className="flex items-center gap-3 shrink-0" onClick={e => e.stopPropagation()}>
-                                                        <select
-                                                            value={task.story_points || 0}
-                                                            onChange={e => handleUpdateTask(task.id, { story_points: Number(e.target.value) })}
-                                                            className="text-[10px] font-bold bg-[#F6F7F9] border border-[#E3E6EB] rounded px-1.5 py-0.5 text-[#1B1F27] outline-none"
-                                                            title="Story Points"
-                                                        >
-                                                            {[0, 1, 2, 3, 5, 8, 13, 21].map(pts => (
-                                                                <option key={pts} value={pts}>{pts} pts</option>
-                                                            ))}
-                                                        </select>
-                                                        <select
-                                                            value={task.sprint || ''}
-                                                            onChange={e => handleUpdateTask(task.id, { sprint: e.target.value ? Number(e.target.value) : null })}
-                                                            className="text-[10px] font-medium bg-white border border-[#E3E6EB] rounded px-1.5 py-0.5 text-[#4B5563] outline-none"
-                                                            title="Move to Sprint / Backlog"
-                                                        >
-                                                            <option value="">Backlog</option>
-                                                            {sprints.filter(s => s.status !== 'COMPLETED').map(s => (
-                                                                <option key={s.id} value={s.id}>{s.name}</option>
-                                                            ))}
-                                                        </select>
-                                                        <div className={`w-5 h-5 rounded-full bg-[#3B54D6] text-white flex items-center justify-center text-[9px] font-bold`}>
-                                                            {task.assigned_to_details?.username?.[0].toUpperCase() || '?'}
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            ))}
-                                            {tasks.filter(t => t.sprint === sprint.id).length === 0 && (
-                                                <div className="px-10 py-4 text-xs text-[#697180] italic">Drag items here or edit issues to plan this sprint.</div>
-                                            )}
-                                        </div>
-                                    </div>
-                                ))}
-
-                                {/* Backlog (No Sprint) */}
-                                <div className="bg-white">
-                                    <div className="bg-[#EEF0F4] px-4 py-2 flex items-center justify-between sticky top-0 z-20">
-                                        <div className="flex items-center gap-3">
-                                            <ChevronDown size={14} className="text-[#697180]" />
-                                            <span className="text-xs font-bold text-[#1B1F27]">Backlog</span>
-                                            <span className="text-[10px] text-[#697180]">{tasks.filter(t => !t.sprint).length} issues</span>
-                                            <span className="text-[10px] font-bold text-[#4B5563] bg-white px-1.5 py-0.5 rounded">
-                                                {tasks.filter(t => !t.sprint).reduce((sum, t) => sum + (t.story_points || 0), 0)} pts
-                                            </span>
-                                        </div>
-                                    </div>
-                                    <div className="divide-y divide-[#F6F7F9]">
-                                        {tasks.filter(t => !t.sprint).map(task => (
-                                            <div key={task.id} onClick={() => setSelectedTask(task)} className="px-10 py-2 flex items-center justify-between hover:bg-[#FBFBFC] cursor-pointer group/item">
-                                                <div className="flex items-center gap-3 min-w-0">
-                                                    {getIssueTypeIcon(task.issue_type)}
-                                                    <span className="text-xs text-[#1B1F27] truncate group-hover/item:text-[#3B54D6] transition-colors">{task.title}</span>
-                                                </div>
-                                                <div className="flex items-center gap-3 text-[10px] text-[#697180] font-bold shrink-0" onClick={e => e.stopPropagation()}>
-                                                    <span className="uppercase">{task.priority}</span>
-                                                    <select
-                                                        value={task.story_points || 0}
-                                                        onChange={e => handleUpdateTask(task.id, { story_points: Number(e.target.value) })}
-                                                        className="text-[10px] font-bold bg-[#F6F7F9] border border-[#E3E6EB] rounded px-1.5 py-0.5 text-[#1B1F27] outline-none"
-                                                        title="Story Points"
-                                                    >
-                                                        {[0, 1, 2, 3, 5, 8, 13, 21].map(pts => (
-                                                            <option key={pts} value={pts}>{pts} pts</option>
-                                                        ))}
-                                                    </select>
-                                                    <select
-                                                        value={task.sprint || ''}
-                                                        onChange={e => handleUpdateTask(task.id, { sprint: e.target.value ? Number(e.target.value) : null })}
-                                                        className="text-[10px] font-medium bg-white border border-[#E3E6EB] rounded px-1.5 py-0.5 text-[#3B54D6] outline-none"
-                                                        title="Assign to Sprint"
-                                                    >
-                                                        <option value="">Backlog</option>
-                                                        {sprints.filter(s => s.status !== 'COMPLETED').map(s => (
-                                                            <option key={s.id} value={s.id}>Move to {s.name}</option>
-                                                        ))}
-                                                    </select>
-                                                </div>
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+                    <ListView
+                        showToast={showToast}
+                        confirm={confirm}
+                        tasks={tasks}
+                        setSelectedTask={setSelectedTask}
+                        sprints={sprints}
+                        setShowSprintModal={setShowSprintModal}
+                        fetchProjectDetails={fetchProjectDetails}
+                        handleUpdateTask={handleUpdateTask}
+                        getIssueTypeIcon={getIssueTypeIcon}
+                    />
                 )}
 
-                {
-                    viewMode === 'calendar' && (
-                        <div className="flex-1 overflow-auto p-6 bg-white">
-                            <CalendarView tasks={tasks} onTaskClick={setSelectedTask} />
-                        </div>
-                    )
-                }
+                {viewMode === 'calendar' && (
+                    <CalendarTab
+                        tasks={tasks}
+                        setSelectedTask={setSelectedTask}
+                    />
+                )}
 
-                {
-                    viewMode === 'timeline' && (
-                        <div className="flex-1 overflow-auto p-6 bg-white">
-                            <GanttChart
-                                tasks={tasks}
-                                onTaskClick={setSelectedTask}
-                                onUpdateTask={handleUpdateTask}
-                            />
-                        </div>
-                    )
-                }
+                {viewMode === 'timeline' && (
+                    <TimelineTab
+                        tasks={tasks}
+                        setSelectedTask={setSelectedTask}
+                        handleUpdateTask={handleUpdateTask}
+                    />
+                )}
 
                 {viewMode === 'mindmap' && (
-                    <div className="flex-1 overflow-auto p-8 bg-[#F6F7F9]">
-                        <div className="max-w-5xl mx-auto">
-                            <div className="flex flex-col items-center">
-                                <div className="px-6 py-3 bg-[#3B54D6] text-white font-bold rounded-lg shadow-md mb-8">
-                                    {project?.name || 'Project Mind Map'}
-                                </div>
-                                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 w-full">
-                                    {['TODO', 'IN_PROGRESS', 'DONE'].map(statusKey => (
-                                        <div key={statusKey} className="bg-white border border-[#E3E6EB] rounded-lg p-4 shadow-sm">
-                                            <div className="text-xs font-bold uppercase text-[#697180] mb-3 pb-2 border-b border-[#E3E6EB]">
-                                                {statusKey.replace('_', ' ')} ({tasks.filter(t => t.status === statusKey).length})
-                                            </div>
-                                            <div className="space-y-2">
-                                                {tasks.filter(t => t.status === statusKey).map(t => (
-                                                    <div
-                                                        key={t.id}
-                                                        onClick={() => setSelectedTask(t)}
-                                                        className="p-2.5 bg-[#FBFBFC] hover:bg-[#EAEDFB] border border-[#E3E6EB] rounded cursor-pointer text-xs font-medium text-[#1B1F27] transition"
-                                                    >
-                                                        {t.title}
-                                                    </div>
-                                                ))}
-                                                {tasks.filter(t => t.status === statusKey).length === 0 && (
-                                                    <p className="text-[11px] text-[#9AA2B1] text-center py-2">No tasks</p>
-                                                )}
-                                            </div>
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+                    <MindMapView
+                        project={project}
+                        tasks={tasks}
+                        setSelectedTask={setSelectedTask}
+                    />
                 )}
 
-                {viewMode === 'whiteboard' && (
-                    <div className="flex-1 p-4 bg-white">
-                        <p className="text-xs text-[#697180] mb-2">No content yet — start drawing on the whiteboard below.</p>
-                        <iframe
-                            title="Project Whiteboard"
-                            src="https://excalidraw.com/"
-                            className="w-full h-[78vh] border border-[#E3E6EB] rounded-lg"
-                        />
-                    </div>
+                {viewMode === 'whiteboard' && <WhiteboardView />}
+
+                {viewMode === 'workload' && (
+                    <WorkloadAIBalance
+                        id={id}
+                        showToast={showToast}
+                        setViewMode={setViewMode}
+                        reportData={reportData}
+                        isLoadingReports={isLoadingReports}
+                        setGroupBy={setGroupBy}
+                        workloadRecs={workloadRecs}
+                        setWorkloadRecs={setWorkloadRecs}
+                        isBalancingWorkload={isBalancingWorkload}
+                        setIsBalancingWorkload={setIsBalancingWorkload}
+                        fetchProjectDetails={fetchProjectDetails}
+                        fetchReportData={fetchReportData}
+                    />
                 )}
 
-                {
-                    viewMode === 'workload' && (
-                        <div className="flex-1 p-8 overflow-y-auto">
-                            <div className="max-w-4xl mx-auto space-y-8">
-                                <div className="flex flex-wrap items-center justify-between gap-4">
-                                    <h2 className="text-[20px] font-semibold text-[#1B1F27]">Resource Workload</h2>
-                                    <div className="flex items-center gap-4">
-                                        <button
-                                            type="button"
-                                            disabled={isBalancingWorkload}
-                                            onClick={async () => {
-                                                setIsBalancingWorkload(true);
-                                                try {
-                                                    const res = await api.post('/ai/balance-workload/', { project_id: id });
-                                                    setWorkloadRecs(res.data);
-                                                    showToast(res.data.summary || 'Workload analysis complete!', 'info');
-                                                } catch (err) {
-                                                    showToast('Failed to balance workload', 'error');
-                                                } finally {
-                                                    setIsBalancingWorkload(false);
-                                                }
-                                            }}
-                                            className="px-3.5 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded text-xs font-bold flex items-center gap-1.5 shadow-sm disabled:opacity-50"
-                                        >
-                                            <Sparkles size={13} /> {isBalancingWorkload ? 'Analyzing...' : 'AI Balance Workload'}
-                                        </button>
-                                        <div className="flex items-center gap-2">
-                                            <div className="w-3 h-3 bg-[#2F9E63] rounded-full" />
-                                            <span className="text-[10px] font-bold text-[#697180] uppercase">Capacity</span>
-                                        </div>
-                                        <div className="flex items-center gap-2">
-                                            <div className="w-3 h-3 bg-[#EEF0F4] rounded-full" />
-                                            <span className="text-[10px] font-bold text-[#697180] uppercase">Available</span>
-                                        </div>
-                                    </div>
-                                </div>
-                                {workloadRecs && (
-                                    <div className="bg-purple-50 border border-purple-200 rounded-lg p-5 space-y-3">
-                                        <div className="flex items-center justify-between">
-                                            <h3 className="text-sm font-bold text-purple-900 flex items-center gap-2">
-                                                <Sparkles size={15} /> Predictive Reassignment Suggestions
-                                            </h3>
-                                            <button onClick={() => setWorkloadRecs(null)} className="text-xs text-purple-600 hover:underline">Dismiss</button>
-                                        </div>
-                                        <p className="text-xs text-purple-800">{workloadRecs.summary}</p>
-                                        {workloadRecs.recommendations?.length > 0 && (
-                                            <div className="space-y-2">
-                                                {workloadRecs.recommendations.map((rec, rIdx) => (
-                                                    <div key={rIdx} className="bg-white border border-purple-100 rounded p-3 flex items-center justify-between gap-3 text-xs">
-                                                        <div>
-                                                            <p className="font-bold text-[#1B1F27]">{rec.task_title}</p>
-                                                            <p className="text-[#697180]">Move from <strong>{rec.from_username}</strong> → <strong>{rec.to_username}</strong> ({rec.reason})</p>
-                                                        </div>
-                                                        <button
-                                                            type="button"
-                                                            onClick={async () => {
-                                                                try {
-                                                                    await api.patch(`/projects/tasks/${rec.task_id}/`, { assigned_to: rec.to_user_id });
-                                                                    setWorkloadRecs(prev => ({
-                                                                        ...prev,
-                                                                        recommendations: prev.recommendations.filter((_, i) => i !== rIdx)
-                                                                    }));
-                                                                    showToast(`Reassigned to ${rec.to_username}`, 'success');
-                                                                    fetchProjectDetails();
-                                                                    fetchReportData();
-                                                                } catch (err) {
-                                                                    showToast('Reassignment failed', 'error');
-                                                                }
-                                                            }}
-                                                            className="px-3 py-1.5 bg-[#3B54D6] hover:bg-[#2E42B4] text-white rounded font-bold shrink-0"
-                                                        >
-                                                            Apply
-                                                        </button>
-                                                    </div>
-                                                ))}
-                                            </div>
-                                        )}
-                                    </div>
-                                )}
-                                {isLoadingReports ? (
-                                    <div className="py-6"><SkeletonList items={3} /></div>
-                                ) : (
-                                    <div className="grid gap-6">
-                                        {reportData.workload.map(u => (
-                                            <div key={u.assigned_to__id} className="bg-white border border-[#E3E6EB] rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow">
-                                                <div className="flex items-start justify-between mb-6">
-                                                    <div className="flex items-center gap-4">
-                                                        <div className="w-12 h-12 bg-[#3B54D6] text-white rounded-full flex items-center justify-center text-[15px] font-semibold shadow-sm">
-                                                            {u.assigned_to__username[0].toUpperCase()}
-                                                        </div>
-                                                        <div>
-                                                            <h3 className="font-bold text-[#1B1F27] text-lg">{u.assigned_to__username}</h3>
-                                                            <div className="flex items-center gap-3 mt-1 text-xs text-[#697180]">
-                                                                <span className="flex items-center gap-1"><Package size={12} /> {u.total_tasks} Tasks</span>
-                                                                <span className="flex items-center gap-1"><Circle size={8} className="fill-amber-400 text-amber-400" /> {u.open_tasks} Open</span>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                    <div className="text-right">
-                                                        <p className="text-[22px] font-semibold text-[#1B1F27]">{u.total_points || 0}</p>
-                                                        <p className="text-[10px] font-bold text-[#697180] uppercase tracking-widest">Story Points</p>
-                                                    </div>
-                                                </div>
-                                                <div className="space-y-4">
-                                                    <div className="flex items-center justify-between text-xs font-bold text-[#697180] uppercase">
-                                                        <span>Completion Ratio</span>
-                                                        <span>{(((u.total_tasks - u.open_tasks) / u.total_tasks) * 100 || 0).toFixed(0)}%</span>
-                                                    </div>
-                                                    <div className="h-3 bg-[#EEF0F4] rounded-full overflow-hidden">
-                                                        <div
-                                                            className="h-full bg-[#2F9E63] transition-all duration-1000 shadow-[inset_0_1px_1px_rgba(0,0,0,0.1)]"
-                                                            style={{ width: `${u.total_tasks > 0 ? ((u.total_tasks - u.open_tasks) / u.total_tasks) * 100 : 0}%` }}
-                                                        />
-                                                    </div>
-                                                    <div className="flex items-center justify-between pt-2">
-                                                        <div className="flex gap-4">
-                                                            <div className="flex flex-col">
-                                                                <span className="text-[10px] text-[#697180] uppercase font-bold">Planned</span>
-                                                                <span className="text-sm font-bold text-[#1B1F27]">{u.total_points || 0} pts</span>
-                                                            </div>
-                                                            <div className="flex flex-col">
-                                                                <span className="text-[10px] text-[#697180] uppercase font-bold">Remaining</span>
-                                                                <span className="text-sm font-bold text-[#C0442E]">{u.open_points || 0} pts</span>
-                                                            </div>
-                                                        </div>
-                                                        <button
-                                                            onClick={() => { setViewMode('board'); setGroupBy('assignee'); }}
-                                                            className="text-xs font-bold text-[#3B54D6] hover:underline"
-                                                        >
-                                                            View tasks
-                                                        </button>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        ))}
-                                        {reportData.workload.length === 0 && (
-                                            <div className="text-center py-20 bg-white border-2 border-dashed border-[#E3E6EB] rounded-lg">
-                                                <Users size={48} className="mx-auto text-[#E3E6EB] mb-4" />
-                                                <p className="text-[#697180]">No workload data available for this project.</p>
-                                            </div>
-                                        )}
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-                    )
-                }
+                {viewMode === 'grid' && (
+                    <GridView
+                        project={project}
+                        tasks={tasks}
+                        setSelectedTask={setSelectedTask}
+                        setIsTaskModalOpen={setIsTaskModalOpen}
+                        availableTags={availableTags}
+                        rootTasks={rootTasks}
+                        getIssueTypeIcon={getIssueTypeIcon}
+                    />
+                )}
 
-                {
-                    viewMode === 'grid' && (
-                        <div className="flex-1 p-6 overflow-y-auto">
-                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                                {(rootTasks.length > 0 ? rootTasks : tasks).length > 0 ? (rootTasks.length > 0 ? rootTasks : tasks).map(task => (
-                                    <div key={task.id} onClick={() => setSelectedTask(task)} className="bg-white border border-[#E3E6EB] rounded-sm p-4 hover:shadow-md transition-shadow cursor-pointer">
-                                        <div className="flex items-center justify-between mb-2">
-                                            <span className="text-[10px] font-bold text-[#697180] uppercase tracking-wider">{project.key}-{task.id}</span>
-                                            {getIssueTypeIcon(task.issue_type)}
-                                        </div>
-                                        {/* Tag chips in grid */}
-                                        {(() => {
-                                            const cardTags = (task.tags_details && task.tags_details.length > 0)
-                                                ? task.tags_details
-                                                : (task.tags || []).map(t => typeof t === 'object' ? t : availableTags.find(at => at.id === t)).filter(Boolean);
-                                            if (!cardTags || cardTags.length === 0) return null;
-                                            return (
-                                                <div className="flex flex-wrap gap-1 items-center mb-2">
-                                                    {cardTags.slice(0, 3).map(tag => (
-                                                        <span
-                                                            key={tag.id}
-                                                            className="text-[10px] font-bold px-2 py-0.5 rounded-full text-white"
-                                                            style={{ backgroundColor: tag.color || '#3B54D6' }}
-                                                        >
-                                                            {tag.name}
-                                                        </span>
-                                                    ))}
-                                                    {cardTags.length > 3 && (
-                                                        <span className="text-[10px] font-bold text-[#697180] bg-[#EEF0F4] px-1.5 py-0.5 rounded-full">
-                                                            +{cardTags.length - 3}
-                                                        </span>
-                                                    )}
-                                                </div>
-                                            );
-                                        })()}
+                {viewMode === 'table' && (
+                    <TableView
+                        showToast={showToast}
+                        project={project}
+                        tasks={tasks}
+                        setSelectedTask={setSelectedTask}
+                        setIsTaskModalOpen={setIsTaskModalOpen}
+                        allUsers={allUsers}
+                        handleUpdateTask={handleUpdateTask}
+                        handleDeleteCard={handleDeleteCard}
+                        handleDuplicateTask={handleDuplicateTask}
+                        columns={columns}
+                    />
+                )}
 
-                                        <h3 className="font-bold text-[#1B1F27] mb-4 min-h-[40px]">{task.title}</h3>
-                                        <div className="flex items-center justify-between">
-                                            <span className={`px-2 py-0.5 rounded-sm text-[10px] font-bold uppercase ${task.status === 'DONE' ? 'bg-[#E6F4EC] text-[#1F6B4A]' : 'bg-[#EAEDFB] text-[#3B54D6]'}`}>
-                                                {task.status}
-                                            </span>
-                                            {(() => {
-                                                const cardAssignees = (task.assignees_details && task.assignees_details.length > 0)
-                                                    ? task.assignees_details
-                                                    : (task.assigned_to_details ? [task.assigned_to_details] : []);
-                                                if (cardAssignees.length === 0) return null;
-                                                return (
-                                                    <div className="flex -space-x-1.5 items-center">
-                                                        {cardAssignees.slice(0, 3).map((a, idx) => (
-                                                            <div key={a.id || idx} className="w-6 h-6 rounded-full bg-[#3B54D6] text-white flex items-center justify-center text-[10px] font-bold ring-1 ring-white" title={a.username}>
-                                                                {a.username?.[0]?.toUpperCase()}
-                                                            </div>
-                                                        ))}
-                                                        {cardAssignees.length > 3 && (
-                                                            <div className="w-6 h-6 rounded-full bg-[#EEF0F4] text-[#4B5563] flex items-center justify-center text-[9px] font-bold ring-1 ring-white">
-                                                                +{cardAssignees.length - 3}
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                );
-                                            })()}
-                                        </div>
-                                    </div>
-                                )) : (
-                                    <div className="col-span-full py-20 text-center bg-white border-2 border-dashed border-[#E3E6EB] rounded-lg">
-                                        <div className="w-16 h-16 bg-[#FBFBFC] rounded-full flex items-center justify-center mx-auto mb-4">
-                                            <Layout size={32} className="text-[#E3E6EB]" />
-                                        </div>
-                                        <h3 className="text-[15px] font-semibold text-[#1B1F27] mb-2">No tasks found</h3>
-                                        <p className="text-sm text-[#697180] mb-6 max-w-xs mx-auto">This project doesn't have any tasks in the grid yet. Start by creating a new issue.</p>
-                                        <button
-                                            onClick={() => setIsTaskModalOpen(true)}
-                                            className="px-4 py-2 bg-[#3B54D6] text-white rounded text-sm font-bold hover:bg-[#2E42B4] transition-colors"
-                                        >
-                                            Create issue
-                                        </button>
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-                    )
-                }
+                {viewMode === 'roadmap' && (
+                    <RoadmapView
+                        project={project}
+                        tasks={tasks}
+                        setViewMode={setViewMode}
+                        setShowDeliverableModal={setShowDeliverableModal}
+                        setIsRoadmapModalOpen={setIsRoadmapModalOpen}
+                        handleToggleDeliverable={handleToggleDeliverable}
+                    />
+                )}
 
-                {
-                    viewMode === 'table' && (
-                        <TaskTableView
-                            tasks={tasks}
-                            project={project}
-                            statuses={columns}
-                            allUsers={allUsers}
-                            onSelectTask={setSelectedTask}
-                            onUpdateTask={handleUpdateTask}
-                            onDuplicateTask={handleDuplicateTask}
-                            onDeleteTask={handleDeleteCard}
-                            onOpenCreateModal={() => setIsTaskModalOpen(true)}
-                            showToast={showToast}
-                        />
-                    )
-                }
+                {viewMode === 'releases' && (
+                    <ReleasesView
+                        releases={releases}
+                        setShowReleaseModal={setShowReleaseModal}
+                        handleToggleRelease={handleToggleRelease}
+                    />
+                )}
 
-                {
-                    viewMode === 'roadmap' && (
-                        <div className="flex-1 overflow-y-auto p-8 bg-[#F6F7F9]">
-                            <div className="max-w-5xl mx-auto">
-                                {/* Roadmap Header Summary */}
-                                <div className="bg-white rounded-lg border border-[#E3E6EB] p-8 shadow-sm mb-8 flex flex-col md:flex-row md:items-center justify-between gap-8 relative overflow-hidden">
-                                    <div className="absolute top-0 right-0 w-64 h-64 bg-[#3B54D6]/5 rounded-full -mr-32 -mt-32" />
-                                    <div className="relative z-10">
-                                        <h1 className="text-[20px] font-semibold text-[#1B1F27] mb-2">Project Roadmap</h1>
-                                        <p className="text-sm text-[#697180] max-w-md">Strategic milestones and key project outputs. Track progress across all major deliverables and objectives.</p>
-                                    </div>
+                {viewMode === 'reports' && (
+                    <ReportsView
+                        project={project}
+                        sprints={sprints}
+                        retrospectives={retrospectives}
+                        capacities={capacities}
+                        setShowRetroModal={setShowRetroModal}
+                        setActiveSprintForRetro={setActiveSprintForRetro}
+                        selectedReportSprint={selectedReportSprint}
+                        setSelectedReportSprint={setSelectedReportSprint}
+                        reportType={reportType}
+                        setReportType={setReportType}
+                        setShowCapacityModal={setShowCapacityModal}
+                        reportData={reportData}
+                        isLoadingReports={isLoadingReports}
+                        timeEntries={timeEntries}
+                    />
+                )}
 
-                                    <div className="flex items-center gap-12 relative z-10">
-                                        <div className="text-center">
-                                            <div className="text-[22px] font-semibold text-[#3B54D6]">
-                                                {project.milestones?.filter(m => m.is_completed).length || 0} / {project.milestones?.length || 0}
-                                            </div>
-                                            <div className="text-[10px] font-bold text-[#697180] uppercase tracking-widest mt-1">Milestones</div>
-                                        </div>
-                                        <div className="text-center">
-                                            <div className="text-[22px] font-semibold text-[#00875A]">
-                                                {project.deliverables?.filter(d => d.is_completed).length || 0}
-                                            </div>
-                                            <div className="text-[10px] font-bold text-[#697180] uppercase tracking-widest mt-1">Delivered</div>
-                                        </div>
-                                        <div className="w-32">
-                                            <div className="flex items-center justify-between mb-2">
-                                                <span className="text-[10px] font-bold text-[#697180]">PROGRESS</span>
-                                                <span className="text-[10px] font-bold text-[#1B1F27]">{(project.task_stats?.percentage || 0).toFixed(0)}%</span>
-                                            </div>
-                                            <div className="h-2 bg-[#EEF0F4] rounded-full overflow-hidden">
-                                                <div
-                                                    className="h-full bg-[#3B54D6] transition-all duration-1000"
-                                                    style={{ width: `${project.task_stats?.percentage || 0}%` }}
-                                                />
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
+                {viewMode === 'collaboration' && (
+                    <CollaborationView
+                        id={id}
+                        navigate={navigate}
+                        user={user}
+                        project={project}
+                        announcements={announcements}
+                        chatMessages={chatMessages}
+                        notifications={notifications}
+                        collaborateMode={collaborateMode}
+                        setCollaborateMode={setCollaborateMode}
+                        newChatText={newChatText}
+                        setNewChatText={setNewChatText}
+                        chatFile={chatFile}
+                        setChatFile={setChatFile}
+                        setShowAnnounceModal={setShowAnnounceModal}
+                        fetchProjectDetails={fetchProjectDetails}
+                        handleSendChat={handleSendChat}
+                        handleToggleReaction={handleToggleReaction}
+                    />
+                )}
 
-                                <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                                    {/* Left: Milestones Timeline */}
-                                    <div className="lg:col-span-2 space-y-6">
-                                        <div className="flex items-center justify-between">
-                                            <h3 className="text-xs font-bold text-[#697180] uppercase tracking-widest flex items-center gap-2">
-                                                <Flag size={14} className="text-[#3B54D6]" /> Milestones
-                                            </h3>
-                                            <button onClick={() => setIsRoadmapModalOpen(true)} className="text-xs font-bold text-[#3B54D6] hover:underline flex items-center gap-1">
-                                                <Plus size={14} /> New Milestone
-                                            </button>
-                                        </div>
+                {viewMode === 'timesheets' && (
+                    <TimesheetsView
+                        id={id}
+                        navigate={navigate}
+                        timeEntries={timeEntries}
+                        setShowTimeModal={setShowTimeModal}
+                        editingTimeEntry={editingTimeEntry}
+                        setEditingTimeEntry={setEditingTimeEntry}
+                        timeStats={timeStats}
+                        fetchProjectDetails={fetchProjectDetails}
+                    />
+                )}
 
-                                        <div className="bg-white rounded-lg border border-[#E3E6EB] overflow-hidden">
-                                            {project.milestones && project.milestones.length > 0 ? (
-                                                <div className="divide-y divide-[#E3E6EB]">
-                                                    {project.milestones.map((m) => {
-                                                        const milestoneTasks = tasks.filter(t => t.milestone === m.id);
-                                                        const completedTasks = milestoneTasks.filter(t => t.status === 'DONE').length;
-                                                        const progress = milestoneTasks.length > 0 ? (completedTasks / milestoneTasks.length) * 100 : 0;
+                {viewMode === 'workload' && (
+                    <WorkloadResources
+                        project={project}
+                        tasks={tasks}
+                        capacities={capacities}
+                        setShowCapacityModal={setShowCapacityModal}
+                        timeEntries={timeEntries}
+                    />
+                )}
 
-                                                        return (
-                                                            <div key={m.id} className="p-6 hover:bg-[#FBFBFC] transition-colors group">
-                                                                <div className="flex justify-between items-start mb-4">
-                                                                    <div className="flex items-center gap-3">
-                                                                        <div className={`w-8 h-8 rounded-full flex items-center justify-center ${m.is_completed ? 'bg-[#E6F4EC] text-[#1F6B4A]' : 'bg-[#EAEDFB] text-[#3B54D6]'}`}>
-                                                                            <Flag size={16} />
-                                                                        </div>
-                                                                        <div>
-                                                                            <h4 className="font-bold text-[#1B1F27]">{m.name}</h4>
-                                                                            <div className="flex items-center gap-2 mt-0.5">
-                                                                                <CalendarIcon size={12} className="text-[#697180]" />
-                                                                                <span className="text-[10px] font-bold text-[#697180] uppercase tracking-wider">
-                                                                                    {new Date(m.due_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-                                                                                </span>
-                                                                            </div>
-                                                                        </div>
-                                                                    </div>
-                                                                    <div className="text-right">
-                                                                        <span className={`text-[10px] font-bold px-2 py-1 rounded-full uppercase ${m.is_completed ? 'bg-[#E6F4EC] text-[#1F6B4A]' : 'bg-[#EEF0F4] text-[#697180]'}`}>
-                                                                            {m.is_completed ? 'Completed' : 'Planned'}
-                                                                        </span>
-                                                                    </div>
-                                                                </div>
-                                                                <p className="text-sm text-[#697180] mb-4">{m.description}</p>
-
-                                                                <div className="space-y-1.5">
-                                                                    <div className="flex justify-between text-[10px] font-bold text-[#697180]">
-                                                                        <span>OBJECTIVE PROGRESS</span>
-                                                                        <span>{Math.round(progress)}%</span>
-                                                                    </div>
-                                                                    <div className="h-1.5 bg-[#EEF0F4] rounded-full overflow-hidden">
-                                                                        <div
-                                                                            className={`h-full transition-all duration-700 ${progress === 100 ? 'bg-[#00875A]' : 'bg-[#3B54D6]'}`}
-                                                                            style={{ width: `${progress}%` }}
-                                                                        />
-                                                                    </div>
-                                                                    <div className="flex justify-between text-[10px] text-[#697180] pt-1">
-                                                                        <span>{completedTasks} of {milestoneTasks.length} tasks completed</span>
-                                                                        <button onClick={() => {
-                                                                            // Future: Filter tasks list by this milestone
-                                                                            setViewMode('list');
-                                                                        }} className="text-[#3B54D6] hover:underline font-bold">View Tasks</button>
-                                                                    </div>
-                                                                </div>
-                                                            </div>
-                                                        );
-                                                    })}
-                                                </div>
-                                            ) : (
-                                                <div className="p-12 text-center">
-                                                    <Flag size={48} className="mx-auto text-[#E3E6EB] mb-4" />
-                                                    <p className="text-[#697180]">Setting milestones helps keep the project on track.</p>
-                                                    <button onClick={() => setIsRoadmapModalOpen(true)} className="mt-4 px-4 py-2 bg-[#3B54D6] text-white rounded font-bold text-sm">Add First Milestone</button>
-                                                </div>
-                                            )}
-                                        </div>
-                                    </div>
-
-                                    {/* Right: Deliverables & Stats */}
-                                    <div className="space-y-6">
-                                        <div className="flex items-center justify-between">
-                                            <h3 className="text-xs font-bold text-[#697180] uppercase tracking-widest flex items-center gap-2">
-                                                <Package size={14} className="text-[#3B54D6]" /> Deliverables
-                                            </h3>
-                                            <button onClick={() => setShowDeliverableModal(true)} className="text-xs font-bold text-[#3B54D6] hover:underline flex items-center gap-1">
-                                                <Plus size={14} /> New deliverable
-                                            </button>
-                                        </div>
-
-                                        <div className="space-y-3">
-                                            {project.deliverables?.map((d) => (
-                                                <div key={d.id} className="bg-white border border-[#E3E6EB] rounded-lg p-4 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group">
-                                                    <div className={`absolute left-0 top-0 bottom-0 w-1 ${d.is_completed ? 'bg-[#00875A]' : 'bg-[#D08A2C]'}`} />
-                                                    <div className="flex justify-between items-start mb-2">
-                                                        <h4 className="text-sm font-bold text-[#1B1F27]">{d.name}</h4>
-                                                        <button
-                                                            onClick={() => handleToggleDeliverable(d.id, d.is_completed)}
-                                                            className={`w-5 h-5 rounded-full border flex items-center justify-center transition-colors ${d.is_completed ? 'bg-[#00875A] border-[#00875A] text-white' : 'border-[#E3E6EB] bg-white group-hover:border-[#3B54D6]'}`}
-                                                        >
-                                                            {d.is_completed && <Check size={12} />}
-                                                        </button>
-                                                    </div>
-                                                    <p className="text-xs text-[#697180] mb-3 line-clamp-2">{d.description}</p>
-                                                    <div className="flex items-center justify-between">
-                                                        <div className="flex items-center gap-1.5 text-[10px] font-bold text-[#697180] uppercase">
-                                                            <Clock size={10} />
-                                                            {d.due_date ? new Date(d.due_date).toLocaleDateString() : 'TBD'}
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            ))}
-                                            {(!project.deliverables || project.deliverables.length === 0) && (
-                                                <div className="bg-[#EEF0F4]/30 border-2 border-dashed border-[#E3E6EB] rounded-lg p-8 text-center">
-                                                    <p className="text-xs text-[#697180]">Define concrete deliverables to measure project success.</p>
-                                                </div>
-                                            )}
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    )
-                }
-
-                {
-                    viewMode === 'releases' && (
-                        <div className="flex-1 p-8 overflow-y-auto">
-                            <div className="max-w-4xl mx-auto space-y-6">
-                                <div className="flex items-center justify-between">
-                                    <h2 className="text-[20px] font-semibold text-[#1B1F27]">Releases</h2>
-                                    <button
-                                        onClick={() => setShowReleaseModal(true)}
-                                        className="px-4 py-2 bg-[#3B54D6] text-white rounded font-bold text-sm flex items-center gap-2"
-                                    >
-                                        <Plus size={16} /> Create Release
-                                    </button>
-                                </div>
-
-                                <div className="space-y-4">
-                                    {releases.map(release => (
-                                        <div key={release.id} className="bg-white border border-[#E3E6EB] rounded-lg p-6 shadow-sm flex items-center justify-between">
-                                            <div className="flex items-center gap-4">
-                                                <div className={`w-12 h-12 rounded-lg flex items-center justify-center ${release.is_released ? 'bg-[#E6F4EC] text-[#1F6B4A]' : 'bg-[#EAEDFB] text-[#3B54D6]'}`}>
-                                                    <Package size={24} />
-                                                </div>
-                                                <div>
-                                                    <div className="flex items-center gap-3">
-                                                        <h3 className="font-bold text-[#1B1F27] text-lg">{release.name}</h3>
-                                                        <span className="bg-[#EEF0F4] text-[#4B5563] text-[11px] font-bold px-2 py-0.5 rounded uppercase">{release.version}</span>
-                                                    </div>
-                                                    <p className="text-sm text-[#697180] mt-1">{release.description}</p>
-                                                    <div className="flex items-center gap-4 mt-2">
-                                                        <span className="text-xs text-[#697180] flex items-center gap-1.5 font-medium">
-                                                            <CalendarIcon size={12} /> {new Date(release.release_date).toLocaleDateString()}
-                                                        </span>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            <div className="flex flex-col items-end gap-3">
-                                                <span className={`px-3 py-1 rounded-full text-[11px] font-bold uppercase ${release.is_released ? 'bg-[#E6F4EC] text-[#1F6B4A]' : 'bg-[#D08A2C]/10 text-[#D08A2C]'}`}>
-                                                    {release.is_released ? 'Released' : 'Unreleased'}
-                                                </span>
-                                                <button
-                                                    onClick={() => handleToggleRelease(release.id, release.is_released)}
-                                                    className={`px-4 py-1.5 rounded text-xs font-bold transition-colors ${release.is_released ? 'bg-[#EEF0F4] text-[#1B1F27] hover:bg-[#E3E6EB]' : 'bg-[#3B54D6] text-white hover:bg-[#2E42B4]'}`}
-                                                >
-                                                    {release.is_released ? 'Roll back' : 'Release now'}
-                                                </button>
-                                            </div>
-                                        </div>
-                                    ))}
-                                    {releases.length === 0 && (
-                                        <div className="text-center py-20 bg-white border-2 border-dashed border-[#E3E6EB] rounded-lg">
-                                            <Package size={48} className="mx-auto text-[#E3E6EB] mb-4" />
-                                            <p className="text-[#697180]">No releases planned yet.</p>
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
-                        </div>
-                    )
-                }
-
-                {
-                    viewMode === 'reports' && (
-                        <div className="flex-1 p-8 overflow-y-auto">
-                            <div className="max-w-5xl mx-auto space-y-8">
-                                <div className="flex items-center justify-between">
-                                    <div>
-                                        <h2 className="text-[20px] font-semibold text-[#1B1F27]">Agile Reports</h2>
-                                        <p className="text-sm text-[#697180] mt-1">Insights into team performance and project velocity.</p>
-                                    </div>
-                                    <div className="flex gap-3">
-                                        <select
-                                            value={selectedReportSprint || ''}
-                                            onChange={(e) => setSelectedReportSprint(e.target.value)}
-                                            className="px-3 py-2 border border-[#E3E6EB] rounded text-sm font-bold bg-white text-[#1B1F27] outline-none hover:border-[#3B54D6]"
-                                        >
-                                            <option value="">All Sprints</option>
-                                            {sprints.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-                                        </select>
-                                        <select
-                                            value={reportType}
-                                            onChange={(e) => setReportType(e.target.value)}
-                                            className="px-3 py-2 border border-[#E3E6EB] rounded text-sm font-bold bg-[#3B54D6] text-white outline-none"
-                                        >
-                                            <option value="BURNDOWN">Burndown Chart</option>
-                                            <option value="VELOCITY">Velocity Report</option>
-                                            <option value="BURNUP">Burnup Chart</option>
-                                        </select>
-                                    </div>
-                                </div>
-
-                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                                    <div className="bg-white border border-[#E3E6EB] p-6 rounded-lg transition-colors group">
-                                        <p className="text-[10px] font-bold text-[#697180] uppercase tracking-widest mb-1 group-hover:text-[#3B54D6]">Total Velocity</p>
-                                        <p className="text-[22px] font-semibold text-[#1B1F27]">
-                                            {sprints.filter(s => s.status === 'COMPLETED').reduce((acc, s) => acc + (s.completed_points || 0), 0)}
-                                        </p>
-                                        <p className="text-xs text-[#00875A] font-medium mt-2">↑ 12% from last cycle</p>
-                                    </div>
-                                    <div className="bg-white border border-[#E3E6EB] p-6 rounded-lg transition-colors group">
-                                        <p className="text-[10px] font-bold text-[#697180] uppercase tracking-widest mb-1 group-hover:text-[#3B54D6]">Avg Story Points</p>
-                                        <p className="text-[22px] font-semibold text-[#1B1F27]">
-                                            {sprints.length > 0 ? (sprints.reduce((acc, s) => acc + (s.tasks?.reduce((tAcc, t) => tAcc + (t.story_points || 0), 0) || 0), 0) / sprints.length).toFixed(1) : 0}
-                                        </p>
-                                        <p className="text-xs text-[#697180] mt-2">Per Sprint</p>
-                                    </div>
-                                    <div
-                                        className="bg-white border border-[#E3E6EB] p-6 rounded-lg hover:border-[#3B54D6] cursor-pointer transition-all active:scale-[0.98] group"
-                                        onClick={() => setShowCapacityModal(true)}
-                                    >
-                                        <div className="flex items-center justify-between mb-1">
-                                            <p className="text-[10px] font-bold text-[#697180] uppercase tracking-widest group-hover:text-[#3B54D6]">Total Capacity</p>
-                                            <Edit2 size={12} className="text-[#EEF0F4] group-hover:text-[#3B54D6]" />
-                                        </div>
-                                        <p className="text-[22px] font-semibold text-[#1B1F27]">
-                                            {capacities.reduce((acc, c) => acc + (c.capacity_hours || 0), 0) || (project.members_details?.length * 40)}h
-                                        </p>
-                                        <p className="text-xs text-[#697180] mt-2">Team Weekly (Manage)</p>
-                                    </div>
-                                    <div className="bg-white border border-[#E3E6EB] p-6 rounded-lg transition-colors group">
-                                        <p className="text-[10px] font-bold text-[#697180] uppercase tracking-widest mb-1 group-hover:text-[#3B54D6]">Team Availability</p>
-                                        <p className="text-[22px] font-semibold text-[#3B54D6]">92%</p>
-                                        <p className="text-xs text-[#00875A] font-medium mt-2">Stable (Last 30 days)</p>
-                                    </div>
-                                </div>
-
-                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                                    <div className="bg-white border border-[#E3E6EB] p-6 rounded-lg transition-colors group">
-                                        <p className="text-[10px] font-bold text-[#697180] uppercase tracking-widest mb-1 group-hover:text-[#3B54D6]">Billable Time</p>
-                                        <p className="text-[22px] font-semibold text-[#1B1F27]">
-                                            {Math.round(timeEntries.filter(e => e.is_billable).reduce((acc, e) => acc + (e.duration_minutes || 0), 0) / 60)}h
-                                        </p>
-                                        <p className="text-xs text-[#00875A] font-medium mt-2">78% of total tracked</p>
-                                    </div>
-                                    <div className="bg-white border border-[#E3E6EB] p-6 rounded-lg transition-colors group">
-                                        <p className="text-[10px] font-bold text-[#697180] uppercase tracking-widest mb-1 group-hover:text-[#3B54D6]">SLA Compliance</p>
-                                        <p className="text-[22px] font-semibold text-[#1B1F27]">94.2%</p>
-                                        <p className="text-xs text-[#00875A] font-medium mt-2">↑ 2.1% from target</p>
-                                    </div>
-                                    <div className="bg-white border border-[#E3E6EB] p-6 rounded-lg transition-colors group">
-                                        <p className="text-[10px] font-bold text-[#697180] uppercase tracking-widest mb-1 group-hover:text-[#3B54D6]">Task Cycle Time</p>
-                                        <p className="text-[22px] font-semibold text-[#1B1F27]">4.2d</p>
-                                        <p className="text-xs text-[#697180] mt-2">Avg duration in In Progress</p>
-                                    </div>
-                                    <div className="bg-white border border-[#E3E6EB] p-6 rounded-lg transition-colors group">
-                                        <p className="text-[10px] font-bold text-[#697180] uppercase tracking-widest mb-1 group-hover:text-[#3B54D6]">Resource Cost</p>
-                                        <p className="text-[22px] font-semibold text-[#C0442E]">$12,450</p>
-                                        <p className="text-xs text-[#697180] mt-2">Projected vs $15k Budget</p>
-                                    </div>
-                                </div>
-
-                                {/* Interactive Charts */}
-                                <div className="bg-white border border-[#E3E6EB] rounded-lg p-8 min-h-[500px] flex flex-col items-center shadow-sm">
-                                    {reportType === 'BURNDOWN' && (
-                                        <div className="w-full space-y-6 animate-in fade-in slide-in-from-bottom-2">
-                                            <div className="flex items-center justify-between">
-                                                <div className="space-y-1">
-                                                    <h3 className="font-bold text-[#1B1F27] text-lg">Sprint Burndown</h3>
-                                                    <p className="text-xs text-[#697180]">{sprints.find(s => s.id == selectedReportSprint)?.name || 'Select a sprint to see data'}</p>
-                                                </div>
-                                                <div className="flex items-center gap-6 text-[10px] font-bold uppercase tracking-wider">
-                                                    <div className="flex items-center gap-2">
-                                                        <div className="w-3 h-0.5 bg-[#7186E8] rounded-full"></div>
-                                                        <span className="text-[#697180]">Ideal Burn</span>
-                                                    </div>
-                                                    <div className="flex items-center gap-2">
-                                                        <div className="w-3 h-0.5 bg-[#C0442E] rounded-full"></div>
-                                                        <span className="text-[#697180]">Actual Burn</span>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            <div className="h-80 w-full relative bg-[#F6F7F9]/30 rounded-lg border border-[#E3E6EB]/50 p-4">
-                                                {isLoadingReports ? (
-                                                    <div className="absolute inset-0 flex items-center justify-center bg-white/50 z-10">
-                                                        <div className="h-8 w-8 rounded-full bg-[#E8EAEE] animate-pulse" />
-                                                    </div>
-                                                ) : (
-                                                    <div className="w-full h-full relative">
-                                                        {/* Y-Axis Labels */}
-                                                        <div className="absolute -left-10 inset-y-0 flex flex-col justify-between text-[10px] font-bold text-[#697180] py-1">
-                                                            <span>{reportData.burndown.ideal?.[0]?.points || 0}</span>
-                                                            <span>{Math.round((reportData.burndown.ideal?.[0]?.points || 0) / 2)}</span>
-                                                            <span>0</span>
-                                                        </div>
-
-                                                        <svg className="w-full h-full overflow-visible" viewBox="0 0 100 100" preserveAspectRatio="none">
-                                                            {/* Grid Lines */}
-                                                            {[0, 25, 50, 75, 100].map(y => (
-                                                                <line key={y} x1="0" y1={y} x2="100" y2={y} stroke="#EEF0F4" strokeWidth="0.5" strokeDasharray="2,2" />
-                                                            ))}
-
-                                                            {/* Ideal Line */}
-                                                            {reportData.burndown.ideal?.length > 1 && (
-                                                                <line
-                                                                    x1="0" y1="0"
-                                                                    x2="100" y2="100"
-                                                                    stroke="#7186E8" strokeWidth="1" strokeDasharray="4,4"
-                                                                    className="opacity-60"
-                                                                />
-                                                            )}
-
-                                                            {/* Actual Line (Dynamic Path) */}
-                                                            {reportData.burndown.actual?.length > 0 && (
-                                                                <>
-                                                                    <path
-                                                                        d={`M ${reportData.burndown.actual.map((d, i) => {
-                                                                            const daysCount = reportData.burndown.ideal?.length || 1;
-                                                                            const x = (i / Math.max(daysCount - 1, 1)) * 100;
-                                                                            const totalPoints = parseFloat(reportData.burndown.ideal?.[0]?.points) || 1;
-                                                                            const points = parseFloat(d.points) || 0;
-                                                                            const y = 100 - (points / totalPoints) * 100;
-                                                                            return `${x},${y}`;
-                                                                        }).join(' L ')}`}
-                                                                        fill="none"
-                                                                        stroke="#C0442E"
-                                                                        strokeWidth="2"
-                                                                        strokeLinecap="round"
-                                                                        strokeLinejoin="round"
-                                                                        vectorEffect="non-scaling-stroke"
-                                                                        className="drop-shadow-sm"
-                                                                    />
-                                                                    {/* Data points */}
-                                                                    {reportData.burndown.actual.map((d, i) => {
-                                                                        const daysCount = reportData.burndown.ideal?.length || 1;
-                                                                        const x = (i / Math.max(daysCount - 1, 1)) * 100;
-                                                                        const totalPoints = reportData.burndown.ideal?.[0]?.points || 1;
-                                                                        const y = 100 - (d.points / totalPoints) * 100;
-                                                                        return (
-                                                                            <circle
-                                                                                key={i}
-                                                                                cx={x} cy={y} r="1.5"
-                                                                                fill="#C0442E"
-                                                                                className="hover:r-2 transition-all cursor-pointer"
-                                                                            />
-                                                                        );
-                                                                    })}
-                                                                </>
-                                                            )}
-                                                        </svg>
-                                                    </div>
-                                                )}
-                                            </div>
-                                            <div className="bg-[#F0EDFB] p-4 rounded-lg border border-[#45328633]">
-                                                <div className="flex gap-2">
-                                                    <Info size={16} className="text-[#443B8E] shrink-0 mt-0.5" />
-                                                    <p className="text-sm text-[#443B8E]">
-                                                        <strong>Sprint Burndown:</strong> Shows how much work has been completed and how much work remains.
-                                                        The red line represents actual work remaining, while the dashed blue line represents the ideal rate of completion.
-                                                    </p>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    )}
-
-                                    {reportType === 'VELOCITY' && (
-                                        <div className="w-full space-y-8 animate-in fade-in slide-in-from-bottom-2">
-                                            <div className="flex items-center justify-between">
-                                                <div className="space-y-1">
-                                                    <h3 className="font-bold text-[#1B1F27] text-lg">Team Velocity</h3>
-                                                    <p className="text-xs text-[#697180]">Story points completed per sprint.</p>
-                                                </div>
-                                                <div className="px-4 py-2 bg-[#F6F7F9] rounded-lg border border-[#E3E6EB]">
-                                                    <p className="text-[10px] font-bold text-[#697180] uppercase tracking-widest">Average Velocity</p>
-                                                    <p className="text-[16px] font-semibold text-[#3B54D6]">
-                                                        {reportData.velocity.length > 0 ? (reportData.velocity.reduce((acc, v) => acc + v.points, 0) / reportData.velocity.length).toFixed(1) : 0} pts
-                                                    </p>
-                                                </div>
-                                            </div>
-                                            <div className="h-80 w-full flex items-end gap-6 px-10 pb-12 border-b border-[#E3E6EB] relative">
-                                                {/* Y Axis Guide */}
-                                                <div className="absolute left-0 inset-y-0 flex flex-col justify-between text-[10px] font-bold text-[#E3E6EB] py-12 pointer-events-none">
-                                                    <div className="border-t border-[#E3E6EB] w-full" />
-                                                    <div className="border-t border-[#E3E6EB] w-full" />
-                                                    <div className="border-t border-[#E3E6EB] w-full" />
-                                                </div>
-
-                                                {reportData.velocity.map((d, i) => {
-                                                    const maxPoints = Math.max(...reportData.velocity.map(v => v.points), 1);
-                                                    const height = (d.points / maxPoints) * 100;
-                                                    const isLowVelocity = d.points < (reportData.velocity.reduce((acc, v) => acc + v.points, 0) / reportData.velocity.length) * 0.7;
-
-                                                    return (
-                                                        <div key={i} className="flex-1 flex flex-col items-center gap-3 group relative h-full justify-end">
-                                                            <div className="relative w-full flex flex-col items-center justify-end h-full">
-                                                                <div
-                                                                    className={`w-12 rounded-t-lg transition-all duration-700 delay-[${i * 100}ms] hover:brightness-110 shadow-sm ${isLowVelocity ? 'bg-amber-400' : 'bg-gradient-to-t from-[#2E42B4] to-[#3B54D6]'}`}
-                                                                    style={{ height: `${height}%` }}
-                                                                />
-                                                                <div className="absolute -top-10 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-all bg-[#1B1F27] text-white text-[10px] px-2 py-1 rounded-md font-bold shadow-xl z-10 whitespace-nowrap scale-95 group-hover:scale-100">
-                                                                    {d.points} Points
-                                                                </div>
-                                                            </div>
-                                                            <div className="absolute -bottom-10 left-1/2 -translate-x-1/2 flex flex-col items-center">
-                                                                <span className="text-[10px] font-bold text-[#1B1F27] whitespace-nowrap">{d.sprint}</span>
-                                                            </div>
-                                                        </div>
-                                                    );
-                                                })}
-                                                {reportData.velocity.length === 0 && (
-                                                    <div className="w-full h-full flex flex-col items-center justify-center text-[#697180] gap-4">
-                                                        <BarChart size={48} className="text-[#E3E6EB]" />
-                                                        <p className="italic text-sm">Complete some sprints to see velocity data.</p>
-                                                    </div>
-                                                )}
-                                            </div>
-                                        </div>
-                                    )}
-
-                                    {reportType === 'BURNUP' && (
-                                        <div className="w-full space-y-6 animate-in fade-in slide-in-from-bottom-2">
-                                            <div className="flex items-center justify-between">
-                                                <div className="space-y-1">
-                                                    <h3 className="font-bold text-[#1B1F27] text-lg">Sprint Burnup</h3>
-                                                    <p className="text-xs text-[#697180]">Scope changes vs completion trend.</p>
-                                                </div>
-                                                <div className="flex items-center gap-6 text-[10px] font-bold uppercase tracking-wider">
-                                                    <div className="flex items-center gap-2">
-                                                        <div className="w-3 h-0.5 bg-[#7186E8] border border-dashed rounded-full"></div>
-                                                        <span className="text-[#697180]">Total Scope</span>
-                                                    </div>
-                                                    <div className="flex items-center gap-2">
-                                                        <div className="w-3 h-0.5 bg-[#00875A] rounded-full"></div>
-                                                        <span className="text-[#697180]">Completed</span>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            <div className="h-80 w-full relative bg-[#F6F7F9]/30 rounded-lg border border-[#E3E6EB]/50 p-4">
-                                                {reportData.burnup?.length > 0 ? (
-                                                    <svg className="w-full h-full overflow-visible" viewBox="0 0 100 100" preserveAspectRatio="none">
-                                                        {[0, 25, 50, 75, 100].map(y => (
-                                                            <line key={y} x1="0" y1={y} x2="100" y2={y} stroke="#EEF0F4" strokeWidth="0.5" strokeDasharray="2,2" />
-                                                        ))}
-
-                                                        {/* Scope Line (Dynamic/Flat Goal) */}
-                                                        <path
-                                                            d={`M ${reportData.burnup.map((d, i) => {
-                                                                const x = (i / Math.max(reportData.burnup.length - 1, 1)) * 100;
-                                                                const maxScope = Math.max(...reportData.burnup.map(b => parseFloat(b.total_scope) || 0), 1);
-                                                                const y = 100 - ((parseFloat(d.total_scope) || 0) / maxScope) * 100;
-                                                                return `${x},${y}`;
-                                                            }).join(' L ')}`}
-                                                            fill="none"
-                                                            stroke="#7186E8"
-                                                            strokeWidth="1"
-                                                            strokeDasharray="4,4"
-                                                            className="opacity-50"
-                                                        />
-
-                                                        {/* Completed Line */}
-                                                        <path
-                                                            d={`M ${reportData.burnup.map((d, i) => {
-                                                                const x = (i / Math.max(reportData.burnup.length - 1, 1)) * 100;
-                                                                const maxScope = Math.max(...reportData.burnup.map(b => b.total_scope), 1);
-                                                                const y = 100 - (d.completed / maxScope) * 100;
-                                                                return `${x},${y}`;
-                                                            }).join(' L ')}`}
-                                                            fill="rgba(0, 135, 90, 0.05)"
-                                                            stroke="#00875A"
-                                                            strokeWidth="2.5"
-                                                            strokeLinecap="round"
-                                                            strokeLinejoin="round"
-                                                            vectorEffect="non-scaling-stroke"
-                                                            className="drop-shadow-sm"
-                                                        />
-                                                    </svg>
-                                                ) : (
-                                                    <div className="w-full h-full flex flex-col items-center justify-center text-[#697180] gap-2">
-                                                        <TrendingUp size={48} className="text-[#E3E6EB]" />
-                                                        <p className="italic text-sm">Not enough data for burnup trend.</p>
-                                                    </div>
-                                                )}
-                                            </div>
-                                        </div>
-                                    )}
-                                </div>
-                                {/* Sprint Retrospectives */}
-                                <div className="space-y-4 pt-8 border-t border-[#E3E6EB]">
-                                    <div className="flex items-center justify-between">
-                                        <h3 className="text-[15px] font-semibold text-[#1B1F27]">Sprint Retrospectives</h3>
-                                        {sprints.some(s => s.status === 'COMPLETED') && (
-                                            <button
-                                                onClick={() => {
-                                                    const lastSprint = sprints.filter(s => s.status === 'COMPLETED').sort((a, b) => new Date(b.end_date) - new Date(a.end_date))[0];
-                                                    setActiveSprintForRetro(lastSprint);
-                                                    setShowRetroModal(true);
-                                                }}
-                                                className="text-sm font-bold text-[#3B54D6] hover:underline flex items-center gap-1"
-                                            >
-                                                <Plus size={14} /> New Retrospective
-                                            </button>
-                                        )}
-                                    </div>
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                        {retrospectives.map(retro => (
-                                            <div key={retro.id} className="bg-white border border-[#E3E6EB] rounded-lg p-6 shadow-sm hover:border-[#3B54D6] transition-colors">
-                                                <div className="flex items-center justify-between mb-4">
-                                                    <h4 className="font-bold text-[#1B1F27]">{sprints.find(s => s.id === retro.sprint)?.name || 'Completed Sprint'}</h4>
-                                                    <span className="text-[10px] font-bold text-[#00875A] bg-[#E6F4EC] px-2 py-0.5 rounded uppercase">ARCHIVED</span>
-                                                </div>
-                                                <div className="space-y-4">
-                                                    <div>
-                                                        <p className="text-[10px] font-bold text-[#697180] uppercase mb-1">Successes</p>
-                                                        <p className="text-sm text-[#4B5563] italic leading-relaxed">"{retro.what_went_well}"</p>
-                                                    </div>
-                                                    <div>
-                                                        <p className="text-[10px] font-bold text-[#C0442E] uppercase mb-1">Action Items</p>
-                                                        <p className="text-sm text-[#1B1F27] font-medium">• {retro.action_items}</p>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        ))}
-                                        {retrospectives.length === 0 && (
-                                            <div className="md:col-span-2 text-center py-12 bg-[#F6F7F9] rounded-lg border-2 border-dashed border-[#E3E6EB]">
-                                                <p className="text-[#697180] text-sm">No retrospectives recorded yet. Complete a sprint to start learning.</p>
-                                            </div>
-                                        )}
-                                    </div>
-                                </div>
-                            </div>
-                        </div >
-                    )
-                }
-
-                {
-                    viewMode === 'collaboration' && (
-                        <div className="flex-1 flex overflow-hidden bg-white">
-                            {/* Collaboration Sidebar */}
-                            <div className="w-64 border-r border-[#E3E6EB] flex flex-col shrink-0 bg-[#FBFBFC]">
-                                <div className="p-4 border-b border-[#E3E6EB]">
-                                    <h3 className="text-xs font-bold text-[#697180] uppercase tracking-widest">Communication</h3>
-                                </div>
-                                <div className="flex-1 overflow-y-auto p-2 space-y-1">
-                                    <button
-                                        onClick={() => setCollaborateMode('chat')}
-                                        className={`w-full flex items-center gap-3 px-3 py-2 rounded text-sm font-medium transition-colors ${collaborateMode === 'chat' ? 'bg-[#F0EDFB] text-[#443B8E]' : 'text-[#4B5563] hover:bg-[#EEF0F4]'}`}
-                                    >
-                                        <MessageSquare size={16} /> Team Chat
-                                    </button>
-                                    <button
-                                        onClick={() => setCollaborateMode('announcements')}
-                                        className={`w-full flex items-center gap-3 px-3 py-2 rounded text-sm font-medium transition-colors ${collaborateMode === 'announcements' ? 'bg-[#F0EDFB] text-[#443B8E]' : 'text-[#4B5563] hover:bg-[#EEF0F4]'}`}
-                                    >
-                                        <Flag size={16} /> Announcements
-                                    </button>
-                                    <button
-                                        onClick={() => setCollaborateMode('notifications')}
-                                        className={`w-full flex items-center gap-3 px-3 py-2 rounded text-sm font-medium transition-colors ${collaborateMode === 'notifications' ? 'bg-[#F0EDFB] text-[#443B8E]' : 'text-[#4B5563] hover:bg-[#EEF0F4]'}`}
-                                    >
-                                        <Activity size={16} /> Notifications
-                                        {notifications.filter(n => !n.is_read).length > 0 && (
-                                            <span className="ml-auto bg-[#C0442E] text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold">
-                                                {notifications.filter(n => !n.is_read).length}
-                                            </span>
-                                        )}
-                                    </button>
-                                </div>
-                            </div>
-
-                            {/* Collaboration Main Area */}
-                            <div className="flex-1 flex flex-col overflow-hidden">
-                                {collaborateMode === 'chat' && (
-                                    <div className="flex-1 flex flex-col overflow-hidden">
-                                        <div className="p-4 border-b border-[#E3E6EB] flex items-center justify-between">
-                                            <h2 className="text-[15px] font-semibold text-[#1B1F27]">Project Chat</h2>
-                                            <div className="flex -space-x-2">
-                                                {project.members_details?.slice(0, 5).map((m, i) => (
-                                                    <div key={i} className="w-8 h-8 rounded-full border-2 border-white bg-[#3B54D6] text-white flex items-center justify-center text-[10px] font-bold shadow-sm" title={m.username}>
-                                                        {m.username[0].toUpperCase()}
-                                                    </div>
-                                                ))}
-                                                {project.members_details?.length > 5 && (
-                                                    <div className="w-8 h-8 rounded-full border-2 border-white bg-[#EEF0F4] text-[#4B5563] flex items-center justify-center text-[10px] font-bold">
-                                                        +{project.members_details.length - 5}
-                                                    </div>
-                                                )}
-                                            </div>
-                                        </div>
-                                        <div className="flex-1 overflow-y-auto p-6 space-y-6 custom-scrollbar" id="chat-stream">
-                                            {chatMessages.map((msg, i) => {
-                                                const isMe = msg.sender === user?.id;
-                                                return (
-                                                    <div key={i} className={`flex gap-3 group ${isMe ? 'flex-row-reverse' : ''}`}>
-                                                        <div className="w-8 h-8 rounded-full bg-[#E3E6EB] flex items-center justify-center text-xs font-bold shrink-0 shadow-sm border border-white">
-                                                            {msg.sender_details?.username?.[0]?.toUpperCase()}
-                                                        </div>
-                                                        <div className={`max-w-[70%] space-y-1 ${isMe ? 'items-end' : ''}`}>
-                                                            <div className={`flex items-baseline gap-2 ${isMe ? 'flex-row-reverse' : ''}`}>
-                                                                <span className="text-[11px] font-bold text-[#1B1F27]">{msg.sender_details?.username}</span>
-                                                                <span className="text-[10px] text-[#697180]">{new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                                                            </div>
-                                                            <div className={`p-3 rounded-lg text-sm shadow-sm ${isMe ? 'bg-[#3B54D6] text-white rounded-tr-none' : 'bg-[#F6F7F9] text-[#1B1F27] rounded-tl-none'}`}>
-                                                                {msg.text && <div>{msg.text}</div>}
-                                                                {msg.file && (
-                                                                    <a
-                                                                        href={msg.file}
-                                                                        target="_blank"
-                                                                        rel="noopener noreferrer"
-                                                                        className={`mt-2 flex items-center gap-1.5 text-xs underline ${isMe ? 'text-blue-100 hover:text-white' : 'text-[#3B54D6] hover:text-[#2E42B4]'}`}
-                                                                    >
-                                                                        <Paperclip size={12} />
-                                                                        {decodeURIComponent(msg.file.split('?')[0].split('/').pop())}
-                                                                    </a>
-                                                                )}
-                                                            </div>
-                                                            {/* Reactions */}
-                                                            <div className={`flex flex-wrap gap-1 mt-1 ${isMe ? 'justify-end' : 'justify-start'}`}>
-                                                                {['LIKE', 'CELEBRATE', 'HEART'].map(emojiType => {
-                                                                    const count = msg.reactions?.filter(r => r.emoji === emojiType).length || 0;
-                                                                    const hasReacted = msg.reactions?.some(r => r.emoji === emojiType && r.user === user?.id);
-                                                                    if (count === 0 && !isMe) return null;
-                                                                    return (
-                                                                        <button
-                                                                            key={emojiType}
-                                                                            onClick={() => handleToggleReaction('chatmessage', msg.id, emojiType)}
-                                                                            className={`px-1.5 py-0.5 rounded-full text-[10px] flex items-center gap-1 transition-all ${hasReacted ? 'bg-[#F0EDFB] border-[#443B8E] border text-[#443B8E]' : 'bg-white border-[#E3E6EB] border text-[#697180] hover:bg-[#EEF0F4] opacity-0 group-hover:opacity-100'}`}
-                                                                        >
-                                                                            {emojiType === 'LIKE' ? '👍' : emojiType === 'CELEBRATE' ? '🎉' : '❤️'}
-                                                                            {count > 0 && <span className="font-bold">{count}</span>}
-                                                                        </button>
-                                                                    );
-                                                                })}
-                                                                <button
-                                                                    onClick={() => {/* More reactions? */ }}
-                                                                    className="w-5 h-5 rounded-full border border-[#E3E6EB] bg-white text-[10px] flex items-center justify-center opacity-0 group-hover:opacity-100 hover:bg-[#EEF0F4]"
-                                                                >
-                                                                    +
-                                                                </button>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                );
-                                            })}
-                                            {chatMessages.length === 0 && (
-                                                <div className="flex-1 flex flex-col items-center justify-center text-[#697180] opacity-50 space-y-4">
-                                                    <MessageSquare size={48} />
-                                                    <p>No messages yet. Start the conversation!</p>
-                                                </div>
-                                            )}
-                                        </div>
-                                        <div className="p-4 border-t border-[#E3E6EB] bg-[#FBFBFC]">
-                                            {chatFile && (
-                                                <div className="mb-2 flex items-center gap-2 px-3 py-1.5 bg-[#EAEDFB] text-[#3B54D6] rounded-lg text-xs font-medium w-fit">
-                                                    <Paperclip size={12} />
-                                                    <span className="truncate max-w-[200px]">{chatFile.name}</span>
-                                                    <button type="button" onClick={() => setChatFile(null)} className="hover:text-[#C0442E]">
-                                                        <X size={12} />
-                                                    </button>
-                                                </div>
-                                            )}
-                                            <div className="flex gap-2 items-center">
-                                                <input
-                                                    id="chat-file-input"
-                                                    type="file"
-                                                    className="hidden"
-                                                    onChange={e => {
-                                                        if (e.target.files?.[0]) setChatFile(e.target.files[0]);
-                                                        e.target.value = '';
-                                                    }}
-                                                />
-                                                <label
-                                                    htmlFor="chat-file-input"
-                                                    title="Attach file"
-                                                    className="w-10 h-10 rounded-full border border-[#E3E6EB] bg-white text-[#4B5563] flex items-center justify-center hover:bg-[#EEF0F4] cursor-pointer transition-colors shrink-0"
-                                                >
-                                                    <Paperclip size={18} />
-                                                </label>
-                                                <input
-                                                    type="text"
-                                                    placeholder="Type a message..."
-                                                    className="flex-1 px-4 py-2 border-2 border-[#E3E6EB] rounded-full text-sm outline-none focus:border-[#3B54D6] transition-all"
-                                                    value={newChatText}
-                                                    onChange={e => setNewChatText(e.target.value)}
-                                                    onKeyDown={e => e.key === 'Enter' && handleSendChat()}
-                                                />
-                                                <button
-                                                    onClick={handleSendChat}
-                                                    disabled={!newChatText.trim() && !chatFile}
-                                                    className="w-10 h-10 rounded-full bg-[#3B54D6] text-white flex items-center justify-center hover:bg-[#2E42B4] transition-colors disabled:opacity-50 shadow-md shrink-0"
-                                                >
-                                                    <ChevronUp className="rotate-90" size={20} />
-                                                </button>
-                                            </div>
-                                        </div>
-                                    </div>
-                                )}
-
-                                {collaborateMode === 'announcements' && (
-                                    <div className="flex-1 overflow-y-auto p-8 space-y-6">
-                                        <div className="flex items-center justify-between mb-4">
-                                            <h2 className="text-[20px] font-semibold text-[#1B1F27]">Announcements</h2>
-                                            <button
-                                                onClick={() => setShowAnnounceModal(true)}
-                                                className="px-4 py-2 bg-[#3B54D6] text-white rounded text-sm font-bold flex items-center gap-2 hover:bg-[#2E42B4] transition-colors shadow-md"
-                                            >
-                                                <Plus size={16} /> New Announcement
-                                            </button>
-                                        </div>
-                                        <div className="grid gap-6">
-                                            {announcements.map(ann => (
-                                                <div key={ann.id} className={`bg-white border rounded-lg p-6 shadow-sm relative overflow-hidden group ${ann.is_pinned ? 'border-[#3B54D6] bg-blue-50/30' : 'border-[#E3E6EB]'}`}>
-                                                    {ann.is_pinned && <div className="absolute top-0 left-0 w-1 h-full bg-[#3B54D6]" />}
-                                                    <div className="flex items-start justify-between mb-4">
-                                                        <div className="flex items-center gap-3">
-                                                            <div className="w-10 h-10 rounded-full bg-[#3B54D6] text-white flex items-center justify-center font-bold">
-                                                                {ann.author_details?.username?.[0]?.toUpperCase()}
-                                                            </div>
-                                                            <div>
-                                                                <h4 className="font-bold text-[#1B1F27] flex items-center gap-2">
-                                                                    {ann.title}
-                                                                    {ann.is_pinned && <Flag size={12} className="text-[#3B54D6] fill-[#3B54D6]" />}
-                                                                </h4>
-                                                                <p className="text-xs text-[#697180]">By {ann.author_details?.username} • {new Date(ann.created_at).toLocaleDateString()}</p>
-                                                            </div>
-                                                        </div>
-                                                        <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                                            <button className="p-1.5 hover:bg-[#EEF0F4] rounded text-[#697180]"><Edit2 size={14} /></button>
-                                                            <button className="p-1.5 hover:bg-[#FBEAE7] rounded text-[#C0442E]"><Trash2 size={14} /></button>
-                                                        </div>
-                                                    </div>
-                                                    <div className="text-sm text-[#4B5563] leading-relaxed whitespace-pre-wrap">
-                                                        {ann.content}
-                                                    </div>
-                                                </div>
-                                            ))}
-                                            {announcements.length === 0 && (
-                                                <div className="text-center py-20 bg-[#F6F7F9] rounded-lg border-2 border-dashed border-[#E3E6EB]">
-                                                    <Flag size={48} className="mx-auto text-[#E3E6EB] mb-4" />
-                                                    <p className="text-[#697180]">No announcements yet. Keep your team informed!</p>
-                                                </div>
-                                            )}
-                                        </div>
-                                    </div>
-                                )}
-
-                                {collaborateMode === 'notifications' && (
-                                    <div className="flex-1 overflow-y-auto p-8 max-w-3xl mx-auto space-y-6">
-                                        <div className="flex items-center justify-between mb-4">
-                                            <h2 className="text-[20px] font-semibold text-[#1B1F27]">Notifications</h2>
-                                            <button
-                                                onClick={async () => {
-                                                    await api.post('/collaboration/notifications/mark_all_as_read/');
-                                                    fetchProjectDetails();
-                                                }}
-                                                className="text-sm font-bold text-[#3B54D6] hover:underline"
-                                            >
-                                                Mark all as read
-                                            </button>
-                                        </div>
-                                        <div className="space-y-3">
-                                            {notifications.map(n => (
-                                                <div
-                                                    key={n.id}
-                                                    onClick={async () => {
-                                                        if (!n.is_read) {
-                                                            await api.post(`/collaboration/notifications/${n.id}/mark_as_read/`);
-                                                            fetchProjectDetails();
-                                                        }
-                                                        // Navigate to target?
-                                                        if (n.content_type === 'task') navigate(`/projects/${id}?task=${n.object_id}`);
-                                                    }}
-                                                    className={`p-4 rounded-lg border transition-all cursor-pointer hover:shadow-md flex items-start gap-4 ${n.is_read ? 'bg-white border-[#E3E6EB] opacity-75' : 'bg-blue-50 border-[#3B54D6] shadow-sm'}`}
-                                                >
-                                                    <div className="w-10 h-10 rounded-full bg-white border border-[#E3E6EB] flex items-center justify-center shrink-0">
-                                                        <Activity size={20} className={n.is_read ? "text-[#697180]" : "text-[#3B54D6]"} />
-                                                    </div>
-                                                    <div className="flex-1">
-                                                        <div className="flex items-start justify-between mb-1">
-                                                            <p className="text-sm text-[#1B1F27]">
-                                                                <span className="font-bold">{n.actor_details?.username}</span> {n.verb}
-                                                            </p>
-                                                            <span className="text-[10px] font-bold text-[#697180] uppercase whitespace-nowrap">{new Date(n.created_at).toLocaleDateString()}</span>
-                                                        </div>
-                                                        <p className="text-xs text-[#697180] leading-relaxed">{n.description}</p>
-                                                    </div>
-                                                    {!n.is_read && <div className="w-2 h-2 rounded-full bg-[#C0442E] mt-2" />}
-                                                </div>
-                                            ))}
-                                            {notifications.length === 0 && (
-                                                <div className="text-center py-20">
-                                                    <Activity size={48} className="mx-auto text-[#E3E6EB] mb-4" />
-                                                    <p className="text-[#697180]">All caught up! No new notifications.</p>
-                                                </div>
-                                            )}
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-                    )
-                }
-
-                {
-                    viewMode === 'timesheets' && (
-                        <div className="flex-1 p-8 overflow-y-auto bg-[#F6F7F9]">
-                            <div className="max-w-6xl mx-auto space-y-6">
-                                <div className="flex items-center justify-between">
-                                    <div>
-                                        <h2 className="text-[20px] font-semibold text-[#1B1F27]">Timesheets</h2>
-                                        <p className="text-sm text-[#697180]">Track and manage time spent on project tasks.</p>
-                                    </div>
-                                    <div className="flex gap-3">
-                                        <div className="flex items-center gap-4 px-4 py-2 bg-white border border-[#E3E6EB] rounded shadow-sm">
-                                            <div>
-                                                <p className="text-[10px] font-bold text-[#697180] uppercase">Today</p>
-                                                <p className="text-[15px] font-semibold text-[#1B1F27]">{timeStats.today_formatted || '0h 0m'}</p>
-                                            </div>
-                                            <div className="w-px h-8 bg-[#E3E6EB]" />
-                                            <div>
-                                                <p className="text-[10px] font-bold text-[#697180] uppercase">This Week</p>
-                                                <p className="text-[15px] font-semibold text-[#1B1F27]">{timeStats.week_formatted || '0h 0m'}</p>
-                                            </div>
-                                        </div>
-                                        <button
-                                            onClick={() => setShowTimeModal(true)}
-                                            className="px-4 py-2 bg-[#3B54D6] text-white rounded font-bold text-sm flex items-center gap-2"
-                                        >
-                                            <Plus size={16} /> Log Time
-                                        </button>
-                                    </div>
-                                </div>
-
-                                <div className="bg-white border border-[#E3E6EB] rounded-lg overflow-hidden shadow-sm">
-                                    <table className="w-full text-left">
-                                        <thead>
-                                            <tr className="bg-[#FBFBFC] border-b border-[#E3E6EB]">
-                                                <th className="px-6 py-4 text-[11px] font-bold text-[#697180] uppercase">Date</th>
-                                                <th className="px-6 py-4 text-[11px] font-bold text-[#697180] uppercase">User</th>
-                                                <th className="px-6 py-4 text-[11px] font-bold text-[#697180] uppercase">Task</th>
-                                                <th className="px-6 py-4 text-[11px] font-bold text-[#697180] uppercase">Description</th>
-                                                <th className="px-6 py-4 text-[11px] font-bold text-[#697180] uppercase text-right">Duration</th>
-                                                <th className="px-6 py-4 text-[11px] font-bold text-[#697180] uppercase text-center">Billable</th>
-                                                <th className="px-6 py-4 text-[11px] font-bold text-[#697180] uppercase text-right">Actions</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody className="divide-y divide-[#E3E6EB]">
-                                            {timeEntries.map(entry => (
-                                                <tr key={entry.id} className="hover:bg-[#FBFBFC]">
-                                                    <td className="px-6 py-4 text-sm text-[#1B1F27] font-medium">
-                                                        {new Date(entry.start_time || entry.created_at).toLocaleDateString()}
-                                                    </td>
-                                                    <td className="px-6 py-4">
-                                                        <div className="flex items-center gap-2">
-                                                            <div className="w-6 h-6 rounded-full bg-[#3B54D6] text-white flex items-center justify-center text-[10px] font-bold">
-                                                                {entry.user_details?.username[0].toUpperCase()}
-                                                            </div>
-                                                            <span className="text-sm text-[#1B1F27]">{entry.user_details?.username}</span>
-                                                        </div>
-                                                    </td>
-                                                    <td className="px-6 py-4">
-                                                        <span className="text-sm font-bold text-[#3B54D6] hover:underline cursor-pointer" onClick={() => navigate(`/projects/${id}?task=${entry.task}`)}>
-                                                            {entry.task_details?.title || 'General'}
-                                                        </span>
-                                                    </td>
-                                                    <td className="px-6 py-4 text-sm text-[#697180] truncate max-w-xs">
-                                                        {entry.description || '-'}
-                                                    </td>
-                                                    <td className="px-6 py-4 text-sm text-[#1B1F27] font-bold text-right">
-                                                        {entry.duration_minutes}m
-                                                    </td>
-                                                    <td className="px-6 py-4 text-center">
-                                                        <div className={`w-2 h-2 rounded-full mx-auto ${entry.is_billable ? 'bg-green-500' : 'bg-gray-300'}`} />
-                                                    </td>
-                                                    <td className="px-6 py-4 text-right">
-                                                        <button
-                                                            onClick={() => setEditingTimeEntry(entry)}
-                                                            className="p-1 hover:bg-[#EEF0F4] rounded text-[#697180] hover:text-[#3B54D6] inline-flex items-center gap-1 text-xs font-semibold transition"
-                                                            title="Edit Time Log"
-                                                        >
-                                                            <Edit2 size={13} /> Edit
-                                                        </button>
-                                                    </td>
-                                                </tr>
-                                            ))}
-                                            {timeEntries.length === 0 && (
-                                                <tr>
-                                                    <td colSpan="7" className="px-6 py-20 text-center text-[#697180]">
-                                                        <Clock size={48} className="mx-auto mb-4 opacity-20" />
-                                                        <p>No time entries recorded for this project.</p>
-                                                    </td>
-                                                </tr>
-                                            )}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </div>
-
-                            <EditTimeEntryModal
-                                isOpen={Boolean(editingTimeEntry)}
-                                onClose={() => setEditingTimeEntry(null)}
-                                entry={editingTimeEntry}
-                                onSaved={fetchProjectData}
-                            />
-                        </div>
-                    )
-                }
-
-                {
-                    viewMode === 'workload' && (
-                        <div className="flex-1 p-8 overflow-y-auto bg-[#F6F7F9]">
-                            <div className="max-w-6xl mx-auto space-y-6">
-                                <div className="flex items-center justify-between">
-                                    <div>
-                                        <h2 className="text-[20px] font-semibold text-[#1B1F27]">Workload & Resources</h2>
-                                        <p className="text-sm text-[#697180]">Team capacity and task allocation across the project.</p>
-                                    </div>
-                                    <button
-                                        onClick={() => setShowCapacityModal(true)}
-                                        className="px-4 py-2 bg-white border border-[#E3E6EB] rounded text-sm font-bold text-[#1B1F27] hover:bg-[#FBFBFC]"
-                                    >
-                                        Manage Capacity
-                                    </button>
-                                </div>
-
-                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                                    {project.members_details?.map(member => {
-                                        const memberTasks = tasks.filter(t => t.assigned_to === member.id);
-                                        const openTasks = memberTasks.filter(t => t.status !== 'DONE');
-                                        const totalPoints = memberTasks.reduce((acc, t) => acc + (t.story_points || 0), 0);
-                                        const openPoints = openTasks.reduce((acc, t) => acc + (t.story_points || 0), 0);
-
-                                        const memberTime = timeEntries.filter(e => e.user === member.id).reduce((acc, e) => acc + (e.duration_minutes || 0), 0);
-                                        const capacityMins = (capacities.find(c => c.user === member.id)?.capacity_hours || 40) * 60;
-                                        const utilization = capacityMins > 0 ? (memberTime / capacityMins) * 100 : 0;
-
-                                        return (
-                                            <div key={member.id} className="bg-white border border-[#E3E6EB] rounded-lg p-6 shadow-sm hover:shadow-md transition-all">
-                                                <div className="flex items-center gap-4 mb-6">
-                                                    <div className="w-12 h-12 rounded-full bg-[#3B54D6] text-white flex items-center justify-center text-[15px] font-semibold">
-                                                        {member.username[0].toUpperCase()}
-                                                    </div>
-                                                    <div>
-                                                        <h3 className="font-bold text-[#1B1F27]">{member.username}</h3>
-                                                        <p className="text-xs text-[#697180] uppercase font-bold tracking-wider">{member.role_details?.name || 'Developer'}</p>
-                                                    </div>
-                                                </div>
-
-                                                <div className="space-y-4">
-                                                    <div className="flex justify-between items-end">
-                                                        <div className="space-y-1">
-                                                            <p className="text-[10px] font-bold text-[#697180] uppercase">Capacity Utilization</p>
-                                                            <p className="text-[15px] font-semibold text-[#1B1F27]">{utilization.toFixed(0)}%</p>
-                                                        </div>
-                                                        <div className="text-right">
-                                                            <p className="text-[10px] font-bold text-[#697180] uppercase tracking-wider">{memberTime}m / {capacityMins / 60}h</p>
-                                                        </div>
-                                                    </div>
-                                                    <div className="h-2 bg-[#EEF0F4] rounded-full overflow-hidden">
-                                                        <div
-                                                            className={`h-full transition-all duration-700 ${utilization > 100 ? 'bg-red-500' : utilization > 80 ? 'bg-amber-500' : 'bg-green-500'}`}
-                                                            style={{ width: `${Math.min(utilization, 100)}%` }}
-                                                        />
-                                                    </div>
-
-                                                    <div className="grid grid-cols-2 gap-4 pt-4 border-t border-[#E3E6EB]">
-                                                        <div>
-                                                            <p className="text-[10px] font-bold text-[#697180] uppercase mb-1">Open Points</p>
-                                                            <p className="text-[16px] font-semibold text-[#1B1F27]">{openPoints} / {totalPoints}</p>
-                                                        </div>
-                                                        <div>
-                                                            <p className="text-[10px] font-bold text-[#697180] uppercase mb-1">Tasks</p>
-                                                            <p className="text-[16px] font-semibold text-[#1B1F27]">{openTasks.length} / {memberTasks.length}</p>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        );
-                                    })}
-                                </div>
-                            </div>
-                        </div>
-                    )
-                }
-
-                {
-                    viewMode === 'overview' && (
-                        <div className="flex-1 overflow-y-auto p-8 bg-white">
-                            <div className="max-w-6xl">
-                                <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                                    <div className="lg:col-span-2 space-y-8">
-                                        <section>
-                                            <h3 className="text-xs font-bold text-[#697180] uppercase tracking-widest mb-4">Project Vitality</h3>
-                                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                                <div className="bg-white border border-[#E3E6EB] p-4 rounded-sm shadow-sm transition-all hover:shadow-md">
-                                                    <div className="flex items-center justify-between mb-1">
-                                                        <span className="text-[11px] font-bold text-[#697180] uppercase">Health</span>
-                                                        <Activity size={14} className={project.task_stats?.overdue > 5 ? "text-red-500" : "text-green-500"} />
-                                                    </div>
-                                                    <p className={`text-[15px] font-semibold ${project.task_stats?.overdue > 5 ? "text-[#C0442E]" : "text-[#00875A]"}`}>
-                                                        {project.task_stats?.overdue > 10 ? "At Risk" : project.task_stats?.overdue > 0 ? "Watch" : "On Track"}
-                                                    </p>
-                                                </div>
-                                                <div className="bg-white border border-[#E3E6EB] p-4 rounded-sm shadow-sm">
-                                                    <div className="flex items-center justify-between mb-1">
-                                                        <span className="text-[11px] font-bold text-[#697180] uppercase">Progress</span>
-                                                        <CheckSquare size={14} className="text-[#3B54D6]" />
-                                                    </div>
-                                                    <p className="text-[15px] font-semibold text-[#1B1F27]">{(project.task_stats?.percentage || 0).toFixed(0)}%</p>
-                                                </div>
-                                                <div className="bg-white border border-[#E3E6EB] p-4 rounded-sm shadow-sm">
-                                                    <div className="flex items-center justify-between mb-1">
-                                                        <span className="text-[11px] font-bold text-[#697180] uppercase">Members</span>
-                                                        <Users size={14} className="text-[#3B54D6]" />
-                                                    </div>
-                                                    <p className="text-[15px] font-semibold text-[#1B1F27]">{project.members_details?.length || 0}</p>
-                                                </div>
-                                            </div>
-                                        </section>
-
-                                        {/* Goals Section */}
-                                        <section className="bg-white border border-[#E3E6EB] p-6 rounded-sm">
-                                            <div className="flex items-center justify-between mb-4">
-                                                <h3 className="text-xs font-bold text-[#1B1F27] uppercase tracking-widest flex items-center gap-2">
-                                                    <Target size={14} /> Goals & Objectives
-                                                </h3>
-                                                <button onClick={() => setShowGoalModal(true)} className="text-[#3B54D6] hover:underline text-xs font-bold flex items-center gap-1">
-                                                    <Plus size={14} /> Add Goal
-                                                </button>
-                                            </div>
-                                            <div className="space-y-3">
-                                                {project.goals?.map(goal => (
-                                                    <div key={goal.id} className="flex items-start gap-3 p-3 bg-[#FBFBFC] rounded border border-[#E3E6EB]">
-                                                        <div
-                                                            onClick={() => handleToggleGoal(goal.id, goal.is_achieved)}
-                                                            className={`mt-0.5 w-4 h-4 rounded-full border flex items-center justify-center cursor-pointer transition-colors ${goal.is_achieved ? 'bg-green-500 border-green-500 text-white' : 'border-[#E3E6EB] bg-white hover:border-[#3B54D6]'}`}
-                                                        >
-                                                            {goal.is_achieved && <Check size={10} />}
-                                                        </div>
-                                                        <div className="flex-1">
-                                                            <h4 className={`text-sm font-bold ${goal.is_achieved ? 'text-[#697180] line-through' : 'text-[#1B1F27]'}`}>{goal.title}</h4>
-                                                            <p className="text-xs text-[#697180] mt-1">{goal.description}</p>
-                                                            {goal.target_date && (
-                                                                <div className="mt-2 flex items-center gap-1 text-[10px] font-bold text-[#697180] uppercase">
-                                                                    <CalendarIcon size={10} /> Target: {new Date(goal.target_date).toLocaleDateString()}
-                                                                </div>
-                                                            )}
-                                                        </div>
-                                                    </div>
-                                                ))}
-                                                {(!project.goals || project.goals.length === 0) && (
-                                                    <div className="text-center py-4 border-2 border-dashed border-[#E3E6EB] rounded">
-                                                        <Target size={20} className="mx-auto text-[#E3E6EB] mb-2" />
-                                                        <p className="text-xs text-[#697180]">Define project goals to align your team.</p>
-                                                    </div>
-                                                )}
-                                            </div>
-                                        </section>
-
-                                        <section className="bg-white border border-[#E3E6EB] p-6 rounded-sm">
-                                            <div className="flex items-center justify-between mb-4">
-                                                <h3 className="text-xs font-bold text-[#1B1F27] uppercase tracking-widest">Sub-projects</h3>
-                                                <button onClick={() => setShowNewSubForm(s => !s)} className="text-[#3B54D6] hover:underline text-xs font-bold flex items-center gap-1">
-                                                    <Plus size={14} /> {showNewSubForm ? 'Cancel' : 'Create'}
-                                                </button>
-                                            </div>
-                                            {showNewSubForm && (
-                                                <form
-                                                    onSubmit={async (e) => {
-                                                        e.preventDefault();
-                                                        if (!newSubName.trim()) return;
-                                                        try {
-                                                            await api.post('/projects/projects/', {
-                                                                name: newSubName.trim(),
-                                                                parent_project: project.id,
-                                                                team: project.team,
-                                                                visibility: project.visibility || 'TEAM_ONLY'
-                                                            });
-                                                            setNewSubName('');
-                                                            setShowNewSubForm(false);
-                                                            showToast('Sub-project created!', 'success');
-                                                            fetchProjectDetails();
-                                                        } catch (err) {
-                                                            showToast(err.response?.data?.detail || 'Failed to create sub-project', 'error');
-                                                        }
-                                                    }}
-                                                    className="flex gap-2 mb-4"
-                                                >
-                                                    <input
-                                                        type="text"
-                                                        value={newSubName}
-                                                        onChange={e => setNewSubName(e.target.value)}
-                                                        placeholder="Sub-project name..."
-                                                        className="flex-1 px-3 py-1.5 border border-[#E3E6EB] rounded text-xs focus:border-[#3B54D6] outline-none"
-                                                        required
-                                                    />
-                                                    <button type="submit" className="px-3 py-1.5 bg-[#3B54D6] text-white text-xs font-bold rounded hover:bg-[#4A62E0]">
-                                                        Add
-                                                    </button>
-                                                </form>
-                                            )}
-                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                                {project.child_projects_details?.map(sub => (
-                                                    <div key={sub.id} onClick={() => navigate(`/projects/${sub.id}`)} className="p-3 border border-[#E3E6EB] rounded-sm hover:border-[#3B54D6] cursor-pointer group transition-all">
-                                                        <div className="flex items-center gap-2 mb-1">
-                                                            <div className="w-4 h-4 bg-[#3B54D6] rounded-[2px]" />
-                                                            <span className="text-sm font-bold text-[#1B1F27] group-hover:text-[#3B54D6]">{sub.name}</span>
-                                                        </div>
-                                                        <p className="text-[10px] text-[#697180] uppercase font-bold tracking-wider">{sub.key || 'SUB'}</p>
-                                                    </div>
-                                                ))}
-                                                {(!project.child_projects_details || project.child_projects_details.length === 0) && (
-                                                    <p className="col-span-2 text-xs text-[#697180] italic py-2 text-center border border-dashed border-[#E3E6EB] rounded-sm">No sub-projects created yet.</p>
-                                                )}
-                                            </div>
-                                        </section>
-
-                                        {/* Activity Log */}
-                                        <section className="bg-white border border-[#E3E6EB] p-6 rounded-sm">
-                                            <div className="flex items-center justify-between mb-6">
-                                                <h3 className="text-xs font-bold text-[#1B1F27] uppercase tracking-widest flex items-center gap-2">
-                                                    <History size={14} className="text-[#3B54D6]" /> Recent Activity
-                                                </h3>
-                                                <button className="text-[#3B54D6] hover:underline text-xs font-bold">View full stream</button>
-                                            </div>
-                                            <div className="space-y-6">
-                                                {auditLogs.slice(0, 10).map((log, idx) => (
-                                                    <div key={log.id} className="flex gap-4 relative">
-                                                        {idx !== auditLogs.slice(0, 10).length - 1 && (
-                                                            <div className="absolute left-[11px] top-6 bottom-[-24px] w-[2px] bg-[#EEF0F4]" />
-                                                        )}
-                                                        <div className="w-6 h-6 rounded-full bg-[#EEF0F4] border-2 border-white flex items-center justify-center shrink-0 z-10">
-                                                            <User size={12} className="text-[#4B5563]" />
-                                                        </div>
-                                                        <div className="flex-1 pb-1">
-                                                            <div className="flex items-baseline justify-between gap-2">
-                                                                <p className="text-sm text-[#1B1F27]">
-                                                                    <span className="font-bold hover:text-[#3B54D6] cursor-pointer">
-                                                                        {log.user_details?.username || 'System'}
-                                                                    </span>
-                                                                    <span className="text-[#4B5563] mx-1">
-                                                                        {log.action === 'UPDATE_TASK' ? 'updated task' :
-                                                                            log.action === 'CREATE_TASK' ? 'created task' :
-                                                                                log.action.toLowerCase().replace('_', ' ')}
-                                                                    </span>
-                                                                    {log.details?.title && (
-                                                                        <span className="font-medium text-[#3B54D6] hover:underline cursor-pointer">
-                                                                            "{log.details.title}"
-                                                                        </span>
-                                                                    )}
-                                                                </p>
-                                                                <span className="text-[10px] font-bold text-[#697180] whitespace-nowrap uppercase">
-                                                                    {new Date(log.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                                                                </span>
-                                                            </div>
-                                                            <p className="text-[10px] text-[#697180] mt-1 flex items-center gap-1 uppercase tracking-wider font-bold">
-                                                                {new Date(log.timestamp).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
-                                                            </p>
-                                                        </div>
-                                                    </div>
-                                                ))}
-                                                {auditLogs.length === 0 && (
-                                                    <div className="text-center py-10 opacity-60">
-                                                        <History size={32} className="mx-auto text-[#E3E6EB] mb-2" />
-                                                        <p className="text-xs text-[#697180]">No activity history yet.</p>
-                                                    </div>
-                                                )}
-                                            </div>
-                                        </section>
-                                    </div>
-
-                                    <div className="space-y-8">
-                                        <section>
-                                            <div className="flex items-center justify-between mb-4">
-                                                <h3 className="text-xs font-bold text-[#697180] uppercase tracking-widest">Details</h3>
-                                                <button onClick={openSettings} className="p-1 hover:bg-[#F6F7F9] rounded text-[#697180]"><Edit2 size={14} /></button>
-                                            </div>
-                                            <div className="space-y-4 text-sm bg-[#FBFBFC] border border-[#E3E6EB] p-4 rounded-sm">
-                                                <div className="flex justify-between items-center">
-                                                    <span className="text-[#59667E] font-medium">Lead</span>
-                                                    <div className="flex items-center gap-2">
-                                                        <div className="w-5 h-5 rounded-full bg-[#3B54D6] text-white flex items-center justify-center text-[8px] font-bold">
-                                                            {project.created_by_details?.username?.[0].toUpperCase()}
-                                                        </div>
-                                                        <span className="font-bold text-[#1B1F27]">{project.created_by_details?.username}</span>
-                                                    </div>
-                                                </div>
-                                                <div className="flex justify-between items-center">
-                                                    <span className="text-[#59667E] font-medium">Category</span>
-                                                    <span className="px-2 py-0.5 bg-[#E3E6EB] text-[#4B5563] rounded-sm text-[10px] font-bold uppercase">{project.category_details?.name || 'Software'}</span>
-                                                </div>
-                                                <div className="flex justify-between items-center">
-                                                    <span className="text-[#59667E] font-medium">Visibility</span>
-                                                    <select
-                                                        value={project.visibility || 'TEAM_ONLY'}
-                                                        onChange={async (e) => {
-                                                            const visibility = e.target.value;
-                                                            try {
-                                                                await api.patch(`/projects/projects/${id}/set_visibility/`, { visibility });
-                                                                setProject(prev => ({ ...prev, visibility }));
-                                                                showToast(`Visibility updated to ${visibility}`, 'success');
-                                                            } catch (err) {
-                                                                showToast('Failed to update visibility', 'error');
-                                                            }
-                                                        }}
-                                                        className="text-[10px] font-bold text-[#443B8E] uppercase bg-[#F0EDFB] px-2 py-1 rounded-sm border border-[#C0B6F2] outline-none cursor-pointer"
-                                                    >
-                                                        <option value="PRIVATE">PRIVATE</option>
-                                                        <option value="TEAM_ONLY">TEAM ONLY</option>
-                                                        <option value="PUBLIC">PUBLIC</option>
-                                                    </select>
-                                                </div>
-                                            </div>
-                                        </section>
-
-                                        <section>
-                                            <div className="flex items-center justify-between mb-4">
-                                                <h3 className="text-xs font-bold text-[#697180] uppercase tracking-widest">Dependencies</h3>
-                                                <button onClick={() => setShowManageDeps(m => !m)} className="text-[#3B54D6] hover:underline text-[11px] font-bold">
-                                                    {showManageDeps ? 'Done' : 'Manage'}
-                                                </button>
-                                            </div>
-                                            <div className="bg-white border border-[#E3E6EB] p-4 rounded-sm shadow-sm space-y-3">
-                                                {showManageDeps && (
-                                                    <div className="flex gap-2 pb-2 border-b border-[#E3E6EB]">
-                                                        <select
-                                                            value={selectedDepId}
-                                                            onChange={e => setSelectedDepId(e.target.value)}
-                                                            className="flex-1 text-xs border border-[#E3E6EB] rounded px-2 py-1.5 bg-white outline-none focus:border-[#3B54D6]"
-                                                        >
-                                                            <option value="">Select project dependency...</option>
-                                                            {allProjectsList
-                                                                .filter(p => String(p.id) !== String(id) && !(project.dependencies_details || []).some(d => d.id === p.id))
-                                                                .map(p => (
-                                                                    <option key={p.id} value={p.id}>{p.name} ({p.key})</option>
-                                                                ))}
-                                                        </select>
-                                                        <button
-                                                            type="button"
-                                                            disabled={!selectedDepId}
-                                                            onClick={async () => {
-                                                                if (!selectedDepId) return;
-                                                                try {
-                                                                    await api.post(`/projects/projects/${id}/toggle_dependency/`, { target_id: Number(selectedDepId), action: 'add' });
-                                                                    setSelectedDepId('');
-                                                                    showToast('Dependency added', 'success');
-                                                                    fetchProjectDetails();
-                                                                } catch (err) {
-                                                                    showToast(err.response?.data?.error || 'Failed to add dependency', 'error');
-                                                                }
-                                                            }}
-                                                            className="px-2.5 py-1 bg-[#3B54D6] text-white text-xs font-bold rounded hover:bg-[#4A62E0] disabled:opacity-40"
-                                                        >
-                                                            Add
-                                                        </button>
-                                                    </div>
-                                                )}
-                                                {project.dependencies_details?.length > 0 ? project.dependencies_details.map(dep => (
-                                                    <div key={dep.id} className="flex items-center justify-between gap-2 text-sm group">
-                                                        <div className="flex items-center gap-3 min-w-0 cursor-pointer" onClick={() => navigate(`/projects/${dep.id}`)}>
-                                                            <div className="w-1.5 h-1.5 bg-amber-500 rounded-full shrink-0" />
-                                                            <span className="font-medium text-[#1B1F27] group-hover:text-[#3B54D6] group-hover:underline truncate">{dep.name}</span>
-                                                        </div>
-                                                        {showManageDeps && (
-                                                            <button
-                                                                type="button"
-                                                                onClick={async () => {
-                                                                    try {
-                                                                        await api.post(`/projects/projects/${id}/toggle_dependency/`, { target_id: dep.id, action: 'remove' });
-                                                                        showToast('Dependency removed', 'success');
-                                                                        fetchProjectDetails();
-                                                                    } catch (err) {
-                                                                        showToast('Failed to remove dependency', 'error');
-                                                                    }
-                                                                }}
-                                                                className="text-[11px] font-bold text-[#C0442E] hover:underline shrink-0"
-                                                            >
-                                                                Remove
-                                                            </button>
-                                                        )}
-                                                    </div>
-                                                )) : (
-                                                    <div className="text-center py-4">
-                                                        <GitMerge size={24} className="text-[#E3E6EB] mx-auto mb-2 rotate-90" />
-                                                        <p className="text-[11px] text-[#697180] italic">No active dependencies.</p>
-                                                    </div>
-                                                )}
-                                            </div>
-                                        </section>
-
-                                        <section className="bg-gradient-to-br from-[#3B54D6] to-[#2E42B4] p-4 rounded-sm text-white relative overflow-hidden group">
-                                            <div className="relative z-10">
-                                                <h4 className="font-bold text-sm mb-1">Try Atlas</h4>
-                                                <p className="text-[11px] text-blue-100 mb-3 leading-snug">Connect your project goals with team performance.</p>
-                                                <button className="text-[11px] font-bold bg-white text-[#3B54D6] px-3 py-1.5 rounded-sm hover:bg-blue-50 transition-colors">Learn more</button>
-                                            </div>
-                                            <PieChart size={80} className="absolute -right-4 -bottom-4 text-white/10 group-hover:scale-110 transition-transform duration-500" />
-                                        </section>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    )
-                }
+                {viewMode === 'overview' && (
+                    <OverviewView
+                        id={id}
+                        navigate={navigate}
+                        showToast={showToast}
+                        project={project}
+                        setProject={setProject}
+                        setShowGoalModal={setShowGoalModal}
+                        auditLogs={auditLogs}
+                        allProjectsList={allProjectsList}
+                        showManageDeps={showManageDeps}
+                        setShowManageDeps={setShowManageDeps}
+                        selectedDepId={selectedDepId}
+                        setSelectedDepId={setSelectedDepId}
+                        showNewSubForm={showNewSubForm}
+                        setShowNewSubForm={setShowNewSubForm}
+                        newSubName={newSubName}
+                        setNewSubName={setNewSubName}
+                        fetchProjectDetails={fetchProjectDetails}
+                        openSettings={openSettings}
+                        handleToggleGoal={handleToggleGoal}
+                    />
+                )}
             </main >
 
             {/* Floating Bulk Action Bar */}
