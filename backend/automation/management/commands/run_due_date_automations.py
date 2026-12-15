@@ -8,6 +8,7 @@ timer that runs every 15 minutes does not spam the same person.
 from datetime import timedelta
 
 from django.core.management.base import BaseCommand
+from django.db.models import F, Q
 from django.utils import timezone
 
 # Fields that hold a deadline, in order of preference for the target model.
@@ -83,9 +84,14 @@ class Command(BaseCommand):
             except (TypeError, ValueError):
                 days = options['days']
 
-            items = model.objects.filter(
+            qs = model.objects.filter(
                 **{f'{field}__gte': now, f'{field}__lte': now + timedelta(days=days)}
             ).exclude(status__in=CLOSED_STATUSES)
+            if getattr(model, '__name__', '') == 'Task':
+                qs = qs.exclude(
+                    Q(project__custom_statuses__category='DONE', project__custom_statuses__name=F('status'))
+                )
+            items = qs
 
             for item in items:
                 # A rule only alerts on items of its own company.

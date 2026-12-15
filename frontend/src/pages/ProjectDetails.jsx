@@ -956,7 +956,7 @@ const ProjectDetails = () => {
         setIsGeneratingProjectSummary(true);
         try {
             const totalTasks = tasks.length;
-            const completed = tasks.filter(t => t.status === 'DONE').length;
+            const completed = tasks.filter(t => t.status === 'DONE' || (project?.custom_statuses || []).some(s => s.category === 'DONE' && s.name === t.status)).length;
             const overdue = tasks.filter(t => t.due_date && new Date(t.due_date) < new Date() && t.status !== 'DONE').length;
             const contextText = `Project: ${project?.name || ''}\nTotal Tasks: ${totalTasks}\nCompleted Tasks: ${completed}\nOverdue Tasks: ${overdue}\nHealth: ${project?.health_status || 'ON_TRACK'}\nRecent Tasks: ${tasks.slice(0, 5).map(t => t.title).join(', ')}`;
             const res = await api.post('/ai/summarize/', { text: contextText });
@@ -2631,7 +2631,7 @@ const ProjectDetails = () => {
                                             <h4 className="text-xs font-semibold text-[#697180] uppercase">Subtasks</h4>
                                             {selectedTask.subtasks?.length > 0 && (
                                                 <span className="text-xs text-[#697180]">
-                                                    {Math.round((selectedTask.subtasks.filter(t => t.status === 'DONE').length / selectedTask.subtasks.length) * 100)}% Done
+                                                    {Math.round((selectedTask.subtasks.filter(t => t.status === 'DONE' || (project?.custom_statuses || []).some(s => s.category === 'DONE' && s.name === t.status)).length / selectedTask.subtasks.length) * 100)}% Done
                                                 </span>
                                             )}
                                         </div>
@@ -2641,7 +2641,7 @@ const ProjectDetails = () => {
                                             <div className="h-2 bg-[#EEF0F4] rounded-full mb-3 overflow-hidden">
                                                 <div
                                                     className="h-full bg-[#3B54D6] transition-all duration-300"
-                                                    style={{ width: `${(selectedTask.subtasks.filter(t => t.status === 'DONE').length / selectedTask.subtasks.length) * 100}%` }}
+                                                    style={{ width: `${(selectedTask.subtasks.filter(t => t.status === 'DONE' || (project?.custom_statuses || []).some(s => s.category === 'DONE' && s.name === t.status)).length / selectedTask.subtasks.length) * 100}%` }}
                                                 />
                                             </div>
                                         )}
@@ -3234,9 +3234,31 @@ const ProjectDetails = () => {
                                                     <p className="text-sm font-bold text-[#1B1F27]">{member.username}</p>
                                                     <p className="text-xs text-[#697180]">{member.email}</p>
                                                 </div>
-                                                <span className="px-2 py-1 bg-[#EEF0F4] text-xs font-bold text-[#697180] rounded">
-                                                    {memberRoleValue(member.id).charAt(0) + memberRoleValue(member.id).slice(1).toLowerCase()}
-                                                </span>
+                                                {canManageProjectMembers && String(member.id) !== String(project?.created_by) ? (
+                                                    <div className="flex items-center gap-2">
+                                                        <select
+                                                            value={memberRoleValue(member.id)}
+                                                            onChange={e => handleSetMemberRole(member.id, e.target.value)}
+                                                            className="px-2 py-1 border border-[#E3E6EB] rounded text-xs font-bold text-[#697180] bg-white"
+                                                        >
+                                                            <option value="VIEWER">Viewer</option>
+                                                            <option value="MEMBER">Member</option>
+                                                            <option value="MANAGER">Manager</option>
+                                                            <option value="ADMIN">Admin</option>
+                                                        </select>
+                                                        <button
+                                                            onClick={() => handleRemoveProjectMember(member)}
+                                                            className="p-1 text-[#697180] hover:text-[#C24734]"
+                                                            title="Remove member"
+                                                        >
+                                                            <Trash2 size={14} />
+                                                        </button>
+                                                    </div>
+                                                ) : (
+                                                    <span className="px-2 py-1 bg-[#EEF0F4] text-xs font-bold text-[#697180] rounded">
+                                                        {memberRoleValue(member.id).charAt(0) + memberRoleValue(member.id).slice(1).toLowerCase()}
+                                                    </span>
+                                                )}
                                             </div>
                                         ))}
                                     </div>

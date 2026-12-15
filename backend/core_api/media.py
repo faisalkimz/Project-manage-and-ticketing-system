@@ -91,9 +91,11 @@ def _can_view(user, path):
             visible_content_filter(user)
         ).exists()
     if path.startswith('documents/'):
+        from knowledge.access import visible_documents
+
         return Document.objects.filter(file=path).filter(
-            Q(is_public=True) | Q(uploaded_by=user) | Q(allowed_users=user)
-        ).distinct().exists()
+            pk__in=visible_documents(user).values('pk')
+        ).exists()
     if path.startswith('chat_files/'):
         return ChatMessage.objects.filter(file=path).filter(
             visible_content_filter(user)

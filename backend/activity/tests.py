@@ -29,8 +29,8 @@ class CommentAttachmentAdminScopeTests(APITestCase):
             username='author_b', email='author_b@b.test', password='Password123!',
             role='MEMBER', enterprise=self.company_b,
         )
-        # A public document in company B is visible to everyone, so the review
-        # reaches the comment itself rather than being filtered out first.
+        # A public document in company B is visible only inside company B, so a
+        # user from company A cannot see it at all.
         self.document = Document.objects.create(
             title='Shared runbook', uploaded_by=self.author_b, is_public=True,
         )
@@ -45,9 +45,9 @@ class CommentAttachmentAdminScopeTests(APITestCase):
         self.client.force_authenticate(user=self.admin_a)
         self.assertEqual(
             self.client.patch(detail, {'text': 'hijacked'}, format='json').status_code,
-            status.HTTP_403_FORBIDDEN,
+            status.HTTP_404_NOT_FOUND,
         )
-        self.assertEqual(self.client.delete(detail).status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(self.client.delete(detail).status_code, status.HTTP_404_NOT_FOUND)
 
         self.client.force_authenticate(user=self.admin_b)
         self.assertEqual(
@@ -64,7 +64,7 @@ class CommentAttachmentAdminScopeTests(APITestCase):
         )
         detail = f'/api/activity/attachments/{attachment.id}/'
         self.client.force_authenticate(user=self.admin_a)
-        self.assertEqual(self.client.delete(detail).status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(self.client.delete(detail).status_code, status.HTTP_404_NOT_FOUND)
 
         self.client.force_authenticate(user=self.admin_b)
         self.assertEqual(self.client.delete(detail).status_code, status.HTTP_204_NO_CONTENT)

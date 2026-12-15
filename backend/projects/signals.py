@@ -41,7 +41,7 @@ def task_post_save(sender, instance, created, **kwargs):
 
     # 3. Ticket->Task Pipeline Auto-Resolve (US-015)
     # When task moves to DONE, linked source ticket is automatically moved to RESOLVED
-    if instance.status == 'DONE':
+    if instance.status_category == 'DONE':
         try:
             if hasattr(instance, 'source_ticket') and instance.source_ticket:
                 ticket = instance.source_ticket

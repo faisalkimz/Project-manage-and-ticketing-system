@@ -6,12 +6,12 @@ page. Delivery uses the outbound mail queue so retries and failures are kept.
 """
 from datetime import timedelta
 
-from django.db.models import Count, Sum
+from django.db.models import Count, F, Q, Sum
 from django.utils import timezone
 
 from notifications.mail_queue import deliver_due, enqueue
 from projects.access import projects_for
-from projects.models import ScheduledReport, Sprint, Task
+from projects.models import ScheduledReport, Sprint, Task, done_status_values
 from tickets.access import tickets_for
 from timetracking.models import TimeEntry
 
@@ -69,8 +69,10 @@ def build_report_body(report, now=None):
             lines.append('- No completed sprints.')
         for sprint in sprints:
             done_points = (
-                Task.objects.filter(project=sprint.project, sprint=sprint, status='DONE')
-                .aggregate(total=Sum('story_points'))['total']
+                Task.objects.filter(
+                    project=sprint.project, sprint=sprint,
+                    status__in=done_status_values(sprint.project),
+                ).aggregate(total=Sum('story_points'))['total']
             ) or 0
             lines.append(f'- {sprint.project.name} / {sprint.name}: {done_points} pts done')
     elif metric == 'time_logged':
@@ -100,7 +102,10 @@ def build_report_body(report, now=None):
     else:
         metric = 'workload'
         lines.append('Open task workload by assignee:')
-        tasks = Task.objects.filter(project__in=projects).exclude(status='DONE')
+        tasks = Task.objects.filter(project__in=projects).exclude(
+            Q(status='DONE')
+            | Q(project__custom_statuses__category='DONE', project__custom_statuses__name=F('status'))
+        )
         rows = (
             tasks.values('assigned_to__username')
             .annotate(count=Count('id'))

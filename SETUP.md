@@ -172,6 +172,7 @@ The app has no separate worker. A small scheduler runs the recurring jobs:
 - `prune_inbound_emails` (daily)
 - `send_queued_mail` (every minute) — drains the mail queue, including ticket alerts and agent replies
 - `run_due_date_automations` (every 15 minutes)
+- `send_scheduled_reports` (every 15 minutes) — sends due scheduled reports
 
 ### Run the jobs once
 

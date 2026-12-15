@@ -18,12 +18,14 @@ SLA_EVERY = timedelta(minutes=15)
 PRUNE_EVERY = timedelta(days=1)
 MAIL_EVERY = timedelta(minutes=1)
 DUE_EVERY = timedelta(minutes=15)
+REPORTS_EVERY = timedelta(minutes=15)
 
 
 class Command(BaseCommand):
     help = (
         'Run check_sla_breaches every 15 minutes, send_queued_mail every minute, '
-        'run_due_date_automations every 15 minutes and prune_inbound_emails daily.'
+        'run_due_date_automations every 15 minutes, send_scheduled_reports every 15 '
+        'minutes and prune_inbound_emails daily.'
     )
 
     def add_arguments(self, parser):
@@ -46,12 +48,14 @@ class Command(BaseCommand):
             self.run_job('prune_inbound_emails')
             self.run_job('send_queued_mail')
             self.run_job('run_due_date_automations')
+            self.run_job('send_scheduled_reports')
             return
 
         next_sla = timezone.now()
         next_prune = timezone.now()
         next_mail = timezone.now()
         next_due = timezone.now()
+        next_reports = timezone.now()
         try:
             while True:
                 now = timezone.now()
@@ -69,6 +73,9 @@ class Command(BaseCommand):
                 if now >= next_due:
                     self.run_job('run_due_date_automations')
                     next_due = now + DUE_EVERY
+                if now >= next_reports:
+                    self.run_job('send_scheduled_reports')
+                    next_reports = now + REPORTS_EVERY
                 time.sleep(30)
         except KeyboardInterrupt:
             self.stdout.write('Scheduler stopped.')
