@@ -72,6 +72,7 @@ INSTALLED_APPS = [
     'notifications.apps.NotificationsConfig',
     'audit.apps.AuditConfig',
     'ai_assistant.apps.AiAssistantConfig',
+    'form_builder.apps.FormBuilderConfig',
 ]
 
 MIDDLEWARE = [
@@ -216,6 +217,8 @@ REST_FRAMEWORK = {
         'anon': os.environ.get('API_ANON_RATE_LIMIT', '1000/hour'),
         # Public ticket form: one client may submit this many tickets.
         'public_submit': os.environ.get('PUBLIC_SUBMIT_RATE_LIMIT', '5/hour'),
+        # Public form builder links: one client may submit this many times.
+        'public_form': os.environ.get('PUBLIC_FORM_RATE_LIMIT', '30/hour'),
     },
 }
 

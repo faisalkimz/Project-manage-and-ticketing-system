@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import {
     Home, Inbox, Briefcase, Layers, MessageSquare, Activity, BarChart, Users,
     PieChart, BookOpen, MessagesSquare, Zap, Cpu, Clock, Settings, Star,
-    Menu, X, LogOut, Search, LayoutDashboard, ChevronRight
+    Menu, X, LogOut, Search, LayoutDashboard, ChevronRight, ClipboardList
 } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import useAuthStore from '../store/authStore';
@@ -62,6 +62,7 @@ const Sidebar = ({ isOpen, onClose, isMobile, onOpenSearch }) => {
                 { name: 'Messages', path: '/messages', icon: MessagesSquare },
                 { name: 'Knowledge', path: '/knowledge', icon: BookOpen },
                 { name: 'Automation', path: '/automation', icon: Zap },
+                { name: 'Forms', path: '/forms', icon: ClipboardList },
                 { name: 'Integrations', path: '/integrations', icon: Cpu },
                 { name: 'Jira import', path: '/jira', icon: Layers },
             ],

@@ -1,0 +1,134 @@
+from rest_framework import serializers
+from rest_framework.exceptions import PermissionDenied
+
+from projects.access import can_access_project, can_write_project_tasks
+from .models import Form, FormSubmission
+from .services import FIELD_TYPES
+
+PRIORITIES = ('LOW', 'MEDIUM', 'HIGH', 'CRITICAL')
+
+
+class FormSerializer(serializers.ModelSerializer):
+    project_name = serializers.CharField(source='project.name', read_only=True)
+    created_by_username = serializers.CharField(source='created_by.username', read_only=True)
+    submission_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Form
+        fields = [
+            'id', 'name', 'description', 'target_type', 'project', 'project_name',
+            'priority', 'fields', 'is_active', 'public_token', 'created_by',
+            'created_by_username', 'submission_count', 'created_at', 'updated_at',
+        ]
+        read_only_fields = [
+            'id', 'public_token', 'created_by', 'created_at', 'updated_at',
+            'submission_count',
+        ]
+
+    def get_submission_count(self, obj):
+        return obj.submissions.count()
+
+    def validate_name(self, value):
+        value = (value or '').strip()
+        if not value:
+            raise serializers.ValidationError('Enter a name for the form.')
+        return value
+
+    def validate_fields(self, value):
+        if not isinstance(value, list) or not value:
+            raise serializers.ValidationError('Add at least one field to the form.')
+
+        cleaned = []
+        seen = set()
+        for index, raw in enumerate(value):
+            if not isinstance(raw, dict):
+                raise serializers.ValidationError('Each field must be an object.')
+
+            label = str(raw.get('label') or '').strip()
+            if not label:
+                raise serializers.ValidationError(f'Field {index + 1}: enter a label.')
+            if len(label) > 200:
+                raise serializers.ValidationError(f'Field {index + 1}: the label is too long.')
+
+            ftype = raw.get('type') or 'text'
+            if ftype not in FIELD_TYPES:
+                raise serializers.ValidationError(f'Field "{label}": unsupported type.')
+
+            fid = str(raw.get('id') or f'field_{index + 1}').strip()[:40] or f'field_{index + 1}'
+            if fid in seen:
+                fid = f'field_{index + 1}'
+                while fid in seen:
+                    fid = f'{fid}_x'
+            seen.add(fid)
+
+            item = {
+                'id': fid,
+                'label': label,
+                'type': ftype,
+                'required': bool(raw.get('required', False)),
+            }
+            if ftype == 'select':
+                options = [str(o).strip() for o in raw.get('options') or [] if str(o).strip()]
+                if not options:
+                    raise serializers.ValidationError(
+                        f'Field "{label}" needs at least one option.'
+                    )
+                item['options'] = options
+            cleaned.append(item)
+
+        if not cleaned[0]['required']:
+            raise serializers.ValidationError(
+                'The first field is used as the task or ticket title and must be required.'
+            )
+        return cleaned
+
+    def validate(self, attrs):
+        instance = self.instance
+        target = attrs.get(
+            'target_type',
+            getattr(instance, 'target_type', Form.TargetType.TICKET),
+        )
+        project = attrs.get('project', getattr(instance, 'project', None))
+        auth_user = getattr(self.context.get('request'), 'user', None)
+
+        priority = attrs.get(
+            'priority', getattr(instance, 'priority', 'MEDIUM'),
+        )
+        if priority not in PRIORITIES:
+            raise serializers.ValidationError(
+                {'priority': 'Choose Low, Medium, High or Critical.'}
+            )
+
+        if target == Form.TargetType.TASK:
+            if project is None:
+                raise serializers.ValidationError(
+                    {'project': 'Choose a project for the tasks this form creates.'}
+                )
+            if auth_user is not None:
+                if not can_access_project(auth_user, project):
+                    raise PermissionDenied('You do not have access to that project.')
+                if not can_write_project_tasks(auth_user, project):
+                    raise serializers.ValidationError(
+                        {'project': 'You only have read access to this project.'}
+                    )
+        else:
+            attrs['project'] = None
+
+        return attrs
+
+
+class FormSubmissionSerializer(serializers.ModelSerializer):
+    task_title = serializers.CharField(source='task.title', read_only=True)
+    ticket_number = serializers.CharField(source='ticket.ticket_number', read_only=True)
+    submitted_by_username = serializers.CharField(
+        source='submitted_by.username', read_only=True,
+    )
+
+    class Meta:
+        model = FormSubmission
+        fields = [
+            'id', 'form', 'submitted_by', 'submitted_by_username',
+            'submitter_name', 'submitter_email', 'data', 'task', 'task_title',
+            'ticket', 'ticket_number', 'created_at',
+        ]
+        read_only_fields = fields

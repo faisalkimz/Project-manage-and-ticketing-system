@@ -32,6 +32,8 @@ import CustomDashboard from './pages/CustomDashboard';
 import Approvals from './pages/Approvals';
 import Epics from './pages/Epics';
 import InviteAccept from './pages/InviteAccept';
+import Forms from './pages/Forms';
+import PublicForm from './pages/PublicForm';
 import GlobalSearch from './components/GlobalSearch';
 import ProtectedRoute from './components/ProtectedRoute';
 import useAuthStore from './store/authStore';
@@ -172,6 +174,7 @@ function App() {
           <Route path="/invite/accept" element={<InviteAccept />} />
           <Route path="/portal" element={<PublicPortal />} />
           <Route path="/onboarding" element={<ProtectedRoute><Onboarding /></ProtectedRoute>} />
+          <Route path="/f/:token" element={<PublicForm />} />
 
           {/* Protected Main App Routes */}
           <Route path="/" element={<MainLayout />}>
@@ -198,6 +201,7 @@ function App() {
             <Route path="dashboard/custom" element={<ProtectedRoute><CustomDashboard /></ProtectedRoute>} />
             <Route path="approvals" element={<ProtectedRoute><Approvals /></ProtectedRoute>} />
             <Route path="epics" element={<ProtectedRoute><Epics /></ProtectedRoute>} />
+            <Route path="forms" element={<ProtectedRoute><Forms /></ProtectedRoute>} />
           </Route>
         </Routes>
         </ConfirmProvider>

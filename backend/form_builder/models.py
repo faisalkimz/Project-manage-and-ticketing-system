@@ -1,0 +1,74 @@
+import secrets
+
+from django.conf import settings
+from django.db import models
+
+
+class Form(models.Model):
+    """A form that turns each submission into a task or a ticket."""
+
+    class TargetType(models.TextChoices):
+        TASK = 'TASK', 'Task'
+        TICKET = 'TICKET', 'Ticket'
+
+    enterprise = models.ForeignKey(
+        'users.Enterprise', on_delete=models.CASCADE, null=True, blank=True,
+        related_name='intake_forms',
+    )
+    name = models.CharField(max_length=200)
+    description = models.TextField(blank=True)
+    target_type = models.CharField(
+        max_length=10, choices=TargetType.choices, default=TargetType.TICKET,
+    )
+    project = models.ForeignKey(
+        'projects.Project', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='intake_forms',
+    )
+    priority = models.CharField(max_length=20, default='MEDIUM')
+    # Each entry: {id, label, type, required, options?}
+    # The first field is the title of the created task or ticket.
+    fields = models.JSONField(default=list, blank=True)
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        related_name='created_forms',
+    )
+    public_token = models.CharField(max_length=64, unique=True, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def save(self, *args, **kwargs):
+        if not self.public_token:
+            self.public_token = secrets.token_urlsafe(24)
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.name
+
+
+class FormSubmission(models.Model):
+    """One set of answers, with the task or ticket it created."""
+
+    form = models.ForeignKey(Form, on_delete=models.CASCADE, related_name='submissions')
+    submitted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='form_submissions',
+    )
+    submitter_name = models.CharField(max_length=150, blank=True)
+    submitter_email = models.EmailField(blank=True)
+    data = models.JSONField(default=dict, blank=True)
+    task = models.ForeignKey(
+        'projects.Task', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='form_submissions',
+    )
+    ticket = models.ForeignKey(
+        'tickets.Ticket', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='form_submissions',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'Submission to {self.form.name}'
