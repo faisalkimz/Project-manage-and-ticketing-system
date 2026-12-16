@@ -41,8 +41,9 @@ import ProtectedRoute from './components/ProtectedRoute';
 import useAuthStore from './store/authStore';
 import { ToastProvider } from './components/Toast';
 import { ConfirmProvider } from './components/ConfirmModal';
+import { PresenceProvider } from './components/PresenceProvider';
 
-const MainLayout = () => {
+const MainLayoutInner = () => {
   const { isAuthenticated } = useAuthStore();
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -137,6 +138,12 @@ const MainLayout = () => {
     </div>
   );
 };
+
+const MainLayout = () => (
+  <PresenceProvider>
+    <MainLayoutInner />
+  </PresenceProvider>
+);
 
 /**
  * Default page: signed-in users land on their home view, visitors get the

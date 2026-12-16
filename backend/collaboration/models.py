@@ -2,6 +2,7 @@ from django.db import models
 from django.conf import settings
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
+from django.utils import timezone
 
 class Notification(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='notifications')
@@ -66,3 +67,22 @@ class DirectMessage(models.Model):
 
     def __str__(self):
         return f"{self.sender.username} -> {self.recipient.username}: {self.text[:20]}"
+
+
+class UserPresence(models.Model):
+    """Last heartbeat, current page and room context for a signed-in user."""
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='presence'
+    )
+    last_seen = models.DateTimeField(default=timezone.now, db_index=True)
+    current_page = models.CharField(max_length=200, blank=True)
+    context_type = models.CharField(max_length=20, blank=True)
+    context_id = models.PositiveIntegerField(null=True, blank=True)
+    typing_until = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-last_seen']
+
+    def __str__(self):
+        return f"{self.user.username} @ {self.current_page or 'workspace'}"

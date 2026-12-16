@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import useAuthStore from '../store/authStore';
 import api from '../services/api';
 import { apiDocsUrl, mediaUrl } from '../services/urls';
+import { usePresence } from './PresenceProvider';
 
 /**
  * Global application chrome: one persistent place for search, incoming
@@ -12,6 +13,7 @@ import { apiDocsUrl, mediaUrl } from '../services/urls';
  */
 const TopBar = ({ onOpenSearch }) => {
     const { user, logout } = useAuthStore();
+    const { onlineUsers } = usePresence();
     const [unread, setUnread] = useState(0);
     const [menuOpen, setMenuOpen] = useState(false);
     const menuRef = useRef(null);
@@ -52,6 +54,28 @@ const TopBar = ({ onOpenSearch }) => {
             </button>
 
             <div className="ml-auto flex items-center gap-0.5">
+                {onlineUsers.length > 0 && (
+                    <div
+                        className="hidden md:flex items-center gap-1.5 mr-2 pr-2.5 border-r border-[#E3E6EB]"
+                        title={onlineUsers.map(u => `${u.full_name || u.username}${u.current_page ? ` · ${u.current_page}` : ''}`).join('\n')}
+                    >
+                        <div className="flex -space-x-1.5">
+                            {onlineUsers.slice(0, 4).map(u => (
+                                <span
+                                    key={u.id}
+                                    className="relative w-5 h-5 rounded-full bg-[#3B54D6] border border-white text-[9px] font-semibold text-white flex items-center justify-center"
+                                    title={`${u.full_name || u.username} · Online`}
+                                >
+                                    {(u.username?.[0] || 'U').toUpperCase()}
+                                    <span className="absolute -bottom-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-emerald-500 border border-white" />
+                                </span>
+                            ))}
+                        </div>
+                        <span className="text-[11px] text-[#697180] whitespace-nowrap tabular">
+                            {onlineUsers.length} online
+                        </span>
+                    </div>
+                )}
                 <Link
                     to="/notifications"
                     className="relative p-1.5 rounded text-[#697180] hover:text-[#1B1F27] hover:bg-[#F6F7F9] transition-colors"

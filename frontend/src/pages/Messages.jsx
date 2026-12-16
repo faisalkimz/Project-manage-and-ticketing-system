@@ -2,15 +2,19 @@ import { useState, useEffect, useRef } from 'react';
 import { Send, Users, Hash, MessageSquare } from 'lucide-react';
 import api from '../services/api';
 import useAuthStore from '../store/authStore';
+import { usePresence, typingText } from '../components/PresenceProvider';
 
 const Messages = () => {
     const { user } = useAuthStore();
+    const { presenceById, typingUsers, setTyping } = usePresence();
     const [mode, setMode] = useState('workspace'); // 'workspace' | 'dm'
     const [users, setUsers] = useState([]);
     const [selectedPeer, setSelectedPeer] = useState(null);
     const [messages, setMessages] = useState([]);
     const [text, setText] = useState('');
     const bottomRef = useRef(null);
+    const lastTypingRef = useRef(0);
+    const typingContextRef = useRef(null);
 
     useEffect(() => {
         // Only fetch users you've actually messaged
@@ -64,6 +68,42 @@ const Messages = () => {
         bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
     }, [messages]);
 
+    // Tell the workspace when this user is typing in the open chat room.
+    useEffect(() => {
+        const ctx = mode === 'workspace'
+            ? { type: 'team', id: 1 }
+            : (selectedPeer ? { type: 'dm', id: selectedPeer.id } : null);
+        const prev = typingContextRef.current;
+        if (prev && (!ctx || prev.type !== ctx.type || prev.id !== ctx.id)) {
+            setTyping(prev.type, prev.id, false);
+            typingContextRef.current = null;
+            lastTypingRef.current = 0;
+        }
+        if (!ctx) return;
+        if (!text.trim()) {
+            if (typingContextRef.current) {
+                setTyping(ctx.type, ctx.id, false);
+                typingContextRef.current = null;
+            }
+            lastTypingRef.current = 0;
+            return;
+        }
+        const now = Date.now();
+        if (!typingContextRef.current || now - lastTypingRef.current > 2500) {
+            lastTypingRef.current = now;
+            typingContextRef.current = ctx;
+            setTyping(ctx.type, ctx.id, true);
+        }
+    }, [text, mode, selectedPeer, setTyping]);
+
+    useEffect(() => () => {
+        const ctx = typingContextRef.current;
+        if (ctx) {
+            typingContextRef.current = null;
+            setTyping(ctx.type, ctx.id, false);
+        }
+    }, [setTyping]);
+
     const handleSend = async (e) => {
         e.preventDefault();
         if (!text.trim()) return;
@@ -86,6 +126,13 @@ const Messages = () => {
             console.error(err);
         }
     };
+
+    const activeContext = mode === 'workspace'
+        ? { type: 'team', id: 1 }
+        : (selectedPeer ? { type: 'dm', id: selectedPeer.id } : null);
+    const typingHere = activeContext
+        ? typingUsers(activeContext.type, activeContext.id).filter(u => u.id !== user?.id)
+        : [];
 
     return (
         <div className="h-[calc(100vh-2rem)] m-4 bg-white border border-[#E3E6EB] rounded-lg flex overflow-hidden font-sans text-[#1B1F27]">
@@ -112,8 +159,12 @@ const Messages = () => {
                             onClick={() => { setMode('dm'); setSelectedPeer(u); }}
                             className={`w-full flex items-center gap-2.5 px-3 py-2 rounded text-sm ${mode === 'dm' && selectedPeer?.id === u.id ? 'bg-[#3B54D6] text-white font-semibold' : 'hover:bg-[#EEF0F4] text-[#1B1F27]'}`}
                         >
-                            <div className="w-6 h-6 rounded-full bg-indigo-500 text-white text-xs flex items-center justify-center font-bold">
+                            <div className="relative w-6 h-6 rounded-full bg-indigo-500 text-white text-xs flex items-center justify-center font-bold shrink-0">
                                 {u.username?.[0]?.toUpperCase()}
+                                <span
+                                    className={`absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full border border-white ${presenceById[String(u.id)]?.status === 'ONLINE' ? 'bg-emerald-500' : 'bg-gray-300'}`}
+                                    title={presenceById[String(u.id)]?.status === 'ONLINE' ? 'Online' : 'Offline'}
+                                />
                             </div>
                             <span className="truncate">{u.username}</span>
                         </button>
@@ -129,6 +180,12 @@ const Messages = () => {
                         {mode === 'workspace' ? '# general-workspace (Org Chat)' : (selectedPeer ? `Direct Message with ${selectedPeer.username}` : 'Select a teammate')}
                     </h3>
                 </div>
+
+                {typingHere.length > 0 && (
+                    <div className="px-6 py-1.5 text-xs italic text-[#697180] border-b border-[#E3E6EB] bg-[#FBFBFC]">
+                        {typingText(typingHere)}
+                    </div>
+                )}
 
                 <div className="flex-1 overflow-y-auto p-6 space-y-3 bg-[#FBFBFC]">
                     {messages.length === 0 ? (

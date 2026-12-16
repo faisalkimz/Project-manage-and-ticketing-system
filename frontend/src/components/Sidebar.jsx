@@ -135,6 +135,9 @@ const Sidebar = ({ isOpen, onClose, isMobile, onOpenSearch }) => {
                                     return prev;
                                 });
                             }
+                            if (Array.isArray(data.users)) {
+                                window.dispatchEvent(new CustomEvent('presencePulse', { detail: data }));
+                            }
                         } catch { /* ignore malformed pulse */ }
                     });
                     source.onerror = () => {

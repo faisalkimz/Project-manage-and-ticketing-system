@@ -1,7 +1,46 @@
+import { useEffect, useRef } from 'react';
 import { MessageSquare, Flag, Activity, Paperclip, X, ChevronUp, Plus, Edit2, Trash2 } from 'lucide-react';
 import api from '../../services/api';
+import { usePresence, typingText } from '../../components/PresenceProvider';
 
 export function CollaborationView({ id, navigate, user, project, announcements, chatMessages, notifications, collaborateMode, setCollaborateMode, newChatText, setNewChatText, chatFile, setChatFile, setShowAnnounceModal, fetchProjectDetails, handleSendChat, handleToggleReaction }) {
+    const { users, typingUsers, setTyping } = usePresence();
+    const lastTypingRef = useRef(0);
+    const typingActiveRef = useRef(false);
+
+    // Project chat typing state, scoped to this project room.
+    useEffect(() => {
+        const projectId = Number(id);
+        if (!newChatText.trim()) {
+            if (typingActiveRef.current) {
+                setTyping('project', projectId, false);
+                typingActiveRef.current = false;
+                lastTypingRef.current = 0;
+            }
+            return;
+        }
+        const now = Date.now();
+        if (!typingActiveRef.current || now - lastTypingRef.current > 2500) {
+            lastTypingRef.current = now;
+            typingActiveRef.current = true;
+            setTyping('project', projectId, true);
+        }
+    }, [newChatText, id, setTyping]);
+
+    useEffect(() => () => {
+        if (typingActiveRef.current) {
+            typingActiveRef.current = false;
+            setTyping('project', Number(id), false);
+        }
+    }, [id, setTyping]);
+
+    const typingHere = typingUsers('project', Number(id)).filter(u => u.id !== user?.id);
+    const viewingHere = users.filter(u => (
+        u.status === 'ONLINE'
+        && u.context_type === 'project'
+        && String(u.context_id) === String(id)
+    ));
+
     return (
         <>
 <div className="flex-1 flex overflow-hidden bg-white">
@@ -42,7 +81,14 @@ export function CollaborationView({ id, navigate, user, project, announcements, 
                                 {collaborateMode === 'chat' && (
                                     <div className="flex-1 flex flex-col overflow-hidden">
                                         <div className="p-4 border-b border-[#E3E6EB] flex items-center justify-between">
-                                            <h2 className="text-[15px] font-semibold text-[#1B1F27]">Project Chat</h2>
+                                            <div className="flex items-center gap-3">
+                                                <h2 className="text-[15px] font-semibold text-[#1B1F27]">Project Chat</h2>
+                                                {viewingHere.length > 0 && (
+                                                    <span className="text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-full px-2 py-0.5">
+                                                        {viewingHere.length} viewing this project
+                                                    </span>
+                                                )}
+                                            </div>
                                             <div className="flex -space-x-2">
                                                 {project.members_details?.slice(0, 5).map((m, i) => (
                                                     <div key={i} className="w-8 h-8 rounded-full border-2 border-white bg-[#3B54D6] text-white flex items-center justify-center text-[10px] font-bold shadow-sm" title={m.username}>
@@ -118,6 +164,11 @@ export function CollaborationView({ id, navigate, user, project, announcements, 
                                                 </div>
                                             )}
                                         </div>
+                                        {typingHere.length > 0 && (
+                                            <div className="px-4 py-1.5 text-xs italic text-[#697180] bg-[#FBFBFC] border-t border-[#E3E6EB]">
+                                                {typingText(typingHere)}
+                                            </div>
+                                        )}
                                         <div className="p-4 border-t border-[#E3E6EB] bg-[#FBFBFC]">
                                             {chatFile && (
                                                 <div className="mb-2 flex items-center gap-2 px-3 py-1.5 bg-[#EAEDFB] text-[#3B54D6] rounded-lg text-xs font-medium w-fit">

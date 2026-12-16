@@ -1,7 +1,7 @@
 from rest_framework import viewsets, permissions, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.views import APIView
 from .models import Notification, Announcement, ChatMessage, DirectMessage
 from .tickets import issue_stream_ticket, user_from_stream_ticket
@@ -171,6 +171,54 @@ def _activity_version(user):
     }
 
 
+class PresenceView(APIView):
+    """Heartbeat and snapshot of online workspace members in the same company."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        from .presence import presence_snapshot
+
+        return Response(presence_snapshot(request.user))
+
+    def post(self, request):
+        from django.utils import timezone
+        from .presence import _serialize, presence_snapshot, touch_presence
+
+        try:
+            row = touch_presence(
+                request.user,
+                request.data.get('current_page', ''),
+                request.data.get('context_type', ''),
+                request.data.get('context_id'),
+            )
+        except ValidationError as exc:
+            return Response({'error': exc.detail}, status=status.HTTP_400_BAD_REQUEST)
+        data = presence_snapshot(request.user)
+        data['self'] = _serialize(row, timezone.now())
+        return Response(data)
+
+
+class PresenceTypingView(APIView):
+    """Start or stop a typing state for a room the caller may see."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        from .presence import presence_snapshot, set_typing
+
+        try:
+            set_typing(
+                request.user,
+                request.data.get('context_type', ''),
+                request.data.get('context_id'),
+                request.data.get('typing', True),
+            )
+        except ValidationError as exc:
+            return Response({'error': exc.detail}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({'ok': True, **presence_snapshot(request.user)})
+
+
 class StreamTicketView(APIView):
     """Issue the short-lived ticket the browser puts in the stream URL.
 
@@ -239,11 +287,18 @@ class RealtimeStreamView(View):
                     except Exception as e:
                         latest_dm = 0
                     
+                    try:
+                        from .presence import presence_snapshot
+                        presence = presence_snapshot(user)
+                    except Exception:
+                        presence = {'users': [], 'online_count': 0}
+
                     payload = _json.dumps({
                         'type': 'heartbeat',
                         'unread_notifications': unread,
                         'unread_dms': latest_dm,
                         **_activity_version(user),
+                        **presence,
                     })
                     yield f"event: pulse\ndata: {payload}\n\n"
                     
