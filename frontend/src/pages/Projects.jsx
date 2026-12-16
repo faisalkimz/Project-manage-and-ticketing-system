@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
     Plus, Search, Star, Users, X, Tag, Copy, Archive, Shield, RotateCcw,
     Bell, GitBranch, Globe, LayoutGrid
@@ -131,6 +131,7 @@ const EmptyProjects = ({ title, hint }) => (
 
 const Projects = () => {
     const navigate = useNavigate();
+    const [searchParams, setSearchParams] = useSearchParams();
     const { showToast } = useToast();
     const { user } = useAuthStore();
 
@@ -140,7 +141,7 @@ const Projects = () => {
     const [filterCategory, setFilterCategory] = useState('');
     const [filterVisibility, setFilterVisibility] = useState('');
     const [watchedOnly, setWatchedOnly] = useState(false);
-    const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+    const [isCreateModalOpen, setIsCreateModalOpen] = useState(() => searchParams.get('create') === '1');
     const [newProject, setNewProject] = useState({
         name: '', description: '', start_date: '', end_date: '',
         category: '', visibility: 'TEAM_ONLY', is_template: false, parent_project: ''
@@ -176,6 +177,15 @@ const Projects = () => {
         return () => { active = false; };
     }, []);
 
+    const closeCreateModal = () => {
+        setIsCreateModalOpen(false);
+        if (searchParams.has('create')) {
+            const next = new URLSearchParams(searchParams);
+            next.delete('create');
+            setSearchParams(next, { replace: true });
+        }
+    };
+
     const handleCreateProject = async (e) => {
         e.preventDefault();
         if (selectedTemplateId) {
@@ -183,7 +193,7 @@ const Projects = () => {
                 const res = await api.post(`/projects/projects/${selectedTemplateId}/create_from_template/`, {
                     name: newProject.name
                 });
-                setIsCreateModalOpen(false);
+                closeCreateModal();
                 setSelectedTemplateId('');
                 showToast('Project created from template', 'success');
                 navigate(`/projects/${res.data.id}`);
@@ -196,7 +206,7 @@ const Projects = () => {
         }
         try {
             const res = await api.post('/projects/projects/', newProject);
-            setIsCreateModalOpen(false);
+            closeCreateModal();
             setNewProject({
                 name: '', description: '', start_date: '', end_date: '',
                 category: '', visibility: 'TEAM_ONLY', is_template: false, parent_project: ''
@@ -397,7 +407,7 @@ const Projects = () => {
             )}
 
             {isCreateModalOpen && (
-                <div className="fixed inset-0 z-50 bg-[#14181D]/40 flex items-center justify-center p-4" onClick={() => setIsCreateModalOpen(false)}>
+                <div className="fixed inset-0 z-50 bg-[#14181D]/40 flex items-center justify-center p-4" onClick={closeCreateModal}>
                     <div className="trello-modal w-full max-w-xl max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
                         <form onSubmit={handleCreateProject}>
                             <div className="px-5 h-12 border-b border-[#E3E6EB] flex items-center justify-between">
@@ -405,7 +415,7 @@ const Projects = () => {
                                     <h3 className="text-[14px] font-semibold">New project</h3>
                                     <p className="text-[11px] text-[#9AA2B1] -mt-0.5">You can change everything later in settings.</p>
                                 </div>
-                                <button type="button" onClick={() => setIsCreateModalOpen(false)}
+                                <button type="button" onClick={closeCreateModal}
                                     className="p-1 rounded hover:bg-[#F6F7F9] text-[#697180]">
                                     <X size={16} />
                                 </button>
@@ -514,7 +524,7 @@ const Projects = () => {
                             </div>
 
                             <div className="px-5 h-14 border-t border-[#E3E6EB] flex items-center justify-end gap-2">
-                                <button type="button" onClick={() => setIsCreateModalOpen(false)} className="btn btn-ghost">Cancel</button>
+                                <button type="button" onClick={closeCreateModal} className="btn btn-ghost">Cancel</button>
                                 <button type="submit" className="btn btn-primary">Create project</button>
                             </div>
                         </form>

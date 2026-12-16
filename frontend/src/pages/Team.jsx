@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
     Users, UserPlus, Mail, Edit2, Trash2,
     Search, X, Check, Plus, Settings, MoreHorizontal,
@@ -12,6 +12,7 @@ import { useConfirm } from '../components/ConfirmModal';
 
 const Team = () => {
     const navigate = useNavigate();
+    const [searchParams] = useSearchParams();
     const { user: currentUser } = useAuthStore();
     // Role and status changes are admin-only, both here and in the API.
     const isAdmin = currentUser?.role === 'ADMIN';
@@ -26,7 +27,7 @@ const Team = () => {
     // Modal States
     const [isCreateTeamModalOpen, setIsCreateTeamModalOpen] = useState(false);
     const [isManageTeamModalOpen, setIsManageTeamModalOpen] = useState(false);
-    const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
+    const [isInviteModalOpen, setIsInviteModalOpen] = useState(() => searchParams.get('invite') === '1');
 
     // Data States
     const [newTeam, setNewTeam] = useState({ name: '', description: '', members: [] });

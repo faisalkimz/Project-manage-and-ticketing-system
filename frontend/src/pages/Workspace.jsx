@@ -1,9 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import {
-    Users, Layout, Settings, Plus, Briefcase,
-    ChevronRight, Star, Clock, MessageSquare, Shield, Edit2
-} from 'lucide-react';
+import { Layout, Settings, Plus } from 'lucide-react';
 import api from '../services/api';
 import useAuthStore from '../store/authStore';
 import { SkeletonBoard } from '../components/Skeleton';
@@ -13,7 +10,7 @@ const Workspace = () => {
     const { user } = useAuthStore();
     const [workspace, setWorkspace] = useState(null);
     const [loading, setLoading] = useState(true);
-    const [activeTab, setActiveTab] = useState('Boards');
+    const [activeTab, setActiveTab] = useState('Projects');
 
     useEffect(() => {
         const fetchWorkspace = async () => {
@@ -92,14 +89,14 @@ const Workspace = () => {
                                     </span>
                                 </div>
                                 <div className="flex gap-2">
-                                    <button className="flex items-center gap-2 px-3 py-1.5 bg-[#EEF0F4] hover:bg-[#E3E6EB] text-[#1B1F27] rounded-sm text-xs font-bold transition-colors">
+                                    <Link to="/team?invite=1" className="flex items-center gap-2 px-3 py-1.5 bg-[#EEF0F4] hover:bg-[#E3E6EB] text-[#1B1F27] rounded-sm text-xs font-bold transition-colors">
                                         <Plus size={14} />
                                         Invite
-                                    </button>
-                                    <button className="flex items-center gap-2 px-3 py-1.5 bg-[#EEF0F4] hover:bg-[#E3E6EB] text-[#1B1F27] rounded-sm text-xs font-bold transition-colors">
+                                    </Link>
+                                    <Link to="/settings" className="flex items-center gap-2 px-3 py-1.5 bg-[#EEF0F4] hover:bg-[#E3E6EB] text-[#1B1F27] rounded-sm text-xs font-bold transition-colors">
                                         <Settings size={14} />
                                         Settings
-                                    </button>
+                                    </Link>
                                 </div>
                             </div>
                             <p className="text-[#697180] text-sm max-w-2xl">
@@ -112,7 +109,7 @@ const Workspace = () => {
                 {/* Navigation Tabs */}
                 <div className="max-w-6xl mx-auto px-6">
                     <div className="flex gap-8 border-b border-transparent">
-                        {['Boards', 'Members', 'Settings'].map(tab => (
+                        {['Projects', 'Members', 'Settings'].map(tab => (
                             <button
                                 key={tab}
                                 onClick={() => setActiveTab(tab)}
@@ -130,17 +127,17 @@ const Workspace = () => {
                 <div className="grid grid-cols-1 lg:grid-cols-4 gap-10">
                     {/* Main Content */}
                     <div className="lg:col-span-3 space-y-10">
-                        {activeTab === 'Boards' ? (
+                        {activeTab === 'Projects' ? (
                             <section>
                                 <div className="flex items-center justify-between mb-6">
                                     <h2 className="text-lg font-semibold text-[#1B1F27] flex items-center gap-2">
                                         <Layout size={20} className="text-[#697180]" />
-                                        Boards
+                                        Projects
                                     </h2>
-                                    <button className="text-sm font-bold text-[#3B54D6] hover:underline flex items-center gap-1">
+                                    <Link to="/projects?create=1" className="text-sm font-bold text-[#3B54D6] hover:underline flex items-center gap-1">
                                         <Plus size={16} />
-                                        New Board
-                                    </button>
+                                        New project
+                                    </Link>
                                 </div>
 
                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -165,17 +162,17 @@ const Workspace = () => {
                                         </Link>
                                     ))}
 
-                                    <button className="h-28 border-2 border-dashed border-[#E3E6EB] rounded-sm flex flex-col items-center justify-center gap-1.5 text-[#697180] hover:border-[#3B54D6] hover:text-[#3B54D6] hover:bg-[#F6F7F9] transition-all">
+                                    <Link to="/projects?create=1" className="h-28 border-2 border-dashed border-[#E3E6EB] rounded-sm flex flex-col items-center justify-center gap-1.5 text-[#697180] hover:border-[#3B54D6] hover:text-[#3B54D6] hover:bg-[#F6F7F9] transition-all">
                                         <Plus size={20} />
-                                        <span className="text-xs font-bold uppercase tracking-wider">Create Board</span>
-                                    </button>
+                                        <span className="text-xs font-bold uppercase tracking-wider">Create project</span>
+                                    </Link>
                                 </div>
                             </section>
                         ) : activeTab === 'Members' ? (
                             <section>
                                 <div className="flex items-center justify-between mb-6">
                                     <h2 className="text-lg font-semibold text-[#1B1F27]">Workspace Members</h2>
-                                    <button className="trello-btn trello-btn-primary">Invite Member</button>
+                                    <Link to="/team?invite=1" className="trello-btn trello-btn-primary">Invite Member</Link>
                                 </div>
                                 <div className="bg-white border border-[#E3E6EB] rounded-sm overflow-hidden">
                                     <table className="w-full text-left">
@@ -215,9 +212,9 @@ const Workspace = () => {
                                 <Settings size={48} className="mx-auto mb-4 opacity-20" />
                                 <h3 className="text-lg font-semibold mb-1">Workspace Settings</h3>
                                 <p className="text-sm">Manage visibility, integrations, and workspace preferences.</p>
-                                <button className="mt-8 px-6 py-2 bg-[#F6F7F9] text-[#1B1F27] font-bold rounded-sm text-sm hover:bg-[#EEF0F4]">
+                                <Link to="/settings" className="mt-8 inline-block px-6 py-2 bg-[#F6F7F9] text-[#1B1F27] font-bold rounded-sm text-sm hover:bg-[#EEF0F4]">
                                     Open Settings
-                                </button>
+                                </Link>
                             </section>
                         )}
                     </div>
@@ -238,16 +235,6 @@ const Workspace = () => {
                             </div>
                         </section>
 
-                        <section className="bg-gradient-to-br from-[#3B54D6] to-[#026AA7] rounded-sm p-6 text-white shadow-lg">
-                            <Star className="mb-4 text-yellow-400" fill="currentColor" size={24} />
-                            <h3 className="text-[15px] font-semibold mb-2">Workspace Premium</h3>
-                            <p className="text-sm text-white/90 mb-6">
-                                Unlock timeline views, advanced reporting, and project security features.
-                            </p>
-                            <button className="w-full py-2 bg-white text-[#3B54D6] rounded-sm font-bold text-xs uppercase tracking-widest transition-transform hover:scale-105">
-                                Upgrade Now
-                            </button>
-                        </section>
                     </div>
                 </div>
             </div>
