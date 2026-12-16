@@ -52,7 +52,7 @@ const Sidebar = ({ isOpen, onClose, isMobile, onOpenSearch }) => {
             items: [
                 { name: 'Epics', path: '/epics', icon: Layers },
                 { name: 'Portfolios', path: '/portfolios', icon: PieChart, roles: ['ADMIN', 'DEVELOPER', 'PROJECT_MANAGER'] },
-                { name: 'Approvals', path: '/approvals', icon: Clock, roles: ['ADMIN', 'PROJECT_MANAGER', 'MANAGER'] },
+                { name: 'Approvals', path: '/approvals', icon: Clock },
                 { name: 'Dashboard builder', path: '/dashboard/custom', icon: LayoutDashboard },
             ],
         },

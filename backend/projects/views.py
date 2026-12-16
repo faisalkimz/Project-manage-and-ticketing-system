@@ -1,4 +1,4 @@
-from rest_framework import viewsets, permissions, filters, status
+from rest_framework import mixins, viewsets, permissions, filters, status
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
@@ -18,7 +18,7 @@ from .models import (
     Portfolio, Program, ProjectGoal, Deliverable, ProjectStatus, Sprint,
     Release, SprintRetrospective, SprintCapacity, TaskHistory, CustomFieldDefinition,
     Report, TaskTemplate, ScheduledReport, ProjectMember, ProjectRisk,
-    resolve_task_status, new_card_status, next_project_key,
+    ApprovalRequest, resolve_task_status, new_card_status, next_project_key,
 )
 from .serializers import (
     ProjectSerializer, TaskSerializer, TaskChecklistItemSerializer, TagSerializer, MilestoneSerializer,
@@ -27,7 +27,7 @@ from .serializers import (
     SprintSerializer, ReleaseSerializer, SprintRetrospectiveSerializer,
     SprintCapacitySerializer, ReminderSerializer, CustomFieldDefinitionSerializer,
     ReportSerializer, TaskTemplateSerializer, ScheduledReportSerializer,
-    ProjectRiskSerializer,
+    ProjectRiskSerializer, ApprovalRequestSerializer,
 )
 # Import Ticket model lazily to avoid circular imports in some test setups
 try:
@@ -860,6 +860,107 @@ class ProjectViewSet(viewsets.ModelViewSet):
         project.visibility = visibility
         project.save(update_fields=['visibility'])
         return Response({'status': 'updated', 'visibility': project.visibility})
+
+class ApprovalRequestViewSet(
+    mixins.CreateModelMixin,
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    viewsets.GenericViewSet,
+):
+    """Project and task approval requests within visible projects."""
+
+    queryset = ApprovalRequest.objects.all()
+    serializer_class = ApprovalRequestSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        queryset = ApprovalRequest.objects.filter(
+            project__in=projects_for(self.request.user),
+        ).select_related(
+            'project', 'task', 'requested_by', 'decided_by',
+        ).order_by('-created_at')
+        project_id = self.request.query_params.get('project_id')
+        if project_id:
+            queryset = queryset.filter(project_id=project_id)
+        state = self.request.query_params.get('status')
+        if state:
+            queryset = queryset.filter(status=state.upper())
+        return queryset
+
+    def perform_create(self, serializer):
+        project = serializer.validated_data.get('project')
+        task = serializer.validated_data.get('task')
+        if not can_access_project(self.request.user, project):
+            raise PermissionDenied('You do not have access to that project.')
+        require_task_writer(self.request.user)
+        _require_project_writer(self.request.user, project)
+        if task is not None and task.project_id != project.id:
+            raise PermissionDenied('The task must belong to the chosen project.')
+        serializer.save(
+            requested_by=self.request.user,
+            kind=ApprovalRequest.Kind.TASK if task else ApprovalRequest.Kind.PROJECT,
+        )
+
+    def _decide(self, request, pk, decision):
+        approval = self.get_object()
+        if approval.status != ApprovalRequest.Status.PENDING:
+            return Response(
+                {'error': 'This approval request is already closed.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if approval.requested_by_id == request.user.id:
+            raise PermissionDenied('You cannot decide your own approval request.')
+        if not can_manage_project_members(request.user, approval.project):
+            raise PermissionDenied('Only a project manager or admin can decide approvals.')
+
+        approval.status = decision
+        approval.decided_by = request.user
+        approval.decided_at = timezone.now()
+        approval.decision_note = str(request.data.get('note', '') or '').strip()
+        approval.save(update_fields=[
+            'status', 'decided_by', 'decided_at', 'decision_note', 'updated_at',
+        ])
+        AuditLog.objects.create(
+            user=request.user,
+            action='APPROVE_REQUEST' if decision == ApprovalRequest.Status.APPROVED else 'REJECT_REQUEST',
+            content_object=approval,
+            details={
+                'decision': decision,
+                'project': approval.project_id,
+                'task': approval.task_id,
+            },
+        )
+        return Response(self.get_serializer(approval).data)
+
+    @action(detail=True, methods=['post'])
+    def approve(self, request, pk=None):
+        return self._decide(request, pk, ApprovalRequest.Status.APPROVED)
+
+    @action(detail=True, methods=['post'])
+    def reject(self, request, pk=None):
+        return self._decide(request, pk, ApprovalRequest.Status.REJECTED)
+
+    @action(detail=True, methods=['post'])
+    def cancel(self, request, pk=None):
+        approval = self.get_object()
+        if approval.requested_by_id != request.user.id:
+            raise PermissionDenied('Only the requester can cancel this request.')
+        if approval.status != ApprovalRequest.Status.PENDING:
+            return Response(
+                {'error': 'Only pending requests can be cancelled.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        approval.status = ApprovalRequest.Status.CANCELLED
+        approval.decided_at = timezone.now()
+        approval.save(update_fields=['status', 'decided_at', 'updated_at'])
+        AuditLog.objects.create(
+            user=request.user,
+            action='CANCEL_APPROVAL_REQUEST',
+            content_object=approval,
+            details={'project': approval.project_id, 'task': approval.task_id},
+        )
+        return Response(self.get_serializer(approval).data)
+
 
 class ProjectRiskViewSet(viewsets.ModelViewSet):
     """Stored project risks, limited to the projects the caller can see."""

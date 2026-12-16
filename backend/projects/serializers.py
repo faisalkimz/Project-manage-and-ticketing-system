@@ -4,7 +4,7 @@ from .models import (
     Portfolio, Program, ProjectGoal, Deliverable, ProjectStatus, Sprint,
     Release, SprintRetrospective, SprintCapacity, TaskHistory, CustomFieldDefinition,
     Report, TaskTemplate, ScheduledReport, ProjectMember, RetiredProjectKey,
-    ProjectRisk, done_status_values, resolve_task_status,
+    ProjectRisk, ApprovalRequest, done_status_values, resolve_task_status,
 )
 from users.serializers import UserSerializer
 
@@ -206,6 +206,73 @@ class TaskSerializer(serializers.ModelSerializer):
         except Exception:
             pass
         return rep
+
+class ApprovalRequestSerializer(serializers.ModelSerializer):
+    project_name = serializers.CharField(source='project.name', read_only=True)
+    project_key = serializers.CharField(source='project.key', read_only=True)
+    task_title = serializers.SerializerMethodField()
+    task_key = serializers.SerializerMethodField()
+    requested_by_details = UserSerializer(source='requested_by', read_only=True)
+    decided_by_details = UserSerializer(source='decided_by', read_only=True)
+    can_decide = serializers.SerializerMethodField()
+    can_cancel = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ApprovalRequest
+        fields = '__all__'
+        read_only_fields = [
+            'kind', 'status', 'requested_by', 'decided_by', 'decided_at',
+            'created_at', 'updated_at',
+        ]
+
+    def get_task_title(self, obj):
+        return obj.task.title if obj.task_id else None
+
+    def get_task_key(self, obj):
+        return obj.task.key if obj.task_id else None
+
+    def _request_user(self):
+        request = self.context.get('request')
+        if request and request.user.is_authenticated:
+            return request.user
+        return None
+
+    def get_can_decide(self, obj):
+        from .access import can_manage_project_members
+
+        user = self._request_user()
+        if user is None or obj.status != ApprovalRequest.Status.PENDING:
+            return False
+        return (
+            obj.requested_by_id != user.id
+            and can_manage_project_members(user, obj.project)
+        )
+
+    def get_can_cancel(self, obj):
+        user = self._request_user()
+        return bool(
+            user is not None
+            and obj.status == ApprovalRequest.Status.PENDING
+            and obj.requested_by_id == user.id
+        )
+
+    def validate(self, attrs):
+        project = attrs.get('project')
+        task = attrs.get('task')
+        if task is not None and project is not None and task.project_id != project.id:
+            raise serializers.ValidationError({
+                'task': 'The task must belong to the chosen project.',
+            })
+        if project is not None:
+            existing = ApprovalRequest.objects.filter(
+                project=project, task=task, status=ApprovalRequest.Status.PENDING,
+            )
+            if existing.exists():
+                raise serializers.ValidationError(
+                    'A pending approval request already exists for this item.'
+                )
+        return attrs
+
 
 class ReminderSerializer(serializers.Serializer):
     """Serializer for reminder items (tasks and tickets) returned by the reminders endpoint"""

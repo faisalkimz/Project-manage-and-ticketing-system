@@ -6,10 +6,11 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 from rest_framework.test import APITestCase
 from rest_framework import status
+from activity.models import AuditLog
 from users.models import User, Enterprise
 from .models import (
-    Deliverable, Milestone, Portfolio, Project, ProjectCategory, ProjectGoal,
-    ProjectMember, ProjectRisk, ProjectStatus, Sprint, SprintCapacity,
+    ApprovalRequest, Deliverable, Milestone, Portfolio, Project, ProjectCategory,
+    ProjectGoal, ProjectMember, ProjectRisk, ProjectStatus, Sprint, SprintCapacity,
     SprintRetrospective, Tag, Task, TaskTemplate,
 )
 
@@ -317,6 +318,227 @@ class MyTasksEndpointTests(APITestCase):
 
         self.client.force_authenticate(user=None)
         self.assertEqual(self.client.get(self.url).status_code, status.HTTP_401_UNAUTHORIZED)
+
+
+class ApprovalWorkflowTests(APITestCase):
+    """Project and task approvals use real requests, manager decisions and company scope."""
+
+    def setUp(self):
+        self.org_a = Enterprise.objects.create(name='Approval Org A', domain='approval-a.test')
+        self.org_b = Enterprise.objects.create(name='Approval Org B', domain='approval-b.test')
+        self.owner = User.objects.create_user(
+            username='approval_owner', email='owner@approval-a.test', password='Password123!',
+            role='ADMIN', enterprise=self.org_a,
+        )
+        self.manager = User.objects.create_user(
+            username='approval_manager', email='manager@approval-a.test', password='Password123!',
+            role='MEMBER', enterprise=self.org_a,
+        )
+        self.member = User.objects.create_user(
+            username='approval_member', email='member@approval-a.test', password='Password123!',
+            role='MEMBER', enterprise=self.org_a,
+        )
+        self.viewer = User.objects.create_user(
+            username='approval_viewer', email='viewer@approval-a.test', password='Password123!',
+            role='MEMBER', enterprise=self.org_a,
+        )
+        self.stranger = User.objects.create_user(
+            username='approval_stranger', email='stranger@approval-a.test', password='Password123!',
+            role='MEMBER', enterprise=self.org_a,
+        )
+        self.outsider = User.objects.create_user(
+            username='approval_outsider', email='outsider@approval-b.test', password='Password123!',
+            role='ADMIN', enterprise=self.org_b,
+        )
+        self.project = Project.objects.create(
+            name='Approval Project', key='APRV', created_by=self.owner, visibility='PRIVATE',
+        )
+        self.project.members.add(
+            self.owner, self.manager, self.member, self.viewer,
+        )
+        ProjectMember.objects.create(project=self.project, user=self.manager, role='MANAGER')
+        ProjectMember.objects.create(project=self.project, user=self.member, role='MEMBER')
+        ProjectMember.objects.create(project=self.project, user=self.viewer, role='VIEWER')
+        self.task = Task.objects.create(project=self.project, title='Release the build')
+        self.other_project = Project.objects.create(
+            name='Outsider Board', key='OTHR', created_by=self.outsider,
+        )
+        self.other_project.members.add(self.outsider)
+        self.second_project = Project.objects.create(
+            name='Second Approval Project', key='APR2', created_by=self.owner,
+        )
+        self.second_task = Task.objects.create(
+            project=self.second_project, title='Task in another project',
+        )
+        self.url = '/api/projects/approvals/'
+
+    def _create(self, user, **payload):
+        self.client.force_authenticate(user=user)
+        data = {'project': self.project.id, 'title': 'Approve release'}
+        data.update(payload)
+        return self.client.post(self.url, data, format='json')
+
+    def test_member_can_request_project_and_task_approval(self):
+        res = self._create(self.member, note='Plan is ready')
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+        self.assertEqual(res.data['kind'], 'PROJECT')
+        self.assertEqual(res.data['status'], 'PENDING')
+        self.assertEqual(res.data['requested_by'], self.member.id)
+        self.assertEqual(res.data['project_name'], 'Approval Project')
+        self.assertTrue(res.data['can_cancel'])
+        self.assertFalse(res.data['can_decide'])
+        self.assertIsNone(res.data['task_title'])
+
+        task_res = self._create(
+            self.member, task=self.task.id, title='Approve the task release',
+        )
+        self.assertEqual(task_res.status_code, status.HTTP_201_CREATED, task_res.data)
+        self.assertEqual(task_res.data['kind'], 'TASK')
+        self.assertEqual(task_res.data['task_title'], self.task.title)
+        self.assertEqual(task_res.data['task_key'], self.task.key)
+
+    def test_member_cannot_decide_and_manager_can_approve(self):
+        created = self._create(self.member)
+        approval_id = created.data['id']
+
+        self.client.force_authenticate(user=self.member)
+        self.assertEqual(
+            self.client.post(f'{self.url}{approval_id}/approve/', {}, format='json').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+        self.client.force_authenticate(user=self.manager)
+        res = self.client.post(
+            f'{self.url}{approval_id}/approve/', {'note': 'Looks good'}, format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        self.assertEqual(res.data['status'], 'APPROVED')
+        self.assertEqual(res.data['decided_by'], self.manager.id)
+        self.assertEqual(res.data['decision_note'], 'Looks good')
+        self.assertIsNotNone(res.data['decided_at'])
+        self.assertFalse(res.data['can_decide'])
+        self.assertTrue(
+            AuditLog.objects.filter(action='APPROVE_REQUEST', object_id=approval_id).exists()
+        )
+
+        again = self.client.post(f'{self.url}{approval_id}/reject/', {}, format='json')
+        self.assertEqual(again.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(ApprovalRequest.objects.get(pk=approval_id).status, 'APPROVED')
+
+    def test_requester_cannot_approve_their_own_request(self):
+        created = self._create(self.manager, title='My own request')
+        approval_id = created.data['id']
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED, created.data)
+
+        self.client.force_authenticate(user=self.manager)
+        self.assertEqual(
+            self.client.post(f'{self.url}{approval_id}/approve/', {}, format='json').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+        self.client.force_authenticate(user=self.owner)
+        res = self.client.post(f'{self.url}{approval_id}/approve/', {}, format='json')
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+
+    def test_reject_and_cancel_keep_a_decision_history(self):
+        created = self._create(self.member, title='Reject me')
+        approval_id = created.data['id']
+        self.client.force_authenticate(user=self.manager)
+        rejected = self.client.post(
+            f'{self.url}{approval_id}/reject/', {'note': 'Missing budget'}, format='json',
+        )
+        self.assertEqual(rejected.status_code, status.HTTP_200_OK, rejected.data)
+        self.assertEqual(rejected.data['status'], 'REJECTED')
+        self.assertEqual(rejected.data['decision_note'], 'Missing budget')
+        self.assertTrue(
+            AuditLog.objects.filter(action='REJECT_REQUEST', object_id=approval_id).exists()
+        )
+
+        second = self._create(self.member, title='Cancel me')
+        second_id = second.data['id']
+        self.client.force_authenticate(user=self.manager)
+        self.assertEqual(
+            self.client.post(f'{self.url}{second_id}/cancel/', {}, format='json').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+        self.client.force_authenticate(user=self.member)
+        cancelled = self.client.post(f'{self.url}{second_id}/cancel/', {}, format='json')
+        self.assertEqual(cancelled.status_code, status.HTTP_200_OK, cancelled.data)
+        self.assertEqual(cancelled.data['status'], 'CANCELLED')
+        self.assertEqual(
+            self.client.post(f'{self.url}{second_id}/cancel/', {}, format='json').status_code,
+            status.HTTP_400_BAD_REQUEST,
+        )
+
+    def test_duplicate_pending_and_wrong_task_are_refused(self):
+        first = self._create(self.member, task=self.task.id)
+        self.assertEqual(first.status_code, status.HTTP_201_CREATED, first.data)
+        again = self._create(self.member, task=self.task.id)
+        self.assertEqual(again.status_code, status.HTTP_400_BAD_REQUEST)
+
+        mismatch = self._create(self.member, task=self.second_task.id)
+        self.assertEqual(mismatch.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('task', mismatch.data)
+
+    def test_viewer_stranger_and_guest_cannot_request(self):
+        self.assertEqual(self._create(self.viewer).status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(self._create(self.stranger).status_code, status.HTTP_403_FORBIDDEN)
+
+        guest = User.objects.create_user(
+            username='approval_guest', email='guest@approval-a.test', password='Password123!',
+            role='GUEST', enterprise=self.org_a,
+        )
+        self.project.members.add(guest)
+        ProjectMember.objects.create(project=self.project, user=guest, role='MEMBER')
+        self.assertEqual(self._create(guest).status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_other_company_cannot_read_or_change_an_approval(self):
+        created = self._create(
+            self.member, task=self.task.id, title='Company A private approval',
+        )
+        approval_id = created.data['id']
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED, created.data)
+
+        self.client.force_authenticate(user=self.outsider)
+        listed = self.client.get(self.url)
+        self.assertEqual(listed.status_code, status.HTTP_200_OK)
+        self.assertEqual(listed.data, [])
+        filtered = self.client.get(f'{self.url}?project_id={self.project.id}')
+        self.assertEqual(filtered.data, [])
+        detail = f'{self.url}{approval_id}/'
+        self.assertEqual(self.client.get(detail).status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(
+            self.client.post(f'{detail}approve/', {}, format='json').status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+        self.assertEqual(
+            self.client.post(f'{detail}cancel/', {}, format='json').status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+
+        # A project-level request has no duplicate clash, so access is checked.
+        create_foreign = self.client.post(self.url, {
+            'project': self.project.id, 'title': 'Foreign request',
+        }, format='json')
+        self.assertEqual(create_foreign.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertFalse(
+            ApprovalRequest.objects.filter(title='Foreign request').exists()
+        )
+
+    def test_direct_change_or_delete_is_not_allowed(self):
+        created = self._create(self.member)
+        approval_id = created.data['id']
+        self.client.force_authenticate(user=self.owner)
+        detail = f'{self.url}{approval_id}/'
+        self.assertEqual(
+            self.client.patch(detail, {'status': 'APPROVED'}, format='json').status_code,
+            status.HTTP_405_METHOD_NOT_ALLOWED,
+        )
+        self.assertEqual(
+            self.client.delete(detail).status_code,
+            status.HTTP_405_METHOD_NOT_ALLOWED,
+        )
+        self.assertEqual(ApprovalRequest.objects.get(pk=approval_id).status, 'PENDING')
 
 
 class TaskKeyReuseTests(APITestCase):
