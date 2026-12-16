@@ -1,0 +1,105 @@
+from django.conf import settings
+from django.db import models
+
+
+class RepositoryConnection(models.Model):
+    """A repository that syncs its issues with the tasks of one project."""
+
+    class Provider(models.TextChoices):
+        GITHUB = 'GITHUB', 'GitHub'
+        GITLAB = 'GITLAB', 'GitLab'
+
+    class SyncStatus(models.TextChoices):
+        NEVER = 'NEVER', 'Never synced'
+        SUCCESS = 'SUCCESS', 'Success'
+        PARTIAL = 'PARTIAL', 'Partial success'
+        FAILED = 'FAILED', 'Failed'
+
+    provider = models.CharField(max_length=20, choices=Provider.choices)
+    project = models.ForeignKey(
+        'projects.Project', on_delete=models.CASCADE, related_name='repository_connections',
+    )
+    repository = models.CharField(
+        max_length=255,
+        help_text='GitHub owner/repo, or a GitLab project path or numeric project id.',
+    )
+    token = models.CharField(max_length=500)
+    base_url = models.URLField(
+        blank=True, help_text='Optional API base URL, such as a self-hosted GitLab server.',
+    )
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
+        related_name='repository_connections',
+    )
+    enterprise = models.ForeignKey(
+        'users.Enterprise', on_delete=models.CASCADE, null=True, blank=True,
+        related_name='repository_connections',
+    )
+    last_synced_at = models.DateTimeField(null=True, blank=True)
+    last_sync_status = models.CharField(
+        max_length=20, choices=SyncStatus.choices, default=SyncStatus.NEVER,
+    )
+    last_sync_error = models.TextField(blank=True)
+    last_sync_summary = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        unique_together = ['provider', 'project', 'repository']
+
+    def __str__(self):
+        return f'{self.get_provider_display()} {self.repository} -> {self.project.name}'
+
+
+class ExternalIssueLink(models.Model):
+    """The link between one remote issue and one task."""
+
+    connection = models.ForeignKey(
+        RepositoryConnection, on_delete=models.CASCADE, related_name='links',
+    )
+    task = models.OneToOneField(
+        'projects.Task', on_delete=models.CASCADE, related_name='external_issue_link',
+    )
+    external_id = models.CharField(max_length=100)
+    external_url = models.URLField(blank=True)
+    remote_updated_at = models.DateTimeField(null=True, blank=True)
+    last_synced_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        unique_together = ['connection', 'external_id']
+        ordering = ['-last_synced_at']
+
+    def __str__(self):
+        return f'{self.connection.repository}#{self.external_id}'
+
+
+class ImportJob(models.Model):
+    """One completed task import from Jira CSV or Trello JSON."""
+
+    class Provider(models.TextChoices):
+        TRELLO = 'TRELLO', 'Trello'
+        JIRA = 'JIRA', 'Jira'
+
+    provider = models.CharField(max_length=20, choices=Provider.choices)
+    project = models.ForeignKey(
+        'projects.Project', on_delete=models.CASCADE, related_name='import_jobs',
+    )
+    file_name = models.CharField(max_length=255, blank=True)
+    summary = models.JSONField(default=dict, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
+        related_name='import_jobs',
+    )
+    enterprise = models.ForeignKey(
+        'users.Enterprise', on_delete=models.CASCADE, null=True, blank=True,
+        related_name='import_jobs',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'{self.provider} import into {self.project.name}'

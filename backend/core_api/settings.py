@@ -73,6 +73,7 @@ INSTALLED_APPS = [
     'audit.apps.AuditConfig',
     'ai_assistant.apps.AiAssistantConfig',
     'form_builder.apps.FormBuilderConfig',
+    'integrations.apps.IntegrationsConfig',
 ]
 
 MIDDLEWARE = [

@@ -103,6 +103,7 @@ urlpatterns = [
     path('api/notifications/', include('notifications.urls')),
     path('api/ai/', include('ai_assistant.urls')),
     path('api/forms/', include('form_builder.urls')),
+    path('api/integrations/', include('integrations.urls')),
 ]
 
 # Uploaded files are not served publicly: protected_media checks that the

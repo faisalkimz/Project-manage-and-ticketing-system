@@ -32,6 +32,7 @@ import { apiDocsUrl, apiUrl } from '../services/urls';
 import { useToast } from '../components/Toast';
 import { useConfirm } from '../components/ConfirmModal';
 import DeveloperApiStudio from '../components/DeveloperApiStudio';
+import IntegrationsSync from '../components/IntegrationsSync';
 
 const EVENT_CHOICES = [
     { value: 'TASK_CREATED', label: 'Task Created', color: 'bg-blue-50 text-blue-700 border-blue-200' },
@@ -387,6 +388,18 @@ const Integrations = () => {
                 </button>
 
                 <button
+                    onClick={() => setActiveTab('sync')}
+                    className={`flex items-center gap-2 px-4 py-3 font-semibold text-sm border-b-2 transition-all shrink-0 ${
+                        activeTab === 'sync'
+                            ? 'border-[#3B54D6] text-[#3B54D6]'
+                            : 'border-transparent text-[#697180] hover:text-[#1B1F27] hover:border-slate-300'
+                    }`}
+                >
+                    <RefreshCw size={18} />
+                    <span>Code Sync & Import</span>
+                </button>
+
+                <button
                     onClick={() => setActiveTab('api')}
                     className={`flex items-center gap-2 px-4 py-3 font-semibold text-sm border-b-2 transition-all shrink-0 ${
                         activeTab === 'api'
@@ -734,6 +747,9 @@ const Integrations = () => {
                     </div>
                 </div>
             )}
+
+            {/* TAB: CODE SYNC & BOARD IMPORT */}
+            {activeTab === 'sync' && <IntegrationsSync />}
 
             {/* TAB 3: DEVELOPER API & STUDIO */}
             {activeTab === 'api' && (
