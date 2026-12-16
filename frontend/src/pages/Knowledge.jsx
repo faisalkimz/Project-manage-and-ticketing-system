@@ -53,12 +53,12 @@ const Knowledge = () => {
     const [loadingDocs, setLoadingDocs] = useState(true);
     const [docSearch, setDocSearch] = useState('');
     const [showUploadModal, setShowUploadModal] = useState(false);
-    const [newDoc, setNewDoc] = useState({ title: '', description: '', category: 'PROJECT_DOC', file: null });
+    const [newDoc, setNewDoc] = useState({ title: '', description: '', category: 'PROJECT_DOC', file: null, folder: '' });
 
     // Folders states
     const [folders, setFolders] = useState([]);
     const [showNewFolderModal, setShowNewFolderModal] = useState(false);
-    const [newFolder, setNewFolder] = useState({ name: '', description: '' });
+    const [newFolder, setNewFolder] = useState({ name: '', description: '', parent_folder: null });
 
     // Document Permissions states
     const [allUsers, setAllUsers] = useState([]);
@@ -116,17 +116,39 @@ const Knowledge = () => {
         }
     };
 
+    const openNewFolder = (parentId = null) => {
+        setNewFolder({ name: '', description: '', parent_folder: parentId });
+        setShowNewFolderModal(true);
+    };
+
     const handleCreateFolder = async (e) => {
         e.preventDefault();
         if (!newFolder.name.trim()) return;
         try {
-            const res = await api.post('/knowledge/folders/', newFolder);
+            const res = await api.post('/knowledge/folders/', {
+                name: newFolder.name.trim(),
+                description: newFolder.description,
+                parent_folder: newFolder.parent_folder || null,
+            });
             setFolders([...folders, res.data]);
-            setNewFolder({ name: '', description: '' });
+            setNewFolder({ name: '', description: '', parent_folder: null });
             setShowNewFolderModal(false);
             showToast('Folder created!', 'success');
         } catch (err) {
-            showToast('Failed to create folder', 'error');
+            showToast(err.response?.data?.name?.[0] || err.response?.data?.parent_folder?.[0] || 'Failed to create folder', 'error');
+        }
+    };
+
+    const handleMoveDoc = async (doc, folderId) => {
+        try {
+            const res = await api.patch(`/knowledge/documents/${doc.id}/`, {
+                folder: folderId || null,
+            });
+            setDocuments(docs => docs.map(d => d.id === doc.id ? res.data : d));
+            fetchFolders();
+            showToast('Document moved', 'success');
+        } catch (err) {
+            showToast('Failed to move document', 'error');
         }
     };
 
@@ -335,6 +357,7 @@ const Knowledge = () => {
         formData.append('description', newDoc.description);
         formData.append('category', newDoc.category);
         formData.append('file', newDoc.file);
+        if (newDoc.folder) formData.append('folder', newDoc.folder);
 
         try {
             const res = await api.post('/knowledge/documents/', formData, {
@@ -342,7 +365,8 @@ const Knowledge = () => {
             });
             setDocuments([res.data, ...documents]);
             setShowUploadModal(false);
-            setNewDoc({ title: '', description: '', category: 'PROJECT_DOC', file: null });
+            setNewDoc({ title: '', description: '', category: 'PROJECT_DOC', file: null, folder: '' });
+            fetchFolders();
             showToast('Document uploaded successfully!', 'success');
         } catch (err) {
             console.error('Doc upload failed:', err);
@@ -359,6 +383,59 @@ const Knowledge = () => {
         d.title.toLowerCase().includes(docSearch.toLowerCase()) ||
         (d.description && d.description.toLowerCase().includes(docSearch.toLowerCase()))
     );
+
+    const childFolders = (parentId) => folders.filter(f => (f.parent_folder || null) === parentId);
+    const rootFolders = folders.filter(f => {
+        if (!f.parent_folder) return true;
+        return !folders.some(parent => parent.id === f.parent_folder);
+    });
+    const renderFolderTree = (list) => (
+        <div className="space-y-2">
+            {list.map(folder => {
+                const children = childFolders(folder.id);
+                return (
+                    <div key={folder.id}>
+                        <div className="p-3 rounded-lg border border-[#E3E6EB] bg-[#FBFBFC] hover:border-[#3B54D6] transition-colors flex items-start justify-between gap-2 group">
+                            <div className="min-w-0">
+                                <div className="flex items-center gap-1.5 font-semibold text-sm text-[#1B1F27] truncate">
+                                    <FolderIcon size={15} className="text-[#3B54D6] shrink-0" />
+                                    <span className="truncate">{folder.name}</span>
+                                    <span className="text-[10px] font-normal text-[#697180] shrink-0">
+                                        ({folder.document_count ?? 0} docs{subfolder_count(folder) > 0 ? `, ${subfolder_count(folder)} subfolders` : ''})
+                                    </span>
+                                </div>
+                                {folder.description && (
+                                    <p className="text-[11px] text-[#697180] truncate mt-0.5">{folder.description}</p>
+                                )}
+                            </div>
+                            <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <button
+                                    onClick={() => openNewFolder(folder.id)}
+                                    className="p-1 text-[#697180] hover:text-[#3B54D6] rounded"
+                                    title="New subfolder"
+                                >
+                                    <Plus size={12} />
+                                </button>
+                                <button
+                                    onClick={() => handleDeleteFolder(folder.id)}
+                                    className="p-1 text-[#697180] hover:text-[#C0442E] rounded"
+                                    title="Delete folder"
+                                >
+                                    <Trash2 size={12} />
+                                </button>
+                            </div>
+                        </div>
+                        {children.length > 0 && (
+                            <div className="ml-4 mt-2 pl-3 border-l border-[#E3E6EB]">
+                                {renderFolderTree(children)}
+                            </div>
+                        )}
+                    </div>
+                );
+            })}
+        </div>
+    );
+    const subfolderCount = (folder) => folder.subfolder_count ?? childFolders(folder.id).length;
 
     return (
         <div className="p-8 max-w-7xl mx-auto space-y-8">
@@ -610,7 +687,7 @@ const Knowledge = () => {
                                 <FolderIcon size={14} className="text-[#3B54D6]" /> Shared Folders ({folders.length})
                             </h3>
                             <button
-                                onClick={() => setShowNewFolderModal(true)}
+                                onClick={() => openNewFolder(null)}
                                 className="px-2.5 py-1 bg-[#F6F7F9] hover:bg-[#EEF0F4] text-[#1B1F27] rounded text-xs font-semibold flex items-center gap-1"
                             >
                                 <Plus size={12} /> New Folder
@@ -620,26 +697,7 @@ const Knowledge = () => {
                             <p className="text-xs text-[#697180] italic">No shared folders yet. Create one to organize workspace documents.</p>
                         ) : (
                             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-                                {folders.map(folder => (
-                                    <div key={folder.id} className="p-3 rounded-lg border border-[#E3E6EB] bg-[#FBFBFC] hover:border-[#3B54D6] transition-colors flex items-start justify-between group">
-                                        <div className="min-w-0">
-                                            <div className="flex items-center gap-1.5 font-semibold text-sm text-[#1B1F27] truncate">
-                                                <FolderIcon size={15} className="text-[#3B54D6] shrink-0" />
-                                                <span className="truncate">{folder.name}</span>
-                                            </div>
-                                            {folder.description && (
-                                                <p className="text-[11px] text-[#697180] truncate mt-0.5">{folder.description}</p>
-                                            )}
-                                        </div>
-                                        <button
-                                            onClick={() => handleDeleteFolder(folder.id)}
-                                            className="opacity-0 group-hover:opacity-100 p-1 text-[#697180] hover:text-[#C0442E] rounded transition-opacity"
-                                            title="Delete folder"
-                                        >
-                                            <Trash2 size={12} />
-                                        </button>
-                                    </div>
-                                ))}
+                                {renderFolderTree(rootFolders)}
                             </div>
                         )}
                     </div>
@@ -694,6 +752,17 @@ const Knowledge = () => {
                                             <span>{Math.round((doc.file_size || 0) / 1024)} KB</span>
                                             <span>{new Date(doc.created_at).toLocaleDateString()}</span>
                                         </div>
+                                        <select
+                                            value={doc.folder || ''}
+                                            onChange={e => handleMoveDoc(doc, e.target.value)}
+                                            title="Folder"
+                                            className="w-full px-2 py-1 border border-[#E3E6EB] rounded text-[11px] text-[#697180] bg-white outline-none focus:border-[#3B54D6]"
+                                        >
+                                            <option value="">No folder</option>
+                                            {folders.map(folder => (
+                                                <option key={folder.id} value={folder.id}>{folder.path || folder.name}</option>
+                                            ))}
+                                        </select>
                                     </div>
 
                                     <div className="pt-4 mt-2 flex items-center gap-2">
@@ -855,6 +924,19 @@ const Knowledge = () => {
                                 />
                             </div>
                             <div>
+                                <label className="block text-xs font-semibold text-slate-700 mb-1">Folder</label>
+                                <select
+                                    value={newDoc.folder}
+                                    onChange={e => setNewDoc({ ...newDoc, folder: e.target.value })}
+                                    className="w-full px-3 py-2 border rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                >
+                                    <option value="">No folder</option>
+                                    {folders.map(folder => (
+                                        <option key={folder.id} value={folder.id}>{folder.path || folder.name}</option>
+                                    ))}
+                                </select>
+                            </div>
+                            <div>
                                 <label className="block text-xs font-semibold text-slate-700 mb-1">Select File</label>
                                 <input
                                     type="file"
@@ -930,7 +1012,7 @@ const Knowledge = () => {
                     <div className="bg-white rounded-lg shadow-2xl w-full max-w-sm overflow-hidden animate-scale-in">
                         <div className="p-4 border-b flex items-center justify-between bg-slate-50">
                             <h3 className="font-bold text-[#1B1F27] text-base flex items-center gap-2">
-                                <FolderIcon size={18} className="text-blue-600" /> New Shared Folder
+                                <FolderIcon size={18} className="text-blue-600" /> {newFolder.parent_folder ? 'New Subfolder' : 'New Shared Folder'}
                             </h3>
                             <button onClick={() => setShowNewFolderModal(false)} className="p-1 hover:bg-slate-200 rounded">
                                 <X size={18} className="text-[#697180]" />
@@ -948,6 +1030,19 @@ const Knowledge = () => {
                                     onChange={e => setNewFolder({ ...newFolder, name: e.target.value })}
                                     className="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                                 />
+                            </div>
+                            <div>
+                                <label className="block text-xs font-semibold text-slate-700 mb-1">Parent Folder</label>
+                                <select
+                                    value={newFolder.parent_folder || ''}
+                                    onChange={e => setNewFolder({ ...newFolder, parent_folder: e.target.value ? Number(e.target.value) : null })}
+                                    className="w-full px-3 py-2 border rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                >
+                                    <option value="">None (top level)</option>
+                                    {folders.map(folder => (
+                                        <option key={folder.id} value={folder.id}>{folder.path || folder.name}</option>
+                                    ))}
+                                </select>
                             </div>
                             <div>
                                 <label className="block text-xs font-semibold text-slate-700 mb-1">Description</label>

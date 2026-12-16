@@ -16,7 +16,7 @@ from django.utils.text import slugify
 from users.permissions import is_admin
 from .access import (
     assert_project_visible, assert_users_shareable, visible_documents,
-    visible_wiki_pages,
+    visible_folders, visible_wiki_pages,
 )
 from .models import Document, WikiPage, WikiPageVersion, Folder, SavedView
 from .serializers import (
@@ -48,6 +48,11 @@ class DocumentViewSet(viewsets.ModelViewSet):
             from activity.access import assert_content_target_visible
 
             assert_content_target_visible(self.request.user, content_type, object_id)
+        folder = data.get('folder')
+        if folder is not None and not visible_folders(
+            self.request.user
+        ).filter(pk=folder.pk).exists():
+            raise PermissionDenied('You do not have access to that folder.')
         assert_users_shareable(self.request.user, data.get('allowed_users'), 'document')
 
     def perform_create(self, serializer):
@@ -108,7 +113,8 @@ class DocumentViewSet(viewsets.ModelViewSet):
             version=document.version + 1,
             parent_version=document,
             content_type=document.content_type,
-            object_id=document.object_id
+            object_id=document.object_id,
+            folder=document.folder,
         )
         
         return Response(DocumentSerializer(new_version).data, status=status.HTTP_201_CREATED)
@@ -308,10 +314,23 @@ class FolderViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
     
     def get_queryset(self):
-        user = self.request.user
-        return Folder.objects.filter(
-            Q(created_by=user) | Q(allowed_users=user)
-        ).distinct()
+        queryset = visible_folders(self.request.user)
+        project_id = self.request.query_params.get('project_id')
+        if project_id:
+            queryset = queryset.filter(project_id=project_id)
+        parent_id = self.request.query_params.get('parent_folder')
+        if parent_id:
+            queryset = queryset.filter(parent_folder_id=parent_id)
+        return queryset
+
+    def _can_add_child(self, parent):
+        if self._can_manage(parent):
+            return True
+        if parent.project_id:
+            from projects.access import can_write_project_tasks
+
+            return can_write_project_tasks(self.request.user, parent.project)
+        return False
 
     def _can_manage(self, folder):
         user = self.request.user
@@ -328,6 +347,13 @@ class FolderViewSet(viewsets.ModelViewSet):
     def _assert_payload_scope(self, serializer):
         data = serializer.validated_data
         assert_project_visible(self.request.user, data.get('project'))
+        parent = data.get('parent_folder')
+        if parent is not None:
+            if not visible_folders(self.request.user).filter(pk=parent.pk).exists():
+                raise PermissionDenied('You do not have access to that parent folder.')
+            current_parent_id = getattr(serializer.instance, 'parent_folder_id', None)
+            if parent.pk != current_parent_id and not self._can_add_child(parent):
+                raise PermissionDenied('You cannot add a subfolder to this folder.')
         assert_users_shareable(self.request.user, data.get('allowed_users'), 'folder')
     
     def perform_create(self, serializer):

@@ -235,3 +235,220 @@ class KnowledgeSharingScopeTests(APITestCase):
             status.HTTP_200_OK,
         )
         self.assertEqual(self.client.delete(detail).status_code, status.HTTP_204_NO_CONTENT)
+
+
+class FolderHierarchyTests(APITestCase):
+    """Folders form a tree inside a project and stay inside the caller's company."""
+
+    def setUp(self):
+        self.company_a = Enterprise.objects.create(name='Folders A', domain='folders-a.test')
+        self.company_b = Enterprise.objects.create(name='Folders B', domain='folders-b.test')
+        self.member_a = User.objects.create_user(
+            username='folder_member_a', email='member@folders-a.test',
+            password='Password123!', role='MEMBER', enterprise=self.company_a,
+        )
+        self.colleague_a = User.objects.create_user(
+            username='folder_colleague_a', email='colleague@folders-a.test',
+            password='Password123!', role='MEMBER', enterprise=self.company_a,
+        )
+        self.outsider_b = User.objects.create_user(
+            username='folder_outsider_b', email='outsider@folders-b.test',
+            password='Password123!', role='MEMBER', enterprise=self.company_b,
+        )
+        self.project_a = Project.objects.create(
+            name='Folder Board', key='FLDA', created_by=self.member_a,
+            visibility='PRIVATE',
+        )
+        self.project_a.members.add(self.member_a)
+        self.second_project = Project.objects.create(
+            name='Second Folder Board', key='FLDB', created_by=self.member_a,
+            visibility='PRIVATE',
+        )
+        self.second_project.members.add(self.member_a)
+        self.project_b = Project.objects.create(
+            name='Foreign Folder Board', key='FLDC', created_by=self.outsider_b,
+            visibility='PRIVATE',
+        )
+        self.project_b.members.add(self.outsider_b)
+        self.url = '/api/knowledge/folders/'
+        self.client.force_authenticate(user=self.member_a)
+
+    def _create(self, **payload):
+        data = {'name': 'Docs', 'project': self.project_a.id}
+        data.update(payload)
+        return self.client.post(self.url, data, format='json')
+
+    def test_create_folder_and_subfolder(self):
+        root = self._create(name='Docs')
+        self.assertEqual(root.status_code, status.HTTP_201_CREATED, root.data)
+        self.assertIsNone(root.data['parent_folder'])
+        self.assertEqual(root.data['path'], 'Docs')
+
+        child = self._create(name='Specs', parent_folder=root.data['id'])
+        self.assertEqual(child.status_code, status.HTTP_201_CREATED, child.data)
+        self.assertEqual(child.data['parent_folder'], root.data['id'])
+        self.assertEqual(child.data['parent_name'], 'Docs')
+        self.assertEqual(child.data['path'], 'Docs / Specs')
+
+        detail = self.client.get(f'{self.url}{root.data["id"]}/')
+        self.assertEqual(detail.data['subfolder_count'], 1)
+        listed = self.client.get(f'{self.url}?project_id={self.project_a.id}')
+        self.assertEqual(listed.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            {row['id'] for row in listed.data}, {root.data['id'], child.data['id']},
+        )
+
+    def test_subfolder_rules_refuse_cycles_and_other_projects(self):
+        root = self._create(name='Root')
+        child = self._create(name='Child', parent_folder=root.data['id'])
+        other = self._create(name='Other', project=self.second_project.id)
+        root_id, child_id = root.data['id'], child.data['id']
+
+        self_parent = self.client.patch(
+            f'{self.url}{root_id}/', {'parent_folder': root_id}, format='json',
+        )
+        self.assertEqual(self_parent.status_code, status.HTTP_400_BAD_REQUEST)
+
+        cycle = self.client.patch(
+            f'{self.url}{root_id}/', {'parent_folder': child_id}, format='json',
+        )
+        self.assertEqual(cycle.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('parent_folder', cycle.data)
+
+        wrong_project = self._create(name='Cross', parent_folder=other.data['id'])
+        self.assertEqual(wrong_project.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('parent_folder', wrong_project.data)
+
+    def test_duplicate_sibling_names_are_refused(self):
+        root = self._create(name='Docs')
+        self.assertEqual(self._create(name='docs').status_code, status.HTTP_400_BAD_REQUEST)
+        child = self._create(name='Docs', parent_folder=root.data['id'])
+        self.assertEqual(child.status_code, status.HTTP_201_CREATED, child.data)
+        second_root = self._create(name='Other')
+        inside = self._create(
+            name='Docs', parent_folder=second_root.data['id'],
+        )
+        self.assertEqual(inside.status_code, status.HTTP_201_CREATED, inside.data)
+
+    def test_folders_stay_inside_the_company_and_project_scope(self):
+        root = self._create(name='Private docs')
+        root_id = root.data['id']
+        foreign_project_folder = self.client.post(
+            self.url, {'name': 'Foreign', 'project': self.project_b.id}, format='json',
+        )
+        self.assertEqual(foreign_project_folder.status_code, status.HTTP_403_FORBIDDEN)
+        foreign_folder = Folder.objects.create(
+            name='Foreign folder', project=self.project_b, created_by=self.outsider_b,
+        )
+
+        self.client.force_authenticate(user=self.outsider_b)
+        listed = self.client.get(self.url)
+        self.assertEqual(listed.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            [row['id'] for row in listed.data], [foreign_folder.id],
+        )
+        self.assertEqual(
+            self.client.get(f'{self.url}{root_id}/').status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+        self.assertEqual(
+            self.client.patch(
+                f'{self.url}{root_id}/', {'name': 'Hijacked'}, format='json',
+            ).status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+        sneaky = self.client.post(self.url, {
+            'name': 'Sneaky subfolder',
+            'project': self.project_b.id,
+            'parent_folder': root_id,
+        }, format='json')
+        self.assertIn(
+            sneaky.status_code,
+            (status.HTTP_400_BAD_REQUEST, status.HTTP_403_FORBIDDEN),
+        )
+        self.assertFalse(Folder.objects.filter(name='Sneaky subfolder').exists())
+
+        # Same-company colleague without project access cannot see the folder.
+        self.client.force_authenticate(user=self.colleague_a)
+        self.assertEqual(self.client.get(self.url).data, [])
+        self.assertEqual(
+            self.client.get(f'{self.url}{root_id}/').status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+        blocked = self.client.post(self.url, {
+            'name': 'Colleague child',
+            'project': self.project_a.id,
+            'parent_folder': root_id,
+        }, format='json')
+        self.assertEqual(blocked.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertFalse(Folder.objects.filter(name='Colleague child').exists())
+
+    def test_shared_folder_cannot_get_a_subfolder_from_its_viewer(self):
+        folder = Folder.objects.create(name='Shared', created_by=self.member_a)
+        folder.allowed_users.add(self.colleague_a)
+
+        self.client.force_authenticate(user=self.colleague_a)
+        self.assertEqual(
+            self.client.get(f'{self.url}{folder.id}/').status_code,
+            status.HTTP_200_OK,
+        )
+        res = self.client.post(self.url, {
+            'name': 'Viewer child', 'parent_folder': folder.id,
+        }, format='json')
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertFalse(Folder.objects.filter(name='Viewer child').exists())
+
+    def test_documents_can_be_uploaded_into_and_moved_between_folders(self):
+        docs = self._create(name='Docs')
+        specs = self._create(name='Specs', parent_folder=docs.data['id'])
+        archive = self._create(name='Archive')
+        docs_id, specs_id = docs.data['id'], specs.data['id']
+
+        upload = self.client.post('/api/knowledge/documents/', {
+            'title': 'Architecture notes', 'folder': docs_id,
+        }, format='multipart')
+        self.assertEqual(upload.status_code, status.HTTP_201_CREATED, upload.data)
+        self.assertEqual(upload.data['folder'], docs_id)
+        doc_id = upload.data['id']
+
+        docs_detail = self.client.get(f'{self.url}{docs_id}/')
+        self.assertEqual(docs_detail.data['document_count'], 1)
+
+        moved = self.client.patch(
+            f'/api/knowledge/documents/{doc_id}/',
+            {'folder': specs_id}, format='json',
+        )
+        self.assertEqual(moved.status_code, status.HTTP_200_OK, moved.data)
+        self.assertEqual(moved.data['folder'], specs_id)
+        self.assertEqual(self.client.get(f'{self.url}{docs_id}/').data['document_count'], 0)
+        self.assertEqual(self.client.get(f'{self.url}{specs_id}/').data['document_count'], 1)
+
+        # A document cannot be moved into another company's folder.
+        foreign_folder = Folder.objects.create(
+            name='Foreign archive', created_by=self.outsider_b,
+        )
+        blocked = self.client.patch(
+            f'/api/knowledge/documents/{doc_id}/',
+            {'folder': foreign_folder.id}, format='json',
+        )
+        self.assertEqual(blocked.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(Document.objects.get(pk=doc_id).folder_id, specs_id)
+
+        # Deleting a folder keeps its documents.
+        deleted = self.client.delete(f'{self.url}{archive.data["id"]}/')
+        self.assertEqual(deleted.status_code, status.HTTP_204_NO_CONTENT)
+        deleted_specs = self.client.delete(f'{self.url}{specs_id}/')
+        self.assertEqual(deleted_specs.status_code, status.HTTP_204_NO_CONTENT)
+        doc = Document.objects.get(pk=doc_id)
+        self.assertIsNone(doc.folder_id)
+
+    def test_unchanged_parent_is_allowed_on_update(self):
+        root = self._create(name='Root')
+        child = self._create(name='Child', parent_folder=root.data['id'])
+        res = self.client.patch(
+            f'{self.url}{child.data["id"]}/',
+            {'parent_folder': root.data['id'], 'description': 'Updated'},
+            format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        self.assertEqual(res.data['description'], 'Updated')

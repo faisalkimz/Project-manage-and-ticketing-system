@@ -38,6 +38,12 @@ class Document(models.Model):
     
     # Tagging
     tags = models.ManyToManyField('projects.Tag', blank=True, related_name='documents')
+
+    # Organization
+    folder = models.ForeignKey(
+        'knowledge.Folder', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='documents',
+    )
     
     class Meta:
         ordering = ['-created_at']
@@ -109,6 +115,7 @@ class Folder(models.Model):
     
     def __str__(self):
         return self.name
+
 
 class SavedView(models.Model):
     """Saved filters and views for reports/dashboards"""

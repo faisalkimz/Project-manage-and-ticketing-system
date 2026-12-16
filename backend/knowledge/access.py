@@ -70,6 +70,33 @@ def visible_wiki_pages(user):
     )
 
 
+def visible_folders(user):
+    """Folders this user may see.
+
+    A folder is visible when the user made it, it is shared with them, or it
+    belongs to a project they can open. A folder filed under a project the
+    user cannot open stays hidden, even if it is shared with them.
+    """
+    from projects.access import projects_for
+    from .models import Folder
+
+    if getattr(user, 'is_superuser', False):
+        return Folder.objects.all()
+
+    accessible_projects = projects_for(user)
+    scope = (
+        Q(created_by=user)
+        | Q(allowed_users=user)
+        | Q(project__in=accessible_projects)
+    )
+    visible = Folder.objects.filter(scope).distinct()
+    return visible.exclude(
+        pk__in=Folder.objects.filter(project__isnull=False)
+        .exclude(project__in=accessible_projects)
+        .values('pk')
+    )
+
+
 def visible_documents(user):
     """Documents this user may see.
 

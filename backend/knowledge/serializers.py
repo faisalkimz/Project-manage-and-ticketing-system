@@ -83,6 +83,10 @@ class FolderSerializer(serializers.ModelSerializer):
     created_by_details = serializers.SerializerMethodField()
     subfolder_count = serializers.SerializerMethodField()
     document_count = serializers.SerializerMethodField()
+    parent_name = serializers.CharField(
+        source='parent_folder.name', read_only=True, default=None,
+    )
+    path = serializers.SerializerMethodField()
     
     class Meta:
         model = Folder
@@ -98,8 +102,65 @@ class FolderSerializer(serializers.ModelSerializer):
         return obj.subfolders.count()
     
     def get_document_count(self, obj):
-        # Count documents in this folder (if we add folder FK to Document later)
-        return 0
+        return obj.documents.count()
+
+    def get_path(self, obj):
+        names = []
+        node = obj
+        seen = set()
+        while node is not None and node.pk not in seen:
+            seen.add(node.pk)
+            names.append(node.name)
+            node = node.parent_folder
+        return ' / '.join(reversed(names))
+
+    def validate(self, attrs):
+        instance = self.instance
+        project = attrs.get('project', instance.project if instance else None)
+        parent = attrs.get(
+            'parent_folder', instance.parent_folder if instance else None,
+        )
+        name = (attrs.get('name', instance.name if instance else '') or '').strip()
+        if not name:
+            raise serializers.ValidationError({'name': 'Folder name is required.'})
+        if parent is not None:
+            if instance is not None and parent.pk == instance.pk:
+                raise serializers.ValidationError({
+                    'parent_folder': 'A folder cannot be its own parent.',
+                })
+            parent_project_id = parent.project_id
+            project_id = project.id if project is not None else None
+            if parent_project_id != project_id:
+                raise serializers.ValidationError({
+                    'parent_folder':
+                        'A subfolder must be in the same project as its parent folder.',
+                })
+            if instance is not None:
+                node = parent
+                seen = set()
+                while node is not None and node.pk not in seen:
+                    if node.pk == instance.pk:
+                        raise serializers.ValidationError({
+                            'parent_folder':
+                                'A folder cannot be moved under one of its own subfolders.',
+                        })
+                    seen.add(node.pk)
+                    node = node.parent_folder
+        if instance is not None and project is not None and project.pk != instance.project_id:
+            if instance.subfolders.exists():
+                raise serializers.ValidationError({
+                    'project': 'Move or remove the subfolders first.',
+                })
+        siblings = Folder.objects.filter(
+            project=project, parent_folder=parent, name__iexact=name,
+        )
+        if instance is not None:
+            siblings = siblings.exclude(pk=instance.pk)
+        if siblings.exists():
+            raise serializers.ValidationError({
+                'name': 'A folder with this name already exists here.',
+            })
+        return attrs
 
 class SavedViewSerializer(serializers.ModelSerializer):
     class Meta:
