@@ -58,5 +58,5 @@ Welcome to the comprehensive Product Strategy, Competitive Intelligence, and Arc
 ### Phase 5: Market Differentiation & Ecosystem Platform
 - [x] **Cross-System SLA Intelligence & Auto-Escalation Engine**: Automated escalation of overdue support tickets to Critical priority and automatic creation of expedited engineering tasks.
 - [x] **Universal Activity Timeline with AI Daily Digest**: Unified cross-system event stream spanning tasks, milestones, comments, and support tickets, paired with an executive AI Daily Digest synthesizer (`UniversalTimeline.jsx`).
-- [x] **Developer API Studio & SDK Playground**: Scoped API token generation (`pf_live_...`), key revocation, and copyable code recipes for cURL, Python, and Node.js (`DeveloperApiStudio.jsx`).
+- [ ] **Public API Keys and SDK Playground**: Not implemented. The earlier browser-only key screen was removed. The API uses the Bearer JWT of the signed-in user.
 - [x] **Mobile PWA Architecture**: Web App Manifest (`manifest.json`), mobile viewport optimization, and bottom navigation bar.

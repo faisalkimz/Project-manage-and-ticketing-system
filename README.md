@@ -39,7 +39,7 @@ An intelligent, modern open-source work management ecosystem combining **Agile P
 ### 5. Interactive OpenAPI & Developer Hub
 - **Live Swagger UI**: Available at `http://localhost:8000/api/docs/`
 - **ReDoc Interactive Spec**: Available at `http://localhost:8000/api/redoc/`
-- **Integrations Hub**: Manage OAuth providers and developer API credentials.
+- **Integrations Hub**: Manage webhooks, issue sync and board imports.
 
 ---
 

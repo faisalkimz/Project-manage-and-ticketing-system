@@ -31,7 +31,6 @@ import { SkeletonList } from '../components/Skeleton';
 import { apiDocsUrl, apiUrl } from '../services/urls';
 import { useToast } from '../components/Toast';
 import { useConfirm } from '../components/ConfirmModal';
-import DeveloperApiStudio from '../components/DeveloperApiStudio';
 import IntegrationsSync from '../components/IntegrationsSync';
 
 const EVENT_CHOICES = [
@@ -408,7 +407,7 @@ const Integrations = () => {
                     }`}
                 >
                     <Code size={18} />
-                    <span>API & Studio</span>
+                    <span>API Docs</span>
                 </button>
             </div>
 
@@ -762,8 +761,8 @@ const Integrations = () => {
                                     <Code size={22} /> Developer API & OpenAPI Documentation
                                 </h3>
                                 <p className="text-[#1B1F27] mt-2 text-sm leading-relaxed max-w-2xl">
-                                    Build enterprise integrations, custom dashboard sidecars, or CLI automation using our complete REST API. 
-                                    Interactive Swagger and ReDoc documentation are fully generated and live.
+                                    Build integrations with the REST API. Interactive Swagger and ReDoc documentation are generated from the live API.
+                                    Requests use the Bearer JWT of the signed-in user. Personal API keys are not supported yet.
                                 </p>
                                 <div className="mt-3 flex items-center gap-4 text-xs text-slate-700 font-mono">
                                     <span className="flex items-center gap-1 font-bold">
@@ -792,9 +791,6 @@ const Integrations = () => {
                             </div>
                         </div>
                     </div>
-
-                    {/* Developer API Studio */}
-                    <DeveloperApiStudio />
                 </div>
             )}
 
