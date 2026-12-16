@@ -907,15 +907,25 @@ const ProjectDetails = () => {
                 showToast('No subtasks generated', 'info');
                 return;
             }
-            for (const sub of subtasks) {
-                await api.post('/projects/tasks/', {
-                    title: sub.title,
-                    project: id,
-                    parent_task: selectedTask.id,
-                    status: 'TODO',
-                    priority: sub.priority || 'MEDIUM'
-                });
-            }
+            const confirmed = await confirm({
+                title: 'Create AI subtasks?',
+                message: `Create ${subtasks.length} subtask(s) under "${selectedTask.title}"?\n\n${subtasks.map(s => `- ${s.title}`).join('\n')}`,
+                confirmText: 'Create subtasks',
+                cancelText: 'Cancel',
+                isDanger: false,
+            });
+            if (!confirmed) return;
+            const proposal = await api.post('/ai/actions/propose/', {
+                action: 'CREATE_SUBTASKS',
+                payload: {
+                    task_id: selectedTask.id,
+                    subtasks: subtasks.map(s => ({
+                        title: s.title,
+                        priority: s.priority || 'MEDIUM',
+                    })),
+                },
+            });
+            await api.post(`/ai/actions/${proposal.data.id}/confirm/`);
             fetchProjectDetails();
             showToast(`AI created ${subtasks.length} subtasks!`, 'success');
         } catch (err) {

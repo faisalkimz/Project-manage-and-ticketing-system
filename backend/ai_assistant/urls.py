@@ -9,12 +9,15 @@ from .views import (
     GenerateRetroView,
     BalanceWorkloadView,
     AIRequestLogViewSet,
-    AIPromptTemplateViewSet
+    AIPromptTemplateViewSet,
+    WorkspaceQuestionView,
+    AIProposedActionViewSet,
 )
 
 router = DefaultRouter()
 router.register(r'logs', AIRequestLogViewSet, basename='ai-log')
 router.register(r'templates', AIPromptTemplateViewSet, basename='ai-template')
+router.register(r'actions', AIProposedActionViewSet, basename='ai-action')
 
 urlpatterns = [
     path('summarize/', SummarizeView.as_view(), name='ai-summarize'),
@@ -25,6 +28,7 @@ urlpatterns = [
     path('analyze-risk/', AnalyzeRiskView.as_view(), name='ai-analyze-risk'),
     path('generate-retro/', GenerateRetroView.as_view(), name='ai-generate-retro'),
     path('balance-workload/', BalanceWorkloadView.as_view(), name='ai-balance-workload'),
+    path('workspace/ask/', WorkspaceQuestionView.as_view(), name='ai-workspace-ask'),
     path('', include(router.urls)),
 ]
 

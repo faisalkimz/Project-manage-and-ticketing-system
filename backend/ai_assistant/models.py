@@ -3,6 +3,7 @@ from django.contrib.auth import get_user_model
 
 User = get_user_model()
 
+
 class AIPromptTemplate(models.Model):
     # Null marks a shared/platform prompt; a company's administrators manage
     # only their own company's prompts.
@@ -19,6 +20,7 @@ class AIPromptTemplate(models.Model):
     def __str__(self):
         return self.name
 
+
 class AIRequestLog(models.Model):
     REQUEST_TYPES = [
         ('SUMMARIZE', 'Summarize'),
@@ -26,6 +28,7 @@ class AIRequestLog(models.Model):
         ('SUGGEST', 'Task Suggestion'),
         ('RISK', 'Risk Analysis'),
         ('GENERATE', 'Content Generation'),
+        ('QA', 'Workspace Question Answering'),
     ]
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='ai_requests')
@@ -39,3 +42,40 @@ class AIRequestLog(models.Model):
 
     def __str__(self):
         return f"{self.request_type} by {self.user}"
+
+
+class AIProposedAction(models.Model):
+    """A requested AI write that waits for the user's confirmation."""
+
+    class Action(models.TextChoices):
+        CREATE_TASK = 'CREATE_TASK', 'Create task'
+        UPDATE_TASK_STATUS = 'UPDATE_TASK_STATUS', 'Update task status'
+        CREATE_TICKET = 'CREATE_TICKET', 'Create ticket'
+        CREATE_SUBTASKS = 'CREATE_SUBTASKS', 'Create subtasks'
+
+    class Status(models.TextChoices):
+        PENDING = 'PENDING', 'Waiting for confirmation'
+        EXECUTED = 'EXECUTED', 'Executed'
+        CANCELLED = 'CANCELLED', 'Cancelled'
+        FAILED = 'FAILED', 'Failed'
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='ai_proposed_actions')
+    enterprise = models.ForeignKey(
+        'users.Enterprise', on_delete=models.CASCADE, null=True, blank=True,
+        related_name='ai_proposed_actions',
+    )
+    action = models.CharField(max_length=30, choices=Action.choices)
+    payload = models.JSONField(default=dict)
+    summary = models.TextField()
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
+    result = models.JSONField(default=dict, blank=True)
+    error = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    resolved_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'{self.action} by {self.user} ({self.status})'

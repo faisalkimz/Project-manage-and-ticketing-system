@@ -146,3 +146,212 @@ class AIObjectScopeTests(APITestCase):
             self.AIPromptTemplate.objects.get(id=res.data['id']).enterprise_id,
             self.company_a.id,
         )
+
+
+class AIWorkspaceQATests(APITestCase):
+    """Workspace answers use real rows and writes wait for confirmation."""
+
+    def setUp(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from users.models import Enterprise
+        from projects.models import Project, ProjectMember, ProjectStatus, Task
+        from tickets.models import Ticket
+        from knowledge.models import Document, WikiPage
+
+        self.company_a = Enterprise.objects.create(name='QA Co', domain='qa.test')
+        self.company_b = Enterprise.objects.create(name='Other QA Co', domain='other-qa.test')
+        self.owner = User.objects.create_user(
+            username='qa_owner', email='owner@qa.test', password='Password123!',
+            role='ADMIN', enterprise=self.company_a,
+        )
+        self.viewer = User.objects.create_user(
+            username='qa_viewer', email='viewer@qa.test', password='Password123!',
+            role='MEMBER', enterprise=self.company_a,
+        )
+        self.outsider = User.objects.create_user(
+            username='qa_outsider', email='outsider@other-qa.test', password='Password123!',
+            role='ADMIN', enterprise=self.company_b,
+        )
+        self.project = Project.objects.create(name='Alpha Project', key='ALPHA', created_by=self.owner)
+        self.project.members.add(self.owner, self.viewer)
+        ProjectMember.objects.create(project=self.project, user=self.viewer, role='VIEWER')
+        self.shipped = ProjectStatus.objects.create(
+            project=self.project, name='Shipped', category='DONE', order=2,
+        )
+        self.overdue = Task.objects.create(
+            project=self.project, title='Fix overdue billing', status='TODO',
+            due_date=timezone.now() - timedelta(days=2),
+        )
+        self.done_task = Task.objects.create(
+            project=self.project, title='Finished task', status='DONE',
+            due_date=timezone.now() - timedelta(days=3),
+        )
+        self.ticket = Ticket.objects.create(
+            title='Printer outage', description='The floor printer is down.',
+            submitted_by=self.owner, priority='HIGH',
+        )
+
+        other_project = Project.objects.create(name='Secret Project B', key='SECB', created_by=self.outsider)
+        Task.objects.create(
+            project=other_project, title='Secret task B', status='TODO',
+            due_date=timezone.now() - timedelta(days=4),
+        )
+        Ticket.objects.create(title='Secret ticket B', description='B only', submitted_by=self.outsider)
+        Document.objects.create(
+            title='Deployment guide', description='Steps for release', is_public=True,
+            uploaded_by=self.owner,
+        )
+        Document.objects.create(
+            title='Secret guide B', description='B only', is_public=True,
+            uploaded_by=self.outsider,
+        )
+        WikiPage.objects.create(
+            title='Onboarding handbook', slug='onboarding-a', content='Welcome steps',
+            created_by=self.owner, is_public=True,
+        )
+        WikiPage.objects.create(
+            title='Secret handbook B', slug='onboarding-b', content='B only',
+            created_by=self.outsider, is_public=True,
+        )
+        self.client.force_authenticate(user=self.owner)
+
+    def test_question_answers_from_real_visible_data_only(self):
+        res = self.client.post('/api/ai/workspace/ask/', {'question': 'What tasks are overdue?'}, format='json')
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        self.assertIn('Fix overdue billing', res.data['answer'])
+        self.assertNotIn('Finished task', res.data['answer'])
+        self.assertNotIn('Secret task B', res.data['answer'])
+        source_titles = [s['title'] for s in res.data['sources']]
+        self.assertIn('Fix overdue billing', source_titles)
+        self.assertNotIn('Secret task B', source_titles)
+
+        res = self.client.post('/api/ai/workspace/ask/', {'question': 'Show open tickets'}, format='json')
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        self.assertIn('Printer outage', res.data['answer'])
+        self.assertNotIn('Secret ticket B', res.data['answer'])
+        self.assertNotIn('Secret ticket B', [s['title'] for s in res.data['sources']])
+
+        res = self.client.post('/api/ai/workspace/ask/', {'question': 'Where is the deployment guide?'}, format='json')
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        source_titles = [s['title'] for s in res.data['sources']]
+        self.assertIn('Deployment guide', source_titles)
+        self.assertNotIn('Secret guide B', source_titles)
+
+        from .models import AIRequestLog
+        self.assertTrue(AIRequestLog.objects.filter(user=self.owner, request_type='QA').exists())
+
+        self.client.force_authenticate(user=self.outsider)
+        res = self.client.post('/api/ai/workspace/ask/', {'question': 'deployment guide'}, format='json')
+        titles = [s['title'] for s in res.data['sources']]
+        self.assertNotIn('Deployment guide', titles)
+        self.assertIn('Secret guide B', titles)
+
+    def test_ask_can_propose_a_task_that_waits_for_confirmation(self):
+        from projects.models import Task
+        before = Task.objects.filter(project=self.project).count()
+        res = self.client.post(
+            '/api/ai/workspace/ask/',
+            {'question': 'create task: Fix billing page in project Alpha'},
+            format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        self.assertEqual(Task.objects.filter(project=self.project).count(), before)
+        proposal = res.data['proposed_action']
+        self.assertIsNotNone(proposal)
+        self.assertEqual(proposal['action'], 'CREATE_TASK')
+        self.assertEqual(proposal['status'], 'PENDING')
+
+        confirmed = self.client.post(f"/api/ai/actions/{proposal['id']}/confirm/")
+        self.assertEqual(confirmed.status_code, status.HTTP_200_OK, confirmed.data)
+        self.assertEqual(confirmed.data['status'], 'EXECUTED')
+        self.assertEqual(confirmed.data['result']['type'], 'task')
+        task = Task.objects.get(title='Fix billing page')
+        self.assertEqual(task.project, self.project)
+        self.assertEqual(Task.objects.filter(project=self.project).count(), before + 1)
+
+        again = self.client.post(f"/api/ai/actions/{proposal['id']}/confirm/")
+        self.assertEqual(again.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_propose_update_status_and_create_ticket_and_cancel(self):
+        from projects.models import Task
+        from tickets.models import Ticket
+        from .models import AIProposedAction
+
+        res = self.client.post('/api/ai/actions/propose/', {
+            'action': 'UPDATE_TASK_STATUS',
+            'payload': {'task_id': self.overdue.id, 'status': 'DONE'},
+        }, format='json')
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+        # Project has a custom DONE column, so DONE resolves to that column.
+        self.assertEqual(res.data['payload']['status'], 'Shipped')
+        confirmed = self.client.post(f"/api/ai/actions/{res.data['id']}/confirm/")
+        self.assertEqual(confirmed.status_code, status.HTTP_200_OK, confirmed.data)
+        self.overdue.refresh_from_db()
+        self.assertEqual(self.overdue.status, 'Shipped')
+
+        res = self.client.post('/api/ai/actions/propose/', {
+            'action': 'CREATE_TICKET',
+            'payload': {'title': 'New login issue', 'priority': 'HIGH'},
+        }, format='json')
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+        confirmed = self.client.post(f"/api/ai/actions/{res.data['id']}/confirm/")
+        self.assertEqual(confirmed.status_code, status.HTTP_200_OK, confirmed.data)
+        ticket = Ticket.objects.get(title='New login issue')
+        self.assertEqual(ticket.submitted_by, self.owner)
+        self.assertEqual(ticket.priority, 'HIGH')
+
+        res = self.client.post('/api/ai/actions/propose/', {
+            'action': 'CREATE_TASK',
+            'payload': {'project_id': self.project.id, 'title': 'Cancelled task'},
+        }, format='json')
+        cancelled = self.client.post(f"/api/ai/actions/{res.data['id']}/cancel/")
+        self.assertEqual(cancelled.status_code, status.HTTP_200_OK, cancelled.data)
+        self.assertEqual(cancelled.data['status'], 'CANCELLED')
+        self.assertFalse(Task.objects.filter(title='Cancelled task').exists())
+        self.assertFalse(AIProposedAction.objects.filter(
+            user=self.owner, status='EXECUTED', summary__contains='Cancelled task',
+        ).exists())
+
+    def test_viewer_cannot_propose_writes_and_other_user_cannot_confirm(self):
+        from .models import AIProposedAction
+        self.client.force_authenticate(user=self.viewer)
+        res = self.client.post('/api/ai/actions/propose/', {
+            'action': 'CREATE_TASK',
+            'payload': {'project_id': self.project.id, 'title': 'Viewer task'},
+        }, format='json')
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertFalse(AIProposedAction.objects.filter(user=self.viewer).exists())
+
+        self.client.force_authenticate(user=self.owner)
+        res = self.client.post('/api/ai/actions/propose/', {
+            'action': 'CREATE_TASK',
+            'payload': {'project_id': self.project.id, 'title': 'Owner task'},
+        }, format='json')
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+        proposal_id = res.data['id']
+
+        self.client.force_authenticate(user=self.outsider)
+        self.assertEqual(self.client.get('/api/ai/actions/').data, [])
+        blocked = self.client.post(f'/api/ai/actions/{proposal_id}/confirm/')
+        self.assertEqual(blocked.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_subtask_action_creates_children_only_after_confirmation(self):
+        from projects.models import Task
+        res = self.client.post('/api/ai/actions/propose/', {
+            'action': 'CREATE_SUBTASKS',
+            'payload': {
+                'task_id': self.overdue.id,
+                'subtasks': [
+                    {'title': 'Check invoice data', 'priority': 'HIGH'},
+                    {'title': 'Call the customer', 'priority': 'LOW'},
+                ],
+            },
+        }, format='json')
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+        self.assertEqual(Task.objects.filter(parent_task=self.overdue).count(), 0)
+        confirmed = self.client.post(f"/api/ai/actions/{res.data['id']}/confirm/")
+        self.assertEqual(confirmed.status_code, status.HTTP_200_OK, confirmed.data)
+        children = list(Task.objects.filter(parent_task=self.overdue).values_list('title', flat=True))
+        self.assertEqual(set(children), {'Check invoice data', 'Call the customer'})
+

@@ -1,9 +1,10 @@
 from rest_framework.views import APIView
 from rest_framework import viewsets, permissions, status
+from rest_framework.decorators import action
 from rest_framework.response import Response
 from django.db.models import Q
 from .services import AIService
-from .models import AIRequestLog, AIPromptTemplate
+from .models import AIProposedAction, AIRequestLog, AIPromptTemplate
 from rest_framework import serializers
 
 class AIRequestLogSerializer(serializers.ModelSerializer):
@@ -16,6 +17,19 @@ class AIPromptTemplateSerializer(serializers.ModelSerializer):
         model = AIPromptTemplate
         fields = '__all__'
         read_only_fields = ['enterprise']
+
+
+class AIProposedActionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = AIProposedAction
+        fields = [
+            'id', 'action', 'payload', 'summary', 'status', 'result', 'error',
+            'created_at', 'expires_at', 'resolved_at',
+        ]
+        read_only_fields = [
+            'action', 'payload', 'summary', 'status', 'result', 'error',
+            'created_at', 'expires_at', 'resolved_at',
+        ]
 
 class SummarizeView(APIView):
     permission_classes = [permissions.IsAuthenticated]
@@ -229,3 +243,83 @@ class BalanceWorkloadView(APIView):
             done_statuses=done_statuses if 'done_statuses' in locals() else None,
         )
         return Response(result)
+
+
+class WorkspaceQuestionView(APIView):
+    """Answer a question from the caller's real workspace data."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        from rest_framework.exceptions import ValidationError
+        from .workspace import ask_workspace
+
+        question = request.data.get('question') or request.data.get('text') or ''
+        try:
+            result = ask_workspace(question, request.user)
+        except ValidationError as exc:
+            return Response({'error': str(exc.detail if hasattr(exc, 'detail') else exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        proposal = result.pop('proposed_action', None)
+        result['proposed_action'] = (
+            AIProposedActionSerializer(proposal).data if proposal is not None else None
+        )
+        return Response(result)
+
+
+class AIProposedActionViewSet(viewsets.ReadOnlyModelViewSet):
+    """List the caller's AI write proposals, propose one, or confirm/cancel it."""
+
+    permission_classes = [permissions.IsAuthenticated]
+    serializer_class = AIProposedActionSerializer
+
+    def get_queryset(self):
+        qs = AIProposedAction.objects.filter(user=self.request.user).order_by('-created_at')
+        status_filter = self.request.query_params.get('status')
+        if status_filter:
+            qs = qs.filter(status=status_filter.upper())
+        return qs
+
+    @action(detail=False, methods=['post'])
+    def propose(self, request):
+        from rest_framework.exceptions import PermissionDenied, ValidationError
+        from .workspace import create_proposal
+
+        action = str(request.data.get('action') or '').upper()
+        payload = request.data.get('payload') or {}
+        try:
+            proposal = create_proposal(request.user, action, payload)
+        except PermissionDenied:
+            raise
+        except ValidationError as exc:
+            return Response({'error': exc.detail}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(self.get_serializer(proposal).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=['post'])
+    def confirm(self, request, pk=None):
+        from rest_framework.exceptions import ValidationError
+        from .workspace import execute_proposal
+
+        proposal = self.get_object()
+        if proposal.status != AIProposedAction.Status.PENDING:
+            return Response(
+                {'error': 'This action was already handled.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            proposal = execute_proposal(proposal, request.user)
+        except ValidationError as exc:
+            return Response({'error': exc.detail}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(self.get_serializer(proposal).data)
+
+    @action(detail=True, methods=['post'])
+    def cancel(self, request, pk=None):
+        from rest_framework.exceptions import ValidationError
+        from .workspace import cancel_proposal
+
+        proposal = self.get_object()
+        try:
+            proposal = cancel_proposal(proposal)
+        except ValidationError as exc:
+            return Response({'error': exc.detail}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(self.get_serializer(proposal).data)

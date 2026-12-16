@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import {
     Home, Inbox, Briefcase, Layers, MessageSquare, Activity, BarChart, Users,
     PieChart, BookOpen, MessagesSquare, Zap, Cpu, Clock, Settings, Star,
-    Menu, X, LogOut, Search, LayoutDashboard, ChevronRight, ClipboardList
+    Menu, X, LogOut, Search, LayoutDashboard, ChevronRight, ClipboardList, Sparkles
 } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import useAuthStore from '../store/authStore';
@@ -59,6 +59,7 @@ const Sidebar = ({ isOpen, onClose, isMobile, onOpenSearch }) => {
             label: 'Workspace',
             items: [
                 { name: 'Team', path: '/team', icon: Users, roles: ['ADMIN', 'DEVELOPER', 'PROJECT_MANAGER'] },
+                { name: 'AI Assistant', path: '/assistant', icon: Sparkles },
                 { name: 'Messages', path: '/messages', icon: MessagesSquare },
                 { name: 'Knowledge', path: '/knowledge', icon: BookOpen },
                 { name: 'Automation', path: '/automation', icon: Zap },
