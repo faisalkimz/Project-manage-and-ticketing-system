@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import {
     Home, Inbox, Briefcase, Layers, MessageSquare, Activity, BarChart, Users,
     PieChart, BookOpen, MessagesSquare, Zap, Cpu, Clock, Settings, Star,
-    Menu, X, LogOut, Search, LayoutDashboard, ChevronRight, ClipboardList, Sparkles
+    Menu, X, LogOut, Search, LayoutDashboard, ChevronRight, ClipboardList, Sparkles, CheckSquare
 } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import useAuthStore from '../store/authStore';
@@ -39,6 +39,7 @@ const Sidebar = ({ isOpen, onClose, isMobile, onOpenSearch }) => {
             label: null,
             items: [
                 { name: 'Home', path: '/', icon: Home },
+                { name: 'My Tasks', path: '/my-tasks', icon: CheckSquare },
                 { name: 'Inbox', path: '/notifications', icon: Inbox, badge: notifications.filter(n => !n.is_read).length },
                 { name: 'Projects', path: '/projects', icon: Briefcase },
                 { name: 'Tickets', path: '/tickets', icon: MessageSquare },

@@ -3,6 +3,7 @@ from datetime import date, timedelta
 
 from django.apps import apps as django_apps
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.utils import timezone
 from rest_framework.test import APITestCase
 from rest_framework import status
 from users.models import User, Enterprise
@@ -207,6 +208,115 @@ class ProjectRiskAndBudgetTests(APITestCase):
             self.client.delete(f'/api/projects/risks/{risk.id}/').status_code,
             status.HTTP_404_NOT_FOUND,
         )
+
+
+class MyTasksEndpointTests(APITestCase):
+    """My Tasks returns real assigned work, and never crosses company or project access."""
+
+    def setUp(self):
+        self.org_a = Enterprise.objects.create(name='My Tasks Org A', domain='mytasks-a.test')
+        self.org_b = Enterprise.objects.create(name='My Tasks Org B', domain='mytasks-b.test')
+        self.alice = User.objects.create_user(
+            username='mytasks_alice', email='alice@mytasks-a.test', password='Password123!',
+            role='ADMIN', enterprise=self.org_a,
+        )
+        self.bob = User.objects.create_user(
+            username='mytasks_bob', email='bob@mytasks-a.test', password='Password123!',
+            role='MEMBER', enterprise=self.org_a,
+        )
+        self.outsider = User.objects.create_user(
+            username='mytasks_outsider', email='outsider@mytasks-b.test', password='Password123!',
+            role='ADMIN', enterprise=self.org_b,
+        )
+        self.project_a = Project.objects.create(
+            name='Private Alpha', key='MYA', created_by=self.alice, visibility='PRIVATE',
+        )
+        self.project_a.members.add(self.alice)
+        self.project_b = Project.objects.create(
+            name='Other Beta', key='MYB', created_by=self.outsider, visibility='PRIVATE',
+        )
+        self.project_b.members.add(self.outsider)
+        self.url = '/api/projects/tasks/my-tasks/'
+
+    def test_returns_only_tasks_assigned_to_the_caller_and_hides_archived(self):
+        own = Task.objects.create(
+            project=self.project_a, title='Own task', assigned_to=self.alice,
+            due_date=timezone.now() + timedelta(days=1),
+        )
+        multi = Task.objects.create(project=self.project_a, title='Shared task')
+        multi.assignees.add(self.alice)
+        done = Task.objects.create(
+            project=self.project_a, title='Done task', assigned_to=self.alice, status='DONE',
+        )
+        other_user_task = Task.objects.create(
+            project=self.project_a, title='Other user task', assigned_to=self.bob,
+        )
+        Task.objects.create(project=self.project_a, title='Unassigned task')
+        archived = Task.objects.create(
+            project=self.project_a, title='Archived task', assigned_to=self.alice, is_archived=True,
+        )
+
+        self.client.force_authenticate(user=self.alice)
+        res = self.client.get(self.url)
+
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        ids = [row['id'] for row in res.data]
+        self.assertIn(own.id, ids)
+        self.assertIn(multi.id, ids)
+        self.assertIn(done.id, ids)
+        self.assertNotIn(archived.id, ids)
+        self.assertNotIn(other_user_task.id, ids)
+        done_row = next(row for row in res.data if row['id'] == done.id)
+        self.assertEqual(done_row['status_category'], 'DONE')
+
+    def test_other_company_task_is_hidden_even_if_it_names_the_caller(self):
+        foreign_task = Task.objects.create(
+            project=self.project_a, title='Foreign assigned task', assigned_to=self.outsider,
+        )
+        own_task = Task.objects.create(
+            project=self.project_b, title='Own company task', assigned_to=self.outsider,
+        )
+
+        self.client.force_authenticate(user=self.outsider)
+        res = self.client.get(self.url)
+
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual([row['id'] for row in res.data], [own_task.id])
+        filtered = self.client.get(f'{self.url}?project_id={self.project_a.id}')
+        self.assertEqual(filtered.status_code, status.HTTP_200_OK)
+        self.assertEqual(filtered.data, [])
+        self.assertEqual(
+            self.client.get(f'/api/projects/tasks/{foreign_task.id}/').status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_same_company_user_without_project_access_does_not_see_assigned_task(self):
+        task = Task.objects.create(
+            project=self.project_a, title='Private assigned task', assigned_to=self.bob,
+        )
+        self.client.force_authenticate(user=self.bob)
+
+        self.assertEqual(self.client.get(self.url).data, [])
+
+        self.project_a.members.add(self.bob)
+        self.assertEqual(
+            [row['id'] for row in self.client.get(self.url).data], [task.id],
+        )
+
+        self.project_a.members.remove(self.bob)
+        self.assertEqual(self.client.get(self.url).data, [])
+
+    def test_search_and_authentication_are_enforced(self):
+        Task.objects.create(project=self.project_a, title='Fix login', assigned_to=self.alice)
+        Task.objects.create(project=self.project_a, title='Write notes', assigned_to=self.alice)
+        self.client.force_authenticate(user=self.alice)
+
+        res = self.client.get(f'{self.url}?search=login')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual([row['title'] for row in res.data], ['Fix login'])
+
+        self.client.force_authenticate(user=None)
+        self.assertEqual(self.client.get(self.url).status_code, status.HTTP_401_UNAUTHORIZED)
 
 
 class TaskKeyReuseTests(APITestCase):

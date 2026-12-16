@@ -982,6 +982,17 @@ class TaskViewSet(viewsets.ModelViewSet):
             return qs.filter(project_id=project_id)
         return qs
 
+    @action(detail=False, methods=['get'], url_path='my-tasks')
+    def my_tasks(self, request):
+        """Tasks assigned to the caller in projects the caller can read."""
+        queryset = self.filter_queryset(self.get_queryset()).filter(
+            Q(assigned_to=request.user) | Q(assignees=request.user),
+            is_archived=False,
+        ).prefetch_related(
+            'assignees', 'watchers', 'project__custom_statuses'
+        ).distinct().order_by(F('due_date').asc(nulls_last=True), 'id')
+        serializer = self.get_serializer(queryset, many=True)
+        return Response(serializer.data)
 
     @action(detail=False, methods=['get'], url_path='ical')
     def ical_feed(self, request):

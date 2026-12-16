@@ -272,8 +272,8 @@ const Dashboard = () => {
                         <section className="panel">
                             <div className="panel-header">
                                 <h2 className="panel-title">Assigned to you</h2>
-                                <Link to="/timeline" className="text-[12px] text-[#697180] hover:text-[#3B54D6] flex items-center gap-1">
-                                    Timeline <ArrowRight size={12} />
+                                <Link to="/my-tasks" className="text-[12px] text-[#697180] hover:text-[#3B54D6] flex items-center gap-1">
+                                    View all <ArrowRight size={12} />
                                 </Link>
                             </div>
                             {loading ? (

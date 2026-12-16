@@ -36,6 +36,7 @@ import InviteAccept from './pages/InviteAccept';
 import Forms from './pages/Forms';
 import PublicForm from './pages/PublicForm';
 import AIAssistant from './pages/AIAssistant';
+import MyTasks from './pages/MyTasks';
 import GlobalSearch from './components/GlobalSearch';
 import ProtectedRoute from './components/ProtectedRoute';
 import useAuthStore from './store/authStore';
@@ -190,6 +191,7 @@ function App() {
           <Route path="/" element={<MainLayout />}>
             <Route index element={<RootPage />} />
             <Route path="dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+            <Route path="my-tasks" element={<ProtectedRoute><MyTasks /></ProtectedRoute>} />
             <Route path="projects" element={<ProtectedRoute><Projects /></ProtectedRoute>} />
             <Route path="projects/:id" element={<ProtectedRoute><ProjectDetails /></ProtectedRoute>} />
             <Route path="projects/:id/tasks/:taskId" element={<ProtectedRoute><ProjectDetails /></ProtectedRoute>} />
