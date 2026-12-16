@@ -49,6 +49,42 @@ class TimeEntry(models.Model):
     def __str__(self):
         return f"{self.user.username} - {self.task.title if self.task else 'Misc'} ({self.duration_minutes}m)"
 
+class Timesheet(models.Model):
+    """A person's time for one week, sent to a manager for approval."""
+
+    class Status(models.TextChoices):
+        DRAFT = 'DRAFT', 'Draft'
+        SUBMITTED = 'SUBMITTED', 'Submitted'
+        APPROVED = 'APPROVED', 'Approved'
+        REJECTED = 'REJECTED', 'Rejected'
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='timesheets')
+    week_start = models.DateField(help_text='Monday that starts the week.')
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.DRAFT)
+    submitted_at = models.DateTimeField(null=True, blank=True)
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='reviewed_timesheets',
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    rejection_reason = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-week_start']
+        constraints = [
+            models.UniqueConstraint(fields=['user', 'week_start'], name='unique_timesheet_per_week'),
+        ]
+
+    @property
+    def week_end(self):
+        import datetime
+        return self.week_start + datetime.timedelta(days=6)
+
+    def __str__(self):
+        return f"{self.user.username} - week {self.week_start} ({self.status})"
+
 class ResourceHoliday(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='holidays')
     name = models.CharField(max_length=100)

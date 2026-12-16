@@ -1,11 +1,14 @@
-from rest_framework import viewsets, status
+from rest_framework import viewsets, status, mixins
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from users.utils import user_role_in
-from .models import TimeEntry, WorkSchedule, ResourceHoliday
-from .serializers import TimeEntrySerializer, WorkScheduleSerializer, ResourceHolidaySerializer
+from .models import TimeEntry, WorkSchedule, ResourceHoliday, Timesheet
+from .serializers import (
+    TimeEntrySerializer, WorkScheduleSerializer, ResourceHolidaySerializer,
+    TimesheetSerializer,
+)
 from django.utils import timezone
 from django.db.models import Sum, Q
 from core_api.csv_safety import safe_csv_row
@@ -255,6 +258,170 @@ class WorkScheduleViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         self._assert_target_user(serializer.validated_data.get('user'))
         serializer.save()
+
+
+class TimesheetViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
+    """Weekly timesheets: people submit their week, managers decide it."""
+    serializer_class = TimesheetSerializer
+    permission_classes = [IsAuthenticated]
+    MANAGER_ROLES = ('ADMIN', 'MANAGER', 'PROJECT_MANAGER')
+
+    def get_queryset(self):
+        user = self.request.user
+        qs = Timesheet.objects.select_related('user', 'reviewed_by')
+        if user.is_superuser:
+            pass
+        elif user_role_in(user, self.MANAGER_ROLES) and user.enterprise_id:
+            qs = qs.filter(Q(user__enterprise_id=user.enterprise_id) | Q(user=user))
+        else:
+            qs = qs.filter(user=user)
+        status_param = self.request.query_params.get('status')
+        if status_param:
+            qs = qs.filter(status=status_param)
+        return qs
+
+    def _period_entries(self, user, week_start):
+        from datetime import timedelta
+        end = week_start + timedelta(days=6)
+        return TimeEntry.objects.filter(
+            user=user, start_time__date__range=(week_start, end), is_running=False,
+        )
+
+    def _assert_reviewer(self, sheet):
+        user = self.request.user
+        if user.pk == sheet.user_id:
+            raise PermissionDenied('You cannot decide your own timesheet.')
+        if user.is_superuser:
+            return
+        if not (
+            user_role_in(user, self.MANAGER_ROLES)
+            and user.enterprise_id
+            and sheet.user.enterprise_id == user.enterprise_id
+        ):
+            raise PermissionDenied('Only a manager in the same company can decide this timesheet.')
+
+    @action(detail=False, methods=['post'])
+    def submit(self, request):
+        from datetime import date, timedelta
+
+        raw = request.data.get('week_start')
+        if raw:
+            try:
+                parsed = date.fromisoformat(str(raw)[:10])
+            except ValueError:
+                return Response(
+                    {'error': 'Use a date in YYYY-MM-DD form.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+        else:
+            parsed = timezone.localdate()
+        week_start = parsed - timedelta(days=parsed.weekday())
+        entries = self._period_entries(request.user, week_start)
+        if not entries.exists():
+            return Response(
+                {'error': 'There are no time entries in that week.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        sheet = Timesheet.objects.filter(user=request.user, week_start=week_start).first()
+        if sheet and sheet.status in (Timesheet.Status.SUBMITTED, Timesheet.Status.APPROVED):
+            return Response(
+                {'error': f'This week is already {sheet.status.lower()}.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        total = sum(entry.duration_minutes or 0 for entry in entries)
+        schedule = WorkSchedule.objects.filter(user=request.user).first()
+        if schedule:
+            work_days = [d for d in str(schedule.work_days).split(',') if d.strip()]
+            capacity_minutes = int(
+                float(schedule.daily_capacity_hours) * max(1, len(work_days)) * 60
+            )
+        else:
+            capacity_minutes = 40 * 60
+        if capacity_minutes and total > capacity_minutes:
+            return Response(
+                {'error': (
+                    f'This week has {total / 60:g} hours. The work schedule allows '
+                    f'{capacity_minutes / 60:g} hours.'
+                )},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        created = sheet is None
+        if created:
+            sheet = Timesheet(user=request.user, week_start=week_start)
+        was_rejected = sheet.status == Timesheet.Status.REJECTED
+        sheet.status = Timesheet.Status.SUBMITTED
+        sheet.submitted_at = timezone.now()
+        sheet.reviewed_by = None
+        sheet.reviewed_at = None
+        sheet.rejection_reason = ''
+        sheet.save()
+        if was_rejected:
+            entries.update(
+                approval_status='PENDING', approved_by=None, approved_at=None,
+                rejection_reason='',
+            )
+        return Response(
+            self.get_serializer(sheet).data,
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
+
+    @action(detail=True, methods=['post'])
+    def approve(self, request, pk=None):
+        from activity.models import AuditLog
+
+        sheet = self.get_object()
+        self._assert_reviewer(sheet)
+        if sheet.status != Timesheet.Status.SUBMITTED:
+            return Response(
+                {'error': 'Only a submitted timesheet can be approved.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        now = timezone.now()
+        sheet.status = Timesheet.Status.APPROVED
+        sheet.reviewed_by = request.user
+        sheet.reviewed_at = now
+        sheet.rejection_reason = ''
+        sheet.save()
+        self._period_entries(sheet.user, sheet.week_start).update(
+            approval_status='APPROVED', approved_by=request.user, approved_at=now,
+            rejection_reason='',
+        )
+        AuditLog.objects.create(
+            user=request.user, action='APPROVE_TIMESHEET', content_object=sheet,
+            details={'week_start': str(sheet.week_start), 'user': sheet.user_id},
+        )
+        return Response(self.get_serializer(sheet).data)
+
+    @action(detail=True, methods=['post'])
+    def reject(self, request, pk=None):
+        from activity.models import AuditLog
+
+        sheet = self.get_object()
+        self._assert_reviewer(sheet)
+        if sheet.status != Timesheet.Status.SUBMITTED:
+            return Response(
+                {'error': 'Only a submitted timesheet can be rejected.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        reason = str(request.data.get('reason', '') or '').strip()
+        now = timezone.now()
+        sheet.status = Timesheet.Status.REJECTED
+        sheet.reviewed_by = request.user
+        sheet.reviewed_at = now
+        sheet.rejection_reason = reason
+        sheet.save()
+        self._period_entries(sheet.user, sheet.week_start).update(
+            approval_status='REJECTED', approved_by=request.user, approved_at=now,
+            rejection_reason=reason,
+        )
+        AuditLog.objects.create(
+            user=request.user, action='REJECT_TIMESHEET', content_object=sheet,
+            details={'week_start': str(sheet.week_start), 'user': sheet.user_id, 'reason': reason},
+        )
+        return Response(self.get_serializer(sheet).data)
 
 
 class ResourceHolidayViewSet(viewsets.ModelViewSet):
