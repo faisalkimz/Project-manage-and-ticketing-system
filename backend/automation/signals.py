@@ -7,6 +7,8 @@ Supported trigger types:
   - STATUS_CHANGE      — .status has a new value
   - ASSIGNMENT         — the single assignee changes, or the assignee list changes
   - COMMENT_ADDED      — a comment is added to a Task or Ticket
+  - PRIORITY_CHANGE    — .priority has a new value
+  - DUE_DATE_CHANGED   — .due_date (or .sla_due_date) has a new value
   - DUE_DATE_APPROACHING — run by the ``run_due_date_automations`` command
 
 The heavy lifting (condition evaluation + action dispatch) lives in utils.py
@@ -33,9 +35,21 @@ def _capture_old_values(sender, instance, **kwargs):
         old = sender.objects.get(pk=instance.pk)
         instance._pre_save_status = old.status
         instance._pre_save_assigned = getattr(old, 'assigned_to_id', None)
+        instance._pre_save_priority = getattr(old, 'priority', None)
+        if hasattr(old, 'due_date'):
+            due_field = 'due_date'
+        elif hasattr(old, 'sla_due_date'):
+            due_field = 'sla_due_date'
+        else:
+            due_field = None
+        instance._pre_save_due_field = due_field
+        instance._pre_save_due = getattr(old, due_field, None) if due_field else None
     except sender.DoesNotExist:
         instance._pre_save_status = None
         instance._pre_save_assigned = None
+        instance._pre_save_priority = None
+        instance._pre_save_due_field = None
+        instance._pre_save_due = None
 
 
 # ---------------------------------------------------------------------------
@@ -95,6 +109,16 @@ def _trigger_automation_rules(sender, instance, created, **kwargs):
     old_assigned = getattr(instance, '_pre_save_assigned', None)
     if old_assigned != getattr(instance, 'assigned_to_id', None):
         _evaluate(instance, 'ASSIGNMENT')
+
+    old_priority = getattr(instance, '_pre_save_priority', None)
+    if old_priority != getattr(instance, 'priority', old_priority):
+        _evaluate(instance, 'PRIORITY_CHANGE')
+
+    due_field = getattr(instance, '_pre_save_due_field', None)
+    if due_field is not None:
+        old_due = getattr(instance, '_pre_save_due', None)
+        if old_due != getattr(instance, due_field, old_due):
+            _evaluate(instance, 'DUE_DATE_CHANGED')
 
 
 # ---------------------------------------------------------------------------

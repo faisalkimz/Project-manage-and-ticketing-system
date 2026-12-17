@@ -23,7 +23,7 @@ from .models import (
     WorkflowRule,
 )
 from .net import DeliveryTarget, _PinnedAddressAdapter, delivery_target
-from .utils import execute_workflow_rule, send_webhook
+from .utils import evaluate_conditions, execute_workflow_rule, send_webhook
 
 
 class AutomationApiTests(APITestCase):
@@ -660,3 +660,258 @@ class AutomationRuleCompanyScopeTests(APITestCase):
         )
         call_command('run_due_date_automations', stdout=StringIO())
         self.assertEqual(WorkflowExecution.objects.filter(rule=rule).count(), 1)
+
+
+class AutomationExtensionTests(APITestCase):
+    """New trigger types, condition operators and actions stay company-safe."""
+
+    def setUp(self):
+        self.company_a = Enterprise.objects.create(name='Ext A', domain='ext-a.test')
+        self.company_b = Enterprise.objects.create(name='Ext B', domain='ext-b.test')
+        self.admin_a = User.objects.create_user(
+            username='ext_admin_a', email='admin@ext-a.test', password='Password123!',
+            role='ADMIN', enterprise=self.company_a,
+        )
+        self.member_a = User.objects.create_user(
+            username='ext_member_a', email='member@ext-a.test', password='Password123!',
+            role='MEMBER', enterprise=self.company_a,
+        )
+        self.outsider_b = User.objects.create_user(
+            username='ext_outsider_b', email='out@ext-b.test', password='Password123!',
+            role='ADMIN', enterprise=self.company_b,
+        )
+        self.project_a = Project.objects.create(
+            name='Ext Board A', key='EXTA', created_by=self.admin_a,
+        )
+        self.project_a.members.add(self.admin_a, self.member_a)
+        self.project_b = Project.objects.create(
+            name='Ext Board B', key='EXTB', created_by=self.outsider_b,
+        )
+        self.project_b.members.add(self.outsider_b)
+        self.task = Task.objects.create(
+            project=self.project_a, title='Fix login page',
+            priority='HIGH', story_points=5, status='TODO',
+        )
+        self.task_ct = ContentType.objects.get_for_model(Task)
+        self.client.force_authenticate(user=self.admin_a)
+
+    def _rule(self, trigger_type='CREATED', actions=None, conditions=None,
+              content_type=None, user=None):
+        return WorkflowRule.objects.create(
+            name=f'{trigger_type} extension rule',
+            target_content_type=content_type or self.task_ct,
+            trigger_type=trigger_type,
+            trigger_conditions=conditions or {},
+            actions=actions or [],
+            created_by=user or self.admin_a,
+            is_active=True,
+        )
+
+    def test_condition_operators_and_groups(self):
+        self.assertTrue(evaluate_conditions({'priority__in': ['HIGH', 'CRITICAL']}, self.task))
+        self.assertFalse(evaluate_conditions({'priority__in': ['LOW']}, self.task))
+        self.assertTrue(evaluate_conditions({'priority': {'not_in': ['LOW']}}, self.task))
+        self.assertTrue(evaluate_conditions({'title__icontains': 'LOGIN'}, self.task))
+        self.assertTrue(evaluate_conditions({'title__startswith': 'Fix'}, self.task))
+        self.assertTrue(evaluate_conditions({'story_points__gte': 5}, self.task))
+        self.assertFalse(evaluate_conditions({'story_points__gt': 5}, self.task))
+        self.assertTrue(evaluate_conditions({'assigned_to__isnull': True}, self.task))
+        self.assertFalse(evaluate_conditions({'assigned_to__isnull': False}, self.task))
+        self.assertTrue(evaluate_conditions({'priority': 'HIGH'}, self.task))
+        self.assertFalse(evaluate_conditions({'priority': 'LOW'}, self.task))
+        self.assertTrue(evaluate_conditions({
+            'all': [
+                {'priority': 'HIGH'},
+                {'any': [
+                    {'story_points__lt': 1},
+                    {'story_points__lte': 5},
+                ]},
+            ],
+        }, self.task))
+        self.assertTrue(evaluate_conditions({'not': {'status': 'DONE'}}, self.task))
+        self.assertFalse(evaluate_conditions({'not': {'status': 'TODO'}}, self.task))
+        # A field that is not on the object is still ignored, as before.
+        self.assertTrue(evaluate_conditions({'days_before': 7}, self.task))
+
+    def test_condition_operator_suffix_controls_action_execution(self):
+        rule = self._rule(
+            trigger_type='UPDATED',
+            conditions={'priority__in': ['HIGH', 'CRITICAL']},
+            actions=[{'type': 'set_priority', 'priority': 'CRITICAL'}],
+        )
+        execution = execute_workflow_rule(rule, self.task, triggered_by=self.admin_a)
+        self.assertTrue(execution.actions_executed[0]['result']['success'])
+        self.task.refresh_from_db()
+        self.assertEqual(self.task.priority, 'CRITICAL')
+
+        low = Task.objects.create(project=self.project_a, title='Low task', priority='LOW')
+        second_rule = self._rule(
+            trigger_type='UPDATED',
+            conditions={'priority__in': ['HIGH']},
+            actions=[{'type': 'set_priority', 'priority': 'CRITICAL'}],
+            user=self.admin_a,
+        )
+        skipped = execute_workflow_rule(second_rule, low, triggered_by=self.admin_a)
+        self.assertEqual(skipped.status, 'PARTIAL')
+        low.refresh_from_db()
+        self.assertEqual(low.priority, 'LOW')
+
+    def test_priority_change_trigger_fires_only_when_priority_changes(self):
+        rule = self._rule(
+            trigger_type='PRIORITY_CHANGE',
+            actions=[{
+                'type': 'send_notification', 'user_ids': [self.admin_a.id],
+                'message': 'Priority changed',
+            }],
+        )
+        self.task.title = 'Rename only'
+        self.task.save()
+        self.assertEqual(WorkflowExecution.objects.filter(rule=rule).count(), 0)
+
+        self.task.priority = 'CRITICAL'
+        self.task.save()
+        self.assertEqual(WorkflowExecution.objects.filter(rule=rule).count(), 1)
+        self.assertEqual(Notification.objects.filter(user=self.admin_a).count(), 1)
+
+    def test_due_date_changed_trigger_fires_when_deadline_changes(self):
+        rule = self._rule(
+            trigger_type='DUE_DATE_CHANGED',
+            actions=[{
+                'type': 'send_notification', 'user_ids': [self.admin_a.id],
+                'message': 'Deadline changed',
+            }],
+        )
+        deadline = timezone.now() + timedelta(days=2)
+        self.task.due_date = deadline
+        self.task.save()
+        self.assertEqual(WorkflowExecution.objects.filter(rule=rule).count(), 1)
+
+        self.task.due_date = deadline
+        self.task.save()
+        self.assertEqual(WorkflowExecution.objects.filter(rule=rule).count(), 1)
+
+    def test_actions_set_priority_set_due_date_and_create_task(self):
+        rule = self._rule(
+            trigger_type='UPDATED',
+            actions=[
+                {'type': 'set_priority', 'priority': 'HIGH'},
+                {'type': 'set_due_date', 'due_in_days': 3},
+                {
+                    'type': 'create_task',
+                    'title': 'Follow up on login',
+                    'description': 'Created by automation',
+                    'priority': 'HIGH',
+                    'assigned_to_id': self.member_a.id,
+                    'due_in_days': 1,
+                },
+            ],
+        )
+        low_task = Task.objects.create(
+            project=self.project_a, title='Source task', priority='LOW',
+        )
+        before = timezone.now()
+        execution = execute_workflow_rule(rule, low_task, triggered_by=self.admin_a)
+        results = [item['result'] for item in execution.actions_executed]
+        self.assertTrue(all(result['success'] for result in results), results)
+
+        low_task.refresh_from_db()
+        self.assertEqual(low_task.priority, 'HIGH')
+        self.assertIsNotNone(low_task.due_date)
+        self.assertGreater(low_task.due_date, before + timedelta(days=2))
+
+        created = Task.objects.get(project=self.project_a, title='Follow up on login')
+        self.assertEqual(created.description, 'Created by automation')
+        self.assertEqual(created.priority, 'HIGH')
+        self.assertEqual(created.assigned_to, self.member_a)
+        self.assertIsNotNone(created.due_date)
+        self.assertTrue(created.key.startswith('EXTA-'))
+
+    def test_update_status_action_uses_task_status_rules(self):
+        from projects.models import ProjectStatus
+
+        ProjectStatus.objects.create(
+            project=self.project_a, name='QA Review', category='REVIEW', order=1,
+        )
+        rule = self._rule(
+            trigger_type='UPDATED',
+            actions=[{'type': 'update_status', 'status': 'QA Review'}],
+        )
+        execution = execute_workflow_rule(rule, self.task, triggered_by=self.admin_a)
+        self.assertTrue(execution.actions_executed[0]['result']['success'])
+        self.task.refresh_from_db()
+        self.assertEqual(self.task.status, 'QA Review')
+
+        bad_rule = self._rule(
+            trigger_type='UPDATED',
+            actions=[{'type': 'update_status', 'status': 'NOT_A_STATUS'}],
+        )
+        result = execute_workflow_rule(bad_rule, self.task, triggered_by=self.admin_a)
+        self.assertFalse(result.actions_executed[0]['result']['success'])
+        self.task.refresh_from_db()
+        self.assertEqual(self.task.status, 'QA Review')
+
+    def test_actions_cannot_target_people_projects_or_webhooks_in_another_company(self):
+        from .models import Webhook
+
+        foreign_webhook = Webhook.objects.create(
+            name='Foreign hook', url='http://93.184.216.34/hook',
+            event='TASK_CREATED', created_by=self.outsider_b,
+        )
+        rule = self._rule(
+            trigger_type='UPDATED',
+            actions=[
+                {
+                    'type': 'notify', 'user_ids': [self.outsider_b.id, self.member_a.id],
+                    'message': 'Heads up',
+                },
+                {'type': 'assign', 'user_id': self.outsider_b.id},
+                {'type': 'create_task', 'title': 'Foreign task', 'project_id': self.project_b.id},
+                {'type': 'trigger_webhook', 'webhook_id': foreign_webhook.id},
+            ],
+        )
+        execution = execute_workflow_rule(rule, self.task, triggered_by=self.admin_a)
+        results = [item['result'] for item in execution.actions_executed]
+        self.assertEqual(results[0]['notifications_sent'], 1)
+        self.assertFalse(Notification.objects.filter(user=self.outsider_b).exists())
+        self.assertTrue(Notification.objects.filter(user=self.member_a).exists())
+        self.assertFalse(results[1]['success'])
+        self.task.refresh_from_db()
+        self.assertIsNone(self.task.assigned_to)
+        self.assertFalse(results[2]['success'])
+        self.assertFalse(Task.objects.filter(title='Foreign task').exists())
+        self.assertFalse(results[3]['success'])
+
+        # Assigning a colleague inside the company still works through the alias.
+        allowed_rule = self._rule(
+            trigger_type='UPDATED',
+            actions=[{'type': 'assign', 'user_id': self.member_a.id}],
+        )
+        allowed = execute_workflow_rule(
+            allowed_rule, self.task, triggered_by=self.admin_a,
+        )
+        self.assertTrue(allowed.actions_executed[0]['result']['success'])
+        self.task.refresh_from_db()
+        self.assertEqual(self.task.assigned_to, self.member_a)
+
+    def test_rule_api_accepts_new_trigger_and_company_isolation(self):
+        res = self.client.post('/api/automation/rules/', {
+            'name': 'Priority watch',
+            'target_model': 'task',
+            'trigger_type': 'PRIORITY_CHANGE',
+            'trigger_conditions': {'priority__in': ['HIGH', 'CRITICAL']},
+            'actions': [{'type': 'set_priority', 'priority': 'CRITICAL'}],
+            'is_active': True,
+        }, format='json')
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+        rule_id = res.data['id']
+
+        self.client.force_authenticate(user=self.outsider_b)
+        self.assertEqual(self.client.get('/api/automation/rules/').data, [])
+        self.assertEqual(
+            self.client.get(f'/api/automation/rules/{rule_id}/').status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+        self.assertEqual(
+            self.client.post(f'/api/automation/rules/{rule_id}/toggle_active/').status_code,
+            status.HTTP_404_NOT_FOUND,
+        )

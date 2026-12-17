@@ -24,6 +24,28 @@ import { Skeleton } from '../components/Skeleton';
 import { SkeletonList } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
 
+const blankRule = () => ({
+    name: '',
+    description: '',
+    target_model: 'task',
+    trigger_type: 'STATUS_CHANGE',
+    trigger_field: 'status',
+    trigger_operator: 'eq',
+    trigger_value: 'DONE',
+    days_before: 1,
+    schedule_cron: '0 9 * * 1-5',
+    action_type: 'send_notification',
+    action_user_id: '',
+    action_message: 'Task status updated automatically.',
+    action_verb: 'requires your attention',
+    action_status: 'DONE',
+    action_priority: 'HIGH',
+    action_days: 3,
+    action_title: '',
+    action_description: '',
+    action_webhook_id: '',
+});
+
 const Automation = () => {
     const { showToast } = useToast();
     const [activeTab, setActiveTab] = useState('rules'); // 'rules', 'templates', 'executions'
@@ -32,23 +54,15 @@ const Automation = () => {
     const [rules, setRules] = useState([]);
     const [templates, setTemplates] = useState([]);
     const [executions, setExecutions] = useState([]);
+    const [users, setUsers] = useState([]);
+    const [webhooks, setWebhooks] = useState([]);
     const [loading, setLoading] = useState(true);
     const [actionLoadingId, setActionLoadingId] = useState(null);
 
     // Modal states
     const [showCreateModal, setShowCreateModal] = useState(false);
     const [selectedTemplate, setSelectedTemplate] = useState(null);
-    const [newRule, setNewRule] = useState({
-        name: '',
-        description: '',
-        target_model: 'task',
-        trigger_type: 'STATUS_CHANGE',
-        trigger_field: 'status',
-        trigger_value: 'DONE',
-        schedule_cron: '0 9 * * 1-5',
-        action_type: 'notify',
-        action_message: 'Task status updated automatically.'
-    });
+    const [newRule, setNewRule] = useState(blankRule());
     const [runningScheduled, setRunningScheduled] = useState(false);
 
     // AI Natural Language Generator States
@@ -67,14 +81,16 @@ const Automation = () => {
             const isAssign = p.includes('assign');
 
             const synthesizedRule = {
+                ...blankRule(),
                 name: aiPrompt.slice(0, 50).charAt(0).toUpperCase() + aiPrompt.slice(1, 50),
                 description: `Automatically created via AI prompt: "${aiPrompt}"`,
                 target_model: isTicket ? 'ticket' : 'task',
-                trigger_type: isCritical ? 'FIELD_VALUE_MATCH' : 'STATUS_CHANGE',
+                trigger_type: isCritical ? 'CREATED' : 'STATUS_CHANGE',
                 trigger_field: isCritical ? 'priority' : 'status',
-                trigger_value: isCritical ? 'CRITICAL' : isDone ? 'DONE' : isReview ? 'REVIEW' : 'IN_PROGRESS',
-                action_type: isAssign ? 'auto_assign' : 'notify',
-                action_message: `Automated trigger executed: ${aiPrompt}`
+                trigger_operator: isCritical ? 'in' : 'eq',
+                trigger_value: isCritical ? 'CRITICAL,HIGH' : isDone ? 'DONE' : isReview ? 'REVIEW' : 'IN_PROGRESS',
+                action_type: isAssign ? 'assign_to' : 'send_notification',
+                action_message: `Automated trigger executed: ${aiPrompt}`,
             };
 
             setNewRule(synthesizedRule);
@@ -92,6 +108,12 @@ const Automation = () => {
         fetchRules();
         fetchTemplates();
         fetchExecutions();
+        api.get('/users/list/')
+            .then(res => setUsers(res.data.results || res.data || []))
+            .catch(() => {});
+        api.get('/automation/webhooks/')
+            .then(res => setWebhooks(res.data.results || res.data || []))
+            .catch(() => {});
     }, []);
 
     const fetchRules = async () => {
@@ -163,32 +185,65 @@ const Automation = () => {
 
     const handleCreateRule = async (e) => {
         e.preventDefault();
+        const actionType = newRule.action_type;
+        if (['send_notification', 'assign_to'].includes(actionType) && !newRule.action_user_id) {
+            showToast('Choose a user for this action', 'info');
+            return;
+        }
+        if (actionType === 'trigger_webhook' && !newRule.action_webhook_id) {
+            showToast('Choose a webhook for this action', 'info');
+            return;
+        }
+        const conditions = {};
+        if (newRule.trigger_type === 'DUE_DATE_APPROACHING') {
+            conditions.days_before = Number(newRule.days_before) || 1;
+        } else if (newRule.trigger_type !== 'SCHEDULED' && newRule.trigger_field && newRule.trigger_value !== '') {
+            const op = newRule.trigger_operator;
+            let value = newRule.trigger_value;
+            if (['in', 'not_in'].includes(op)) {
+                value = String(value).split(',').map(part => part.trim()).filter(Boolean);
+            } else if (op === 'isnull') {
+                value = ['true', '1', 'yes'].includes(String(value).toLowerCase());
+            }
+            conditions[`${newRule.trigger_field}__${op}`] = value;
+        }
+        const action = { type: actionType };
+        if (actionType === 'send_notification') {
+            action.user_ids = [Number(newRule.action_user_id)];
+            action.message = newRule.action_message;
+            action.verb = newRule.action_verb;
+        } else if (actionType === 'assign_to') {
+            action.user_id = Number(newRule.action_user_id);
+        } else if (actionType === 'update_status') {
+            action.status = newRule.action_status;
+        } else if (actionType === 'set_priority') {
+            action.priority = newRule.action_priority;
+        } else if (actionType === 'set_due_date') {
+            action.due_in_days = Number(newRule.action_days) || 1;
+        } else if (actionType === 'create_task') {
+            action.title = newRule.action_title || 'Follow-up task';
+            action.description = newRule.action_description;
+            action.priority = newRule.action_priority;
+            action.due_in_days = Number(newRule.action_days) || 1;
+        } else if (actionType === 'trigger_webhook') {
+            action.webhook_id = Number(newRule.action_webhook_id);
+        }
         try {
             const payload = {
                 name: newRule.name,
                 description: newRule.description,
                 target_model: newRule.target_model,
                 trigger_type: newRule.trigger_type,
-                trigger_conditions: { [newRule.trigger_field]: newRule.trigger_value },
-                actions: [{ type: newRule.action_type, message: newRule.action_message }],
+                trigger_conditions: conditions,
+                actions: [action],
                 is_scheduled: newRule.trigger_type === 'SCHEDULED',
                 schedule_cron: newRule.trigger_type === 'SCHEDULED' ? newRule.schedule_cron : '',
-                is_active: true
+                is_active: true,
             };
             const res = await api.post('/automation/rules/', payload);
             setRules([res.data, ...rules]);
             setShowCreateModal(false);
-            setNewRule({
-                name: '',
-                description: '',
-                target_model: 'task',
-                trigger_type: 'STATUS_CHANGE',
-                trigger_field: 'status',
-                trigger_value: 'DONE',
-                schedule_cron: '0 9 * * 1-5',
-                action_type: 'notify',
-                action_message: 'Task status updated automatically.'
-            });
+            setNewRule(blankRule());
             showToast('Automation rule created!', 'success');
         } catch (err) {
             console.error('Failed to create rule:', err);
@@ -521,15 +576,19 @@ const Automation = () => {
                                             onChange={e => setNewRule({ ...newRule, trigger_type: e.target.value })}
                                             className="w-full px-3 py-1.5 border rounded text-xs bg-white"
                                         >
-                                            <option value="STATUS_CHANGE">Status Changes</option>
                                             <option value="CREATED">Item Created</option>
+                                            <option value="UPDATED">Item Updated</option>
+                                            <option value="STATUS_CHANGE">Status Changes</option>
                                             <option value="ASSIGNMENT">Assigned</option>
+                                            <option value="PRIORITY_CHANGE">Priority Changes</option>
+                                            <option value="DUE_DATE_CHANGED">Due Date Changes</option>
+                                            <option value="COMMENT_ADDED">Comment Added</option>
                                             <option value="DUE_DATE_APPROACHING">Due Date Approaching</option>
                                             <option value="SCHEDULED">Scheduled Time (Cron)</option>
                                         </select>
                                     </div>
                                     <div>
-                                        {newRule.trigger_type === 'SCHEDULED' ? (
+                                        {newRule.trigger_type === 'SCHEDULED' && (
                                             <>
                                                 <label className="block text-[11px] font-semibold text-slate-600 mb-1">Cron Schedule</label>
                                                 <input
@@ -540,47 +599,194 @@ const Automation = () => {
                                                     className="w-full px-3 py-1.5 border rounded text-xs bg-white font-mono"
                                                 />
                                             </>
-                                        ) : (
+                                        )}
+                                        {newRule.trigger_type === 'DUE_DATE_APPROACHING' && (
                                             <>
-                                                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Condition Value</label>
+                                                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Days Before Due</label>
                                                 <input
-                                                    type="text"
-                                                    value={newRule.trigger_value}
-                                                    onChange={e => setNewRule({ ...newRule, trigger_value: e.target.value })}
-                                                    placeholder="e.g. DONE or CRITICAL"
+                                                    type="number"
+                                                    min="0"
+                                                    value={newRule.days_before}
+                                                    onChange={e => setNewRule({ ...newRule, days_before: e.target.value })}
                                                     className="w-full px-3 py-1.5 border rounded text-xs bg-white"
                                                 />
                                             </>
                                         )}
                                     </div>
                                 </div>
+                                {!['SCHEDULED', 'DUE_DATE_APPROACHING'].includes(newRule.trigger_type) && (
+                                    <div className="grid grid-cols-3 gap-2">
+                                        <div>
+                                            <label className="block text-[11px] font-semibold text-slate-600 mb-1">Condition Field</label>
+                                            <select
+                                                value={newRule.trigger_field}
+                                                onChange={e => setNewRule({ ...newRule, trigger_field: e.target.value })}
+                                                className="w-full px-2 py-1.5 border rounded text-xs bg-white"
+                                            >
+                                                <option value="status">Status</option>
+                                                <option value="priority">Priority</option>
+                                                <option value="title">Title</option>
+                                                <option value="assigned_to_id">Assignee ID</option>
+                                                <option value="story_points">Story points</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label className="block text-[11px] font-semibold text-slate-600 mb-1">Operator</label>
+                                            <select
+                                                value={newRule.trigger_operator}
+                                                onChange={e => setNewRule({ ...newRule, trigger_operator: e.target.value })}
+                                                className="w-full px-2 py-1.5 border rounded text-xs bg-white"
+                                            >
+                                                <option value="eq">Equals</option>
+                                                <option value="ne">Not equals</option>
+                                                <option value="in">In list</option>
+                                                <option value="not_in">Not in list</option>
+                                                <option value="icontains">Contains</option>
+                                                <option value="startswith">Starts with</option>
+                                                <option value="endswith">Ends with</option>
+                                                <option value="gte">At least</option>
+                                                <option value="lte">At most</option>
+                                                <option value="isnull">Is empty</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label className="block text-[11px] font-semibold text-slate-600 mb-1">Value (optional)</label>
+                                            <input
+                                                type="text"
+                                                value={newRule.trigger_value}
+                                                onChange={e => setNewRule({ ...newRule, trigger_value: e.target.value })}
+                                                placeholder={newRule.trigger_operator === 'in' ? 'HIGH,CRITICAL' : 'e.g. DONE'}
+                                                className="w-full px-2 py-1.5 border rounded text-xs bg-white"
+                                            />
+                                        </div>
+                                    </div>
+                                )}
                             </div>
 
                             <div className="p-4 bg-blue-50/60 rounded border border-blue-200 space-y-3">
                                 <h4 className="text-xs font-medium text-blue-900 uppercase">Action: Then execute this</h4>
-                                <div className="grid grid-cols-2 gap-3">
-                                    <div>
-                                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">Action Type</label>
-                                        <select
-                                            value={newRule.action_type}
-                                            onChange={e => setNewRule({ ...newRule, action_type: e.target.value })}
-                                            className="w-full px-3 py-1.5 border rounded text-xs bg-white"
-                                        >
-                                            <option value="notify">Send Team Notification</option>
-                                            <option value="assign">Auto-Assign to Lead</option>
-                                            <option value="update_status">Update Status</option>
-                                        </select>
+                                <div>
+                                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Action Type</label>
+                                    <select
+                                        value={newRule.action_type}
+                                        onChange={e => setNewRule({ ...newRule, action_type: e.target.value })}
+                                        className="w-full px-3 py-1.5 border rounded text-xs bg-white"
+                                    >
+                                        <option value="send_notification">Send Notification</option>
+                                        <option value="assign_to">Assign To User</option>
+                                        <option value="update_status">Update Status</option>
+                                        <option value="set_priority">Set Priority</option>
+                                        <option value="set_due_date">Set Due Date</option>
+                                        <option value="create_task">Create Follow-up Task</option>
+                                        <option value="trigger_webhook">Trigger Webhook</option>
+                                    </select>
+                                </div>
+                                {['send_notification', 'assign_to'].includes(newRule.action_type) && (
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                        <div>
+                                            <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                                                {newRule.action_type === 'assign_to' ? 'Assign To' : 'Notify User'}
+                                            </label>
+                                            <select
+                                                value={newRule.action_user_id}
+                                                onChange={e => setNewRule({ ...newRule, action_user_id: e.target.value })}
+                                                className="w-full px-2 py-1.5 border rounded text-xs bg-white"
+                                            >
+                                                <option value="">Select a user</option>
+                                                {users.map(person => (
+                                                    <option key={person.id} value={person.id}>{person.username}</option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                        {newRule.action_type === 'send_notification' && (
+                                            <div>
+                                                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Message</label>
+                                                <input
+                                                    type="text"
+                                                    value={newRule.action_message}
+                                                    onChange={e => setNewRule({ ...newRule, action_message: e.target.value })}
+                                                    className="w-full px-3 py-1.5 border rounded text-xs bg-white"
+                                                />
+                                            </div>
+                                        )}
                                     </div>
+                                )}
+                                {newRule.action_type === 'update_status' && (
                                     <div>
-                                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">Message / Detail</label>
+                                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">New Status</label>
                                         <input
                                             type="text"
-                                            value={newRule.action_message}
-                                            onChange={e => setNewRule({ ...newRule, action_message: e.target.value })}
+                                            value={newRule.action_status}
+                                            onChange={e => setNewRule({ ...newRule, action_status: e.target.value })}
+                                            placeholder="e.g. DONE, REVIEW or RESOLVED"
                                             className="w-full px-3 py-1.5 border rounded text-xs bg-white"
                                         />
                                     </div>
-                                </div>
+                                )}
+                                {['set_priority', 'create_task'].includes(newRule.action_type) && (
+                                    <div>
+                                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">Priority</label>
+                                        <select
+                                            value={newRule.action_priority}
+                                            onChange={e => setNewRule({ ...newRule, action_priority: e.target.value })}
+                                            className="w-full px-3 py-1.5 border rounded text-xs bg-white"
+                                        >
+                                            <option value="LOW">Low</option>
+                                            <option value="MEDIUM">Medium</option>
+                                            <option value="HIGH">High</option>
+                                            <option value="CRITICAL">Critical</option>
+                                        </select>
+                                    </div>
+                                )}
+                                {['set_due_date', 'create_task'].includes(newRule.action_type) && (
+                                    <div>
+                                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">Due In (days)</label>
+                                        <input
+                                            type="number"
+                                            value={newRule.action_days}
+                                            onChange={e => setNewRule({ ...newRule, action_days: e.target.value })}
+                                            className="w-full px-3 py-1.5 border rounded text-xs bg-white"
+                                        />
+                                    </div>
+                                )}
+                                {newRule.action_type === 'create_task' && (
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                        <div>
+                                            <label className="block text-[11px] font-semibold text-slate-600 mb-1">Task Title</label>
+                                            <input
+                                                type="text"
+                                                value={newRule.action_title}
+                                                onChange={e => setNewRule({ ...newRule, action_title: e.target.value })}
+                                                placeholder="Follow-up task"
+                                                className="w-full px-3 py-1.5 border rounded text-xs bg-white"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block text-[11px] font-semibold text-slate-600 mb-1">Description</label>
+                                            <input
+                                                type="text"
+                                                value={newRule.action_description}
+                                                onChange={e => setNewRule({ ...newRule, action_description: e.target.value })}
+                                                className="w-full px-3 py-1.5 border rounded text-xs bg-white"
+                                            />
+                                        </div>
+                                    </div>
+                                )}
+                                {newRule.action_type === 'trigger_webhook' && (
+                                    <div>
+                                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">Webhook</label>
+                                        <select
+                                            value={newRule.action_webhook_id}
+                                            onChange={e => setNewRule({ ...newRule, action_webhook_id: e.target.value })}
+                                            className="w-full px-3 py-1.5 border rounded text-xs bg-white"
+                                        >
+                                            <option value="">Select a webhook</option>
+                                            {webhooks.map(hook => (
+                                                <option key={hook.id} value={hook.id}>{hook.name} ({hook.event})</option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                )}
                             </div>
 
                             <div className="flex justify-end gap-2 pt-3 border-t">

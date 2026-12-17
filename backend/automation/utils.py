@@ -152,108 +152,421 @@ def execute_workflow_rule(rule, target_object, triggered_by=None):
     
     return execution
 
+_MISSING = object()
+
+CONDITION_OPERATORS = (
+    'eq', 'ne', 'neq', 'in', 'not_in', 'contains', 'icontains',
+    'startswith', 'endswith', 'isnull', 'gt', 'gte', 'lt', 'lte',
+)
+
+
+def _resolve_field(obj, path):
+    current = obj
+    for part in str(path).split('.'):
+        if current is None:
+            return None
+        if isinstance(current, dict):
+            if part not in current:
+                return _MISSING
+            current = current.get(part)
+        else:
+            if not hasattr(current, part):
+                return _MISSING
+            current = getattr(current, part)
+    return current
+
+
+def _coerce(actual, expected):
+    """Turn a JSON string into the type of the model field when possible."""
+    from datetime import date, datetime
+    from decimal import Decimal, InvalidOperation
+
+    if isinstance(expected, str) and actual is not None:
+        if isinstance(actual, (datetime, date)):
+            raw = expected.replace('Z', '+00:00')
+            try:
+                if isinstance(actual, datetime):
+                    return datetime.fromisoformat(raw)
+                return date.fromisoformat(expected[:10])
+            except ValueError:
+                return expected
+        if isinstance(actual, bool):
+            if expected.lower() in ('true', '1', 'yes'):
+                return True
+            if expected.lower() in ('false', '0', 'no'):
+                return False
+        if isinstance(actual, int):
+            try:
+                return int(expected)
+            except ValueError:
+                return expected
+        if isinstance(actual, float):
+            try:
+                return float(expected)
+            except ValueError:
+                return expected
+        if isinstance(actual, Decimal):
+            try:
+                return Decimal(expected)
+            except InvalidOperation:
+                return expected
+    return expected
+
+
+def _value_list(expected):
+    if isinstance(expected, (list, tuple, set)):
+        return list(expected)
+    if isinstance(expected, str):
+        return [part.strip() for part in expected.split(',') if part.strip()]
+    return [expected]
+
+
+def evaluate_condition_value(actual, operator, expected):
+    """Compare one field value against one expected value."""
+    operator = (operator or 'eq').lower()
+    if operator in ('eq', 'equals', '=='):
+        if isinstance(expected, str):
+            expected = _coerce(actual, expected)
+        return actual == expected
+    if operator in ('ne', 'neq', '!='):
+        if isinstance(expected, str):
+            expected = _coerce(actual, expected)
+        return actual != expected
+    if operator in ('in', 'not_in'):
+        values = [_coerce(actual, item) if isinstance(item, str) else item
+                  for item in _value_list(expected)]
+        found = actual in values
+        return found if operator == 'in' else not found
+    if operator in ('contains', 'icontains', 'startswith', 'endswith'):
+        if actual is None:
+            return False
+        text = str(actual)
+        target = '' if expected is None else str(expected)
+        if operator == 'icontains':
+            return target.lower() in text.lower()
+        if operator == 'contains':
+            return target in text
+        if operator == 'startswith':
+            return text.startswith(target)
+        return text.endswith(target)
+    if operator == 'isnull':
+        if isinstance(expected, str):
+            expected = expected.strip().lower() not in ('', 'false', '0', 'no')
+        return (actual is None) if expected else (actual is not None)
+    if operator in ('gt', 'gte', 'lt', 'lte'):
+        if isinstance(expected, str):
+            expected = _coerce(actual, expected)
+        try:
+            if operator == 'gt':
+                return actual > expected
+            if operator == 'gte':
+                return actual >= expected
+            if operator == 'lt':
+                return actual < expected
+            return actual <= expected
+        except TypeError:
+            return False
+    return False
+
+
+def _evaluate_single(condition, target_object):
+    if not isinstance(condition, dict):
+        return True
+    if 'all' in condition:
+        return all(_evaluate_single(item, target_object) for item in (condition['all'] or []))
+    if 'any' in condition:
+        return any(_evaluate_single(item, target_object) for item in (condition['any'] or []))
+    if 'not' in condition:
+        return not _evaluate_single(condition['not'], target_object)
+    if 'field' in condition:
+        field = condition.get('field')
+        operator = condition.get('operator') or condition.get('op') or 'eq'
+        actual = _resolve_field(target_object, field)
+        if actual is _MISSING:
+            return True
+        return evaluate_condition_value(actual, operator, condition.get('value'))
+
+    for key, expected in condition.items():
+        if key in ('all', 'any', 'not'):
+            continue
+        field = key
+        operator = 'eq'
+        parts = key.rsplit('__', 1)
+        if len(parts) == 2 and parts[1].lower() in CONDITION_OPERATORS:
+            field, operator = parts[0], parts[1]
+        actual = _resolve_field(target_object, field)
+        # Legacy behaviour: a key that is not a model field (such as the
+        # due-date command's ``days_before``) is not a field condition.
+        if actual is _MISSING:
+            continue
+        if isinstance(expected, dict):
+            nested_op = expected.get('operator') or expected.get('op')
+            if nested_op:
+                if not evaluate_condition_value(actual, nested_op, expected.get('value')):
+                    return False
+                continue
+            for nested_operator, nested_value in expected.items():
+                if not evaluate_condition_value(actual, nested_operator, nested_value):
+                    return False
+            continue
+        if not evaluate_condition_value(actual, operator, expected):
+            return False
+    return True
+
+
 def evaluate_conditions(conditions, target_object):
-    """
-    Evaluate if conditions are met
-    
-    Args:
-        conditions: Dict of conditions to evaluate
-        target_object: The object to evaluate against
-    
-    Returns:
-        Boolean indicating if conditions are met
+    """Evaluate a condition dictionary or list against an object.
+
+    Supports the old flat equality map, operator suffixes such as
+    ``priority__in`` and ``story_points__gte``, nested ``all`` / ``any`` /
+    ``not`` groups, and ``{"field": ..., "operator": ..., "value": ...}`` items.
     """
     if not conditions:
         return True
-    
-    # Example condition evaluation
-    # You would expand this based on your needs
-    for field, expected_value in conditions.items():
-        if hasattr(target_object, field):
-            actual_value = getattr(target_object, field)
-            if actual_value != expected_value:
-                return False
-    
-    return True
+    if isinstance(conditions, (list, tuple)):
+        return all(_evaluate_single(item, target_object) for item in conditions)
+    if not isinstance(conditions, dict):
+        return True
+    return _evaluate_single(conditions, target_object)
+
+
+def _allowed_action_users(target_object):
+    """Users an action may notify or assign, inside the object's company."""
+    from django.contrib.auth import get_user_model
+
+    User = get_user_model()
+    company_id = object_enterprise_id(target_object)
+    users = User.objects.filter(is_active=True)
+    if company_id is not None:
+        return users.filter(enterprise_id=company_id)
+    return users.filter(enterprise_id__isnull=True)
+
+
+def _validate_choice(target_object, field_name, value):
+    """Return (ok, message) when a field value fits the model choices."""
+    try:
+        field = target_object._meta.get_field(field_name)
+    except Exception:
+        return True, ''
+    choices = [choice[0] for choice in (getattr(field, 'choices', None) or [])]
+    if choices and value not in choices:
+        return False, f'Invalid {field_name}: {value}'
+    return True, ''
+
 
 def execute_action(action_type, action_config, target_object):
-    """
-    Execute a specific action
-    
-    Args:
-        action_type: Type of action (e.g., 'assign', 'notify', 'update_status')
-        action_config: Configuration for the action
-        target_object: The target object
-    
-    Returns:
-        Result of the action execution
-    """
+    """Execute one workflow action on a target object."""
+    from datetime import datetime, time, timedelta
     from django.contrib.contenttypes.models import ContentType
+    from django.utils import timezone
+    from django.utils.dateparse import parse_date, parse_datetime
     from collaboration.models import Notification
-    from django.contrib.auth import get_user_model
-    
-    User = get_user_model()
-    
+
+    aliases = {
+        'notify': 'send_notification',
+        'assign': 'assign_to',
+        'auto_assign': 'assign_to',
+    }
+    action_type = aliases.get(action_type, action_type)
+    company_id = object_enterprise_id(target_object)
+
     if action_type == 'update_status':
-        # Update status field
-        new_status = action_config.get('status')
-        if hasattr(target_object, 'status'):
-            target_object.status = new_status
-            target_object.save()
-            return {'success': True, 'new_status': new_status}
-    
-    elif action_type == 'assign_to':
-        # Assign to a user
-        user_id = action_config.get('user_id')
-        if user_id and hasattr(target_object, 'assigned_to'):
+        new_status = action_config.get('status') or action_config.get('value')
+        if not hasattr(target_object, 'status') or not new_status:
+            return {'success': False, 'error': 'Status is not supported for this item.'}
+        if target_object.__class__.__name__ == 'Task':
+            from projects.models import resolve_task_status
+
+            stored = resolve_task_status(target_object.project, new_status)
+            if not stored:
+                return {'success': False, 'error': f'Invalid status: {new_status}'}
+            new_status = stored
+        else:
+            ok, message = _validate_choice(target_object, 'status', new_status)
+            if not ok:
+                return {'success': False, 'error': message}
+        target_object.status = new_status
+        target_object.save()
+        return {'success': True, 'new_status': new_status}
+
+    if action_type == 'set_priority':
+        priority = action_config.get('priority') or action_config.get('value')
+        if not hasattr(target_object, 'priority') or not priority:
+            return {'success': False, 'error': 'Priority is not supported for this item.'}
+        ok, message = _validate_choice(target_object, 'priority', priority)
+        if not ok:
+            return {'success': False, 'error': message}
+        target_object.priority = priority
+        target_object.save()
+        return {'success': True, 'priority': priority}
+
+    if action_type == 'set_due_date':
+        if hasattr(target_object, 'due_date'):
+            field_name = 'due_date'
+        elif hasattr(target_object, 'sla_due_date'):
+            field_name = 'sla_due_date'
+        else:
+            return {'success': False, 'error': 'Due date is not supported for this item.'}
+        new_value = None
+        raw = action_config.get('due_date') or action_config.get('value')
+        if raw:
+            parsed = parse_datetime(raw) if isinstance(raw, str) else None
+            if parsed is None and isinstance(raw, str):
+                day = parse_date(raw)
+                if day is not None:
+                    parsed = datetime.combine(day, time(9, 0))
+            if parsed is None:
+                return {'success': False, 'error': f'Invalid due date: {raw}'}
+            if timezone.is_naive(parsed):
+                parsed = timezone.make_aware(parsed)
+            new_value = parsed
+        elif action_config.get('due_in_days') is not None:
             try:
-                user = User.objects.get(id=user_id)
-                target_object.assigned_to = user
-                target_object.save()
-                return {'success': True, 'assigned_to': user.username}
-            except User.DoesNotExist:
-                return {'success': False, 'error': 'User not found'}
-    
-    elif action_type == 'send_notification':
-        # Send a notification
-        user_ids = action_config.get('user_ids', [])
+                days = float(action_config['due_in_days'])
+            except (TypeError, ValueError):
+                return {'success': False, 'error': 'due_in_days must be a number.'}
+            new_value = timezone.now() + timedelta(days=days)
+        elif action_config.get('due_in_hours') is not None:
+            try:
+                hours = float(action_config['due_in_hours'])
+            except (TypeError, ValueError):
+                return {'success': False, 'error': 'due_in_hours must be a number.'}
+            new_value = timezone.now() + timedelta(hours=hours)
+        if new_value is None:
+            return {'success': False, 'error': 'Set due_date, due_in_days or due_in_hours.'}
+        setattr(target_object, field_name, new_value)
+        target_object.save()
+        return {'success': True, field_name: new_value.isoformat()}
+
+    if action_type == 'assign_to':
+        user_id = action_config.get('user_id') or action_config.get('assignee_id')
+        if not hasattr(target_object, 'assigned_to') or not user_id:
+            return {'success': False, 'error': 'Assignment is not supported for this item.'}
+        user = _allowed_action_users(target_object).filter(pk=user_id).first()
+        if user is None:
+            return {'success': False, 'error': 'User not found in this company.'}
+        target_object.assigned_to = user
+        target_object.save()
+        return {'success': True, 'assigned_to': user.username}
+
+    if action_type == 'send_notification':
+        user_ids = action_config.get('user_ids')
+        if user_ids is None:
+            single = action_config.get('user_id')
+            user_ids = [single] if single else []
         message = action_config.get('message', 'You have a new notification')
         verb = action_config.get('verb', 'requires your attention')
-        
         content_type = ContentType.objects.get_for_model(target_object)
-        
-        for user_id in user_ids:
+        recipients = list(
+            _allowed_action_users(target_object).filter(pk__in=user_ids)
+        )
+        for user in recipients:
+            Notification.objects.create(
+                user=user,
+                verb=verb,
+                description=message,
+                content_type=content_type,
+                object_id=target_object.id,
+            )
+        return {'success': True, 'notifications_sent': len(recipients)}
+
+    if action_type == 'create_task':
+        from projects.models import (
+            Project, Task, new_card_status, resolve_task_status,
+        )
+
+        project = getattr(target_object, 'project', None)
+        project_id = action_config.get('project_id')
+        if project_id:
+            project = Project.objects.filter(pk=project_id).first()
+            if project is None:
+                return {'success': False, 'error': 'Project not found.'}
+        if project is None:
+            return {'success': False, 'error': 'No project for the new task.'}
+        team = getattr(project, 'team', None)
+        project_company = (
+            team.enterprise_id if team is not None and team.enterprise_id
+            else getattr(getattr(project, 'created_by', None), 'enterprise_id', None)
+        )
+        if project_company != company_id:
+            return {'success': False, 'error': 'Project is not in this company.'}
+        title = (action_config.get('title') or f'Follow-up: {target_object}')[:255]
+        priority = action_config.get('priority') or Task.Priority.MEDIUM
+        issue_type = action_config.get('issue_type') or Task.IssueType.TASK
+        if priority not in Task.Priority.values:
+            return {'success': False, 'error': f'Invalid priority: {priority}'}
+        if issue_type not in Task.IssueType.values:
+            return {'success': False, 'error': f'Invalid issue type: {issue_type}'}
+        assigned = None
+        assignee_id = (
+            action_config.get('assigned_to_id') or action_config.get('user_id')
+        )
+        if assignee_id:
+            assigned = _allowed_action_users(target_object).filter(
+                pk=assignee_id
+            ).first()
+            if assigned is None:
+                return {'success': False, 'error': 'User not found in this company.'}
+        due_date = None
+        raw_due = action_config.get('due_date')
+        if raw_due:
+            parsed = parse_datetime(raw_due) if isinstance(raw_due, str) else None
+            if parsed is None and isinstance(raw_due, str):
+                day = parse_date(raw_due)
+                if day is not None:
+                    parsed = datetime.combine(day, time(9, 0))
+            if parsed is None:
+                return {'success': False, 'error': f'Invalid due date: {raw_due}'}
+            if timezone.is_naive(parsed):
+                parsed = timezone.make_aware(parsed)
+            due_date = parsed
+        elif action_config.get('due_in_days') is not None:
             try:
-                user = User.objects.get(id=user_id)
-                Notification.objects.create(
-                    user=user,
-                    verb=verb,
-                    description=message,
-                    content_type=content_type,
-                    object_id=target_object.id
+                due_date = timezone.now() + timedelta(
+                    days=float(action_config['due_in_days'])
                 )
-            except User.DoesNotExist:
-                pass
-        
-        return {'success': True, 'notifications_sent': len(user_ids)}
-    
-    elif action_type == 'trigger_webhook':
-        # Trigger a webhook
+            except (TypeError, ValueError):
+                return {'success': False, 'error': 'due_in_days must be a number.'}
+        requested_status = action_config.get('status')
+        status_name = (
+            resolve_task_status(project, requested_status)
+            if requested_status else new_card_status(project)
+        )
+        if not status_name:
+            return {'success': False, 'error': f'Invalid status: {requested_status}'}
+        task = Task.objects.create(
+            project=project,
+            title=title,
+            description=action_config.get('description', ''),
+            priority=priority,
+            issue_type=issue_type,
+            status=status_name,
+            assigned_to=assigned,
+            due_date=due_date,
+        )
+        return {'success': True, 'task_id': task.id, 'task_key': task.key}
+
+    if action_type == 'trigger_webhook':
         webhook_id = action_config.get('webhook_id')
         if webhook_id:
             from .models import Webhook
-            try:
-                webhook = Webhook.objects.get(id=webhook_id)
-                payload = {
-                    'event': 'workflow_triggered',
-                    'object_id': target_object.id if hasattr(target_object, 'id') else None,
-                    'timestamp': timezone.now().isoformat()
-                }
-                send_webhook(webhook, payload)
-                return {'success': True, 'webhook_triggered': True}
-            except Webhook.DoesNotExist:
+
+            webhook = Webhook.objects.filter(id=webhook_id).first()
+            if webhook is None:
                 return {'success': False, 'error': 'Webhook not found'}
-    
+            owner_company = getattr(
+                getattr(webhook, 'created_by', None), 'enterprise_id', None
+            )
+            if owner_company != company_id:
+                return {'success': False, 'error': 'Webhook is not in this company.'}
+            payload = {
+                'event': 'workflow_triggered',
+                'object_id': target_object.id if hasattr(target_object, 'id') else None,
+                'timestamp': timezone.now().isoformat(),
+            }
+            send_webhook(webhook, payload)
+            return {'success': True, 'webhook_triggered': True}
+
     return {'success': False, 'error': f'Unknown action type: {action_type}'}
 
 def send_webhook(webhook, payload):

@@ -13,6 +13,8 @@ class WorkflowRule(models.Model):
         CREATED = 'CREATED', 'Item Created'
         UPDATED = 'UPDATED', 'Item Updated'
         COMMENT_ADDED = 'COMMENT_ADDED', 'Comment Added'
+        PRIORITY_CHANGE = 'PRIORITY_CHANGE', 'Priority Changed'
+        DUE_DATE_CHANGED = 'DUE_DATE_CHANGED', 'Due Date Changed'
         SCHEDULED = 'SCHEDULED', 'Scheduled Time'
         WEBHOOK = 'WEBHOOK', 'Webhook Triggered'
     
