@@ -1,5 +1,8 @@
 from rest_framework import serializers
-from .models import Notification, Announcement, ChatMessage, DirectMessage
+from .models import (
+    Notification, Announcement, ChatMessage, DirectMessage,
+    MeetingNote, CheckInSchedule, CheckIn,
+)
 from django.contrib.contenttypes.models import ContentType
 from users.serializers import UserSerializer
 from core_api.media import media_url
@@ -56,6 +59,82 @@ class ChatMessageSerializer(serializers.ModelSerializer):
         model = ChatMessage
         fields = ['id', 'sender', 'sender_details', 'content_type', 'object_id', 'text', 'file', 'created_at']
         read_only_fields = ['sender']
+
+
+class MeetingNoteSerializer(serializers.ModelSerializer):
+    created_by_details = UserSerializer(source='created_by', read_only=True)
+    attendees_details = UserSerializer(source='attendees', many=True, read_only=True)
+    project_name = serializers.CharField(source='project.name', read_only=True)
+    can_edit = serializers.SerializerMethodField()
+
+    class Meta:
+        model = MeetingNote
+        fields = '__all__'
+        read_only_fields = ['created_by', 'created_at', 'updated_at']
+
+    def get_can_edit(self, obj):
+        from projects.access import can_write_project_tasks
+
+        request = self.context.get('request')
+        user = getattr(request, 'user', None)
+        if user is None or not user.is_authenticated:
+            return False
+        return (
+            user.is_superuser
+            or can_write_project_tasks(user, obj.project)
+        )
+
+
+class CheckInScheduleSerializer(serializers.ModelSerializer):
+    project_name = serializers.CharField(source='project.name', read_only=True)
+    created_by_details = UserSerializer(source='created_by', read_only=True)
+    pending_count = serializers.SerializerMethodField()
+    can_manage = serializers.SerializerMethodField()
+
+    class Meta:
+        model = CheckInSchedule
+        fields = '__all__'
+        read_only_fields = ['created_by', 'created_at', 'last_run_at']
+
+    def get_pending_count(self, obj):
+        return obj.check_ins.filter(status=CheckIn.Status.PENDING).count()
+
+    def get_can_manage(self, obj):
+        from projects.access import can_write_project_tasks
+
+        request = self.context.get('request')
+        user = getattr(request, 'user', None)
+        if user is None or not user.is_authenticated:
+            return False
+        return user.is_superuser or can_write_project_tasks(user, obj.project)
+
+
+class CheckInSerializer(serializers.ModelSerializer):
+    user_details = UserSerializer(source='user', read_only=True)
+    project_name = serializers.CharField(source='project.name', read_only=True)
+    schedule_title = serializers.SerializerMethodField()
+    can_respond = serializers.SerializerMethodField()
+
+    class Meta:
+        model = CheckIn
+        fields = '__all__'
+        read_only_fields = [
+            'schedule', 'project', 'user', 'question', 'due_date', 'status',
+            'response', 'blockers', 'responded_at', 'created_at',
+        ]
+
+    def get_schedule_title(self, obj):
+        return obj.schedule.title if obj.schedule_id else None
+
+    def get_can_respond(self, obj):
+        request = self.context.get('request')
+        user = getattr(request, 'user', None)
+        return bool(
+            user is not None
+            and user.is_authenticated
+            and obj.user_id == user.id
+            and obj.status == CheckIn.Status.PENDING
+        )
 
 
 class DirectMessageSerializer(serializers.ModelSerializer):

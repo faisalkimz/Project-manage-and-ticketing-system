@@ -1,11 +1,18 @@
-from rest_framework import viewsets, permissions, status
+from rest_framework import viewsets, permissions, status, mixins
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.views import APIView
-from .models import Notification, Announcement, ChatMessage, DirectMessage
+from .models import (
+    Notification, Announcement, ChatMessage, DirectMessage,
+    MeetingNote, CheckInSchedule, CheckIn,
+)
 from .tickets import issue_stream_ticket, user_from_stream_ticket
-from .serializers import NotificationSerializer, AnnouncementSerializer, ChatMessageSerializer, DirectMessageSerializer
+from .serializers import (
+    NotificationSerializer, AnnouncementSerializer, ChatMessageSerializer,
+    DirectMessageSerializer, MeetingNoteSerializer,
+    CheckInScheduleSerializer, CheckInSerializer,
+)
 from django.contrib.contenttypes.models import ContentType
 from django.views import View
 from django.http import StreamingHttpResponse, JsonResponse
@@ -83,6 +90,216 @@ class AnnouncementViewSet(viewsets.ModelViewSet):
         if not self._can_manage(instance):
             raise PermissionDenied('Only the author or an admin can delete this announcement.')
         instance.delete()
+
+
+class MeetingNoteViewSet(viewsets.ModelViewSet):
+    """Meeting notes for projects the caller can open."""
+    serializer_class = MeetingNoteSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        from projects.access import projects_for
+
+        user = self.request.user
+        queryset = MeetingNote.objects.select_related(
+            'project', 'created_by'
+        ).prefetch_related('attendees')
+        if not user.is_superuser:
+            queryset = queryset.filter(project__in=projects_for(user))
+        project_id = self.request.query_params.get('project_id')
+        if project_id:
+            queryset = queryset.filter(project_id=project_id)
+        return queryset
+
+    def _assert_scope(self, serializer):
+        from projects.access import can_access_project, can_write_project_tasks
+        from users.directory import people_you_can_reach
+
+        user = self.request.user
+        project = serializer.validated_data.get(
+            'project', getattr(serializer.instance, 'project', None),
+        )
+        if project is None or (not user.is_superuser and not can_access_project(user, project)):
+            raise PermissionDenied('You do not have access to that project.')
+        if not user.is_superuser and not can_write_project_tasks(user, project):
+            raise PermissionDenied('Your project role is read-only.')
+        attendees = serializer.validated_data.get('attendees')
+        if attendees is None:
+            return
+        targets = {person.pk for person in attendees}
+        if not targets:
+            return
+        allowed = set(
+            people_you_can_reach(user).filter(pk__in=targets)
+            .values_list('id', flat=True)
+        )
+        if targets - allowed:
+            raise PermissionDenied(
+                'You can only add people in your company to a meeting.'
+            )
+
+    def perform_create(self, serializer):
+        self._assert_scope(serializer)
+        serializer.save(created_by=self.request.user)
+
+    def perform_update(self, serializer):
+        from projects.access import can_write_project_tasks
+
+        user = self.request.user
+        existing = self.get_object()
+        if not user.is_superuser and not can_write_project_tasks(user, existing.project):
+            raise PermissionDenied('Your project role is read-only.')
+        self._assert_scope(serializer)
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        from projects.access import can_write_project_tasks
+
+        user = self.request.user
+        if not user.is_superuser and not can_write_project_tasks(user, instance.project):
+            raise PermissionDenied('Your project role is read-only.')
+        instance.delete()
+
+
+class CheckInScheduleViewSet(viewsets.ModelViewSet):
+    """Recurring check-in questions for a project, managed by project writers."""
+    serializer_class = CheckInScheduleSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        from projects.access import projects_for
+
+        user = self.request.user
+        queryset = CheckInSchedule.objects.select_related('project', 'created_by')
+        if not user.is_superuser:
+            queryset = queryset.filter(project__in=projects_for(user))
+        project_id = self.request.query_params.get('project_id')
+        if project_id:
+            queryset = queryset.filter(project_id=project_id)
+        return queryset
+
+    def _assert_scope(self, serializer):
+        from projects.access import can_access_project, can_write_project_tasks
+
+        user = self.request.user
+        project = serializer.validated_data.get(
+            'project', getattr(serializer.instance, 'project', None),
+        )
+        if project is None or (not user.is_superuser and not can_access_project(user, project)):
+            raise PermissionDenied('You do not have access to that project.')
+        if not user.is_superuser and not can_write_project_tasks(user, project):
+            raise PermissionDenied('Your project role is read-only.')
+
+    def perform_create(self, serializer):
+        self._assert_scope(serializer)
+        serializer.save(created_by=self.request.user)
+
+    def perform_update(self, serializer):
+        from projects.access import can_write_project_tasks
+
+        user = self.request.user
+        existing = self.get_object()
+        if not user.is_superuser and not can_write_project_tasks(user, existing.project):
+            raise PermissionDenied('Your project role is read-only.')
+        self._assert_scope(serializer)
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        from projects.access import can_write_project_tasks
+
+        user = self.request.user
+        if not user.is_superuser and not can_write_project_tasks(user, instance.project):
+            raise PermissionDenied('Your project role is read-only.')
+        instance.delete()
+
+    @action(detail=True, methods=['post'])
+    def run(self, request, pk=None):
+        from projects.access import can_write_project_tasks
+        from .checkins import generate_check_ins
+
+        schedule = self.get_object()
+        user = request.user
+        if not user.is_superuser and not can_write_project_tasks(user, schedule.project):
+            raise PermissionDenied('Your project role is read-only.')
+        created = generate_check_ins(schedule)
+        return Response(
+            {
+                'created': len(created),
+                'check_ins': CheckInSerializer(
+                    created, many=True, context=self.get_serializer_context(),
+                ).data,
+            },
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
+
+
+class CheckInViewSet(viewsets.GenericViewSet, mixins.ListModelMixin, mixins.RetrieveModelMixin):
+    """Check-ins assigned to the caller, plus all check-ins for projects they manage."""
+    serializer_class = CheckInSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        from django.db.models import Q
+        from projects.access import projects_for
+        from projects.models import ProjectMember
+
+        user = self.request.user
+        queryset = CheckIn.objects.select_related('project', 'user', 'schedule')
+        if not user.is_superuser:
+            accessible = projects_for(user)
+            accessible_ids = list(accessible.values_list('id', flat=True))
+            managed_ids = set(
+                accessible.filter(created_by=user).values_list('id', flat=True)
+            )
+            managed_ids.update(
+                ProjectMember.objects.filter(
+                    user=user, role__in=('ADMIN', 'MANAGER'),
+                    project_id__in=accessible_ids,
+                ).values_list('project_id', flat=True)
+            )
+            queryset = queryset.filter(project_id__in=accessible_ids).filter(
+                Q(user=user) | Q(project_id__in=managed_ids)
+            )
+        project_id = self.request.query_params.get('project_id')
+        if project_id:
+            queryset = queryset.filter(project_id=project_id)
+        status_filter = self.request.query_params.get('status')
+        if status_filter:
+            queryset = queryset.filter(status=status_filter)
+        if self.request.query_params.get('mine') in ('1', 'true'):
+            queryset = queryset.filter(user=user)
+        return queryset
+
+    @action(detail=True, methods=['post'])
+    def respond(self, request, pk=None):
+        from django.utils import timezone
+
+        check_in = self.get_object()
+        if check_in.user_id != request.user.id:
+            raise PermissionDenied(
+                'Only the assigned user can respond to this check-in.'
+            )
+        if check_in.status != CheckIn.Status.PENDING:
+            return Response(
+                {'error': 'This check-in is already answered.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        text = (request.data.get('response') or '').strip()
+        if not text:
+            return Response(
+                {'response': ['A response is required.']},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        check_in.response = text
+        check_in.blockers = (request.data.get('blockers') or '').strip()
+        check_in.status = CheckIn.Status.RESPONDED
+        check_in.responded_at = timezone.now()
+        check_in.save(update_fields=[
+            'response', 'blockers', 'status', 'responded_at',
+        ])
+        return Response(
+            self.get_serializer(check_in).data
+        )
 
 
 class ChatMessageViewSet(viewsets.ModelViewSet):
