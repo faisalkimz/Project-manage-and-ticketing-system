@@ -5,7 +5,7 @@ from rest_framework.test import APITestCase
 from projects.models import Project
 from users.models import Enterprise, Team, User
 
-from .models import Document, Folder, WikiPage
+from .models import Document, DocumentApproval, Folder, WikiPage
 
 
 class KnowledgeSharingScopeTests(APITestCase):
@@ -452,3 +452,204 @@ class FolderHierarchyTests(APITestCase):
         )
         self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
         self.assertEqual(res.data['description'], 'Updated')
+
+
+class DocumentApprovalTests(APITestCase):
+    """Document approvals use real requests, manager decisions, and company scope."""
+
+    def setUp(self):
+        self.org_a = Enterprise.objects.create(name='DocApprove A', domain='docap-a.test')
+        self.org_b = Enterprise.objects.create(name='DocApprove B', domain='docap-b.test')
+        self.admin = User.objects.create_user(
+            username='docap_admin', email='admin@docap-a.test',
+            password='Password123!', role='ADMIN', enterprise=self.org_a,
+        )
+        self.manager = User.objects.create_user(
+            username='docap_manager', email='manager@docap-a.test',
+            password='Password123!', role='MANAGER', enterprise=self.org_a,
+        )
+        self.member = User.objects.create_user(
+            username='docap_member', email='member@docap-a.test',
+            password='Password123!', role='MEMBER', enterprise=self.org_a,
+        )
+        self.guest = User.objects.create_user(
+            username='docap_guest', email='guest@docap-a.test',
+            password='Password123!', role='GUEST', enterprise=self.org_a,
+        )
+        self.outsider = User.objects.create_user(
+            username='docap_outsider', email='out@docap-b.test',
+            password='Password123!', role='ADMIN', enterprise=self.org_b,
+        )
+        self.document = Document.objects.create(
+            title='Security policy', uploaded_by=self.member, is_public=False,
+        )
+        self.url = '/api/knowledge/document-approvals/'
+        self.client.force_authenticate(user=self.member)
+
+    def _request(self, **payload):
+        data = {'document': self.document.id, 'note': 'Please review'}
+        data.update(payload)
+        return self.client.post(self.url, data, format='json')
+
+    def test_member_requests_and_manager_approves(self):
+        created = self._request()
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED, created.data)
+        self.assertEqual(created.data['status'], 'PENDING')
+        self.assertEqual(created.data['requested_by'], self.member.id)
+        self.assertEqual(created.data['document_title'], 'Security policy')
+        self.assertTrue(created.data['can_cancel'])
+        self.assertFalse(created.data['can_decide'])
+        approval_id = created.data['id']
+        detail = f'{self.url}{approval_id}/'
+
+        # The requester cannot approve their own request.
+        own = self.client.post(
+            f'{detail}approve/', {'note': 'Self'}, format='json',
+        )
+        self.assertEqual(own.status_code, status.HTTP_403_FORBIDDEN)
+
+        # The manager can open the pending document and approve it.
+        self.client.force_authenticate(user=self.manager)
+        self.assertEqual(
+            self.client.get(f'/api/knowledge/documents/{self.document.id}/').status_code,
+            status.HTTP_200_OK,
+        )
+        listed = self.client.get(f'{self.url}?status=PENDING')
+        self.assertEqual(listed.status_code, status.HTTP_200_OK)
+        self.assertIn(approval_id, [row['id'] for row in listed.data])
+        self.assertTrue(listed.data[0]['can_decide'])
+        approved = self.client.post(
+            f'{detail}approve/', {'note': 'Looks good'}, format='json',
+        )
+        self.assertEqual(approved.status_code, status.HTTP_200_OK, approved.data)
+        self.assertEqual(approved.data['status'], 'APPROVED')
+        self.assertEqual(approved.data['decided_by'], self.manager.id)
+        self.assertEqual(approved.data['decision_note'], 'Looks good')
+        self.assertIsNotNone(approved.data['decided_at'])
+        self.assertFalse(approved.data['can_decide'])
+        from activity.models import AuditLog
+
+        self.assertTrue(AuditLog.objects.filter(
+            action='APPROVE_DOCUMENT', object_id=approval_id,
+        ).exists())
+
+        again = self.client.post(f'{detail}reject/', {}, format='json')
+        self.assertEqual(again.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            DocumentApproval.objects.get(pk=approval_id).status, 'APPROVED',
+        )
+
+    def test_non_manager_cannot_decide_and_direct_change_is_refused(self):
+        created = self._request()
+        approval_id = created.data['id']
+        detail = f'{self.url}{approval_id}/'
+
+        self.client.force_authenticate(user=self.member)
+        self.assertEqual(
+            self.client.post(f'{detail}approve/', {}, format='json').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+        self.client.force_authenticate(user=self.admin)
+        self.assertEqual(
+            self.client.patch(detail, {'status': 'APPROVED'}, format='json').status_code,
+            status.HTTP_405_METHOD_NOT_ALLOWED,
+        )
+        self.assertEqual(
+            self.client.delete(detail).status_code,
+            status.HTTP_405_METHOD_NOT_ALLOWED,
+        )
+        self.assertEqual(
+            DocumentApproval.objects.get(pk=approval_id).status, 'PENDING',
+        )
+
+        rejected = self.client.post(
+            f'{detail}reject/', {'note': 'Needs a version update'}, format='json',
+        )
+        self.assertEqual(rejected.status_code, status.HTTP_200_OK, rejected.data)
+        self.assertEqual(rejected.data['status'], 'REJECTED')
+        from activity.models import AuditLog
+
+        self.assertTrue(AuditLog.objects.filter(
+            action='REJECT_DOCUMENT', object_id=approval_id,
+        ).exists())
+
+    def test_duplicate_pending_is_refused_and_requester_can_cancel(self):
+        first = self._request()
+        self.assertEqual(first.status_code, status.HTTP_201_CREATED, first.data)
+        duplicate = self._request(note='Again')
+        self.assertEqual(duplicate.status_code, status.HTTP_400_BAD_REQUEST)
+
+        approval_id = first.data['id']
+        detail = f'{self.url}{approval_id}/'
+        self.client.force_authenticate(user=self.manager)
+        self.assertEqual(
+            self.client.post(f'{detail}cancel/', {}, format='json').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+        self.client.force_authenticate(user=self.member)
+        cancelled = self.client.post(f'{detail}cancel/', {}, format='json')
+        self.assertEqual(cancelled.status_code, status.HTTP_200_OK, cancelled.data)
+        self.assertEqual(cancelled.data['status'], 'CANCELLED')
+        self.assertEqual(
+            self.client.post(f'{detail}cancel/', {}, format='json').status_code,
+            status.HTTP_400_BAD_REQUEST,
+        )
+        resubmitted = self._request(note='Resubmitted')
+        self.assertEqual(resubmitted.status_code, status.HTTP_201_CREATED, resubmitted.data)
+
+    def test_guest_cannot_request_and_other_company_cannot_read_or_decide(self):
+        created = self._request()
+        approval_id = created.data['id']
+        detail = f'{self.url}{approval_id}/'
+
+        guest_document = Document.objects.create(
+            title='Guest visible policy', uploaded_by=self.admin, is_public=True,
+        )
+        self.client.force_authenticate(user=self.guest)
+        guest_request = self._request(document=guest_document.id)
+        self.assertEqual(guest_request.status_code, status.HTTP_403_FORBIDDEN)
+
+        self.client.force_authenticate(user=self.outsider)
+        self.assertEqual(self.client.get(self.url).data, [])
+        self.assertEqual(self.client.get(detail).status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(
+            self.client.post(f'{detail}approve/', {}, format='json').status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+        self.assertEqual(
+            self.client.post(f'{detail}cancel/', {}, format='json').status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+        self.assertEqual(
+            self.client.post(self.url, {
+                'document': self.document.id, 'note': 'Foreign request',
+            }, format='json').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+        self.assertEqual(
+            self.client.get(f'/api/knowledge/documents/{self.document.id}/').status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+        self.assertFalse(
+            DocumentApproval.objects.filter(note='Foreign request').exists()
+        )
+
+    def test_company_manager_cannot_decide_outside_their_company(self):
+        outsider_approval = DocumentApproval.objects.create(
+            document=Document.objects.create(
+                title='Foreign policy', uploaded_by=self.outsider,
+            ),
+            requested_by=self.outsider,
+            note='Our request',
+        )
+        self.client.force_authenticate(user=self.admin)
+        detail = f'{self.url}{outsider_approval.id}/'
+        self.assertEqual(self.client.get(self.url).data, [])
+        self.assertEqual(self.client.get(detail).status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(
+            self.client.post(f'{detail}approve/', {}, format='json').status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+        outsider_approval.refresh_from_db()
+        self.assertEqual(outsider_approval.status, 'PENDING')

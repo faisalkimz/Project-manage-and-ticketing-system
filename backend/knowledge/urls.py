@@ -1,11 +1,15 @@
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
-from .views import DocumentViewSet, WikiPageViewSet, FolderViewSet, SavedViewViewSet
+from .views import (
+    DocumentViewSet, WikiPageViewSet, FolderViewSet, SavedViewViewSet,
+    DocumentApprovalViewSet,
+)
 
 router = DefaultRouter()
 router.register(r'documents', DocumentViewSet, basename='documents')
 router.register(r'wiki', WikiPageViewSet, basename='wiki')
 router.register(r'folders', FolderViewSet, basename='folders')
+router.register(r'document-approvals', DocumentApprovalViewSet, basename='document-approvals')
 router.register(r'saved-views', SavedViewViewSet, basename='saved-views')
 
 urlpatterns = [

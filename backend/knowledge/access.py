@@ -97,6 +97,28 @@ def visible_folders(user):
     )
 
 
+APPROVER_ROLES = ('ADMIN', 'MANAGER', 'PROJECT_MANAGER')
+
+
+def is_document_approver(user, approval):
+    """A manager or admin in the document's company may decide an approval."""
+    if getattr(user, 'is_superuser', False):
+        return True
+    if approval is None or approval.requested_by_id == getattr(user, 'id', None):
+        return False
+    if getattr(user, 'role', None) not in APPROVER_ROLES:
+        return False
+    enterprise_id = getattr(user, 'enterprise_id', None)
+    if enterprise_id is None:
+        return False
+    if getattr(approval.requested_by, 'enterprise_id', None) != enterprise_id:
+        return False
+    uploader = getattr(getattr(approval, 'document', None), 'uploaded_by', None)
+    if uploader is not None and uploader.enterprise_id != enterprise_id:
+        return False
+    return True
+
+
 def visible_documents(user):
     """Documents this user may see.
 
@@ -120,6 +142,13 @@ def visible_documents(user):
         public = Q(is_public=True, uploaded_by__enterprise_id=user.enterprise_id)
     else:
         public = Q(pk__in=[])
+    # A document sent for approval is visible to the company's managers while
+    # the request is open, so they can read it before they decide.
+    if user.enterprise_id and getattr(user, 'role', None) in APPROVER_ROLES:
+        visible |= Q(
+            approvals__status='PENDING',
+            approvals__requested_by__enterprise_id=user.enterprise_id,
+        )
     for model_name, queryset in (
         ('project', Project.objects.exclude(id__in=accessible_projects)),
         ('task', Task.objects.exclude(project__in=accessible_projects)),

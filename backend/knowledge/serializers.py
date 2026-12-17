@@ -1,5 +1,8 @@
 from rest_framework import serializers
-from .models import Document, WikiPage, WikiPageVersion, Folder, SavedView
+from .models import (
+    Document, WikiPage, WikiPageVersion, Folder, SavedView, DocumentApproval,
+)
+from users.serializers import UserSerializer
 from django.contrib.auth import get_user_model
 from core_api.media import media_url
 from core_api.upload_types import validate_uploaded_file
@@ -161,6 +164,85 @@ class FolderSerializer(serializers.ModelSerializer):
                 'name': 'A folder with this name already exists here.',
             })
         return attrs
+
+class DocumentApprovalSerializer(serializers.ModelSerializer):
+    document_title = serializers.CharField(source='document.title', read_only=True)
+    document_version = serializers.IntegerField(
+        source='document.version', read_only=True,
+    )
+    document_category = serializers.CharField(
+        source='document.category', read_only=True,
+    )
+    document_file_url = serializers.SerializerMethodField()
+    requested_by_details = UserSerializer(source='requested_by', read_only=True)
+    decided_by_details = UserSerializer(source='decided_by', read_only=True)
+    can_decide = serializers.SerializerMethodField()
+    can_cancel = serializers.SerializerMethodField()
+
+    class Meta:
+        model = DocumentApproval
+        fields = '__all__'
+        read_only_fields = [
+            'requested_by', 'status', 'decided_by', 'decision_note',
+            'created_at', 'decided_at', 'updated_at',
+        ]
+
+    def get_document_file_url(self, obj):
+        document = obj.document
+        if document is None or not document.file:
+            return None
+        request = self.context.get('request')
+        return media_url(
+            document.file.name, getattr(request, 'user', None), request,
+        )
+
+    def _request_user(self):
+        request = self.context.get('request')
+        if request and request.user.is_authenticated:
+            return request.user
+        return None
+
+    def get_can_decide(self, obj):
+        from .access import is_document_approver
+
+        user = self._request_user()
+        return bool(
+            user is not None
+            and obj.status == DocumentApproval.Status.PENDING
+            and is_document_approver(user, obj)
+        )
+
+    def get_can_cancel(self, obj):
+        user = self._request_user()
+        return bool(
+            user is not None
+            and obj.status == DocumentApproval.Status.PENDING
+            and obj.requested_by_id == user.id
+        )
+
+    def validate(self, attrs):
+        document = attrs.get('document')
+        request = self.context.get('request')
+        user = getattr(request, 'user', None)
+        if document is not None:
+            # Do not confirm that a document exists to someone who cannot see
+            # it. The view refuses the request with a permission error.
+            if user is not None and user.is_authenticated and not user.is_superuser:
+                from .access import visible_documents
+
+                if not visible_documents(user).filter(pk=document.pk).exists():
+                    return attrs
+            existing = DocumentApproval.objects.filter(
+                document=document, status=DocumentApproval.Status.PENDING,
+            )
+            if self.instance is not None:
+                existing = existing.exclude(pk=self.instance.pk)
+            if existing.exists():
+                raise serializers.ValidationError(
+                    'A pending approval request already exists for this document.'
+                )
+        return attrs
+
 
 class SavedViewSerializer(serializers.ModelSerializer):
     class Meta:

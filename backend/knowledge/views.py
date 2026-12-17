@@ -1,4 +1,4 @@
-from rest_framework import viewsets, status
+from rest_framework import viewsets, status, mixins
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
@@ -7,6 +7,7 @@ from rest_framework.parsers import JSONParser, MultiPartParser, FormParser
 import io
 from xml.sax.saxutils import escape as xml_escape
 from django.http import HttpResponse
+from django.utils import timezone
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
@@ -15,13 +16,15 @@ from django.db.models import Q
 from django.utils.text import slugify
 from users.permissions import is_admin
 from .access import (
-    assert_project_visible, assert_users_shareable, visible_documents,
-    visible_folders, visible_wiki_pages,
+    assert_project_visible, assert_users_shareable, is_document_approver,
+    visible_documents, visible_folders, visible_wiki_pages,
 )
-from .models import Document, WikiPage, WikiPageVersion, Folder, SavedView
+from .models import (
+    Document, WikiPage, WikiPageVersion, Folder, SavedView, DocumentApproval,
+)
 from .serializers import (
     DocumentSerializer, WikiPageSerializer, WikiPageVersionSerializer,
-    FolderSerializer, SavedViewSerializer
+    FolderSerializer, SavedViewSerializer, DocumentApprovalSerializer,
 )
 
 class DocumentViewSet(viewsets.ModelViewSet):
@@ -307,6 +310,119 @@ class WikiPageViewSet(viewsets.ModelViewSet):
         
         serializer = self.get_serializer(results, many=True)
         return Response(serializer.data)
+
+class DocumentApprovalViewSet(
+    mixins.CreateModelMixin,
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    viewsets.GenericViewSet,
+):
+    """Document approval requests within the caller's visible documents."""
+    serializer_class = DocumentApprovalSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+        queryset = DocumentApproval.objects.filter(
+            Q(document__in=visible_documents(user))
+            | Q(requested_by=user)
+            | Q(decided_by=user)
+        ).select_related(
+            'document', 'document__uploaded_by', 'requested_by', 'decided_by',
+        ).distinct()
+        document_id = self.request.query_params.get('document_id')
+        if document_id:
+            queryset = queryset.filter(document_id=document_id)
+        state = self.request.query_params.get('status')
+        if state:
+            queryset = queryset.filter(status=state.upper())
+        return queryset
+
+    def perform_create(self, serializer):
+        from activity.models import AuditLog
+        from users.permissions import is_guest
+
+        user = self.request.user
+        if is_guest(user):
+            raise PermissionDenied('Guests cannot request document approval.')
+        document = serializer.validated_data.get('document')
+        if document is None or not visible_documents(user).filter(
+            pk=document.pk
+        ).exists():
+            raise PermissionDenied('You do not have access to that document.')
+        approval = serializer.save(requested_by=user)
+        AuditLog.objects.create(
+            user=user,
+            action='REQUEST_DOCUMENT_APPROVAL',
+            content_object=approval,
+            details={'document': document.pk},
+        )
+
+    def _decide(self, request, pk, decision):
+        from activity.models import AuditLog
+
+        approval = self.get_object()
+        if approval.status != DocumentApproval.Status.PENDING:
+            return Response(
+                {'error': 'This document approval request is already closed.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if approval.requested_by_id == request.user.id:
+            raise PermissionDenied('You cannot decide your own approval request.')
+        if not is_document_approver(request.user, approval):
+            raise PermissionDenied(
+                'Only a manager or admin in the same company can decide document approvals.'
+            )
+        approval.status = decision
+        approval.decided_by = request.user
+        approval.decided_at = timezone.now()
+        approval.decision_note = str(request.data.get('note', '') or '').strip()
+        approval.save(update_fields=[
+            'status', 'decided_by', 'decided_at', 'decision_note', 'updated_at',
+        ])
+        AuditLog.objects.create(
+            user=request.user,
+            action=(
+                'APPROVE_DOCUMENT'
+                if decision == DocumentApproval.Status.APPROVED
+                else 'REJECT_DOCUMENT'
+            ),
+            content_object=approval,
+            details={'decision': decision, 'document': approval.document_id},
+        )
+        return Response(self.get_serializer(approval).data)
+
+    @action(detail=True, methods=['post'])
+    def approve(self, request, pk=None):
+        return self._decide(request, pk, DocumentApproval.Status.APPROVED)
+
+    @action(detail=True, methods=['post'])
+    def reject(self, request, pk=None):
+        return self._decide(request, pk, DocumentApproval.Status.REJECTED)
+
+    @action(detail=True, methods=['post'])
+    def cancel(self, request, pk=None):
+        from activity.models import AuditLog
+
+        approval = self.get_object()
+        if approval.requested_by_id != request.user.id:
+            raise PermissionDenied('Only the requester can cancel this request.')
+        if approval.status != DocumentApproval.Status.PENDING:
+            return Response(
+                {'error': 'Only pending requests can be cancelled.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        approval.status = DocumentApproval.Status.CANCELLED
+        approval.decided_at = timezone.now()
+        approval.save(update_fields=['status', 'decided_at', 'updated_at'])
+        AuditLog.objects.create(
+            user=request.user,
+            action='CANCEL_DOCUMENT_APPROVAL',
+            content_object=approval,
+            details={'document': approval.document_id},
+        )
+        return Response(self.get_serializer(approval).data)
+
 
 class FolderViewSet(viewsets.ModelViewSet):
     queryset = Folder.objects.all()
