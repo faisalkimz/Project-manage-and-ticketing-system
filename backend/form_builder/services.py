@@ -1,3 +1,4 @@
+import os
 from datetime import date
 
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -5,31 +6,115 @@ from django.core.validators import validate_email
 from django.db import transaction
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
+from core_api.upload_types import check_uploaded_file
 from projects.access import can_write_project_tasks
 from projects.models import Task, TaskHistory, new_card_status
 from tickets.emails import send_ticket_created_email
 from tickets.models import Ticket
 
-from .models import Form, FormSubmission
+from .models import Form, FormSubmission, FormUpload
 
-FIELD_TYPES = ('text', 'textarea', 'select', 'number', 'date', 'email', 'checkbox')
+FIELD_TYPES = (
+    'text', 'textarea', 'select', 'number', 'date', 'email', 'checkbox', 'file',
+)
+MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 
 
-def clean_answers(form, data):
-    """Check answers against the form fields and return the stored values.
+def _condition_text(value):
+    if isinstance(value, bool):
+        return 'true' if value else 'false'
+    if value is None:
+        return ''
+    return str(value).strip()
 
-    Raises a ValidationError with a list of clear messages under ``data``.
+
+def is_field_visible(field, data, files=None):
+    """True when a field's optional show_if condition matches the answers."""
+    rule = field.get('show_if')
+    if not isinstance(rule, dict):
+        return True
+    controller = rule.get('field')
+    if not controller:
+        return True
+    files = files or {}
+    if controller in files and files.get(controller) is not None:
+        actual = files.get(controller).name
+    else:
+        actual = data.get(controller)
+    operator = (rule.get('operator') or 'eq').lower()
+
+    if operator == 'is_answered':
+        if isinstance(actual, str):
+            return actual.strip() != ''
+        return actual is not None and actual is not False
+
+    actual_text = _condition_text(actual).lower()
+    expected = rule.get('value')
+    if operator in ('in', 'not_in'):
+        if isinstance(expected, (list, tuple)):
+            values = expected
+        else:
+            values = str(expected or '').split(',')
+        allowed = {
+            _condition_text(item).lower()
+            for item in values
+            if _condition_text(item) != ''
+        }
+        found = actual_text in allowed
+        return found if operator == 'in' else not found
+    expected_text = _condition_text(expected).lower()
+    if operator == 'ne':
+        return actual_text != expected_text
+    return actual_text == expected_text
+
+
+def clean_answers(form, data, files=None):
+    """Check answers against the form fields and return (cleaned, uploads).
+
+    Hidden conditional fields are skipped. Raises ValidationError with a list
+    of clear messages under ``data``.
     """
     if not isinstance(data, dict):
         raise ValidationError({'data': ['Send the answers as an object.']})
 
+    files = files or {}
     errors = []
     cleaned = {}
+    uploads = {}
     for field in form.fields or []:
+        if not is_field_visible(field, data, files):
+            continue
         fid = field.get('id')
         ftype = field.get('type', 'text')
         label = field.get('label') or fid
         raw = data.get(fid)
+
+        if ftype == 'file':
+            upload = files.get(fid)
+            if upload is None:
+                if field.get('required'):
+                    errors.append(f'"{label}" is required.')
+                else:
+                    cleaned[fid] = ''
+                continue
+            if getattr(upload, 'size', 0) > MAX_UPLOAD_BYTES:
+                errors.append(f'"{label}" must be 50 MB or smaller.')
+                continue
+            try:
+                check_uploaded_file(upload)
+            except Exception as exc:
+                detail = getattr(exc, 'detail', None)
+                if isinstance(detail, (list, tuple)):
+                    message = detail[0] if detail else str(exc)
+                elif detail:
+                    message = detail
+                else:
+                    message = str(exc)
+                errors.append(f'"{label}": {message}')
+                continue
+            uploads[fid] = upload
+            cleaned[fid] = (getattr(upload, 'name', '') or 'file')[:255]
+            continue
 
         if ftype == 'checkbox':
             value = raw if isinstance(raw, bool) else str(raw).lower() in ('1', 'true', 'on', 'yes')
@@ -75,7 +160,7 @@ def clean_answers(form, data):
 
     if errors:
         raise ValidationError({'data': errors})
-    return cleaned
+    return cleaned, uploads
 
 
 def build_content(form, cleaned):
@@ -115,7 +200,7 @@ def submitter_details(form, cleaned):
     return name[:150], email
 
 
-def create_submission(form, cleaned, user=None):
+def create_submission(form, cleaned, user=None, uploads=None):
     """Create the submission and the task or ticket it asks for."""
     authenticated = bool(getattr(user, 'is_authenticated', False))
     actor = user if authenticated else form.created_by
@@ -160,7 +245,7 @@ def create_submission(form, cleaned, user=None):
             if ticket.guest_email or authenticated:
                 transaction.on_commit(lambda: send_ticket_created_email(ticket))
 
-        return FormSubmission.objects.create(
+        submission = FormSubmission.objects.create(
             form=form,
             submitted_by=user if authenticated else None,
             submitter_name=name,
@@ -169,3 +254,17 @@ def create_submission(form, cleaned, user=None):
             task=task,
             ticket=ticket,
         )
+        for field_id, file_obj in (uploads or {}).items():
+            original_name = os.path.basename(
+                getattr(file_obj, 'name', '') or 'file'
+            )[:255]
+            FormUpload.objects.create(
+                form=form,
+                submission=submission,
+                field_id=field_id,
+                file=file_obj,
+                original_name=original_name,
+                file_size=getattr(file_obj, 'size', 0) or 0,
+                content_type=(getattr(file_obj, 'content_type', '') or '')[:100],
+            )
+        return submission

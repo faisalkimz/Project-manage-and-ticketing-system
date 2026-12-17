@@ -72,3 +72,26 @@ class FormSubmission(models.Model):
 
     def __str__(self):
         return f'Submission to {self.form.name}'
+
+
+class FormUpload(models.Model):
+    """One file attached to a form submission."""
+
+    form = models.ForeignKey(
+        Form, on_delete=models.CASCADE, related_name='uploads',
+    )
+    submission = models.ForeignKey(
+        FormSubmission, on_delete=models.CASCADE, related_name='uploads',
+    )
+    field_id = models.CharField(max_length=40)
+    file = models.FileField(upload_to='form_uploads/%Y/%m/')
+    original_name = models.CharField(max_length=255)
+    file_size = models.BigIntegerField(default=0)
+    content_type = models.CharField(max_length=100, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['id']
+
+    def __str__(self):
+        return f'{self.original_name} ({self.form.name})'

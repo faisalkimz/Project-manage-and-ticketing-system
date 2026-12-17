@@ -1,6 +1,7 @@
 from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied
 
+from core_api.media import media_url
 from projects.access import can_access_project, can_write_project_tasks
 from .models import Form, FormSubmission
 from .services import FIELD_TYPES
@@ -54,11 +55,59 @@ class FormSerializer(serializers.ModelSerializer):
             if ftype not in FIELD_TYPES:
                 raise serializers.ValidationError(f'Field "{label}": unsupported type.')
 
+            if index == 0 and ftype == 'file':
+                raise serializers.ValidationError(
+                    'The first field is used as the title and cannot be a file upload.'
+                )
+
             fid = str(raw.get('id') or f'field_{index + 1}').strip()[:40] or f'field_{index + 1}'
             if fid in seen:
                 fid = f'field_{index + 1}'
                 while fid in seen:
                     fid = f'{fid}_x'
+            previous_ids = set(seen)
+
+            show_if = raw.get('show_if')
+            condition = None
+            if show_if not in (None, '', {}):
+                if not isinstance(show_if, dict):
+                    raise serializers.ValidationError(
+                        f'Field "{label}": the condition must be an object.'
+                    )
+                controller = str(show_if.get('field') or '').strip()
+                operator = str(show_if.get('operator') or 'eq').strip().lower()
+                if operator not in ('eq', 'ne', 'in', 'not_in', 'is_answered'):
+                    raise serializers.ValidationError(
+                        f'Field "{label}": unsupported condition operator.'
+                    )
+                if not controller or controller not in previous_ids:
+                    raise serializers.ValidationError(
+                        f'Field "{label}": choose an earlier field for its condition.'
+                    )
+                condition = {'field': controller, 'operator': operator}
+                if operator != 'is_answered':
+                    value = show_if.get('value')
+                    if operator in ('in', 'not_in'):
+                        if isinstance(value, str):
+                            values = [part.strip() for part in value.split(',') if part.strip()]
+                        elif isinstance(value, (list, tuple)):
+                            values = [str(part).strip() for part in value if str(part).strip()]
+                        else:
+                            values = []
+                        if not values:
+                            raise serializers.ValidationError(
+                                f'Field "{label}": add at least one condition value.'
+                            )
+                        condition['value'] = values
+                    else:
+                        if value is None or str(value).strip() == '':
+                            raise serializers.ValidationError(
+                                f'Field "{label}": add a condition value.'
+                            )
+                        if isinstance(value, bool):
+                            condition['value'] = 'true' if value else 'false'
+                        else:
+                            condition['value'] = str(value).strip()
             seen.add(fid)
 
             item = {
@@ -74,6 +123,8 @@ class FormSerializer(serializers.ModelSerializer):
                         f'Field "{label}" needs at least one option.'
                     )
                 item['options'] = options
+            if condition is not None:
+                item['show_if'] = condition
             cleaned.append(item)
 
         if not cleaned[0]['required']:
@@ -123,12 +174,30 @@ class FormSubmissionSerializer(serializers.ModelSerializer):
     submitted_by_username = serializers.CharField(
         source='submitted_by.username', read_only=True,
     )
+    uploads = serializers.SerializerMethodField()
 
     class Meta:
         model = FormSubmission
         fields = [
             'id', 'form', 'submitted_by', 'submitted_by_username',
             'submitter_name', 'submitter_email', 'data', 'task', 'task_title',
-            'ticket', 'ticket_number', 'created_at',
+            'ticket', 'ticket_number', 'uploads', 'created_at',
         ]
         read_only_fields = fields
+
+    def get_uploads(self, obj):
+        request = self.context.get('request')
+        user = getattr(request, 'user', None)
+        return [
+            {
+                'id': upload.id,
+                'field_id': upload.field_id,
+                'original_name': upload.original_name,
+                'file_size': upload.file_size,
+                'content_type': upload.content_type,
+                'file_url': media_url(
+                    upload.file.name if upload.file else None, user, request,
+                ),
+            }
+            for upload in obj.uploads.all()
+        ]

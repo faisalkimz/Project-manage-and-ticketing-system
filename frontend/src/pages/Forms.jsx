@@ -16,6 +16,7 @@ const FIELD_TYPES = [
     { value: 'date', label: 'Date' },
     { value: 'email', label: 'Email' },
     { value: 'checkbox', label: 'Checkbox' },
+    { value: 'file', label: 'File upload' },
 ];
 
 const PRIORITIES = [
@@ -188,6 +189,21 @@ const Forms = () => {
                 };
                 if (f.type === 'select') {
                     item.options = (f.options || []).map((o) => String(o).trim()).filter(Boolean);
+                }
+                if (f.show_if && f.show_if.field) {
+                    const rule = {
+                        field: f.show_if.field,
+                        operator: f.show_if.operator || 'eq',
+                    };
+                    if (rule.operator !== 'is_answered') {
+                        const rawValue = Array.isArray(f.show_if.value)
+                            ? f.show_if.value.join(', ')
+                            : String(f.show_if.value ?? '');
+                        rule.value = ['in', 'not_in'].includes(rule.operator)
+                            ? rawValue.split(',').map((v) => v.trim()).filter(Boolean)
+                            : rawValue;
+                    }
+                    item.show_if = rule;
                 }
                 return item;
             }),
@@ -485,7 +501,14 @@ const Forms = () => {
                                 </div>
 
                                 <div className="space-y-3">
-                                    {form.fields.map((field, index) => (
+                                    {form.fields.map((field, index) => {
+                                        const priorFields = form.fields.slice(0, index);
+                                        const conditionField = field.show_if?.field || '';
+                                        const conditionOperator = field.show_if?.operator || 'eq';
+                                        const conditionValue = Array.isArray(field.show_if?.value)
+                                            ? field.show_if.value.join(', ')
+                                            : String(field.show_if?.value ?? '');
+                                        return (
                                         <div key={field.id} className="p-3 rounded border border-[#E3E6EB] bg-[#FBFBFC] space-y-2">
                                             <div className="flex items-start gap-2">
                                                 <div className="flex-1 min-w-0">
@@ -562,6 +585,77 @@ const Forms = () => {
                                                 </div>
                                             )}
 
+                                            {index > 0 && (
+                                                <div className="border-t border-[#EEF0F4] pt-2">
+                                                    <label className="block text-[11px] font-semibold text-[#697180] mb-1">
+                                                        Show this field only when
+                                                    </label>
+                                                    <div className="flex flex-wrap gap-2">
+                                                        <select
+                                                            value={conditionField}
+                                                            onChange={(e) => updateField(index, {
+                                                                show_if: e.target.value
+                                                                    ? {
+                                                                        field: e.target.value,
+                                                                        operator: conditionOperator,
+                                                                        value: conditionValue,
+                                                                    }
+                                                                    : null,
+                                                            })}
+                                                            className="px-2 py-1.5 border border-[#E3E6EB] rounded text-sm focus:border-[#3B54D6] outline-none bg-white"
+                                                        >
+                                                            <option value="">Always show</option>
+                                                            {priorFields.map((pf) => (
+                                                                <option key={pf.id} value={pf.id}>
+                                                                    {pf.label || pf.id}
+                                                                </option>
+                                                            ))}
+                                                        </select>
+                                                        {conditionField && (
+                                                            <>
+                                                                <select
+                                                                    value={conditionOperator}
+                                                                    onChange={(e) => updateField(index, {
+                                                                        show_if: {
+                                                                            ...field.show_if,
+                                                                            operator: e.target.value,
+                                                                        },
+                                                                    })}
+                                                                    className="px-2 py-1.5 border border-[#E3E6EB] rounded text-sm focus:border-[#3B54D6] outline-none bg-white"
+                                                                >
+                                                                    <option value="eq">equals</option>
+                                                                    <option value="ne">does not equal</option>
+                                                                    <option value="in">is one of</option>
+                                                                    <option value="not_in">is not one of</option>
+                                                                    <option value="is_answered">has an answer</option>
+                                                                </select>
+                                                                {conditionOperator !== 'is_answered' && (
+                                                                    <input
+                                                                        type="text"
+                                                                        value={conditionValue}
+                                                                        onChange={(e) => updateField(index, {
+                                                                            show_if: {
+                                                                                ...field.show_if,
+                                                                                value: e.target.value,
+                                                                            },
+                                                                        })}
+                                                                        placeholder={['in', 'not_in'].includes(conditionOperator)
+                                                                            ? 'Bug, Feature'
+                                                                            : 'Value'}
+                                                                        className="flex-1 min-w-[120px] px-2 py-1.5 border border-[#E3E6EB] rounded text-sm focus:border-[#3B54D6] outline-none bg-white"
+                                                                    />
+                                                                )}
+                                                            </>
+                                                        )}
+                                                    </div>
+                                                    {conditionField && (
+                                                        <p className="text-[11px] text-[#9AA2B1] mt-1">
+                                                            Use the exact option text, or true / false for a checkbox. Separate multiple values with commas.
+                                                        </p>
+                                                    )}
+                                                </div>
+                                            )}
+
                                             <label className="flex items-center gap-2 text-[12px] text-[#4B5563]">
                                                 <input
                                                     type="checkbox"
@@ -577,7 +671,8 @@ const Forms = () => {
                                                 )}
                                             </label>
                                         </div>
-                                    ))}
+                                        );
+                                    })}
                                 </div>
                             </div>
 
@@ -647,6 +742,29 @@ const Forms = () => {
                                                     </p>
                                                 ))}
                                             </div>
+                                            {(sub.uploads || []).length > 0 && (
+                                                <div className="mt-2 pt-2 border-t border-[#EEF0F4]">
+                                                    <p className="text-[11px] font-semibold text-[#697180] uppercase mb-1">
+                                                        Attachments
+                                                    </p>
+                                                    <div className="space-y-1">
+                                                        {sub.uploads.map((upload) => (
+                                                            <a
+                                                                key={upload.id}
+                                                                href={upload.file_url}
+                                                                target="_blank"
+                                                                rel="noopener noreferrer"
+                                                                className="flex items-center gap-1 text-[12px] text-[#3B54D6] hover:underline"
+                                                            >
+                                                                {upload.original_name}
+                                                                <span className="text-[#9AA2B1]">
+                                                                    ({Math.max(1, Math.round((upload.file_size || 0) / 1024))} KB)
+                                                                </span>
+                                                            </a>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                            )}
                                             {(sub.submitter_name || sub.submitter_email) && (
                                                 <p className="text-[11.5px] text-[#697180] mt-2">
                                                     {[sub.submitter_name, sub.submitter_email].filter(Boolean).join(' · ')}

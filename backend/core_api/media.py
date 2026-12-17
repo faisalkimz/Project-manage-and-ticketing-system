@@ -104,6 +104,13 @@ def _can_view(user, path):
         return DirectMessage.objects.filter(file=path).filter(
             Q(sender=user) | Q(recipient=user)
         ).exists()
+    if path.startswith('form_uploads/'):
+        from form_builder.access import visible_form_uploads
+        from form_builder.models import FormUpload
+
+        return FormUpload.objects.filter(file=path).filter(
+            pk__in=visible_form_uploads(user).values('pk')
+        ).exists()
     if path.startswith('compliance_reports/'):
         from audit.models import ComplianceReport
 

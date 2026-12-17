@@ -1,13 +1,19 @@
+import json
+import tempfile
 from datetime import timedelta
+from unittest.mock import patch
 
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
 from rest_framework.test import APITestCase
 from rest_framework import status
 from rest_framework_simplejwt.tokens import AccessToken
 
+from core_api.media import media_url
 from users.models import User, Enterprise
 from projects.models import Project, ProjectMember, ProjectStatus, Task
 from tickets.models import Ticket
-from .models import Form, FormSubmission
+from .models import Form, FormSubmission, FormUpload
 
 
 class FormBuilderApiTests(APITestCase):
@@ -319,3 +325,260 @@ class FormBuilderApiTests(APITestCase):
         })
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn('fields', res.data)
+
+
+class FormUploadAndConditionalTests(APITestCase):
+    """Conditional fields, file uploads, and company-scoped file access."""
+
+    def setUp(self):
+        self.media_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.media_dir.cleanup)
+        self.media_override = override_settings(MEDIA_ROOT=self.media_dir.name)
+        self.media_override.enable()
+        self.addCleanup(self.media_override.disable)
+
+        self.org_a = Enterprise.objects.create(name='FormUpload A', domain='formup-a.test')
+        self.org_b = Enterprise.objects.create(name='FormUpload B', domain='formup-b.test')
+        self.admin = User.objects.create_user(
+            username='formup_admin', email='admin@formup-a.test',
+            password='Password123!', role='ADMIN', enterprise=self.org_a,
+        )
+        self.employee = User.objects.create_user(
+            username='formup_employee', email='emp@formup-a.test',
+            password='Password123!', role='EMPLOYEE', enterprise=self.org_a,
+        )
+        self.viewer = User.objects.create_user(
+            username='formup_viewer', email='viewer@formup-a.test',
+            password='Password123!', role='EMPLOYEE', enterprise=self.org_a,
+        )
+        self.outsider = User.objects.create_user(
+            username='formup_outsider', email='out@formup-b.test',
+            password='Password123!', role='ADMIN', enterprise=self.org_b,
+        )
+        self.project = Project.objects.create(
+            name='Form upload project', created_by=self.employee,
+        )
+        self.project.members.add(self.employee, self.admin)
+        ProjectStatus.objects.create(
+            project=self.project, name='Triage', order=0, category='TODO',
+        )
+
+    def _fields(self, file_required=True):
+        return [
+            {'id': 'field_1', 'label': 'Title', 'type': 'text', 'required': True},
+            {
+                'id': 'field_2', 'label': 'Kind', 'type': 'select',
+                'options': ['Bug', 'Feature'], 'required': True,
+            },
+            {
+                'id': 'field_3', 'label': 'Steps', 'type': 'textarea',
+                'required': True,
+                'show_if': {
+                    'field': 'field_2', 'operator': 'eq', 'value': 'Bug',
+                },
+            },
+            {
+                'id': 'field_4', 'label': 'Screenshot', 'type': 'file',
+                'required': file_required,
+                'show_if': {
+                    'field': 'field_2', 'operator': 'eq', 'value': 'Bug',
+                },
+            },
+        ]
+
+    def _create_form(self, fields=None, expect=status.HTTP_201_CREATED):
+        self.client.force_authenticate(self.employee)
+        res = self.client.post('/api/forms/forms/', {
+            'name': 'Bug intake uploads',
+            'target_type': 'TASK',
+            'project': self.project.id,
+            'priority': 'HIGH',
+            'fields': fields if fields is not None else self._fields(),
+        }, format='json')
+        if expect is not None:
+            self.assertEqual(res.status_code, expect, res.data)
+        if res.status_code != status.HTTP_201_CREATED:
+            return res
+        return Form.objects.get(pk=res.data['id'])
+
+    def _download_status(self, name, viewer):
+        res = self.client.get(media_url(name, viewer))
+        code = res.status_code
+        res.close()
+        return code
+
+    def _public_url(self, form):
+        return f'/api/forms/public/{form.public_token}/'
+
+    def _submit_json(self, form, answers):
+        self.client.force_authenticate(user=None)
+        return self.client.post(
+            self._public_url(form), {'data': answers}, format='json',
+        )
+
+    def _submit_file(self, form, answers, upload=None, filename='field_4'):
+        self.client.force_authenticate(user=None)
+        payload = {'data': json.dumps(answers)}
+        if upload is not None:
+            payload[filename] = upload
+        return self.client.post(self._public_url(form), payload, format='multipart')
+
+    def test_conditional_and_file_fields_are_saved_and_returned(self):
+        form = self._create_form()
+        fields = form.fields
+        self.assertEqual(fields[2]['show_if'], {
+            'field': 'field_2', 'operator': 'eq', 'value': 'Bug',
+        })
+        self.assertEqual(fields[3]['type'], 'file')
+        self.assertEqual(fields[3]['show_if']['field'], 'field_2')
+
+        self.client.force_authenticate(user=None)
+        res = self.client.get(self._public_url(form))
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data['fields'][3]['type'], 'file')
+        self.assertEqual(res.data['fields'][2]['show_if']['value'], 'Bug')
+
+        bad_rules = [
+            {'field': 'field_3', 'operator': 'eq', 'value': 'x'},
+            {'field': 'missing', 'operator': 'eq', 'value': 'x'},
+            {'field': 'field_1', 'operator': 'unknown', 'value': 'x'},
+            {'field': 'field_1', 'operator': 'eq', 'value': ''},
+        ]
+        for rule in bad_rules:
+            fields = self._fields()
+            fields[1]['show_if'] = rule
+            res = self._create_form(fields, expect=None)
+            self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST, rule)
+
+        res = self._create_form([
+            {'id': 'field_1', 'label': 'Title', 'type': 'file', 'required': True},
+        ], expect=None)
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_hidden_required_fields_are_not_required(self):
+        form = self._create_form(self._fields(file_required=False))
+
+        # Feature hides both Steps and the Screenshot file.
+        res = self._submit_json(form, {'field_1': 'Add export', 'field_2': 'Feature'})
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+        submission = FormSubmission.objects.get(pk=res.data['id'])
+        self.assertNotIn('field_3', submission.data)
+        task = Task.objects.get(pk=res.data['task_id'])
+        self.assertNotIn('Steps:', task.description)
+
+        # Bug shows Steps, so the required field is checked.
+        res = self._submit_json(form, {'field_1': 'Crash', 'field_2': 'Bug'})
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('"Steps" is required.', res.data['data'])
+
+        res = self._submit_json(form, {
+            'field_1': 'Crash', 'field_2': 'Bug', 'field_3': 'Open the app',
+        })
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+        task = Task.objects.get(pk=res.data['task_id'])
+        self.assertIn('Steps: Open the app', task.description)
+        self.assertIn('Submitted through form: Bug intake uploads', task.description)
+
+        # An is_answered condition reacts to a filled optional field.
+        fields = [
+            {'id': 'field_1', 'label': 'Title', 'type': 'text', 'required': True},
+            {'id': 'field_2', 'label': 'Extra info', 'type': 'text', 'required': False},
+            {
+                'id': 'field_3', 'label': 'Explain extra info', 'type': 'text',
+                'required': True,
+                'show_if': {'field': 'field_2', 'operator': 'is_answered'},
+            },
+        ]
+        form2 = self._create_form(fields)
+        res = self._submit_json(form2, {'field_1': 'Only title'})
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+        res = self._submit_json(form2, {'field_1': 'With extra', 'field_2': 'More'})
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('"Explain extra info" is required.', res.data['data'])
+
+    def test_file_upload_is_stored_and_limited_to_company_scope(self):
+        form = self._create_form()
+        upload = SimpleUploadedFile('screen.png', b'png-image-data', content_type='image/png')
+        res = self._submit_file(form, {
+            'field_1': 'Crash on start',
+            'field_2': 'Bug',
+            'field_3': 'Open the app',
+            'field_4': 'screen.png',
+        }, upload=upload)
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+        submission = FormSubmission.objects.get(pk=res.data['id'])
+        saved = FormUpload.objects.get(submission=submission)
+        self.assertEqual(saved.field_id, 'field_4')
+        self.assertEqual(saved.original_name, 'screen.png')
+        self.assertEqual(saved.file_size, len(b'png-image-data'))
+        self.assertEqual(saved.content_type, 'image/png')
+        task = Task.objects.get(pk=res.data['task_id'])
+        self.assertIn('Screenshot: screen.png', task.description)
+
+        # The form owner sees the upload link and can download the file.
+        self.client.force_authenticate(self.employee)
+        res = self.client.get(f'/api/forms/forms/{form.id}/submissions/')
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        links = res.data[0]['uploads']
+        self.assertEqual(len(links), 1)
+        self.assertEqual(links[0]['original_name'], 'screen.png')
+        self.assertTrue(links[0]['file_url'])
+        self.assertEqual(
+            self._download_status(saved.file.name, self.employee),
+            status.HTTP_200_OK,
+        )
+        # The same-company admin can also download it.
+        self.assertEqual(
+            self._download_status(saved.file.name, self.admin),
+            status.HTTP_200_OK,
+        )
+        # A project member can download the file linked to the project's task.
+        self.project.members.add(self.viewer)
+        self.assertEqual(
+            self._download_status(saved.file.name, self.viewer),
+            status.HTTP_200_OK,
+        )
+        # Another company cannot list the submissions or download the file.
+        self.client.force_authenticate(self.outsider)
+        self.assertEqual(
+            self.client.get(f'/api/forms/forms/{form.id}/submissions/').status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+        self.assertEqual(
+            self._download_status(saved.file.name, self.outsider),
+            status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_file_field_validation_and_required_file(self):
+        form = self._create_form()
+        # Bug shows the required file field, so a missing file is refused.
+        res = self._submit_file(form, {
+            'field_1': 'Crash', 'field_2': 'Bug', 'field_3': 'Steps',
+        })
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('"Screenshot" is required.', res.data['data'])
+
+        # Feature hides the required file field, so no file is needed.
+        res = self._submit_json(form, {'field_1': 'Idea', 'field_2': 'Feature'})
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+
+        # A blocked file type is refused and no work item is made.
+        count_before = Task.objects.count()
+        bad = SimpleUploadedFile('page.html', b'<script>alert(1)</script>', content_type='text/html')
+        res = self._submit_file(form, {
+            'field_1': 'Crash', 'field_2': 'Bug', 'field_3': 'Steps',
+        }, upload=bad)
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertTrue(any('Cannot upload' in msg for msg in res.data['data']))
+        self.assertEqual(Task.objects.count(), count_before)
+        self.assertFalse(FormUpload.objects.filter(original_name='page.html').exists())
+
+        # Files over the size limit are refused.
+        small = SimpleUploadedFile('notes.txt', b'0123456789', content_type='text/plain')
+        with patch('form_builder.services.MAX_UPLOAD_BYTES', 4):
+            res = self._submit_file(form, {
+                'field_1': 'Crash', 'field_2': 'Bug', 'field_3': 'Steps',
+            }, upload=small)
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertTrue(any('50 MB or smaller' in msg for msg in res.data['data']))
+        self.assertEqual(Task.objects.count(), count_before)

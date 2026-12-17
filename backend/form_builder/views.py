@@ -1,3 +1,5 @@
+import json
+
 from django.db.models import Q
 from rest_framework import viewsets, permissions, status
 from rest_framework.decorators import action
@@ -9,20 +11,11 @@ from users.authentication import IPAllowlistJWTAuthentication
 from users.permissions import is_guest
 from users.utils import user_has_role
 
+from .access import forms_for
 from .models import Form
 from .serializers import FormSerializer, FormSubmissionSerializer
 from .services import clean_answers, create_submission
 from .throttles import PublicFormThrottle
-
-
-def forms_for(user):
-    """Forms a user may read: their own, plus their company's for admins."""
-    if user.is_superuser:
-        return Form.objects.all()
-    scope = Q(created_by=user)
-    if user_has_role(user, 'ADMIN') and user.enterprise_id:
-        scope |= Q(enterprise_id=user.enterprise_id)
-    return Form.objects.filter(scope).distinct()
 
 
 class FormViewSet(viewsets.ModelViewSet):
@@ -62,8 +55,12 @@ class FormViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['get'])
     def submissions(self, request, pk=None):
         form = self.get_object()
-        submissions = form.submissions.select_related('task', 'ticket', 'submitted_by')
-        return Response(FormSubmissionSerializer(submissions, many=True).data)
+        submissions = form.submissions.select_related(
+            'task', 'ticket', 'submitted_by',
+        ).prefetch_related('uploads')
+        return Response(FormSubmissionSerializer(
+            submissions, many=True, context={'request': request},
+        ).data)
 
 
 class OptionalJWTAuthentication(IPAllowlistJWTAuthentication):
@@ -100,13 +97,27 @@ class PublicFormView(APIView):
             'fields': form.fields,
         })
 
+    def _answers(self, request):
+        raw = request.data
+        payload = raw.get('data') if hasattr(raw, 'get') else None
+        if isinstance(payload, dict):
+            return payload
+        if isinstance(payload, str):
+            try:
+                parsed = json.loads(payload)
+            except ValueError:
+                return {}
+            return parsed if isinstance(parsed, dict) else {}
+        if isinstance(raw, dict):
+            return raw
+        return {}
+
     def post(self, request, token):
         form = self._get_form(token)
-        body = request.data if isinstance(request.data, dict) else {}
-        answers = body.get('data') if isinstance(body.get('data'), dict) else body
-        cleaned = clean_answers(form, answers)
+        answers = self._answers(request)
+        cleaned, uploads = clean_answers(form, answers, request.FILES)
         user = request.user if getattr(request.user, 'is_authenticated', False) else None
-        submission = create_submission(form, cleaned, user)
+        submission = create_submission(form, cleaned, user, uploads=uploads)
 
         payload = {'id': submission.id, 'created_at': submission.created_at}
         if submission.task_id:

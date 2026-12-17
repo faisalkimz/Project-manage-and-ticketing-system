@@ -14,12 +14,37 @@ const errorMessage = (error, fallback = 'Your response was not sent. Try again.'
     return fallback;
 };
 
+const conditionText = (value) => (
+    typeof value === 'boolean' ? (value ? 'true' : 'false') : String(value ?? '').trim()
+);
+
+const isFieldVisible = (field, answers, files) => {
+    const rule = field.show_if;
+    if (!rule || !rule.field) return true;
+    const selectedFile = files?.[rule.field];
+    const actual = selectedFile ? selectedFile.name : answers[rule.field];
+    if (rule.operator === 'is_answered') {
+        if (typeof actual === 'string') return actual.trim() !== '';
+        return actual !== undefined && actual !== null && actual !== false;
+    }
+    const actualText = conditionText(actual).toLowerCase();
+    if (rule.operator === 'in' || rule.operator === 'not_in') {
+        const values = Array.isArray(rule.value) ? rule.value : String(rule.value || '').split(',');
+        const allowed = values.map((v) => conditionText(v).toLowerCase()).filter(Boolean);
+        const found = allowed.includes(actualText);
+        return rule.operator === 'in' ? found : !found;
+    }
+    const expected = conditionText(rule.value).toLowerCase();
+    return rule.operator === 'ne' ? actualText !== expected : actualText === expected;
+};
+
 const PublicForm = () => {
     const { token } = useParams();
     const [form, setForm] = useState(null);
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState('');
     const [answers, setAnswers] = useState({});
+    const [files, setFiles] = useState({});
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState('');
     const [result, setResult] = useState(null);
@@ -49,7 +74,22 @@ const PublicForm = () => {
         setError('');
         setSubmitting(true);
         try {
-            const res = await publicApi.post(`/forms/public/${token}/`, { data: answers });
+            const fields = form?.fields || [];
+            const visibleIds = new Set(
+                fields.filter((field) => isFieldVisible(field, answers, files)).map((field) => field.id),
+            );
+            const activeFiles = Object.entries(files).filter(
+                ([id, file]) => file && visibleIds.has(id),
+            );
+            let res;
+            if (activeFiles.length > 0) {
+                const payload = new FormData();
+                payload.append('data', JSON.stringify(answers));
+                activeFiles.forEach(([id, file]) => payload.append(id, file));
+                res = await publicApi.post(`/forms/public/${token}/`, payload);
+            } else {
+                res = await publicApi.post(`/forms/public/${token}/`, { data: answers });
+            }
             setResult(res.data);
         } catch (err) {
             setError(errorMessage(err));
@@ -94,7 +134,7 @@ const PublicForm = () => {
                         </p>
                     )}
                     <button
-                        onClick={() => { setResult(null); setAnswers({}); }}
+                        onClick={() => { setResult(null); setAnswers({}); setFiles({}); }}
                         className="mt-5 px-4 py-2 border border-[#E3E6EB] rounded text-sm font-bold text-[#4B5563] hover:bg-[#F6F7F9]"
                     >
                         Submit another response
@@ -103,6 +143,10 @@ const PublicForm = () => {
             </div>
         );
     }
+
+    const visibleFields = (form.fields || []).filter(
+        (field) => isFieldVisible(field, answers, files),
+    );
 
     return (
         <div className="min-h-screen bg-[#F6F7F9] py-8 px-4">
@@ -129,7 +173,7 @@ const PublicForm = () => {
                         </div>
                     )}
 
-                    {(form.fields || []).map((field, index) => {
+                    {visibleFields.map((field, index) => {
                         const id = `field-${field.id}`;
                         const label = (
                             <label htmlFor={id} className="block text-xs font-bold text-[#697180] uppercase mb-1">
@@ -144,6 +188,32 @@ const PublicForm = () => {
                         );
                         const value = answers[field.id] ?? '';
 
+                        if (field.type === 'file') {
+                            return (
+                                <div key={field.id}>
+                                    {label}
+                                    <input
+                                        id={id}
+                                        type="file"
+                                        required={field.required}
+                                        onChange={(e) => {
+                                            const file = e.target.files?.[0] || null;
+                                            setFiles((prev) => {
+                                                const next = { ...prev };
+                                                if (file) next[field.id] = file;
+                                                else delete next[field.id];
+                                                return next;
+                                            });
+                                            setAnswer(field.id, file ? file.name : '');
+                                        }}
+                                        className="w-full px-3 py-2 border border-[#E3E6EB] rounded text-sm focus:border-[#3B54D6] outline-none bg-white file:mr-3 file:py-1 file:px-2 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-[#EAEDFB] file:text-[#3B54D6]"
+                                    />
+                                    <p className="text-[11px] text-[#9AA2B1] mt-1">
+                                        One file, up to 50 MB. Documents, images, archives or text.
+                                    </p>
+                                </div>
+                            );
+                        }
                         if (field.type === 'textarea') {
                             return (
                                 <div key={field.id}>
