@@ -1,7 +1,9 @@
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 from django.utils.translation import gettext_lazy as _
+import hashlib
 import pyotp
+import secrets
 import uuid
 from django.utils import timezone
 
@@ -154,6 +156,36 @@ class OAuthConnection(models.Model):
     scopes = models.TextField()
     expires_at = models.DateTimeField(null=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class ApiToken(models.Model):
+    """A personal API key that acts as its user. Only the hash is stored."""
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='api_tokens')
+    name = models.CharField(max_length=100)
+    prefix = models.CharField(max_length=16)
+    key_hash = models.CharField(max_length=64, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_used_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    @staticmethod
+    def hash_key(raw):
+        return hashlib.sha256(raw.encode('utf-8')).hexdigest()
+
+    @classmethod
+    def issue(cls, user, name):
+        raw = 'kmz_' + secrets.token_urlsafe(32)
+        token = cls.objects.create(
+            user=user, name=name, prefix=raw[:12], key_hash=cls.hash_key(raw),
+        )
+        token._raw_token = raw
+        return token
+
+    def __str__(self):
+        return f'{self.name} ({self.prefix}...)'
 
 
 class Workspace(models.Model):

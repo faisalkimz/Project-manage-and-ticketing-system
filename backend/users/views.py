@@ -10,11 +10,11 @@ from rest_framework_simplejwt.views import TokenObtainPairView
 from .serializers import (
     UserSerializer, RegisterSerializer, TeamInviteSerializer, TeamSerializer,
     UserUpdateSerializer, OAuthConnectionSerializer, UserSessionSerializer,
-    TwoFactorTokenObtainPairSerializer,
+    TwoFactorTokenObtainPairSerializer, ApiTokenSerializer,
 )
-from .models import User, TeamInvite, Team, OAuthConnection, UserSession
+from .models import User, TeamInvite, Team, OAuthConnection, UserSession, ApiToken
 from .directory import people_you_can_reach
-from .permissions import is_admin
+from .permissions import is_admin, is_guest
 from .security import get_client_ip, ip_allowlist_allows
 from django.conf import settings
 from django.core.cache import cache
@@ -379,6 +379,38 @@ class ChangePasswordView(generics.UpdateAPIView):
         user.set_password(new_password)
         user.save()
         return Response({"status": "password set"}, status=status.HTTP_200_OK)
+
+MAX_API_TOKENS_PER_USER = 20
+
+
+class ApiTokenViewSet(viewsets.ModelViewSet):
+    """A user creates, lists and revokes only their own API keys."""
+
+    serializer_class = ApiTokenSerializer
+    permission_classes = (permissions.IsAuthenticated,)
+    http_method_names = ['get', 'post', 'delete', 'head', 'options']
+
+    def get_queryset(self):
+        return ApiToken.objects.filter(user=self.request.user)
+
+    def create(self, request, *args, **kwargs):
+        if is_guest(request.user):
+            raise PermissionDenied('Guests cannot create API tokens.')
+        name = str(request.data.get('name') or '').strip()
+        if not name:
+            raise ValidationError({'name': 'Enter a name for this token.'})
+        if len(name) > 100:
+            raise ValidationError({'name': 'Keep the name under 100 characters.'})
+        active = ApiToken.objects.filter(user=request.user).count()
+        if active >= MAX_API_TOKENS_PER_USER:
+            raise ValidationError({
+                'name': f'You can keep {MAX_API_TOKENS_PER_USER} tokens. Revoke one first.',
+            })
+        token = ApiToken.issue(request.user, name)
+        return Response(
+            ApiTokenSerializer(token).data, status=status.HTTP_201_CREATED,
+        )
+
 
 class OAuthConnectionsView(generics.GenericAPIView):
     permission_classes = (permissions.IsAuthenticated,)

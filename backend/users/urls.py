@@ -7,7 +7,8 @@ from .views import (
     OAuthConnectionsView, TwoFactorSetupView, TwoFactorVerifyView, TwoFactorDisableView,
     WorkspaceViewSet, UserSessionView, SecuritySettingsView,
     InviteAcceptView, EnterpriseSettingsView, SocialLoginView, SubscriptionPlanView,
-    EmailStatusView, SendTestEmailView, PasswordResetRequestView, PasswordResetConfirmView
+    EmailStatusView, SendTestEmailView, PasswordResetRequestView, PasswordResetConfirmView,
+    ApiTokenViewSet,
 )
 from .scim import SCIMUsersView, SCIMUserDetailView
 from .sso_views import SsoStartView, SsoCallbackView, SsoExchangeView
@@ -16,6 +17,7 @@ router = DefaultRouter()
 router.register(r'invites', TeamInviteViewSet)
 router.register(r'teams', TeamViewSet)
 router.register(r'workspaces', WorkspaceViewSet, basename='workspaces')
+router.register(r'api-tokens', ApiTokenViewSet, basename='api-tokens')
 
 urlpatterns = [
     path('', include(router.urls)),

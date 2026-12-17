@@ -202,6 +202,7 @@ else:
 
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
+        'users.authentication.PersonalTokenAuthentication',
         'users.authentication.IPAllowlistJWTAuthentication',
     ),
     'DEFAULT_PERMISSION_CLASSES': (

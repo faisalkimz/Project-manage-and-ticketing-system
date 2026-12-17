@@ -151,6 +151,20 @@ class TeamInviteSerializer(serializers.ModelSerializer):
         fields = '__all__'
         read_only_fields = ['invited_by', 'token', 'status', 'created_at', 'role']
 
+class ApiTokenSerializer(serializers.ModelSerializer):
+    token = serializers.SerializerMethodField()
+
+    class Meta:
+        from .models import ApiToken
+        model = ApiToken
+        fields = ['id', 'name', 'prefix', 'token', 'created_at', 'last_used_at']
+        read_only_fields = fields
+
+    def get_token(self, obj):
+        # Set only on the instance returned by ApiToken.issue(). Lists omit it.
+        return getattr(obj, '_raw_token', None)
+
+
 class OAuthConnectionSerializer(serializers.ModelSerializer):
     class Meta:
         model = OAuthConnection

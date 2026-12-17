@@ -97,6 +97,13 @@ const Integrations = () => {
     const [slackMessage, setSlackMessage] = useState('Deployment & Sprint Sync from Kimz PMS');
     const [sendingSlack, setSendingSlack] = useState(false);
 
+    // Personal API keys state
+    const [apiTokens, setApiTokens] = useState([]);
+    const [loadingApiTokens, setLoadingApiTokens] = useState(false);
+    const [newTokenName, setNewTokenName] = useState('');
+    const [createdToken, setCreatedToken] = useState('');
+    const [creatingToken, setCreatingToken] = useState(false);
+
     const tools = [
         { 
             id: 'github', 
@@ -132,6 +139,68 @@ const Integrations = () => {
         fetchWebhooks();
         fetchConnectedApps();
     }, []);
+
+    useEffect(() => {
+        if (activeTab === 'api') fetchApiTokens();
+    }, [activeTab]);
+
+    const fetchApiTokens = async () => {
+        try {
+            setLoadingApiTokens(true);
+            const res = await api.get('/users/api-tokens/');
+            setApiTokens(res.data.results || res.data || []);
+        } catch (err) {
+            setApiTokens([]);
+            showToast('Failed to load API keys', 'error');
+        } finally {
+            setLoadingApiTokens(false);
+        }
+    };
+
+    const handleCreateToken = async (e) => {
+        e.preventDefault();
+        if (!newTokenName.trim()) return;
+        setCreatingToken(true);
+        try {
+            const res = await api.post('/users/api-tokens/', { name: newTokenName.trim() });
+            setCreatedToken(res.data.token || '');
+            setNewTokenName('');
+            showToast('API key created. Copy it now.', 'success');
+            fetchApiTokens();
+        } catch (err) {
+            const detail = err.response?.data?.name?.[0] || err.response?.data?.detail || 'Failed to create API key';
+            showToast(detail, 'error');
+        } finally {
+            setCreatingToken(false);
+        }
+    };
+
+    const handleDeleteToken = async (token) => {
+        const confirmed = await confirm({
+            title: `Revoke ${token.name}`,
+            message: 'Requests with this key will be refused. This cannot be undone.',
+            confirmText: 'Revoke',
+            cancelText: 'Cancel',
+            isDanger: true,
+        });
+        if (!confirmed) return;
+        try {
+            await api.delete(`/users/api-tokens/${token.id}/`);
+            showToast('API key revoked.', 'info');
+            fetchApiTokens();
+        } catch (err) {
+            showToast('Failed to revoke API key', 'error');
+        }
+    };
+
+    const handleCopyToken = async (value) => {
+        try {
+            await navigator.clipboard.writeText(value);
+            showToast('Copied to clipboard', 'success');
+        } catch (err) {
+            showToast('Copy failed. Select the key and copy it manually.', 'error');
+        }
+    };
 
     const fetchConnectedApps = async () => {
         try {
@@ -762,11 +831,11 @@ const Integrations = () => {
                                 </h3>
                                 <p className="text-[#1B1F27] mt-2 text-sm leading-relaxed max-w-2xl">
                                     Build integrations with the REST API. Interactive Swagger and ReDoc documentation are generated from the live API.
-                                    Requests use the Bearer JWT of the signed-in user. Personal API keys are not supported yet.
+                                    Requests use the Bearer JWT of the signed-in user, or a personal API key in the X-API-Key header.
                                 </p>
                                 <div className="mt-3 flex items-center gap-4 text-xs text-slate-700 font-mono">
                                     <span className="flex items-center gap-1 font-bold">
-                                        <Shield size={14} className="text-emerald-700" /> Auth: Bearer JWT
+                                        <Shield size={14} className="text-emerald-700" /> Auth: Bearer JWT or API key
                                     </span>
                                     <span>Base: {apiUrl('')}</span>
                                 </div>
@@ -789,6 +858,79 @@ const Integrations = () => {
                                     ReDoc Spec <ExternalLink size={16} />
                                 </a>
                             </div>
+                        </div>
+                    </div>
+
+                    {/* Personal API Keys Card */}
+                    <div className="p-6 bg-white rounded-lg border border-[#E3E6EB]">
+                        <h3 className="font-bold text-[#1B1F27] text-lg">Personal API Keys</h3>
+                        <p className="text-sm text-[#697180] mt-1">
+                            A key acts as your account and follows your company and project permissions.
+                            Send it in the <code className="font-mono">X-API-Key</code> header.
+                        </p>
+                        <form onSubmit={handleCreateToken} className="mt-4 flex flex-col sm:flex-row gap-3">
+                            <input
+                                type="text"
+                                value={newTokenName}
+                                onChange={e => setNewTokenName(e.target.value)}
+                                placeholder="Key name, for example: CI script"
+                                maxLength={100}
+                                className="flex-1 px-3 py-2 border border-[#E3E6EB] rounded-lg text-sm focus:border-[#3B54D6] outline-none"
+                            />
+                            <button
+                                type="submit"
+                                disabled={creatingToken || !newTokenName.trim()}
+                                className="px-4 py-2 bg-[#3B54D6] hover:bg-[#4A62E0] text-white rounded-lg text-sm font-bold disabled:opacity-50"
+                            >
+                                {creatingToken ? 'Creating...' : 'Create key'}
+                            </button>
+                        </form>
+                        {createdToken && (
+                            <div className="mt-4 p-4 bg-amber-50 border border-amber-200 rounded-lg">
+                                <p className="text-xs font-bold text-amber-800">
+                                    Copy this key now. It is shown only once.
+                                </p>
+                                <div className="mt-2 flex items-center gap-2">
+                                    <code className="flex-1 break-all text-xs font-mono text-[#1B1F27] bg-white px-3 py-2 rounded border border-amber-200">
+                                        {createdToken}
+                                    </code>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleCopyToken(createdToken)}
+                                        className="px-3 py-2 bg-white border border-amber-300 rounded-lg text-xs font-bold text-amber-800 flex items-center gap-1"
+                                    >
+                                        <Copy size={14} /> Copy
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+                        <div className="mt-5">
+                            {loadingApiTokens ? (
+                                <p className="text-xs text-[#697180]">Loading keys...</p>
+                            ) : apiTokens.length === 0 ? (
+                                <p className="text-xs text-[#697180]">You have no API keys.</p>
+                            ) : (
+                                <div className="divide-y divide-[#E3E6EB] border border-[#E3E6EB] rounded-lg">
+                                    {apiTokens.map(token => (
+                                        <div key={token.id} className="p-3 flex items-center justify-between gap-3">
+                                            <div className="min-w-0">
+                                                <p className="text-sm font-semibold text-[#1B1F27] truncate">{token.name}</p>
+                                                <p className="text-xs text-[#697180] font-mono">
+                                                    {token.prefix}... | Created {new Date(token.created_at).toLocaleDateString()}
+                                                    {token.last_used_at ? ` | Last used ${new Date(token.last_used_at).toLocaleDateString()}` : ' | Never used'}
+                                                </p>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                onClick={() => handleDeleteToken(token)}
+                                                className="px-3 py-1.5 text-xs font-bold text-rose-600 border border-rose-200 rounded-lg hover:bg-rose-50 flex items-center gap-1"
+                                            >
+                                                <Trash2 size={14} /> Revoke
+                                            </button>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
                         </div>
                     </div>
                 </div>
