@@ -2,6 +2,13 @@ from django.db import models
 from django.conf import settings
 from django.utils import timezone
 
+
+class LiveManager(models.Manager):
+    """Hide soft-deleted rows from normal queries."""
+
+    def get_queryset(self):
+        return super().get_queryset().filter(deleted_at__isnull=True)
+
 class ProjectCategory(models.Model):
     name = models.CharField(max_length=100)
     description = models.TextField(blank=True)
@@ -71,6 +78,11 @@ class Project(models.Model):
     actual_cost = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     is_template = models.BooleanField(default=False)
     is_archived = models.BooleanField(default=False)
+    deleted_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    deleted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='deleted_projects',
+    )
     
     # Ownership & Hierarchies
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='created_projects')
@@ -88,6 +100,9 @@ class Project(models.Model):
     
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    objects = LiveManager()
+    all_objects = models.Manager()
 
     def save(self, *args, **kwargs):
         if not self.key:
@@ -139,7 +154,7 @@ def project_key_is_free(key, exclude_pk=None):
     key = (key or '').strip()
     if not key:
         return False
-    qs = Project.objects.filter(key__iexact=key)
+    qs = Project.all_objects.filter(key__iexact=key)
     if exclude_pk:
         qs = qs.exclude(pk=exclude_pk)
     if qs.exists():
@@ -346,6 +361,11 @@ class Task(models.Model):
     milestone = models.ForeignKey(Milestone, on_delete=models.SET_NULL, null=True, blank=True, related_name='tasks')
     sprint = models.ForeignKey(Sprint, on_delete=models.SET_NULL, null=True, blank=True, related_name='tasks')
     is_archived = models.BooleanField(default=False)
+    deleted_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    deleted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='deleted_tasks',
+    )
     custom_fields = models.JSONField(default=dict, blank=True)
     
     # Recurrence fields
@@ -357,6 +377,9 @@ class Task(models.Model):
     
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    objects = LiveManager()
+    all_objects = models.Manager()
 
     def save(self, *args, **kwargs):
         if not self.key:
@@ -508,7 +531,7 @@ def allocate_task_key(project):
         while True:
             number += 1
             candidate = f'{prefix}-{number}'
-            if not Task.objects.filter(key=candidate).exists():
+            if not Task.all_objects.filter(key=candidate).exists():
                 break
         locked.task_sequence = number
         locked.save(update_fields=['task_sequence'])

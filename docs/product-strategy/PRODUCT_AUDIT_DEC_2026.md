@@ -41,7 +41,7 @@
 | Roles | PARTIAL | One `User.role` field for the whole company; no per-project role (viewer / editor / admin) |
 | Audit history | FULLY | `activity.AuditLog`, `Project.recent_activity`, `users/<id>/activity/` |
 | Workspace settings | FULLY | `EnterpriseSettingsView`, `/settings` |
-| Soft delete / restore | MISSING | Deletes are hard deletes with cascade |
+| Soft delete / restore | PARTIAL | Project and task deletes keep the rows and hide them from normal queries; `deleted` and `restore` actions exist for both, with company-isolation tests (18 December 2026). Other models are still hard deletes, and the UI has no trash view yet. |
 
 ### B. Project management
 
@@ -250,7 +250,7 @@ This is a clear gap. A form builder is the cheapest way to win IT, HR and procur
 | CSV injection | FULLY | `safe_csv_row` |
 | Webhook SSRF | FULLY | `automation/net.py` |
 | Password reset | FULLY | Request + confirm pages |
-| Soft delete | MISSING | — |
+| Soft delete | PARTIAL | Projects and tasks only (18 December 2026) |
 | Data export of a whole workspace | MISSING | Only per-module CSV |
 
 ---

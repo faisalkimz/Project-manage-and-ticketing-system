@@ -171,7 +171,7 @@ class TaskSerializer(serializers.ModelSerializer):
     class Meta:
         model = Task
         fields = '__all__'
-        read_only_fields = ['key', 'next_recurrence']
+        read_only_fields = ['key', 'next_recurrence', 'deleted_at', 'deleted_by']
         
     def get_is_watching(self, obj):
         request = self.context.get('request')
@@ -349,7 +349,10 @@ class ProjectSerializer(serializers.ModelSerializer):
     class Meta:
         model = Project
         fields = '__all__'
-        read_only_fields = ['created_by', 'members', 'watchers', 'starred_by']
+        read_only_fields = [
+            'created_by', 'members', 'watchers', 'starred_by',
+            'deleted_at', 'deleted_by',
+        ]
 
     def to_representation(self, instance):
         # Fix for 'Expected a date, but got a datetime' crash

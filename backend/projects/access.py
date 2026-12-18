@@ -10,7 +10,7 @@ only thing keeping it private:
 """
 from django.db.models import Q
 
-from users.utils import user_has_role
+from users.utils import user_has_role, user_role_in
 
 from .models import Portfolio, Program, Project, ProjectMember
 
@@ -47,6 +47,33 @@ def projects_for(user):
 
 def can_access_project(user, project):
     return project is not None and projects_for(user).filter(pk=project.pk).exists()
+
+
+def deleted_projects_for(user):
+    """Deleted projects the caller may see in the restore list."""
+    qs = Project.all_objects.filter(deleted_at__isnull=False)
+    if user.is_superuser:
+        return qs
+    scope = Q(created_by=user)
+    if user.enterprise_id:
+        scope |= Q(team__enterprise_id=user.enterprise_id)
+        scope |= Q(
+            team__isnull=True, created_by__enterprise_id=user.enterprise_id,
+        )
+    else:
+        scope |= Q(
+            team__isnull=True, created_by__enterprise_id__isnull=True,
+        )
+    return qs.filter(scope)
+
+
+def can_restore_project(user, project):
+    """Only a company admin or manager, or the creator, may restore a project."""
+    if user.is_superuser:
+        return True
+    if project.created_by_id == getattr(user, 'id', None):
+        return True
+    return user_role_in(user, ('ADMIN', 'MANAGER'))
 
 
 def project_role(user, project):

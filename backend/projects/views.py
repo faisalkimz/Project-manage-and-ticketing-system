@@ -9,9 +9,10 @@ from django.db.models import Prefetch, Q, F
 from activity.models import AuditLog
 from .csv_import import CsvImportError, import_tasks_from_csv
 from .access import (
-    can_access_project, can_manage_project_members, can_use_tenant_row,
-    can_write_project_tasks, enterprise_visible, portfolios_for, programs_for,
-    project_role, projects_for, scoped_to_visible_projects,
+    can_access_project, can_manage_project_members, can_restore_project,
+    can_use_tenant_row, can_write_project_tasks, deleted_projects_for,
+    enterprise_visible, portfolios_for, programs_for, project_role,
+    projects_for, scoped_to_visible_projects,
 )
 from .models import (
     Project, Task, TaskChecklistItem, Tag, Milestone, ProjectCategory,
@@ -529,7 +530,37 @@ class ProjectViewSet(viewsets.ModelViewSet):
             or instance.created_by_id == user.id
         ):
             raise PermissionDenied('Only an admin, a manager or the project creator can delete this project.')
-        instance.delete()
+        # Keep the project and its tasks in the database, hidden from lists.
+        Project.all_objects.filter(pk=instance.pk).update(
+            deleted_at=timezone.now(), deleted_by=self.request.user,
+        )
+
+    @action(detail=False, methods=['get'], url_path='deleted')
+    def deleted(self, request):
+        queryset = deleted_projects_for(request.user).order_by('-deleted_at')
+        serializer = self.get_serializer(queryset, many=True)
+        return Response(serializer.data)
+
+    @action(detail=True, methods=['post'], url_path='restore')
+    def restore(self, request, pk=None):
+        project = deleted_projects_for(request.user).filter(pk=pk).first()
+        if project is None:
+            return Response(
+                {'error': 'Deleted project not found.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        if not can_restore_project(request.user, project):
+            raise PermissionDenied(
+                'Only an admin, a manager or the project creator can restore this project.'
+            )
+        Project.all_objects.filter(pk=project.pk).update(
+            deleted_at=None, deleted_by=None,
+        )
+        AuditLog.objects.create(
+            user=request.user, action='RESTORE_PROJECT',
+            content_object=project, details={'project': project.id},
+        )
+        return Response({'status': 'restored', 'id': project.id})
 
     @action(detail=True, methods=['post'])
     def create_from_template(self, request, pk=None):
@@ -1187,7 +1218,53 @@ class TaskViewSet(viewsets.ModelViewSet):
     def perform_destroy(self, instance):
         require_task_writer(self.request.user)
         self._assert_project_role_writable(instance.project)
-        instance.delete()
+        Task.all_objects.filter(pk=instance.pk).update(
+            deleted_at=timezone.now(), deleted_by=self.request.user,
+        )
+
+    @action(detail=False, methods=['get'], url_path='deleted')
+    def deleted(self, request):
+        queryset = Task.all_objects.filter(
+            deleted_at__isnull=False,
+            project__in=projects_for(request.user),
+        ).select_related('project').order_by('-deleted_at')
+        project_id = request.query_params.get('project_id')
+        if project_id:
+            queryset = queryset.filter(project_id=project_id)
+        data = [
+            {
+                'id': task.id,
+                'key': task.key,
+                'title': task.title,
+                'project': task.project_id,
+                'project_name': task.project.name,
+                'deleted_at': task.deleted_at,
+            }
+            for task in queryset
+        ]
+        return Response(data)
+
+    @action(detail=True, methods=['post'], url_path='restore')
+    def restore(self, request, pk=None):
+        task = Task.all_objects.filter(
+            pk=pk, deleted_at__isnull=False,
+            project__in=projects_for(request.user),
+        ).first()
+        if task is None:
+            return Response(
+                {'error': 'Deleted task not found.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        require_task_writer(request.user)
+        self._assert_project_role_writable(task.project)
+        Task.all_objects.filter(pk=task.pk).update(
+            deleted_at=None, deleted_by=None,
+        )
+        AuditLog.objects.create(
+            user=request.user, action='RESTORE_TASK',
+            content_object=task, details={'task': task.id, 'project': task.project_id},
+        )
+        return Response({'status': 'restored', 'id': task.id})
 
     @action(detail=True, methods=['post'])
     def toggle_watch(self, request, pk=None):
@@ -1275,7 +1352,9 @@ class TaskViewSet(viewsets.ModelViewSet):
         if operation == 'archive':
             queryset.update(is_archived=True)
         elif operation == 'delete':
-            queryset.delete()
+            queryset.update(
+                deleted_at=timezone.now(), deleted_by=request.user,
+            )
         elif operation == 'update_status':
             # Each task must get a status its own project has, so resolve the
             # value for every project before anything is written.

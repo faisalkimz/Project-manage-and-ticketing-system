@@ -559,7 +559,12 @@ class TaskKeyReuseTests(APITestCase):
 
         res = self.client.delete(f'/api/projects/projects/{old_project.id}/')
         self.assertEqual(res.status_code, status.HTTP_204_NO_CONTENT)
-        self.assertFalse(Task.objects.filter(pk=old_task.pk).exists())
+        # Deleting a project hides it and its tasks, but keeps them for restore.
+        self.assertFalse(Project.objects.filter(pk=old_project.pk).exists())
+        self.assertTrue(Project.all_objects.filter(pk=old_project.pk).exists())
+        self.assertTrue(Task.all_objects.filter(pk=old_task.pk).exists())
+        listed = self.client.get('/api/projects/tasks/')
+        self.assertNotIn(old_task.id, [row['id'] for row in listed.data])
 
         res = self.client.post(
             '/api/projects/projects/', {'name': 'Collide Test'}, format='json',
