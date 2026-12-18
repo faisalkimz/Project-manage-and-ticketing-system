@@ -116,6 +116,57 @@ def evaluate_rules_for_object(obj, trigger_type: str, triggered_by=None):
     return executions
 
 
+def rule_owner_can_act(rule, target_object):
+    """True when the rule creator still has rights on the target item.
+
+    Automation must not become a way around project roles. A rule made by a
+    project viewer, by someone outside the project, or by a person from
+    another company is skipped. A company admin or manager keeps the rights
+    their role gives them.
+    """
+    from users.utils import user_role_in
+
+    owner = getattr(rule, 'created_by', None)
+    if owner is None or not getattr(owner, 'is_active', True):
+        return False
+    if getattr(owner, 'is_superuser', False):
+        return True
+
+    owner_company = getattr(owner, 'enterprise_id', None)
+    if owner_company != object_enterprise_id(target_object):
+        return False
+
+    class_name = target_object.__class__.__name__
+    if class_name == 'Task':
+        from projects.access import can_access_project, can_write_project_tasks
+
+        project = getattr(target_object, 'project', None)
+        return (
+            can_access_project(owner, project)
+            and can_write_project_tasks(owner, project)
+        )
+    if class_name == 'Project':
+        from projects.access import WRITER_ROLES, project_role
+
+        return project_role(owner, target_object) in WRITER_ROLES
+    if class_name == 'Ticket':
+        if owner.id in (
+            getattr(target_object, 'submitted_by_id', None),
+            getattr(target_object, 'assigned_to_id', None),
+        ):
+            return True
+        return user_role_in(owner, ('ADMIN', 'MANAGER', 'PROJECT_MANAGER'))
+
+    # Items without project roles (documents and similar): the uploader keeps
+    # access, and company managers keep their management rights.
+    uploader_id = getattr(target_object, 'uploaded_by_id', None)
+    if uploader_id is not None:
+        return uploader_id == owner.id or user_role_in(
+            owner, ('ADMIN', 'MANAGER', 'PROJECT_MANAGER'),
+        )
+    return user_role_in(owner, ('ADMIN', 'MANAGER', 'PROJECT_MANAGER'))
+
+
 def execute_workflow_rule(rule, target_object, triggered_by=None):
     """
     Execute a workflow rule on a target object
@@ -161,6 +212,20 @@ def execute_workflow_rule(rule, target_object, triggered_by=None):
             target_object_id=target_id,
             status=WorkflowExecution.Status.SKIPPED,
             execution_log='Hourly execution limit reached. The rule did not run.',
+        )
+
+    # Permission check: the rule creator must still hold rights on the item.
+    if not rule_owner_can_act(rule, target_object):
+        return WorkflowExecution.objects.create(
+            rule=rule,
+            triggered_by_user=triggered_by,
+            target_content_type=rule.target_content_type,
+            target_object_id=target_id,
+            status=WorkflowExecution.Status.SKIPPED,
+            execution_log=(
+                'The rule creator does not have permission on this item, or is '
+                'not active. The rule did not run.'
+            ),
         )
 
     # Rate limit: the whole company has an allowance per hour.

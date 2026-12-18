@@ -149,7 +149,7 @@
 | Execution history | FULLY | `WorkflowExecution` |
 | Webhooks | FULLY | SSRF-safe delivery, redirects refused, logs, retries |
 | Enable and disable | FULLY | `toggle_active` |
-| Permission-aware execution | PARTIAL | Rules are company-scoped, but actions run without the actor's rights |
+| Permission-aware execution | FULLY | Rules are company-scoped. A rule runs only when its creator can still read and write the target item (18 December 2026). A viewer, a removed member, a deactivated user or a person from another company gets a skipped execution log. |
 | Loop prevention | FULLY | A depth guard in `automation/utils.py` stops a save made by an action from running the rules again. Rate and volume limits are still missing. |
 | Async execution | MISSING | Rules run inside the request that saved the task. A slow webhook slows the save. |
 
