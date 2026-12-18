@@ -88,7 +88,7 @@
 | Actual time | FULLY | `TimeEntry` |
 | Human task key | MISSING | No `PRJ-12` identifier; only numeric ids |
 | Task approval workflow | MISSING | No model or endpoint |
-| Per-task permission | PARTIAL | Any user who can reach the project can delete any task (`require_task_writer`) |
+| Per-task permission | PARTIAL | Task delete and bulk delete need a project admin or manager role or the task assignee (18 December 2026). Edit rights are still per project. |
 
 ### D. Views
 

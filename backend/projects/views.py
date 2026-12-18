@@ -9,10 +9,10 @@ from django.db.models import Prefetch, Q, F
 from activity.models import AuditLog
 from .csv_import import CsvImportError, import_tasks_from_csv
 from .access import (
-    can_access_project, can_manage_project_members, can_restore_project,
-    can_use_tenant_row, can_write_project_tasks, deleted_projects_for,
-    enterprise_visible, portfolios_for, programs_for, project_role,
-    projects_for, scoped_to_visible_projects,
+    can_access_project, can_delete_task, can_manage_project_members,
+    can_restore_project, can_use_tenant_row, can_write_project_tasks,
+    deleted_projects_for, enterprise_visible, portfolios_for, programs_for,
+    project_role, projects_for, scoped_to_visible_projects,
 )
 from .models import (
     Project, Task, TaskChecklistItem, Tag, Milestone, ProjectCategory,
@@ -1215,9 +1215,16 @@ class TaskViewSet(viewsets.ModelViewSet):
             changed_by=self.request.user
         )
 
+    def _assert_can_delete_task(self, task):
+        if not can_delete_task(self.request.user, task):
+            raise PermissionDenied(
+                'Only a project manager, a project admin or the task assignee can delete this task.'
+            )
+
     def perform_destroy(self, instance):
         require_task_writer(self.request.user)
         self._assert_project_role_writable(instance.project)
+        self._assert_can_delete_task(instance)
         Task.all_objects.filter(pk=instance.pk).update(
             deleted_at=timezone.now(), deleted_by=self.request.user,
         )
@@ -1257,6 +1264,7 @@ class TaskViewSet(viewsets.ModelViewSet):
             )
         require_task_writer(request.user)
         self._assert_project_role_writable(task.project)
+        self._assert_can_delete_task(task)
         Task.all_objects.filter(pk=task.pk).update(
             deleted_at=None, deleted_by=None,
         )
@@ -1348,6 +1356,12 @@ class TaskViewSet(viewsets.ModelViewSet):
         for project in Project.objects.filter(id__in=project_ids):
             if not can_write_project_tasks(request.user, project):
                 raise PermissionDenied('Your project role is read-only for tasks.')
+        if operation == 'delete':
+            for task in queryset.prefetch_related('assignees', 'project'):
+                if not can_delete_task(request.user, task):
+                    raise PermissionDenied(
+                        'Only a project manager, a project admin or the task assignee can delete this task.'
+                    )
         
         if operation == 'archive':
             queryset.update(is_archived=True)

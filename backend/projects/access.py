@@ -67,6 +67,22 @@ def deleted_projects_for(user):
     return qs.filter(scope)
 
 
+def can_delete_task(user, task):
+    """A task may be deleted by a project manager or admin, or by its assignee.
+
+    A plan member who is not assigned to the task may edit it, but may not
+    delete it. The project writer check still applies on top of this rule.
+    """
+    if user.is_superuser:
+        return True
+    if project_role(user, task.project) in MANAGER_ROLES:
+        return True
+    user_id = getattr(user, 'id', None)
+    if task.assigned_to_id == user_id:
+        return True
+    return task.assignees.filter(pk=user_id).exists()
+
+
 def can_restore_project(user, project):
     """Only a company admin or manager, or the creator, may restore a project."""
     if user.is_superuser:

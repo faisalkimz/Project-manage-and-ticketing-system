@@ -144,6 +144,8 @@ class SoftDeleteTests(APITestCase):
         )
 
     def test_member_cannot_restore_a_project_but_can_restore_a_task(self):
+        # A member may restore a task assigned to them.
+        Task.objects.filter(pk=self.task.pk).update(assigned_to=self.member)
         self.delete_task(self.task)
         self.delete_project(self.project)
         self.client.force_authenticate(user=self.member)
