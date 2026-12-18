@@ -8,6 +8,11 @@ import requests
 from requests import Request
 from urllib3.exceptions import MaxRetryError, NewConnectionError
 from rest_framework.test import APITestCase
+
+
+def run_automation_jobs():
+    """Run queued rule events, as the scheduler does after the save."""
+    call_command('run_automation_jobs', stdout=StringIO())
 from rest_framework import status
 from rest_framework.exceptions import ValidationError
 from django.contrib.contenttypes.models import ContentType
@@ -535,6 +540,9 @@ class AutomationTriggerTests(APITestCase):
 
         self.task.assigned_to = self.user
         self.task.save()
+        # The save only queues the event; nothing runs inside the save itself.
+        self.assertEqual(WorkflowExecution.objects.filter(rule=rule).count(), 0)
+        run_automation_jobs()
 
         self.assertEqual(
             WorkflowExecution.objects.filter(rule=rule, status='SUCCESS').count(), 1,
@@ -544,6 +552,7 @@ class AutomationTriggerTests(APITestCase):
     def test_assignee_list_fires_the_assignment_trigger(self):
         rule = self._rule('ASSIGNMENT')
         self.task.assignees.add(self.user)
+        run_automation_jobs()
         self.assertEqual(WorkflowExecution.objects.filter(rule=rule).count(), 1)
 
     def test_comment_trigger_fires_for_the_task(self):
@@ -553,12 +562,14 @@ class AutomationTriggerTests(APITestCase):
             user=self.user, text='First look', content_type=self.task_ct,
             object_id=self.task.id,
         )
+        run_automation_jobs()
         self.assertEqual(WorkflowExecution.objects.filter(rule=rule).count(), 1)
 
         Comment.objects.create(
             user=self.user, text='Second look', content_type=self.task_ct,
             object_id=self.task.id,
         )
+        run_automation_jobs()
         self.assertEqual(WorkflowExecution.objects.filter(rule=rule).count(), 2)
 
     def test_due_date_command_alerts_once_per_day(self):
@@ -597,6 +608,7 @@ class AutomationTriggerTests(APITestCase):
 
         self.task.status = 'IN_PROGRESS'
         self.task.save()
+        run_automation_jobs()
 
         # The action changes the status again; that save must not run the rule.
         self.assertEqual(WorkflowExecution.objects.filter(rule=rule).count(), 1)
@@ -642,6 +654,7 @@ class AutomationRuleCompanyScopeTests(APITestCase):
         self.assertEqual(WorkflowExecution.objects.filter(rule=rule).count(), 0)
 
         Task.objects.create(project=self.project_a, title='Our work')
+        run_automation_jobs()
         self.assertEqual(WorkflowExecution.objects.filter(rule=rule).count(), 1)
 
     def test_due_date_scan_does_not_alert_another_company(self):
@@ -770,6 +783,7 @@ class AutomationExtensionTests(APITestCase):
 
         self.task.priority = 'CRITICAL'
         self.task.save()
+        run_automation_jobs()
         self.assertEqual(WorkflowExecution.objects.filter(rule=rule).count(), 1)
         self.assertEqual(Notification.objects.filter(user=self.admin_a).count(), 1)
 
@@ -784,10 +798,12 @@ class AutomationExtensionTests(APITestCase):
         deadline = timezone.now() + timedelta(days=2)
         self.task.due_date = deadline
         self.task.save()
+        run_automation_jobs()
         self.assertEqual(WorkflowExecution.objects.filter(rule=rule).count(), 1)
 
         self.task.due_date = deadline
         self.task.save()
+        run_automation_jobs()
         self.assertEqual(WorkflowExecution.objects.filter(rule=rule).count(), 1)
 
     def test_actions_set_priority_set_due_date_and_create_task(self):

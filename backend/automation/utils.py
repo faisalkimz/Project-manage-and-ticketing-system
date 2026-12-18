@@ -1,8 +1,32 @@
+from datetime import timedelta
+import logging
+
+from django.conf import settings
 from django.utils import timezone
 from .models import WorkflowExecution, WebhookLog
 from .net import delivery_target
 import json
 import threading
+
+logger = logging.getLogger('automation')
+
+
+def _limit(name, default):
+    try:
+        return max(1, int(getattr(settings, name, default)))
+    except (TypeError, ValueError):
+        return default
+
+
+def _company_within_hourly_limit(company_id):
+    """False when the company used its whole allowance for the last hour."""
+    limit = _limit('AUTOMATION_COMPANY_HOURLY_LIMIT', 2000)
+    since = timezone.now() - timedelta(hours=1)
+    recent = WorkflowExecution.objects.filter(
+        executed_at__gte=since,
+        rule__created_by__enterprise_id=company_id,
+    ).exclude(status=WorkflowExecution.Status.SKIPPED).count()
+    return recent < limit
 
 
 # Set while a rule action runs on this thread. A save inside an action must not
@@ -73,11 +97,12 @@ def evaluate_rules_for_object(obj, trigger_type: str, triggered_by=None):
     from django.contrib.contenttypes.models import ContentType
     
     ct = ContentType.objects.get_for_model(obj)
+    company_id = object_enterprise_id(obj)
     rules = WorkflowRule.objects.filter(
         is_active=True,
         trigger_type=trigger_type,
         target_content_type=ct,
-        created_by__enterprise_id=object_enterprise_id(obj),
+        created_by__enterprise_id=company_id,
     )
     
     executions = []
@@ -86,7 +111,7 @@ def evaluate_rules_for_object(obj, trigger_type: str, triggered_by=None):
             exec_res = execute_workflow_rule(rule, obj, triggered_by=triggered_by)
             executions.append(exec_res)
         except Exception as e:
-            print(f"Error evaluating rule {rule.id}: {e}")
+            logger.exception('Error evaluating rule %s: %s', rule.id, e)
             
     return executions
 
@@ -106,6 +131,52 @@ def execute_workflow_rule(rule, target_object, triggered_by=None):
     execution_log = []
     actions_executed = []
     status = 'SUCCESS'
+    target_id = target_object.id if hasattr(target_object, 'id') else 0
+
+    # Volume limit: a rule with too many actions is not run at all.
+    actions_limit = _limit('AUTOMATION_RULE_ACTIONS_LIMIT', 10)
+    if len(rule.actions or []) > actions_limit:
+        return WorkflowExecution.objects.create(
+            rule=rule,
+            triggered_by_user=triggered_by,
+            target_content_type=rule.target_content_type,
+            target_object_id=target_id,
+            status=WorkflowExecution.Status.FAILED,
+            execution_log=(
+                f'Rule has {len(rule.actions)} actions; the limit is {actions_limit}.'
+            ),
+        )
+
+    # Rate limit: one rule runs a limited number of times per hour.
+    rule_limit = _limit('AUTOMATION_RULE_HOURLY_LIMIT', 100)
+    since = timezone.now() - timedelta(hours=1)
+    recent_runs = WorkflowExecution.objects.filter(
+        rule=rule, executed_at__gte=since,
+    ).exclude(status=WorkflowExecution.Status.SKIPPED).count()
+    if recent_runs >= rule_limit:
+        return WorkflowExecution.objects.create(
+            rule=rule,
+            triggered_by_user=triggered_by,
+            target_content_type=rule.target_content_type,
+            target_object_id=target_id,
+            status=WorkflowExecution.Status.SKIPPED,
+            execution_log='Hourly execution limit reached. The rule did not run.',
+        )
+
+    # Rate limit: the whole company has an allowance per hour.
+    company_id = object_enterprise_id(target_object)
+    if not _company_within_hourly_limit(company_id):
+        logger.warning(
+            'Automation hourly limit reached for company %s', company_id,
+        )
+        return WorkflowExecution.objects.create(
+            rule=rule,
+            triggered_by_user=triggered_by,
+            target_content_type=rule.target_content_type,
+            target_object_id=target_id,
+            status=WorkflowExecution.Status.SKIPPED,
+            execution_log='Company hourly execution limit reached. The rule did not run.',
+        )
     
     try:
         # Evaluate conditions

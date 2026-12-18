@@ -97,6 +97,15 @@ MAX_UPLOAD_BYTES = int(os.environ.get('MAX_UPLOAD_BYTES') or 25 * 1024 * 1024)
 # endpoint refuses every request.
 INBOUND_EMAIL_SECRET = os.environ.get('INBOUND_EMAIL_SECRET', '').strip()
 
+# Automation limits. Rule events wait in a queue and the scheduler runs them,
+# so the queue and each rule have safe upper bounds.
+AUTOMATION_RULE_HOURLY_LIMIT = int(os.environ.get('AUTOMATION_RULE_HOURLY_LIMIT') or 100)
+AUTOMATION_COMPANY_HOURLY_LIMIT = int(os.environ.get('AUTOMATION_COMPANY_HOURLY_LIMIT') or 2000)
+AUTOMATION_RULE_ACTIONS_LIMIT = int(os.environ.get('AUTOMATION_RULE_ACTIONS_LIMIT') or 10)
+AUTOMATION_QUEUE_LIMIT = int(os.environ.get('AUTOMATION_QUEUE_LIMIT') or 1000)
+AUTOMATION_COMPANY_QUEUE_LIMIT = int(os.environ.get('AUTOMATION_COMPANY_QUEUE_LIMIT') or 200)
+AUTOMATION_JOB_BATCH = int(os.environ.get('AUTOMATION_JOB_BATCH') or 100)
+
 ROOT_URLCONF = 'core_api.urls'
 
 TEMPLATES = [

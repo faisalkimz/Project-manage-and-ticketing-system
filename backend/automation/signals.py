@@ -57,16 +57,17 @@ def _capture_old_values(sender, instance, **kwargs):
 # ---------------------------------------------------------------------------
 
 def _evaluate(obj, trigger_type):
-    """Evaluate rules for ``obj``. An automation error never fails the save."""
+    """Queue the rules for ``obj``. They run later, outside this request.
+
+    The queue call also skips a save made by a rule action, so a rule cannot
+    trigger itself. An automation error never fails the save.
+    """
     if obj is None:
         return
     try:
-        from .utils import evaluate_rules_for_object, is_executing_actions
+        from .queue import enqueue_rule_event
 
-        # A save made by a rule action must not start another round of rules.
-        if is_executing_actions():
-            return
-        evaluate_rules_for_object(obj, trigger_type)
+        enqueue_rule_event(obj, trigger_type)
     except Exception as exc:
         import logging
         logging.getLogger('automation').warning(

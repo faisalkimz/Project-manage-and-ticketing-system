@@ -56,6 +56,7 @@ class WorkflowExecution(models.Model):
         SUCCESS = 'SUCCESS', 'Success'
         FAILED = 'FAILED', 'Failed'
         PARTIAL = 'PARTIAL', 'Partial Success'
+        SKIPPED = 'SKIPPED', 'Skipped (rate limit)'
     
     rule = models.ForeignKey(WorkflowRule, on_delete=models.CASCADE, related_name='executions')
     
@@ -80,6 +81,35 @@ class WorkflowExecution(models.Model):
     
     def __str__(self):
         return f"{self.rule.name} - {self.executed_at}"
+
+class AutomationJob(models.Model):
+    """One rule event waiting for a worker, so the save is not delayed."""
+
+    class Status(models.TextChoices):
+        PENDING = 'PENDING', 'Pending'
+        RUNNING = 'RUNNING', 'Running'
+        DONE = 'DONE', 'Done'
+        SKIPPED = 'SKIPPED', 'Skipped'
+        FAILED = 'FAILED', 'Failed'
+
+    target_content_type = models.ForeignKey(ContentType, on_delete=models.CASCADE)
+    target_object_id = models.PositiveIntegerField()
+    trigger_type = models.CharField(max_length=30)
+    enterprise = models.ForeignKey(
+        'users.Enterprise', on_delete=models.CASCADE, null=True, blank=True,
+        related_name='automation_jobs',
+    )
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
+    note = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    processed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['created_at', 'id']
+        indexes = [models.Index(fields=['status', 'created_at'])]
+
+    def __str__(self):
+        return f'{self.trigger_type} {self.target_content_type_id}:{self.target_object_id} ({self.status})'
 
 class Webhook(models.Model):
     """Webhook integrations"""

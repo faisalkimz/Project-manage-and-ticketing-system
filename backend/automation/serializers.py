@@ -1,3 +1,4 @@
+from django.conf import settings
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 from .models import WorkflowRule, WorkflowExecution, Webhook, WebhookLog, BackgroundJob, AutomationTemplate
@@ -37,6 +38,22 @@ class WorkflowRuleSerializer(serializers.ModelSerializer):
     
     def get_target_model(self, obj):
         return obj.target_content_type.model if obj.target_content_type else None
+
+    def validate_actions(self, value):
+        """Keep a rule small: an action list with a cap and a type on each."""
+        limit = int(getattr(settings, 'AUTOMATION_RULE_ACTIONS_LIMIT', 10))
+        if not isinstance(value, list):
+            raise serializers.ValidationError('Actions must be a list.')
+        if len(value) > limit:
+            raise serializers.ValidationError(
+                f'A rule can have at most {limit} actions.'
+            )
+        for index, action in enumerate(value):
+            if not isinstance(action, dict) or not action.get('type'):
+                raise serializers.ValidationError(
+                    f'Action {index + 1} needs a type.'
+                )
+        return value
 
 class WorkflowExecutionSerializer(serializers.ModelSerializer):
     rule_name = serializers.CharField(source='rule.name', read_only=True)
