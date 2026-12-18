@@ -19,6 +19,19 @@ if (-Not (Test-Path "frontend\node_modules")) {
 Write-Host "✅ All dependencies found" -ForegroundColor Green
 Write-Host ""
 
+# Apply pending database migrations
+Write-Host "Applying database migrations..." -ForegroundColor Cyan
+Push-Location backend
+& .\venv\Scripts\python.exe manage.py migrate --noinput
+$migrateExitCode = $LASTEXITCODE
+Pop-Location
+if ($migrateExitCode -ne 0) {
+    Write-Host "❌ Database migrations failed! Fix the error above, then run start.ps1 again." -ForegroundColor Red
+    exit 1
+}
+Write-Host "✅ Database is up to date" -ForegroundColor Green
+Write-Host ""
+
 # Start Backend in new window
 Write-Host "🔧 Starting Django Backend on http://127.0.0.1:8000" -ForegroundColor Cyan
 Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$PWD\backend'; .\venv\Scripts\Activate.ps1; python manage.py runserver"
