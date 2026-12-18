@@ -17,7 +17,7 @@ from .throttles import PublicSubmitThrottle
 from .email_inbound import handle_inbound_email
 from .emails import send_ticket_created_email
 from projects.access import (
-    can_use_tenant_row, enterprise_visible, projects_for,
+    can_use_tenant_row, can_write_project_tasks, enterprise_visible, projects_for,
 )
 from django.db.models import Q
 from projects.models import Task, Project, new_card_status
@@ -177,6 +177,21 @@ class TicketViewSet(viewsets.ModelViewSet):
             last_log.user = self.request.user
             last_log.save()
 
+    def _can_delete_ticket(self, ticket):
+        user = self.request.user
+        if user.is_superuser:
+            return True
+        if ticket.submitted_by_id == user.id or ticket.assigned_to_id == user.id:
+            return True
+        return user_role_in(user, ('ADMIN', 'MANAGER', 'PROJECT_MANAGER'))
+
+    def perform_destroy(self, instance):
+        if not self._can_delete_ticket(instance):
+            raise PermissionDenied(
+                'Only the requester, the assignee or a manager can delete this ticket.'
+            )
+        instance.delete()
+
     @action(detail=True, methods=['post'], url_path='convert-to-task')
     def convert_to_task(self, request, pk=None):
         ticket = self.get_object()
@@ -189,6 +204,11 @@ class TicketViewSet(viewsets.ModelViewSet):
             project = projects_for(request.user).get(id=project_id)
         except Project.DoesNotExist:
             return Response({'error': 'Project not found'}, status=status.HTTP_404_NOT_FOUND)
+
+        if not can_write_project_tasks(request.user, project):
+            raise PermissionDenied(
+                'Your project role is read-only for tasks.'
+            )
 
         if ticket.project_task:
             return Response({'error': 'Ticket already converted to task'}, status=status.HTTP_400_BAD_REQUEST)
@@ -218,6 +238,11 @@ class TicketViewSet(viewsets.ModelViewSet):
         """
         from django.utils import timezone
         from django.db.models import Q
+        if not (
+            request.user.is_superuser
+            or user_role_in(request.user, ('ADMIN', 'MANAGER', 'PROJECT_MANAGER'))
+        ):
+            raise PermissionDenied('Only an admin or manager can run auto-escalate.')
         now = timezone.now()
         
         breached_tickets = self.get_queryset().exclude(
@@ -228,13 +253,24 @@ class TicketViewSet(viewsets.ModelViewSet):
         
         target_project_id = request.data.get('project_id')
         visible_projects = projects_for(request.user).order_by('id')
+        writable_projects = [
+            project for project in visible_projects
+            if can_write_project_tasks(request.user, project)
+        ]
         target_project = None
         if target_project_id:
             target_project = visible_projects.filter(id=target_project_id).first()
             if target_project is None:
                 return Response({'error': 'Project not found or not accessible.'}, status=status.HTTP_404_NOT_FOUND)
+            if not can_write_project_tasks(request.user, target_project):
+                raise PermissionDenied('Your project role is read-only for tasks.')
         if not target_project:
-            target_project = visible_projects.first()
+            target_project = writable_projects[0] if writable_projects else None
+            if target_project is None:
+                return Response(
+                    {'error': 'No project where you can create tasks.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
 
         escalated_count = 0
         tasks_created_count = 0

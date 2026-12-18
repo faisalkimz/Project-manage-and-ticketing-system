@@ -88,7 +88,7 @@
 | Actual time | FULLY | `TimeEntry` |
 | Human task key | MISSING | No `PRJ-12` identifier; only numeric ids |
 | Task approval workflow | MISSING | No model or endpoint |
-| Per-task permission | PARTIAL | Task delete and bulk delete need a project admin or manager role or the task assignee (18 December 2026). Edit rights are still per project. A project viewer is read-only for releases, checklist items, custom fields, goals, risks, sprints, milestones, statuses and retros (18 December 2026). |
+| Per-task permission | PARTIAL | Task delete and bulk delete need a project admin or manager role or the task assignee (18 December 2026). Edit rights are still per project. A project viewer is read-only for releases, checklist items, custom fields, goals, risks, sprints, milestones, statuses and retros (18 December 2026). Ticket convert-to-task and auto-escalate need a project writer role, and only a requester, assignee or manager can delete a ticket (18 December 2026). |
 
 ### D. Views
 
