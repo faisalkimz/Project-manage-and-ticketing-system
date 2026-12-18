@@ -576,6 +576,28 @@ def done_status_values(project):
     return values
 
 
+def project_dependency_cycle(project, dependency_ids):
+    """True when making ``project`` depend on these projects would close a loop."""
+    target_id = getattr(project, 'pk', None)
+    if target_id is None:
+        return False
+    through = Project.dependencies.through
+    pending = [int(pk) for pk in dependency_ids if pk is not None]
+    seen = set()
+    while pending:
+        current = pending.pop()
+        if current == target_id:
+            return True
+        if current in seen:
+            continue
+        seen.add(current)
+        pending.extend(
+            through.objects.filter(from_project_id=current)
+            .values_list('to_project_id', flat=True)
+        )
+    return False
+
+
 def task_dependency_cycle(task, dependency_ids):
     """True when making ``task`` depend on these tasks would close a loop."""
     target_id = getattr(task, 'pk', None)

@@ -56,7 +56,7 @@
 | Deliverables | PARTIAL | Model and API; little UI |
 | Sprints and capacity | FULLY | `Sprint`, `SprintCapacity`, retro, `start_sprint` / `complete_sprint` |
 | Releases | PARTIAL | `Release` model and API; no page section found |
-| Dependencies between projects | FULLY | `Project.dependencies`, `toggle_dependency` |
+| Dependencies between projects | FULLY | `Project.dependencies`, `toggle_dependency`; loops are refused and a link must point to a project the caller can open (18 December 2026) |
 | Budget and cost | MISSING | No model |
 | Risks and issues register | MISSING | Only the AI risk endpoint; no stored risk records |
 | Baselines and critical path | MISSING | Not modelled |

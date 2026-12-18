@@ -19,7 +19,7 @@ from .models import (
     Release, SprintRetrospective, SprintCapacity, TaskHistory, CustomFieldDefinition,
     Report, TaskTemplate, ScheduledReport, ProjectMember, ProjectRisk,
     ApprovalRequest, resolve_task_status, new_card_status, next_project_key,
-    done_status_values,
+    done_status_values, project_dependency_cycle,
 )
 from .serializers import (
     ProjectSerializer, TaskSerializer, TaskChecklistItemSerializer, TagSerializer, MilestoneSerializer,
@@ -496,6 +496,10 @@ class ProjectViewSet(viewsets.ModelViewSet):
         if category is not None and not can_use_tenant_row(user, category):
             raise PermissionDenied('You do not have access to that category.')
 
+        for dependency in data.get('dependencies') or []:
+            if not can_access_project(user, dependency):
+                raise PermissionDenied('You do not have access to that project.')
+
     def perform_create(self, serializer):
         require_project_creator(self.request.user)
         self._assert_related_scope(serializer)
@@ -823,7 +827,9 @@ class ProjectViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'])
     def toggle_dependency(self, request, pk=None):
         """Add or remove a project dependency. POST {target_id: int, action: 'add'|'remove'}"""
+        require_project_editor(request.user)
         project = self.get_object()
+        _require_project_writer(request.user, project)
         target_id = request.data.get('target_id')
         act = request.data.get('action', 'add')
         if not target_id:
@@ -836,10 +842,14 @@ class ProjectViewSet(viewsets.ModelViewSet):
         if act == 'remove':
             project.dependencies.remove(target)
             return Response({'status': 'removed', 'target_id': target_id})
-        else:
-            project.dependencies.add(target)
-            return Response({'status': 'added', 'target_id': target_id,
-                             'target_name': target.name, 'target_key': target.key})
+        if project_dependency_cycle(project, [target.id]):
+            return Response(
+                {'error': 'This dependency would create a loop. Choose another project.'},
+                status=400,
+            )
+        project.dependencies.add(target)
+        return Response({'status': 'added', 'target_id': target_id,
+                         'target_name': target.name, 'target_key': target.key})
 
     @action(detail=True, methods=['get'])
     def subprojects(self, request, pk=None):

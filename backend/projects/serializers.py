@@ -5,7 +5,7 @@ from .models import (
     Release, SprintRetrospective, SprintCapacity, TaskHistory, CustomFieldDefinition,
     Report, TaskTemplate, ScheduledReport, ProjectMember, RetiredProjectKey,
     ProjectRisk, ApprovalRequest, done_status_values, resolve_task_status,
-    task_dependency_cycle,
+    project_dependency_cycle, task_dependency_cycle,
 )
 from .recurrence import normalize_rule
 from users.serializers import UserSerializer
@@ -423,6 +423,18 @@ class ProjectSerializer(serializers.ModelSerializer):
 
     def get_total_actual_cost(self, obj):
         return str(obj.total_actual_cost())
+
+    def validate(self, attrs):
+        """Refuse a dependency loop between projects."""
+        if 'dependencies' in attrs and self.instance is not None:
+            dependency_ids = [
+                dep.pk for dep in attrs['dependencies'] if dep.pk is not None
+            ]
+            if project_dependency_cycle(self.instance, dependency_ids):
+                raise serializers.ValidationError({
+                    'dependencies': 'This dependency would create a loop. Choose another project.',
+                })
+        return attrs
 
     def validate_budget(self, value):
         if value is not None and value < 0:
