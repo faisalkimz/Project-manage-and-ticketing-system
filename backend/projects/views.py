@@ -1520,17 +1520,27 @@ class TaskChecklistItemViewSet(viewsets.ModelViewSet):
         task = serializer.validated_data.get('task')
         if task is None or not can_access_project(self.request.user, task.project):
             raise PermissionDenied('You do not have access to that task\'s project.')
+        _require_project_writer(self.request.user, task.project)
         serializer.save()
 
     def perform_update(self, serializer):
+        item = self.get_object()
+        _require_project_writer(self.request.user, item.task.project)
         task = serializer.validated_data.get('task')
         if task is not None and not can_access_project(self.request.user, task.project):
             raise PermissionDenied('You do not have access to that task\'s project.')
+        if task is not None:
+            _require_project_writer(self.request.user, task.project)
         serializer.save()
+
+    def perform_destroy(self, instance):
+        _require_project_writer(self.request.user, instance.task.project)
+        instance.delete()
 
     @action(detail=True, methods=['post', 'patch'], url_path='toggle')
     def toggle(self, request, pk=None):
         item = self.get_object()
+        _require_project_writer(request.user, item.task.project)
         item.is_completed = not item.is_completed
         item.save()
         return Response(TaskChecklistItemSerializer(item).data)
@@ -1609,15 +1619,22 @@ class ReleaseViewSet(viewsets.ModelViewSet):
         )
 
     def perform_create(self, serializer):
-        if not can_access_project(self.request.user, serializer.validated_data.get('project')):
+        project = serializer.validated_data.get('project')
+        if not can_access_project(self.request.user, project):
             raise PermissionDenied('You do not have access to that project.')
+        _require_project_writer(self.request.user, project)
         serializer.save()
 
     def perform_update(self, serializer):
+        _require_project_writer(self.request.user, self.get_object().project)
         project = serializer.validated_data.get('project')
         if project is not None and not can_access_project(self.request.user, project):
             raise PermissionDenied('You do not have access to that project.')
         serializer.save()
+
+    def perform_destroy(self, instance):
+        _require_project_writer(self.request.user, instance.project)
+        instance.delete()
 
 class SprintRetrospectiveViewSet(viewsets.ModelViewSet):
     queryset = SprintRetrospective.objects.all()
@@ -1694,15 +1711,24 @@ class CustomFieldDefinitionViewSet(viewsets.ModelViewSet):
         )
 
     def perform_create(self, serializer):
-        if not can_access_project(self.request.user, serializer.validated_data.get('project')):
+        project = serializer.validated_data.get('project')
+        if not can_access_project(self.request.user, project):
             raise PermissionDenied('You do not have access to that project.')
+        _require_project_writer(self.request.user, project)
         serializer.save()
 
     def perform_update(self, serializer):
+        _require_project_writer(self.request.user, self.get_object().project)
         project = serializer.validated_data.get('project')
-        if project is not None and not can_access_project(self.request.user, project):
-            raise PermissionDenied('You do not have access to that project.')
+        if project is not None:
+            if not can_access_project(self.request.user, project):
+                raise PermissionDenied('You do not have access to that project.')
+            _require_project_writer(self.request.user, project)
         serializer.save()
+
+    def perform_destroy(self, instance):
+        _require_project_writer(self.request.user, instance.project)
+        instance.delete()
 
 
 class TaskTemplateViewSet(viewsets.ModelViewSet):
