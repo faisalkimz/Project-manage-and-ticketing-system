@@ -7,6 +7,7 @@ from .models import (
     ProjectRisk, ApprovalRequest, done_status_values, resolve_task_status,
     task_dependency_cycle,
 )
+from .recurrence import normalize_rule
 from users.serializers import UserSerializer
 
 class CustomFieldDefinitionSerializer(serializers.ModelSerializer):
@@ -170,7 +171,7 @@ class TaskSerializer(serializers.ModelSerializer):
     class Meta:
         model = Task
         fields = '__all__'
-        read_only_fields = ['key']
+        read_only_fields = ['key', 'next_recurrence']
         
     def get_is_watching(self, obj):
         request = self.context.get('request')
@@ -199,6 +200,25 @@ class TaskSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError({
                     'dependencies': 'This dependency would create a loop. Choose another task.',
                 })
+
+        # A recurring task needs a rule the scheduler knows.
+        is_recurring = attrs.get(
+            'is_recurring', getattr(self.instance, 'is_recurring', False),
+        )
+        raw_rule = attrs.get(
+            'recurrence_rule', getattr(self.instance, 'recurrence_rule', None),
+        )
+        rule = normalize_rule(raw_rule)
+        if raw_rule and not rule:
+            raise serializers.ValidationError({
+                'recurrence_rule': 'Choose DAILY, WEEKLY or MONTHLY.',
+            })
+        if is_recurring and not rule:
+            raise serializers.ValidationError({
+                'recurrence_rule': 'Choose DAILY, WEEKLY or MONTHLY for a recurring task.',
+            })
+        if 'recurrence_rule' in attrs and rule:
+            attrs['recurrence_rule'] = rule
         return attrs
         
     def to_representation(self, instance):

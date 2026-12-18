@@ -19,6 +19,7 @@ from .models import (
     Release, SprintRetrospective, SprintCapacity, TaskHistory, CustomFieldDefinition,
     Report, TaskTemplate, ScheduledReport, ProjectMember, ProjectRisk,
     ApprovalRequest, resolve_task_status, new_card_status, next_project_key,
+    done_status_values,
 )
 from .serializers import (
     ProjectSerializer, TaskSerializer, TaskChecklistItemSerializer, TagSerializer, MilestoneSerializer,
@@ -1231,7 +1232,8 @@ class TaskViewSet(viewsets.ModelViewSet):
                     changed_by=self.request.user
                 )
         
-        # Handle Task Recurrence
+        # Handle Task Recurrence: a completed recurring card makes the next
+        # card at once, and the old card stops recurring.
         new_status_name = changes.get('status', {}).get('new')
         moved_to_done = (
             new_status_name == 'DONE'
@@ -1243,38 +1245,8 @@ class TaskViewSet(viewsets.ModelViewSet):
             )
         )
         if 'status' in changes and moved_to_done and new_instance.is_recurring:
-            from django.utils import timezone
-            from datetime import timedelta
-            
-            new_due_date = None
-            if new_instance.due_date:
-                if new_instance.recurrence_rule == 'DAILY':
-                    new_due_date = new_instance.due_date + timedelta(days=1)
-                elif new_instance.recurrence_rule == 'WEEKLY':
-                    new_due_date = new_instance.due_date + timedelta(weeks=1)
-                elif new_instance.recurrence_rule == 'MONTHLY':
-                    # Simple monthly addition
-                    new_due_date = new_instance.due_date + timedelta(days=30)
-            
-            # Create the next recurrence
-            Task.objects.create(
-                project=new_instance.project,
-                title=new_instance.title,
-                description=new_instance.description,
-                status=new_card_status(new_instance.project),
-                priority=new_instance.priority,
-                issue_type=new_instance.issue_type,
-                story_points=new_instance.story_points,
-                due_date=new_due_date,
-                is_recurring=True,
-                recurrence_rule=new_instance.recurrence_rule,
-                assigned_to=new_instance.assigned_to,
-                milestone=new_instance.milestone
-            )
-            
-            # Disable recurrence on the completed task instance
-            new_instance.is_recurring = False
-            new_instance.save()
+            from .recurrence import create_follow_up
+            create_follow_up(new_instance)
 
     @action(detail=False, methods=['post'])
     def bulk_operation(self, request):
@@ -1316,8 +1288,16 @@ class TaskViewSet(viewsets.ModelViewSet):
                         status=status.HTTP_400_BAD_REQUEST,
                     )
                 ids_by_status.setdefault(stored_name, []).append(task.id)
+            from .recurrence import create_follow_up
+            recurring_done = []
             for stored_name, task_ids in ids_by_status.items():
                 Task.objects.filter(id__in=task_ids).update(status=stored_name)
+                for task in queryset.filter(id__in=task_ids):
+                    if task.is_recurring and stored_name in done_status_values(task.project):
+                        recurring_done.append(task.pk)
+            for task_id in recurring_done:
+                task = Task.objects.get(pk=task_id)
+                create_follow_up(task)
             
         return Response({'status': 'Bulk operation successful'})
 
@@ -1391,6 +1371,9 @@ class TaskViewSet(viewsets.ModelViewSet):
             resolved = task.status
         task.status = resolved
         task.save()
+        if task.is_recurring and resolved in done_status_values(task.project):
+            from .recurrence import create_follow_up
+            create_follow_up(task)
         TaskHistory.objects.create(task=task, status=task.status, story_points=task.story_points, changed_by=request.user)
         AuditLog.objects.create(user=request.user, action='MARK_DONE_TASK', content_object=task, details={})
         return Response({'status': 'marked_done'})

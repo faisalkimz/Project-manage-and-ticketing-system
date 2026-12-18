@@ -21,14 +21,16 @@ DUE_EVERY = timedelta(minutes=15)
 REPORTS_EVERY = timedelta(minutes=15)
 CHECKINS_EVERY = timedelta(minutes=15)
 AUTOMATION_EVERY = timedelta(seconds=30)
+RECURRING_EVERY = timedelta(minutes=15)
 
 
 class Command(BaseCommand):
     help = (
         'Run check_sla_breaches every 15 minutes, send_queued_mail every minute, '
         'run_automation_jobs every 30 seconds, run_due_date_automations every 15 '
-        'minutes, send_scheduled_reports every 15 minutes, run_checkins every 15 '
-        'minutes and prune_inbound_emails daily.'
+        'minutes, run_recurring_tasks every 15 minutes, send_scheduled_reports '
+        'every 15 minutes, run_checkins every 15 minutes and prune_inbound_emails '
+        'daily.'
     )
 
     def add_arguments(self, parser):
@@ -54,6 +56,7 @@ class Command(BaseCommand):
             self.run_job('send_scheduled_reports')
             self.run_job('run_checkins')
             self.run_job('run_automation_jobs')
+            self.run_job('run_recurring_tasks')
             return
 
         next_sla = timezone.now()
@@ -63,6 +66,7 @@ class Command(BaseCommand):
         next_reports = timezone.now()
         next_checkins = timezone.now()
         next_automation = timezone.now()
+        next_recurring = timezone.now()
         try:
             while True:
                 now = timezone.now()
@@ -89,6 +93,9 @@ class Command(BaseCommand):
                 if now >= next_automation:
                     self.run_job('run_automation_jobs')
                     next_automation = now + AUTOMATION_EVERY
+                if now >= next_recurring:
+                    self.run_job('run_recurring_tasks')
+                    next_recurring = now + RECURRING_EVERY
                 time.sleep(30)
         except KeyboardInterrupt:
             self.stdout.write('Scheduler stopped.')

@@ -351,7 +351,9 @@ class Task(models.Model):
     # Recurrence fields
     is_recurring = models.BooleanField(default=False)
     recurrence_rule = models.CharField(max_length=100, blank=True, null=True) # e.g., 'DAILY', 'WEEKLY', 'MONTHLY'
-    next_recurrence = models.DateTimeField(null=True, blank=True)
+    # Due date of the next card in the series. The scheduler creates it when
+    # this date arrives. It is computed from recurrence_rule and due_date.
+    next_recurrence = models.DateTimeField(null=True, blank=True, db_index=True)
     
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -359,6 +361,8 @@ class Task(models.Model):
     def save(self, *args, **kwargs):
         if not self.key:
             self.key = allocate_task_key(self.project)
+        from .recurrence import apply_schedule
+        apply_schedule(self)
         super().save(*args, **kwargs)
 
     @property

@@ -75,7 +75,7 @@
 | Priority | FULLY | 4 levels |
 | Custom statuses | **PARTIAL** | Wired on 12 December 2026: a task takes a status of its own project, and a done column counts as done in the project, sprint and milestone stats. The `reports` app and the AI summaries still count only `DONE`. |
 | Start and due dates | FULLY | `start_date`, `due_date` |
-| Recurring tasks | PARTIAL | Next task is created when a task is marked DONE (`tasks/views.py`); `next_recurrence` is never used |
+| Recurring tasks | FULLY | Next task is created by `run_recurring_tasks` at `next_recurrence`, and at once when a task is marked DONE |
 | Labels and tags | FULLY | `Tag` scoped to company |
 | Custom fields | FULLY | `CustomFieldDefinition` + `Task.custom_fields` JSON |
 | Checklists | FULLY | `TaskChecklistItem`, toggle action |
@@ -265,7 +265,7 @@ This is a clear gap. A form builder is the cheapest way to win IT, HR and procur
 6. **No general API rate limit.** Only the public ticket form is throttled.
 7. **Document search leaks by `is_public`.** A document attached to a private project with `is_public=True` is searchable by anyone in the company.
 8. **SSO is configuration only.** The UI implies SSO works.
-9. **`next_recurrence` is dead data.** Recurrence happens only when someone marks the task DONE.
+9. ~~**`next_recurrence` is dead data.**~~ Fixed on 18 December 2026: `next_recurrence` is the due date of the next card. `run_recurring_tasks` (scheduler, every 15 minutes) creates the next card when that date arrives, also when nobody marks the task DONE. Marking a card DONE still creates the next card at once.
 10. **Dev database is SQLite** and two mail-queue migrations are not applied on this machine.
 
 ---

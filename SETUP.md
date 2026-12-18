@@ -174,6 +174,7 @@ The app has no separate worker. A small scheduler runs the recurring jobs:
 - `run_due_date_automations` (every 15 minutes)
 - `send_scheduled_reports` (every 15 minutes) — sends due scheduled reports
 - `run_automation_jobs` (every 30 seconds) — runs queued automation rule events
+- `run_recurring_tasks` (every 15 minutes) — creates the next card for each recurring task whose `next_recurrence` is due
 
 ### Run the jobs once
 
