@@ -5,6 +5,7 @@ from .models import (
     Release, SprintRetrospective, SprintCapacity, TaskHistory, CustomFieldDefinition,
     Report, TaskTemplate, ScheduledReport, ProjectMember, RetiredProjectKey,
     ProjectRisk, ApprovalRequest, done_status_values, resolve_task_status,
+    task_dependency_cycle,
 )
 from users.serializers import UserSerializer
 
@@ -151,6 +152,7 @@ class TaskSerializer(serializers.ModelSerializer):
     # cannot check the value here. validate() does the check.
     status = serializers.CharField(max_length=50, required=False)
     status_category = serializers.CharField(read_only=True)
+    is_blocked = serializers.BooleanField(read_only=True)
     assigned_to_details = UserSerializer(source='assigned_to', read_only=True)
     assignees_details = UserSerializer(source='assignees', many=True, read_only=True)
     tags_details = TagSerializer(source='tags', many=True, read_only=True)
@@ -177,20 +179,27 @@ class TaskSerializer(serializers.ModelSerializer):
         return False
 
     def validate(self, attrs):
-        """Accept a built-in status, or a custom status of the task's project."""
+        """Accept a real status of the project and refuse a dependency loop."""
         value = attrs.get('status')
-        if value is None:
-            return attrs
-
-        project = attrs.get('project') or getattr(self.instance, 'project', None)
-        # Use the stored name, so the board column matches exactly.
-        stored_name = resolve_task_status(project, value)
-        if stored_name:
+        if value is not None:
+            project = attrs.get('project') or getattr(self.instance, 'project', None)
+            # Use the stored name, so the board column matches exactly.
+            stored_name = resolve_task_status(project, value)
+            if not stored_name:
+                raise serializers.ValidationError({
+                    'status': f'"{value}" is not a status of this project.',
+                })
             attrs['status'] = stored_name
-            return attrs
-        raise serializers.ValidationError({
-            'status': f'"{value}" is not a status of this project.',
-        })
+
+        if 'dependencies' in attrs and self.instance is not None:
+            dependency_ids = [
+                dep.pk for dep in attrs['dependencies'] if dep.pk is not None
+            ]
+            if task_dependency_cycle(self.instance, dependency_ids):
+                raise serializers.ValidationError({
+                    'dependencies': 'This dependency would create a loop. Choose another task.',
+                })
+        return attrs
         
     def to_representation(self, instance):
         rep = super().to_representation(instance)

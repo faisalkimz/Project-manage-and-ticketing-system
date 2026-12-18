@@ -5,7 +5,7 @@ from rest_framework.response import Response
 from users.utils import user_has_role, user_role_in
 from users.permissions import require_project_creator, require_project_editor, require_task_writer
 from django.utils import timezone
-from django.db.models import Q, F
+from django.db.models import Prefetch, Q, F
 from activity.models import AuditLog
 from .csv_import import CsvImportError, import_tasks_from_csv
 from .access import (
@@ -1071,9 +1071,14 @@ class TaskViewSet(viewsets.ModelViewSet):
         
         accessible_projects = projects_for(user)
 
+        dependency_qs = Task.objects.select_related('project').prefetch_related(
+            'project__custom_statuses'
+        )
         qs = Task.objects.select_related(
             'project', 'assigned_to', 'sprint'
-        ).prefetch_related('tags', 'dependencies').filter(
+        ).prefetch_related(
+            'tags', Prefetch('dependencies', queryset=dependency_qs),
+        ).filter(
             project__in=accessible_projects
         ).distinct()
 

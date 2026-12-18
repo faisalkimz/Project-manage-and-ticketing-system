@@ -1049,7 +1049,10 @@ const ProjectDetails = () => {
             fetchProjectDetails();
             setShowDependencyInput(false);
             setDependencySearch('');
-        } catch (error) { showToast('Failed to add dependency', 'error'); }
+        } catch (error) {
+            const message = error?.response?.data?.dependencies?.[0] || error?.response?.data?.detail;
+            showToast(message || 'Failed to add dependency', 'error');
+        }
     };
 
     const handleRemoveDependency = async (depId) => {
@@ -2135,6 +2138,14 @@ const ProjectDetails = () => {
                                             >
                                                 {columns.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}
                                             </select>
+                                            {selectedTask.is_blocked && (
+                                                <span
+                                                    className="px-1.5 py-0.5 bg-[#FBEAE7] text-[#9E3523] border border-[#FFBDAD] rounded text-[10px] font-bold uppercase"
+                                                    title="This task waits for another task"
+                                                >
+                                                    Blocked
+                                                </span>
+                                            )}
                                             <div className="h-4 w-px bg-[#E3E6EB] mx-1" />
                                             <div className="flex items-center gap-1 bg-[#EEF0F4] hover:bg-[#E3E6EB] rounded px-2 py-0.5 cursor-pointer transition-colors group" title="Story Points">
                                                 <TrendingUp size={12} className="text-[#697180]" />

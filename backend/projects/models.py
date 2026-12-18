@@ -378,6 +378,24 @@ class Task(models.Model):
                 return category
         return self.Status.TODO
 
+    @property
+    def is_blocked(self):
+        """True when at least one dependency is not in a done status.
+
+        A dependency in a custom column marked as done counts as finished.
+        """
+        for dep in self.dependencies.all():
+            if dep.status == self.Status.DONE:
+                continue
+            done_names = {
+                status.name
+                for status in dep.project.custom_statuses.all()
+                if status.category == ProjectStatus.Category.DONE
+            }
+            if dep.status not in done_names:
+                return True
+        return False
+
     def __str__(self):
         return self.title
 
@@ -552,6 +570,28 @@ def done_status_values(project):
             .values_list('name', flat=True)
         )
     return values
+
+
+def task_dependency_cycle(task, dependency_ids):
+    """True when making ``task`` depend on these tasks would close a loop."""
+    target_id = getattr(task, 'pk', None)
+    if target_id is None:
+        return False
+    through = Task.dependencies.through
+    pending = [int(pk) for pk in dependency_ids if pk is not None]
+    seen = set()
+    while pending:
+        current = pending.pop()
+        if current == target_id:
+            return True
+        if current in seen:
+            continue
+        seen.add(current)
+        pending.extend(
+            through.objects.filter(from_task_id=current)
+            .values_list('to_task_id', flat=True)
+        )
+    return False
 
 
 class TaskHistory(models.Model):
