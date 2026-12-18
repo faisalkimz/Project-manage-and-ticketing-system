@@ -103,7 +103,7 @@
 | Roadmap, overview, grid, mind map, whiteboard | PARTIAL | Tabs exist; slide-based, not all data-driven |
 | My tasks | PARTIAL | Dashboard filter only, not a dedicated page |
 | Backlog | FULLY | Backlog handling in `ProjectDetails.jsx` and `Jira.jsx` |
-| Saved views | FULLY | `SavedView` model, used in `Jira.jsx` and search |
+| Saved views | FULLY | `SavedView` model, used in `Jira.jsx` and search. A shared view is visible inside its owner's company only (18 December 2026). |
 | One shared data source | FULLY | All views read `Task` records |
 
 **Maintainability risk:** `ProjectDetails.jsx` is 6,466 lines with 10 view modes. This is the single largest technical debt item.

@@ -493,9 +493,15 @@ class SavedViewViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
     
     def get_queryset(self):
-        return SavedView.objects.filter(
-            Q(user=self.request.user) | Q(is_shared=True)
-        )
+        user = self.request.user
+        if user.is_superuser:
+            return SavedView.objects.all()
+        # A shared view is shared inside its owner's company only.
+        if user.enterprise_id:
+            shared = Q(is_shared=True, user__enterprise_id=user.enterprise_id)
+        else:
+            shared = Q(is_shared=True, user__enterprise_id__isnull=True)
+        return SavedView.objects.filter(Q(user=user) | shared)
     
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
