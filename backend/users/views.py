@@ -535,9 +535,43 @@ class WorkspaceViewSet(viewsets.ModelViewSet):
         user = self.request.user
         return Workspace.objects.filter(Q(owner=user) | Q(members=user)).distinct().order_by('name')
 
+    def _can_manage(self, workspace):
+        user = self.request.user
+        return user.is_superuser or workspace.owner_id == user.id
+
+    def _assert_members_shareable(self, serializer):
+        """A workspace may only add people the owner can reach."""
+        from users.directory import people_you_can_reach
+
+        members = serializer.validated_data.get('members')
+        if members is None:
+            return
+        allowed = set(
+            people_you_can_reach(self.request.user).values_list('id', flat=True)
+        )
+        if any(member.pk not in allowed for member in members):
+            raise PermissionDenied(
+                'You can only add people from your company to this workspace.'
+            )
+
     def perform_create(self, serializer):
-        ws = serializer.save(owner=self.request.user)
+        self._assert_members_shareable(serializer)
+        ws = serializer.save(
+            owner=self.request.user, enterprise=self.request.user.enterprise,
+        )
         ws.members.add(self.request.user)
+
+    def perform_update(self, serializer):
+        workspace = self.get_object()
+        if not self._can_manage(workspace):
+            raise PermissionDenied('Only the workspace owner can change this workspace.')
+        self._assert_members_shareable(serializer)
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        if not self._can_manage(instance):
+            raise PermissionDenied('Only the workspace owner can delete this workspace.')
+        instance.delete()
 
 
 class UserSessionView(generics.GenericAPIView):

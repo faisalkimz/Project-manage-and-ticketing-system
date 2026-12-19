@@ -31,7 +31,7 @@
 |---|---|---|
 | Enterprise (tenant) | FULLY | `users/models.py:Enterprise`, every scoped queryset uses `enterprise_id` |
 | Teams and departments | FULLY | `Team` model, `TeamViewSet`, `/team` page |
-| Workspaces | PARTIAL | `Workspace` model + `WorkspaceViewSet`; `/workspace/:id` route exists but is not in the sidebar |
+| Workspaces | PARTIAL | `Workspace` model + `WorkspaceViewSet`; `/workspace/:id` route exists but is not in the sidebar. Only the owner changes or deletes a workspace, and members must come from the owner's company (18 December 2026). |
 | Projects | FULLY | `ProjectViewSet`, `projects_for()` visibility rule |
 | Folders for projects | PARTIAL | Only `Project.parent_project` and `Program`; no project folder tree |
 | Project templates | FULLY | `save_as_template`, `create_from_template` |
@@ -115,9 +115,9 @@
 | Comments and threads | FULLY | `activity` app |
 | Mentions | FULLY | `_process_mentions` in `activity/views.py` |
 | Notifications | FULLY | `Notification`, SSE pulse |
-| Direct messages | FULLY | `DirectMessage` + `/messages` |
-| Team chat | FULLY | `ChatMessage` with visibility filter |
-| Announcements | FULLY | `Announcement` |
+| Direct messages | FULLY | `DirectMessage` + `/messages`. Only the sender edits or deletes a message (18 December 2026). |
+| Team chat | FULLY | `ChatMessage` with visibility filter. Only the sender or a company admin edits or deletes a message (18 December 2026). |
+| Announcements | FULLY | `Announcement`. Posting needs a project writer role (18 December 2026). |
 | Activity feed | FULLY | `universal-timeline` endpoint |
 | Read and unread | FULLY | `is_read` on notifications and DMs |
 | Presence | MISSING | — |

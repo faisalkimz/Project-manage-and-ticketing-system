@@ -63,11 +63,14 @@ class AnnouncementViewSet(viewsets.ModelViewSet):
         return qs
 
     def perform_create(self, serializer):
-        from projects.access import can_access_project
+        from projects.access import can_access_project, can_write_project_tasks
 
         project = serializer.validated_data.get('project')
-        if project is not None and not can_access_project(self.request.user, project):
-            raise PermissionDenied('You do not have access to that project.')
+        if project is not None:
+            if not can_access_project(self.request.user, project):
+                raise PermissionDenied('You do not have access to that project.')
+            if not can_write_project_tasks(self.request.user, project):
+                raise PermissionDenied('Your project role is read-only.')
         serializer.save(author=self.request.user)
 
     def _can_manage(self, announcement):
@@ -333,6 +336,28 @@ class ChatMessageViewSet(viewsets.ModelViewSet):
         )
         serializer.save(sender=self.request.user)
 
+    def _can_manage(self, message):
+        user = self.request.user
+        if user.is_superuser or message.sender_id == user.id:
+            return True
+        # Admins moderate chat inside their own company only.
+        return bool(
+            getattr(user, 'role', '') in ('ADMIN', 'SUPERADMIN')
+            and user.enterprise_id is not None
+            and message.sender is not None
+            and message.sender.enterprise_id == user.enterprise_id
+        )
+
+    def perform_update(self, serializer):
+        if not self._can_manage(self.get_object()):
+            raise PermissionDenied('Only the sender or a company admin can change this message.')
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        if not self._can_manage(instance):
+            raise PermissionDenied('Only the sender or a company admin can delete this message.')
+        instance.delete()
+
 
 class DirectMessageViewSet(viewsets.ModelViewSet):
     serializer_class = DirectMessageSerializer
@@ -360,6 +385,20 @@ class DirectMessageViewSet(viewsets.ModelViewSet):
             if recipient.id == actor.id:
                 raise PermissionDenied('You cannot send a direct message to yourself.')
         serializer.save(sender=actor)
+
+    def _can_manage(self, message):
+        user = self.request.user
+        return user.is_superuser or message.sender_id == user.id
+
+    def perform_update(self, serializer):
+        if not self._can_manage(self.get_object()):
+            raise PermissionDenied('Only the sender can change a direct message.')
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        if not self._can_manage(instance):
+            raise PermissionDenied('Only the sender can delete a direct message.')
+        instance.delete()
 
 
 def _activity_version(user):
