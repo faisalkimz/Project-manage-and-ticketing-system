@@ -895,6 +895,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
         """Set the project visibility: PRIVATE | TEAM_ONLY | PUBLIC"""
         require_project_editor(request.user)
         project = self.get_object()
+        _require_project_writer(request.user, project)
         visibility = request.data.get('visibility')
         allowed = ['PRIVATE', 'TEAM_ONLY', 'PUBLIC']
         if visibility not in allowed:
@@ -1420,6 +1421,7 @@ class TaskViewSet(viewsets.ModelViewSet):
             )
         if not can_access_project(request.user, project):
             raise PermissionDenied('You do not have access to that project.')
+        _require_project_writer(request.user, project)
 
         upload = request.FILES.get('file')
         if upload is None:
@@ -1438,15 +1440,22 @@ class TaskViewSet(viewsets.ModelViewSet):
             status=status.HTTP_201_CREATED if result['imported'] else status.HTTP_200_OK,
         )
 
+    def _assert_task_editable(self, task):
+        """Task actions must follow the same rules as a task edit."""
+        require_task_writer(self.request.user)
+        self._assert_project_role_writable(task.project)
+
     @action(detail=True, methods=['post'])
     def acknowledge(self, request, pk=None):
         task = self.get_object()
+        self._assert_task_editable(task)
         AuditLog.objects.create(user=request.user, action='ACKNOWLEDGE_TASK', content_object=task, details={})
         return Response({'status': 'acknowledged'})
 
     @action(detail=True, methods=['post'])
     def snooze(self, request, pk=None):
         task = self.get_object()
+        self._assert_task_editable(task)
         duration = request.data.get('duration', 1)
         unit = request.data.get('unit', 'days')
         try:
@@ -1467,6 +1476,7 @@ class TaskViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'])
     def mark_done(self, request, pk=None):
         task = self.get_object()
+        self._assert_task_editable(task)
         resolved = resolve_task_status(task.project, 'DONE')
         if resolved is None:
             # No Done column on this board: keep the card where it is instead
@@ -1484,6 +1494,7 @@ class TaskViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'])
     def duplicate(self, request, pk=None):
         task = self.get_object()
+        self._assert_task_editable(task)
         new_task = Task.objects.create(
             project=task.project,
             title=f"{task.title} (Copy)",
@@ -1781,6 +1792,7 @@ class TaskTemplateViewSet(viewsets.ModelViewSet):
         project = Project.objects.filter(pk=project_id).first()
         if project is None or not can_access_project(request.user, project):
             raise PermissionDenied('You do not have access to that project.')
+        _require_project_writer(request.user, project)
         task = Task.objects.create(
             project_id=project_id,
             title=request.data.get('title') or template.name,

@@ -173,8 +173,8 @@ class TeamViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['get'])
     def workload(self, request, pk=None):
         team = self.get_object()
-        from projects.models import Task
-        from django.db.models import Count, Q, Sum
+        from projects.models import Task, annotate_task_done
+        from django.db.models import Count, Sum
         
         members = team.members.all()
         distribution = []
@@ -182,14 +182,21 @@ class TeamViewSet(viewsets.ModelViewSet):
             tasks = Task.objects.filter(assigned_to=member)
             stats = tasks.aggregate(
                 total_tasks=Count('id'),
-                open_tasks=Count('id', filter=Q(status__in=['TODO', 'IN_PROGRESS'])),
                 total_points=Sum('story_points'),
-                open_points=Sum('story_points', filter=Q(status__in=['TODO', 'IN_PROGRESS']))
+            )
+            open_stats = annotate_task_done(tasks).filter(
+                is_done_status=False
+            ).aggregate(
+                open_tasks=Count('id'),
+                open_points=Sum('story_points'),
             )
             distribution.append({
                 'user_id': member.id,
                 'username': member.username,
-                **stats
+                'total_tasks': stats['total_tasks'],
+                'total_points': stats['total_points'] or 0,
+                'open_tasks': open_stats['open_tasks'],
+                'open_points': open_stats['open_points'] or 0,
             })
         
         return Response(distribution)

@@ -9,7 +9,7 @@ from datetime import date, timedelta
 from projects.access import projects_for
 from projects.models import (
     Project, ProjectRisk, Task, Sprint, TaskHistory, ProjectStatus,
-    done_status_values,
+    annotate_task_done, done_status_values,
 )
 from tickets.access import tickets_for
 from core_api.csv_safety import safe_csv_row
@@ -66,6 +66,33 @@ def filter_date_range(queryset, field, start, end):
     return queryset
 
 
+def workload_distribution(workload_tasks, group_fields):
+    """Group task totals and open counts. Open means not in a done column."""
+    base = annotate_task_done(workload_tasks).exclude(assigned_to=None)
+    rows = {}
+    for row in base.values(*group_fields).annotate(
+        total_tasks=Count('id'), total_points=Sum('story_points'),
+    ):
+        key = tuple(row[field] for field in group_fields)
+        rows[key] = {
+            **row,
+            'open_tasks': 0,
+            'open_points': 0,
+        }
+    for row in base.filter(is_done_status=False).values(*group_fields).annotate(
+        open_tasks=Count('id'), open_points=Sum('story_points'),
+    ):
+        key = tuple(row[field] for field in group_fields)
+        if key in rows:
+            rows[key]['open_tasks'] = row['open_tasks']
+            rows[key]['open_points'] = row['open_points'] or 0
+    output = []
+    for row in rows.values():
+        row['total_points'] = row['total_points'] or 0
+        output.append(row)
+    return output
+
+
 class ReportsViewSet(viewsets.ViewSet):
     permission_classes = [IsAuthenticated]
 
@@ -98,7 +125,9 @@ class ReportsViewSet(viewsets.ViewSet):
             'total_projects': projects.count(),
             'active_projects': projects.filter(status='ACTIVE').count(),
             'total_tasks': tasks.count(),
-            'my_open_tasks': tasks.filter(assigned_to=user, status__in=['TODO', 'IN_PROGRESS']).count(),
+            'my_open_tasks': annotate_task_done(
+                tasks.filter(assigned_to=user)
+            ).filter(is_done_status=False).count(),
             'completion_rate_monthly': f"{int((completed_this_month / created_this_month * 100) if created_this_month > 0 else 0)}%",
             'open_tickets': tickets.filter(status='OPEN').count()
         })
@@ -117,7 +146,9 @@ class ReportsViewSet(viewsets.ViewSet):
             tasks = filter_created_range(project.tasks, start, end)
             total_tasks = tasks.count()
             completed = tasks.filter(status__in=done_status_values(project)).count()
-            overdue = tasks.filter(status__in=['TODO', 'IN_PROGRESS'], due_date__lt=timezone.now().date()).count()
+            overdue = annotate_task_done(tasks).filter(
+                due_date__lt=timezone.now().date(), is_done_status=False
+            ).count()
             
             progress = int((completed / total_tasks * 100)) if total_tasks > 0 else 0
             
@@ -224,13 +255,8 @@ class ReportsViewSet(viewsets.ViewSet):
         workload_tasks = filter_created_range(
             Task.objects.filter(project__in=projects), start, end,
         )
-        distribution = workload_tasks.exclude(assigned_to=None).values(
-            'assigned_to__username', 'assigned_to__id'
-        ).annotate(
-            total_tasks=Count('id'),
-            open_tasks=Count('id', filter=Q(status__in=['TODO', 'IN_PROGRESS'])),
-            total_points=Sum('story_points'),
-            open_points=Sum('story_points', filter=Q(status__in=['TODO', 'IN_PROGRESS']))
+        distribution = workload_distribution(
+            workload_tasks, ['assigned_to__username', 'assigned_to__id']
         )
         
         return Response(distribution)
@@ -346,12 +372,8 @@ class ReportsViewSet(viewsets.ViewSet):
             workload_tasks = filter_created_range(
                 Task.objects.filter(project__in=all_projects), start, end,
             )
-            distribution = workload_tasks.exclude(assigned_to=None).values(
-                'assigned_to__username'
-            ).annotate(
-                total_tasks=Count('id'),
-                open_tasks=Count('id', filter=Q(status__in=['TODO', 'IN_PROGRESS'])),
-                total_points=Sum('story_points')
+            distribution = workload_distribution(
+                workload_tasks, ['assigned_to__username']
             )
             
             writer.writerow(['User', 'Total Tasks', 'Open Tasks', 'Total Story Points'])

@@ -73,7 +73,7 @@
 | Multiple assignees | FULLY | `Task.assignees` M2M |
 | Rich text description | FULLY | `RichTextEditor.jsx` |
 | Priority | FULLY | 4 levels |
-| Custom statuses | **PARTIAL** | Wired on 12 December 2026: a task takes a status of its own project, and a done column counts as done in the project, sprint and milestone stats. The `reports` app and the AI summaries still count only `DONE`. |
+| Custom statuses | **PARTIAL** | Wired on 12 December 2026: a task takes a status of its own project, and a done column counts as done in the project, sprint and milestone stats. Reports, dashboards, team workload and due-date reminders also count a custom done column as done (18 December 2026). |
 | Start and due dates | FULLY | `start_date`, `due_date` |
 | Recurring tasks | FULLY | Next task is created by `run_recurring_tasks` at `next_recurrence`, and at once when a task is marked DONE |
 | Labels and tags | FULLY | `Tag` scoped to company |
@@ -88,7 +88,7 @@
 | Actual time | FULLY | `TimeEntry` |
 | Human task key | MISSING | No `PRJ-12` identifier; only numeric ids |
 | Task approval workflow | MISSING | No model or endpoint |
-| Per-task permission | PARTIAL | Task delete and bulk delete need a project admin or manager role or the task assignee (18 December 2026). Edit rights are still per project. A project viewer is read-only for releases, checklist items, custom fields, goals, risks, sprints, milestones, statuses and retros (18 December 2026). Ticket convert-to-task and auto-escalate need a project writer role, and only a requester, assignee or manager can delete a ticket (18 December 2026). |
+| Per-task permission | PARTIAL | Task delete and bulk delete need a project admin or manager role or the task assignee (18 December 2026). Edit rights are still per project. A project viewer is read-only for releases, checklist items, custom fields, goals, risks, sprints, milestones, statuses and retros (18 December 2026). Task actions (mark done, snooze, duplicate, acknowledge), CSV import, template apply and project visibility change also need a project writer (18 December 2026). Ticket convert-to-task and auto-escalate need a project writer role, and only a requester, assignee or manager can delete a ticket (18 December 2026). |
 
 ### D. Views
 
@@ -128,7 +128,7 @@
 
 | Feature | Status | Evidence |
 |---|---|---|
-| Wiki pages and versions | FULLY | `WikiPage`, `WikiPageVersion`, restore |
+| Wiki pages and versions | FULLY | `WikiPage`, `WikiPageVersion`, restore. Pinning and restoring a version need author or editor rights (18 December 2026). |
 | Document vault, versions, permissions | FULLY | `Document`, `create_version`, `allowed_users` |
 | Folders | PARTIAL | `Folder` model; project folders only |
 | Rich text editor | FULLY | `RichTextEditor.jsx` |

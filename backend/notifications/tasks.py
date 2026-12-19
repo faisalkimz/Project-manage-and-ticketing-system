@@ -1,7 +1,7 @@
 from celery import shared_task
 from django.utils import timezone
 from datetime import timedelta
-from projects.models import Task
+from projects.models import Task, annotate_task_done
 from .utils import create_notification
 from .models import EmailAlert, ActivityAlert
 
@@ -15,11 +15,12 @@ def check_due_date_reminders():
     now = timezone.now()
     reminder_window_end = now + timedelta(hours=24)
 
-    tasks_due_soon = Task.objects.filter(
+    tasks_due_soon = annotate_task_done(Task.objects.filter(
         due_date__gte=now,
         due_date__lte=reminder_window_end,
-        status__in=['TODO', 'IN_PROGRESS'],
         assigned_to__isnull=False
+    )).filter(
+        is_done_status=False
     ).select_related('assigned_to', 'project')
 
     reminders_sent = 0

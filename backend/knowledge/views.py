@@ -266,6 +266,8 @@ class WikiPageViewSet(viewsets.ModelViewSet):
     def toggle_pin(self, request, slug=None):
         """Toggle pinned status for a wiki page"""
         page = self.get_object()
+        if not self._can_manage(page):
+            raise PermissionDenied('Only the author or an allowed editor can pin this page.')
         page.is_pinned = not page.is_pinned
         page.save(update_fields=['is_pinned'])
         return Response({
@@ -277,6 +279,8 @@ class WikiPageViewSet(viewsets.ModelViewSet):
     def restore_version(self, request, slug=None):
         """Restore wiki page content from a previous version"""
         page = self.get_object()
+        if not self._can_manage(page):
+            raise PermissionDenied('Only the author or an allowed editor can restore this page.')
         version_id = request.data.get('version_id')
         try:
             version = page.versions.get(id=version_id)

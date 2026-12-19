@@ -599,6 +599,29 @@ def done_status_values(project):
     return values
 
 
+def annotate_task_done(queryset):
+    """Add a boolean ``is_done_status`` column to a Task queryset.
+
+    True when the task sits in the built-in DONE status or in a custom column
+    its project marked as done. Reports use this instead of comparing only
+    with the built-in status names.
+    """
+    from django.db.models import BooleanField, Case, Exists, OuterRef, Q, Value, When
+
+    custom_done = ProjectStatus.objects.filter(
+        project_id=OuterRef('project_id'),
+        name=OuterRef('status'),
+        category=ProjectStatus.Category.DONE,
+    )
+    return queryset.annotate(is_custom_done=Exists(custom_done)).annotate(
+        is_done_status=Case(
+            When(Q(status=Task.Status.DONE) | Q(is_custom_done=True), then=Value(True)),
+            default=Value(False),
+            output_field=BooleanField(),
+        )
+    )
+
+
 def project_dependency_cycle(project, dependency_ids):
     """True when making ``project`` depend on these projects would close a loop."""
     target_id = getattr(project, 'pk', None)
