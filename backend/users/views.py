@@ -1,6 +1,7 @@
 from rest_framework import generics, permissions, status, filters, viewsets, serializers
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.decorators import action
+from rest_framework.views import APIView
 from rest_framework.exceptions import (
     AuthenticationFailed, PermissionDenied, ValidationError,
 )
@@ -572,6 +573,31 @@ class WorkspaceViewSet(viewsets.ModelViewSet):
         if not self._can_manage(instance):
             raise PermissionDenied('Only the workspace owner can delete this workspace.')
         instance.delete()
+
+
+class WorkspaceExportView(APIView):
+    """Download one JSON file with the workspace records the caller can read."""
+
+    permission_classes = (permissions.IsAuthenticated,)
+
+    def get(self, request):
+        import json
+        from django.http import HttpResponse
+        from django.utils import timezone
+        from activity.models import AuditLog
+        from .workspace_export import build_workspace_export
+
+        payload = build_workspace_export(request.user)
+        body = json.dumps(payload, ensure_ascii=False, indent=2)
+        filename = f'workspace-export-{timezone.now().date().isoformat()}.json'
+        AuditLog.objects.create(
+            user=request.user,
+            action='EXPORT_WORKSPACE',
+            details={'counts': payload['counts']},
+        )
+        response = HttpResponse(body, content_type='application/json')
+        response['Content-Disposition'] = f'attachment; filename="{filename}"'
+        return response
 
 
 class UserSessionView(generics.GenericAPIView):

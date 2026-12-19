@@ -251,7 +251,7 @@ This is a clear gap. A form builder is the cheapest way to win IT, HR and procur
 | Webhook SSRF | FULLY | `automation/net.py` |
 | Password reset | FULLY | Request + confirm pages |
 | Soft delete | PARTIAL | Projects and tasks only (18 December 2026) |
-| Data export of a whole workspace | MISSING | Only per-module CSV |
+| Data export of a whole workspace | FULLY | `GET /api/users/workspace-export/` downloads one JSON file with the caller's accessible projects, tasks, tickets, documents, wiki pages, comments, time entries and other records. Another company's records, private projects the caller cannot read and secrets are excluded (18 December 2026). A download button is in Settings under Data Export. |
 
 ---
 

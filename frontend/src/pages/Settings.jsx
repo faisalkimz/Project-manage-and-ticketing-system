@@ -4,7 +4,7 @@ import {
     AlertTriangle, Edit2, Key, CreditCard, Activity, Zap, ExternalLink,
     ChevronRight, ZapOff, Info, Settings as SettingsIcon, X, Upload, Trash2, Camera,
     Globe, Monitor, Tablet, Wifi, Ban, RefreshCw, Plus, Palette, Calendar, Sparkles,
-    Users
+    Users, Download
 } from 'lucide-react';
 import useAuthStore from '../store/authStore';
 import api from '../services/api';
@@ -646,6 +646,34 @@ const Settings = () => {
         }
     };
 
+    const [exportingWorkspace, setExportingWorkspace] = useState(false);
+
+    const handleWorkspaceExport = async () => {
+        setExportingWorkspace(true);
+        try {
+            const res = await api.get('/users/workspace-export/', { responseType: 'blob' });
+            const disposition = res.headers?.['content-disposition'] || '';
+            const match = /filename="?([^"]+)"?/.exec(disposition);
+            const today = new Date().toISOString().slice(0, 10);
+            const filename = match ? match[1] : `workspace-export-${today}.json`;
+            const url = window.URL.createObjectURL(
+                new Blob([res.data], { type: 'application/json' }),
+            );
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = filename;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            window.URL.revokeObjectURL(url);
+            showToast('Workspace export downloaded.', 'success');
+        } catch (err) {
+            showToast('Failed to export workspace data.', 'error');
+        } finally {
+            setExportingWorkspace(false);
+        }
+    };
+
     const tabs = [
         { id: 'profile', label: 'Profile & Visibility', icon: User },
         { id: 'notifications', label: 'Notifications', icon: Bell },
@@ -653,6 +681,7 @@ const Settings = () => {
         { id: 'powerups', label: 'Power-Ups', icon: Zap },
         { id: 'billing', label: 'Billing', icon: CreditCard },
         { id: 'security', label: 'Security & Privacy', icon: Shield },
+        { id: 'data', label: 'Data Export', icon: Download },
         { id: 'branding', label: 'Enterprise & Branding', icon: Palette, adminOnly: true },
         { id: 'scim', label: 'SCIM Provisioning', icon: Users, adminOnly: true },
         { id: 'schedule', label: 'Schedule & Holidays', icon: Calendar },
@@ -1084,6 +1113,38 @@ const Settings = () => {
                                             </div>
                                         );
                                     })}
+                                </div>
+                            </div>
+                        )}
+
+                        {activeTab === 'data' && (
+                            <div className="animate-in fade-in duration-300">
+                                <h2 className="text-[15px] font-semibold text-[#1B1F27] mb-6">Data Export</h2>
+                                <div className="bg-white border border-[#E3E6EB] rounded p-6 max-w-2xl">
+                                    <div className="flex items-start gap-4">
+                                        <div className="mt-1 text-[#3B54D6]">
+                                            <Download size={20} />
+                                        </div>
+                                        <div className="flex-1">
+                                            <h3 className="text-sm font-semibold text-[#1B1F27] mb-1">Download workspace data</h3>
+                                            <p className="text-xs text-[#697180] mb-4 leading-relaxed">
+                                                Get one JSON file with the projects, tasks, tickets, documents,
+                                                wiki pages, comments, time entries and other records you can already
+                                                open. Records from private projects you cannot read and from other
+                                                companies are not included. Password hashes and access tokens are
+                                                never exported.
+                                            </p>
+                                            <button
+                                                type="button"
+                                                onClick={handleWorkspaceExport}
+                                                disabled={exportingWorkspace}
+                                                className="px-4 py-2 bg-[#3B54D6] hover:bg-[#2E42B4] text-white rounded text-sm font-semibold flex items-center gap-2 disabled:opacity-50"
+                                            >
+                                                <Download size={15} />
+                                                {exportingWorkspace ? 'Preparing export...' : 'Download JSON export'}
+                                            </button>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         )}
