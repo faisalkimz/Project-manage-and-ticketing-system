@@ -102,7 +102,7 @@ class ExternalIssueLinkSerializer(serializers.ModelSerializer):
 
 
 class ImportJobSerializer(serializers.ModelSerializer):
-    project_name = serializers.CharField(source='project.name', read_only=True)
+    project_name = serializers.SerializerMethodField()
     created_by_username = serializers.CharField(source='created_by.username', read_only=True)
 
     class Meta:
@@ -112,3 +112,13 @@ class ImportJobSerializer(serializers.ModelSerializer):
             'summary', 'created_by_username', 'created_at',
         ]
         read_only_fields = ['file_name', 'summary', 'created_at']
+
+    def get_project_name(self, obj):
+        if obj.project_id:
+            return obj.project.name
+        names = obj.summary.get('project_names') or []
+        if not names:
+            return 'Imported projects'
+        more = obj.summary.get('projects_imported', len(names)) - len(names)
+        label = ', '.join(names)
+        return f'{label} +{more} more' if more > 0 else label

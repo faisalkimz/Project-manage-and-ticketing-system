@@ -217,7 +217,7 @@ This is a clear gap. A form builder is the cheapest way to win IT, HR and procur
 | Outgoing webhooks | FULLY | `Webhook` + logs + retry |
 | Inbound email to ticket | FULLY | `inbound-email`, `InboundEmail` dedupe |
 | CSV task import | FULLY | `import-csv` |
-| Trello / Jira import | FULLY | Trello board JSON and Jira CSV import into a project, with company-scoped history (tested). Excel import is not built. |
+| Trello / Jira / Excel import | FULLY | Trello board JSON, Jira CSV and Excel .xlsx import. Excel can add tasks to an existing project, or create projects and tasks together from Projects and Tasks sheets. Duplicate tasks are skipped by title, description and due date; duplicate projects are skipped by name among the caller's accessible projects. Company-isolation and role tests cover both imports (19 December 2026). |
 | Public API tokens | MISSING | JWT only; no per-user API keys |
 | API docs | FULLY | Swagger at `/api/docs/` |
 

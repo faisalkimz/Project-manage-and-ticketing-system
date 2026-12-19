@@ -195,26 +195,24 @@ def _resolve_assignee(value, actor):
 
 
 @transaction.atomic
-def import_tasks_from_csv(project, upload, actor):
-    """Import the rows of ``upload`` into ``project``. Return a summary dict."""
-    if not (getattr(upload, 'name', '') or '').lower().endswith('.csv'):
-        raise CsvImportError('Upload a .csv file.')
+def import_tasks_from_rows(project, headers, rows, actor, source='CSV'):
+    """Import ``(row_number, row)`` records into ``project``.
 
-    raw = upload.read()
-    if not raw.strip():
-        raise CsvImportError('The CSV file is empty.')
-
-    text = raw.decode('utf-8-sig', errors='replace')
-    reader = csv.DictReader(io.StringIO(text, newline=''))
-    columns = _header_map(reader.fieldnames)
+    CSV and Excel both call this function, so both formats share the same
+    validation, status mapping, duplicate check and error reporting.
+    """
+    columns = _header_map(headers)
     if 'title' not in columns:
         raise CsvImportError(
-            'The CSV needs a title column. Name it title, summary, name or task.'
+            f'The {source} needs a title column. Name it title, summary, name or task.'
         )
 
     def value_of(row, field):
         column = columns.get(field)
-        return (row.get(column) or '').strip() if column else ''
+        if not column:
+            return ''
+        raw = row.get(column)
+        return '' if raw is None else str(raw).strip()
 
     statuses = {choice.value for choice in Task.Status}
     priorities = {choice.value for choice in Task.Priority}
@@ -234,10 +232,7 @@ def import_tasks_from_csv(project, upload, actor):
     skipped = 0
     errors = []
 
-    for row_number, row in enumerate(reader, start=2):
-        if row_number - 1 > MAX_ROWS:
-            raise CsvImportError(f'The file has more than {MAX_ROWS} rows. Split it.')
-
+    for row_number, row in rows:
         title = value_of(row, 'title')
         try:
             if not title:
@@ -288,3 +283,22 @@ def import_tasks_from_csv(project, upload, actor):
         'error_count': len(errors),
         'errors': errors[:MAX_REPORTED_ERRORS],
     }
+
+
+@transaction.atomic
+def import_tasks_from_csv(project, upload, actor):
+    """Import the rows of ``upload`` into ``project``. Return a summary dict."""
+    if not (getattr(upload, 'name', '') or '').lower().endswith('.csv'):
+        raise CsvImportError('Upload a .csv file.')
+
+    raw = upload.read()
+    if not raw.strip():
+        raise CsvImportError('The CSV file is empty.')
+
+    text = raw.decode('utf-8-sig', errors='replace')
+    reader = csv.DictReader(io.StringIO(text, newline=''))
+    headers = reader.fieldnames or []
+    rows = list(enumerate(reader, start=2))
+    if len(rows) > MAX_ROWS:
+        raise CsvImportError(f'The file has more than {MAX_ROWS} rows. Split it.')
+    return import_tasks_from_rows(project, headers, rows, actor, source='CSV')

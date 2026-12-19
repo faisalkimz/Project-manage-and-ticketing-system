@@ -10,7 +10,12 @@ from projects.access import can_access_project, projects_for, project_role, MANA
 from projects.models import Project
 from users.utils import user_has_role
 
+from users.permissions import require_project_creator
+
 from .calendar_sync import CalendarSyncError, sync_calendar
+from .excel_import import (
+    import_excel_projects, import_excel_tasks,
+)
 from .importer import ImportValidationError, import_jira_csv, import_trello_board
 from .models import CalendarConnection, ImportJob, RepositoryConnection
 from .serializers import (
@@ -150,27 +155,45 @@ class ImportJobViewSet(
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def get_queryset(self):
-        return ImportJob.objects.filter(
-            project__in=projects_for(self.request.user)
-        ).select_related('project', 'created_by')
+        user = self.request.user
+        qs = ImportJob.objects.select_related('project', 'created_by')
+        if user.is_superuser:
+            return qs
+        scope = Q(project__in=projects_for(user))
+        # A project import job has no single project, so only its creator sees it.
+        scope |= Q(project__isnull=True, created_by=user)
+        return qs.filter(scope)
 
     def create(self, request, *args, **kwargs):
         provider = str(request.data.get('provider') or '').upper()
-        if provider not in (ImportJob.Provider.TRELLO, ImportJob.Provider.JIRA):
+        allowed = (
+            ImportJob.Provider.TRELLO,
+            ImportJob.Provider.JIRA,
+            ImportJob.Provider.EXCEL,
+            ImportJob.Provider.EXCEL_PROJECTS,
+        )
+        if provider not in allowed:
             return Response(
-                {'error': 'provider must be TRELLO or JIRA.'},
+                {'error': 'provider must be TRELLO, JIRA, EXCEL or EXCEL_PROJECTS.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        project = _project_or_error(request.user, request.data.get('project'))
         upload = request.FILES.get('file')
         if upload is None:
             return Response({'error': 'A file is required.'}, status=status.HTTP_400_BAD_REQUEST)
 
+        project = None
         try:
-            if provider == ImportJob.Provider.TRELLO:
-                summary = import_trello_board(project, upload, request.user)
+            if provider == ImportJob.Provider.EXCEL_PROJECTS:
+                require_project_creator(request.user)
+                summary = import_excel_projects(upload, request.user)
             else:
-                summary = import_jira_csv(project, upload, request.user)
+                project = _project_or_error(request.user, request.data.get('project'))
+                if provider == ImportJob.Provider.TRELLO:
+                    summary = import_trello_board(project, upload, request.user)
+                elif provider == ImportJob.Provider.JIRA:
+                    summary = import_jira_csv(project, upload, request.user)
+                else:
+                    summary = import_excel_tasks(project, upload, request.user)
         except ImportValidationError as exc:
             return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 

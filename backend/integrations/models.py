@@ -144,15 +144,18 @@ class CalendarEventLink(models.Model):
 
 
 class ImportJob(models.Model):
-    """One completed task import from Jira CSV or Trello JSON."""
+    """One completed import from a file."""
 
     class Provider(models.TextChoices):
         TRELLO = 'TRELLO', 'Trello'
         JIRA = 'JIRA', 'Jira'
+        EXCEL = 'EXCEL', 'Excel tasks'
+        EXCEL_PROJECTS = 'EXCEL_PROJECTS', 'Excel projects'
 
     provider = models.CharField(max_length=20, choices=Provider.choices)
     project = models.ForeignKey(
         'projects.Project', on_delete=models.CASCADE, related_name='import_jobs',
+        null=True, blank=True,
     )
     file_name = models.CharField(max_length=255, blank=True)
     summary = models.JSONField(default=dict, blank=True)

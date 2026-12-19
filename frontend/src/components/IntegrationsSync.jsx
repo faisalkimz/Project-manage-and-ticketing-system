@@ -151,15 +151,16 @@ const IntegrationsSync = () => {
 
     const submitImport = async (e) => {
         e.preventDefault();
-        if (!importForm.project || !importForm.file) {
-            showToast('Choose a project and a file to import.', 'error');
+        const importsProjects = importForm.provider === 'EXCEL_PROJECTS';
+        if ((!importsProjects && !importForm.project) || !importForm.file) {
+            showToast(importsProjects ? 'Choose a file to import.' : 'Choose a project and a file to import.', 'error');
             return;
         }
         setImporting(true);
         try {
             const data = new FormData();
             data.append('provider', importForm.provider);
-            data.append('project', importForm.project);
+            if (!importsProjects) data.append('project', importForm.project);
             data.append('file', importForm.file);
             const res = await api.post('/integrations/imports/', data);
             const summary = res.data.summary || {};
@@ -168,7 +169,9 @@ const IntegrationsSync = () => {
             setImportForm(prev => ({ ...prev, file: null }));
             setFileKey(k => k + 1);
             showToast(
-                `Import complete: ${summary.imported || 0} task(s) added, ${summary.duplicate_count || 0} duplicate(s).`,
+                importsProjects
+                    ? `Import complete: ${summary.projects_imported || 0} project(s), ${summary.tasks_imported || 0} task(s) added, ${summary.duplicate_count || 0} duplicate(s).`
+                    : `Import complete: ${summary.imported || 0} task(s) added, ${summary.duplicate_count || 0} duplicate(s).`,
                 'success',
             );
         } catch (err) {
@@ -186,8 +189,9 @@ const IntegrationsSync = () => {
                     <h3 className="font-bold text-sm">Issue sync and board import</h3>
                     <p className="text-xs text-blue-800 mt-1 leading-relaxed">
                         Connect a GitHub or GitLab repository to a project. Issues become tasks, remote updates flow in,
-                        and a local done or reopen state flows back to the issue. Import a Trello board JSON export or a
-                        Jira CSV export into an existing project.
+                        and a local done or reopen state flows back to the issue. Import a Trello board JSON export, a
+                        Jira CSV export or an Excel workbook into an existing project, or import projects and tasks
+                        together from an Excel workbook.
                     </p>
                 </div>
             </div>
@@ -343,7 +347,8 @@ const IntegrationsSync = () => {
                     </div>
                     <p className="text-xs text-[#697180]">
                         Trello: upload the board JSON export. Jira: upload a CSV export with at least a Summary column.
-                        Duplicate tasks are skipped.
+                        Excel: upload an .xlsx file with a Tasks sheet, or a Projects sheet with an optional Tasks sheet.
+                        Duplicate projects and tasks are skipped.
                     </p>
                     <form onSubmit={submitImport} className="space-y-3">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -355,22 +360,30 @@ const IntegrationsSync = () => {
                             >
                                 <option value="TRELLO">Trello JSON</option>
                                 <option value="JIRA">Jira CSV</option>
+                                <option value="EXCEL">Excel tasks (.xlsx)</option>
+                                <option value="EXCEL_PROJECTS">Excel projects + tasks (.xlsx)</option>
                             </select>
-                            <select
-                                value={importForm.project}
-                                onChange={e => setImportForm({ ...importForm, project: e.target.value })}
-                                className="px-3 py-2 border border-[#E3E6EB] rounded-lg text-sm bg-white"
-                                aria-label="Project for import"
-                                required
-                            >
-                                <option value="">Choose project</option>
-                                {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                            </select>
+                            {importForm.provider !== 'EXCEL_PROJECTS' ? (
+                                <select
+                                    value={importForm.project}
+                                    onChange={e => setImportForm({ ...importForm, project: e.target.value })}
+                                    className="px-3 py-2 border border-[#E3E6EB] rounded-lg text-sm bg-white"
+                                    aria-label="Project for import"
+                                    required
+                                >
+                                    <option value="">Choose project</option>
+                                    {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                                </select>
+                            ) : (
+                                <div className="px-3 py-2 rounded-lg bg-[#F6F7F9] text-xs text-[#697180] flex items-center">
+                                    Projects are created from the workbook.
+                                </div>
+                            )}
                         </div>
                         <input
                             key={fileKey}
                             type="file"
-                            accept={importForm.provider === 'TRELLO' ? '.json' : '.csv'}
+                            accept={importForm.provider === 'TRELLO' ? '.json' : (importForm.provider === 'JIRA' ? '.csv' : '.xlsx')}
                             onChange={e => setImportForm({ ...importForm, file: e.target.files?.[0] || null })}
                             className="block w-full text-xs text-[#697180] file:mr-3 file:px-3 file:py-1.5 file:rounded-lg file:border-0 file:bg-[#EEF0F4] file:text-[#1B1F27] file:font-semibold"
                             aria-label="Import file"
@@ -381,7 +394,7 @@ const IntegrationsSync = () => {
                             disabled={importing}
                             className="w-full px-4 py-2 bg-[#3B54D6] hover:bg-[#2E42B4] text-white rounded-lg text-sm font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50"
                         >
-                            <Upload size={15} /> {importing ? 'Importing...' : 'Import tasks'}
+                            <Upload size={15} /> {importing ? 'Importing...' : (importForm.provider === 'EXCEL_PROJECTS' ? 'Import projects and tasks' : 'Import tasks')}
                         </button>
                     </form>
                     {lastImport && (
@@ -390,7 +403,10 @@ const IntegrationsSync = () => {
                             <div>
                                 <p className="font-semibold">{lastImport.provider} import finished: {lastImport.file}</p>
                                 <p className="mt-0.5">
-                                    {lastImport.summary.imported || 0} added, {lastImport.summary.duplicate_count || 0} duplicates skipped
+                                    {lastImport.provider === 'EXCEL_PROJECTS'
+                                        ? `${lastImport.summary.projects_imported || 0} project(s), ${lastImport.summary.tasks_imported || 0} task(s) added`
+                                        : `${lastImport.summary.imported || 0} added`},
+                                    {' '}{lastImport.summary.duplicate_count || 0} duplicates skipped
                                     {lastImport.summary.error_count ? `, ${lastImport.summary.error_count} errors` : ''}.
                                 </p>
                             </div>
