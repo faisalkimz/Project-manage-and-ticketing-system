@@ -1,9 +1,11 @@
 """The workspace export only includes records the caller can already read."""
 import json
-from datetime import timedelta
+import shutil
+import tempfile
 
 from django.contrib.contenttypes.models import ContentType
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -19,6 +21,19 @@ from users.models import Enterprise, User
 
 
 class WorkspaceExportTests(APITestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls._media_root = tempfile.mkdtemp(prefix='workspace-export-media-')
+        cls._media_override = override_settings(MEDIA_ROOT=cls._media_root)
+        cls._media_override.enable()
+        super().setUpClass()
+
+    @classmethod
+    def tearDownClass(cls):
+        super().tearDownClass()
+        cls._media_override.disable()
+        shutil.rmtree(cls._media_root, ignore_errors=True)
+
     def setUp(self):
         self.company_a = Enterprise.objects.create(name='Export A', domain='export-a.test')
         self.company_b = Enterprise.objects.create(name='Export B', domain='export-b.test')
