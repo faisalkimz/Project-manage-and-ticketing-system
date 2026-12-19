@@ -212,12 +212,12 @@ This is a clear gap. A form builder is the cheapest way to win IT, HR and procur
 | Feature | Status | Evidence |
 |---|---|---|
 | OAuth connection records | PARTIAL | `OAuthConnection`, `/users/oauth/`. Stores tokens; no sync job exists. |
-| GitHub, GitLab, Slack sync | MISSING | No code reads or writes remote records |
+| GitHub, GitLab, Slack sync | PARTIAL | GitHub and GitLab issue sync works with tests. Google Calendar and Outlook task sync (open due tasks become events, updates and removals are synced, token refresh is supported) is available at `/api/integrations/calendars/` and in the Integrations page (18 December 2026). Slack sends alerts through an incoming webhook. Google Drive, Dropbox, Teams and Bitbucket are not built. |
 | Slack message send | FULLY | `send_slack` with an incoming webhook |
 | Outgoing webhooks | FULLY | `Webhook` + logs + retry |
 | Inbound email to ticket | FULLY | `inbound-email`, `InboundEmail` dedupe |
 | CSV task import | FULLY | `import-csv` |
-| Trello / Jira import | MISSING | `/jira` page is a Jira-style task board, not an importer |
+| Trello / Jira import | FULLY | Trello board JSON and Jira CSV import into a project, with company-scoped history (tested). Excel import is not built. |
 | Public API tokens | MISSING | JWT only; no per-user API keys |
 | API docs | FULLY | Swagger at `/api/docs/` |
 

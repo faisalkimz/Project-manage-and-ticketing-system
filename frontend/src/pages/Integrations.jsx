@@ -32,6 +32,7 @@ import { apiDocsUrl, apiUrl } from '../services/urls';
 import { useToast } from '../components/Toast';
 import { useConfirm } from '../components/ConfirmModal';
 import IntegrationsSync from '../components/IntegrationsSync';
+import CalendarSync from '../components/CalendarSync';
 
 const EVENT_CHOICES = [
     { value: 'TASK_CREATED', label: 'Task Created', color: 'bg-blue-50 text-blue-700 border-blue-200' },
@@ -817,7 +818,12 @@ const Integrations = () => {
             )}
 
             {/* TAB: CODE SYNC & BOARD IMPORT */}
-            {activeTab === 'sync' && <IntegrationsSync />}
+            {activeTab === 'sync' && (
+                <div className="space-y-8">
+                    <IntegrationsSync />
+                    <CalendarSync />
+                </div>
+            )}
 
             {/* TAB 3: DEVELOPER API & STUDIO */}
             {activeTab === 'api' && (

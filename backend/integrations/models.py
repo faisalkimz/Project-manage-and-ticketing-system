@@ -75,6 +75,74 @@ class ExternalIssueLink(models.Model):
         return f'{self.connection.repository}#{self.external_id}'
 
 
+class CalendarConnection(models.Model):
+    """A personal Google Calendar or Outlook calendar that receives due tasks."""
+
+    class Provider(models.TextChoices):
+        GOOGLE = 'GOOGLE', 'Google Calendar'
+        OUTLOOK = 'OUTLOOK', 'Outlook Calendar'
+
+    class SyncStatus(models.TextChoices):
+        NEVER = 'NEVER', 'Never synced'
+        SUCCESS = 'SUCCESS', 'Success'
+        PARTIAL = 'PARTIAL', 'Partial success'
+        FAILED = 'FAILED', 'Failed'
+
+    provider = models.CharField(max_length=20, choices=Provider.choices)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        related_name='calendar_connections',
+    )
+    calendar_id = models.CharField(
+        max_length=255, blank=True,
+        help_text='Calendar id. Leave empty for the main calendar.',
+    )
+    access_token = models.TextField()
+    refresh_token = models.TextField(blank=True)
+    token_expires_at = models.DateTimeField(null=True, blank=True)
+    sync_window_days = models.PositiveSmallIntegerField(default=30)
+    is_active = models.BooleanField(default=True)
+    enterprise = models.ForeignKey(
+        'users.Enterprise', on_delete=models.CASCADE, null=True, blank=True,
+        related_name='calendar_connections',
+    )
+    last_synced_at = models.DateTimeField(null=True, blank=True)
+    last_sync_status = models.CharField(
+        max_length=20, choices=SyncStatus.choices, default=SyncStatus.NEVER,
+    )
+    last_sync_error = models.TextField(blank=True)
+    last_sync_summary = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        unique_together = ['provider', 'user']
+
+    def __str__(self):
+        return f'{self.get_provider_display()} for {self.user.username}'
+
+
+class CalendarEventLink(models.Model):
+    """The link between one task and the calendar event created for it."""
+
+    connection = models.ForeignKey(
+        CalendarConnection, on_delete=models.CASCADE, related_name='event_links',
+    )
+    task = models.ForeignKey(
+        'projects.Task', on_delete=models.CASCADE, related_name='calendar_event_links',
+    )
+    external_event_id = models.CharField(max_length=255)
+    last_synced_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        unique_together = ['connection', 'task']
+        ordering = ['-last_synced_at']
+
+    def __str__(self):
+        return f'{self.connection} -> {self.external_event_id}'
+
+
 class ImportJob(models.Model):
     """One completed task import from Jira CSV or Trello JSON."""
 

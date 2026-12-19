@@ -10,9 +10,13 @@ from projects.access import can_access_project, projects_for, project_role, MANA
 from projects.models import Project
 from users.utils import user_has_role
 
+from .calendar_sync import CalendarSyncError, sync_calendar
 from .importer import ImportValidationError, import_jira_csv, import_trello_board
-from .models import ImportJob, RepositoryConnection
-from .serializers import ImportJobSerializer, RepositoryConnectionSerializer
+from .models import CalendarConnection, ImportJob, RepositoryConnection
+from .serializers import (
+    CalendarConnectionSerializer, ImportJobSerializer,
+    RepositoryConnectionSerializer,
+)
 from .sync import SyncError, sync_connection
 
 
@@ -93,6 +97,44 @@ class RepositoryConnectionViewSet(viewsets.ModelViewSet):
             return Response({'error': str(exc)}, status=status.HTTP_502_BAD_GATEWAY)
         return Response({
             'connection': RepositoryConnectionSerializer(
+                connection, context={'request': request},
+            ).data,
+            'summary': summary,
+        })
+
+
+class CalendarConnectionViewSet(viewsets.ModelViewSet):
+    """Each person connects and syncs their own calendar."""
+
+    serializer_class = CalendarConnectionSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return CalendarConnection.objects.filter(
+            user=self.request.user
+        ).order_by('-created_at')
+
+    def perform_create(self, serializer):
+        serializer.save(
+            user=self.request.user,
+            enterprise=self.request.user.enterprise,
+        )
+
+    @action(detail=True, methods=['post'])
+    def sync(self, request, pk=None):
+        connection = self.get_object()
+        if not connection.is_active:
+            return Response(
+                {'error': 'This calendar sync is paused. Activate it before syncing.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            summary = sync_calendar(connection, actor=request.user)
+        except CalendarSyncError as exc:
+            return Response({'error': str(exc)}, status=status.HTTP_502_BAD_GATEWAY)
+        connection.refresh_from_db()
+        return Response({
+            'connection': CalendarConnectionSerializer(
                 connection, context={'request': request},
             ).data,
             'summary': summary,
