@@ -6,13 +6,15 @@ from rest_framework import viewsets, permissions, status
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
+from django.utils import timezone
+from activity.models import AuditLog
 from users.utils import user_role_in
 from .models import Ticket, TicketNote, TicketQueue, TicketCategory
 from .serializers import (
     TicketSerializer, TicketNoteSerializer, TicketQueueSerializer,
     TicketCategorySerializer,
 )
-from .access import tickets_for
+from .access import deleted_tickets_for, tickets_for
 from .throttles import PublicSubmitThrottle
 from .email_inbound import handle_inbound_email
 from .emails import send_ticket_created_email
@@ -190,7 +192,46 @@ class TicketViewSet(viewsets.ModelViewSet):
             raise PermissionDenied(
                 'Only the requester, the assignee or a manager can delete this ticket.'
             )
-        instance.delete()
+        Ticket.all_objects.filter(pk=instance.pk).update(
+            deleted_at=timezone.now(), deleted_by=self.request.user,
+        )
+
+    @action(detail=False, methods=['get'], url_path='deleted')
+    def deleted(self, request):
+        queryset = deleted_tickets_for(request.user).order_by('-deleted_at')
+        return Response([
+            {
+                'id': ticket.id,
+                'ticket_number': ticket.ticket_number,
+                'title': ticket.title,
+                'status': ticket.status,
+                'priority': ticket.priority,
+                'deleted_at': ticket.deleted_at,
+            }
+            for ticket in queryset
+        ])
+
+    @action(detail=True, methods=['post'], url_path='restore')
+    def restore(self, request, pk=None):
+        ticket = deleted_tickets_for(request.user).filter(pk=pk).first()
+        if ticket is None:
+            return Response(
+                {'error': 'Deleted ticket not found.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        if not self._can_delete_ticket(ticket):
+            raise PermissionDenied(
+                'Only the requester, the assignee or a manager can restore this ticket.'
+            )
+        Ticket.all_objects.filter(pk=ticket.pk).update(
+            deleted_at=None, deleted_by=None,
+        )
+        AuditLog.objects.create(
+            user=request.user, action='RESTORE_TICKET',
+            content_object=ticket,
+            details={'ticket': ticket.id, 'ticket_number': ticket.ticket_number},
+        )
+        return Response({'status': 'restored', 'id': ticket.id})
 
     @action(detail=True, methods=['post'], url_path='convert-to-task')
     def convert_to_task(self, request, pk=None):

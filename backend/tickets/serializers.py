@@ -65,7 +65,10 @@ class TicketSerializer(serializers.ModelSerializer):
     class Meta:
         model = Ticket
         fields = '__all__'
-        read_only_fields = ['ticket_number', 'submitted_by', 'sla_due_date', 'resolved_at']
+        read_only_fields = [
+            'ticket_number', 'submitted_by', 'sla_due_date', 'resolved_at',
+            'deleted_at', 'deleted_by',
+        ]
 
     def get_time_remaining_hours(self, obj):
         if not obj.sla_due_date:

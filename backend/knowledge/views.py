@@ -12,12 +12,14 @@ from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
 from core_api.upload_types import check_uploaded_file
+from activity.models import AuditLog
 from django.db.models import Q
 from django.utils.text import slugify
 from users.permissions import is_admin
 from .access import (
-    assert_project_visible, assert_users_shareable, is_document_approver,
-    visible_documents, visible_folders, visible_wiki_pages,
+    assert_project_visible, assert_users_shareable, deleted_documents_for,
+    deleted_wiki_pages_for, is_document_approver, visible_documents,
+    visible_folders, visible_wiki_pages,
 )
 from .models import (
     Document, WikiPage, WikiPageVersion, Folder, SavedView, DocumentApproval,
@@ -92,7 +94,44 @@ class DocumentViewSet(viewsets.ModelViewSet):
     def perform_destroy(self, instance):
         if not self._can_manage(instance):
             raise PermissionDenied('Only the uploader or an admin can delete this document.')
-        instance.delete()
+        Document.all_objects.filter(pk=instance.pk).update(
+            deleted_at=timezone.now(), deleted_by=self.request.user,
+        )
+
+    @action(detail=False, methods=['get'], url_path='deleted')
+    def deleted(self, request):
+        queryset = deleted_documents_for(request.user).order_by('-deleted_at')
+        return Response([
+            {
+                'id': document.id,
+                'title': document.title,
+                'category': document.category,
+                'uploaded_by': document.uploaded_by_id,
+                'deleted_at': document.deleted_at,
+            }
+            for document in queryset
+        ])
+
+    @action(detail=True, methods=['post'], url_path='restore')
+    def restore(self, request, pk=None):
+        document = deleted_documents_for(request.user).filter(pk=pk).first()
+        if document is None:
+            return Response(
+                {'error': 'Deleted document not found.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        if not self._can_manage(document):
+            raise PermissionDenied(
+                'Only the uploader or an admin can restore this document.'
+            )
+        Document.all_objects.filter(pk=document.pk).update(
+            deleted_at=None, deleted_by=None,
+        )
+        AuditLog.objects.create(
+            user=request.user, action='RESTORE_DOCUMENT',
+            content_object=document, details={'document': document.id},
+        )
+        return Response({'status': 'restored', 'id': document.id})
 
     @action(detail=True, methods=['post'])
     def create_version(self, request, pk=None):
@@ -194,7 +233,7 @@ class WikiPageViewSet(viewsets.ModelViewSet):
         # Ensure unique slug
         original_slug = slug
         counter = 1
-        while WikiPage.objects.filter(slug=slug).exists():
+        while WikiPage.all_objects.filter(slug=slug).exists():
             slug = f"{original_slug}-{counter}"
             counter += 1
         
@@ -228,7 +267,44 @@ class WikiPageViewSet(viewsets.ModelViewSet):
     def perform_destroy(self, instance):
         if not self._can_manage(instance):
             raise PermissionDenied('Only the author or an allowed editor can delete this page.')
-        instance.delete()
+        WikiPage.all_objects.filter(pk=instance.pk).update(
+            deleted_at=timezone.now(), deleted_by=self.request.user,
+        )
+
+    @action(detail=False, methods=['get'], url_path='deleted')
+    def deleted(self, request):
+        queryset = deleted_wiki_pages_for(request.user).order_by('-deleted_at')
+        return Response([
+            {
+                'id': page.id,
+                'title': page.title,
+                'slug': page.slug,
+                'project': page.project_id,
+                'deleted_at': page.deleted_at,
+            }
+            for page in queryset
+        ])
+
+    @action(detail=True, methods=['post'], url_path='restore')
+    def restore(self, request, slug=None):
+        page = deleted_wiki_pages_for(request.user).filter(slug=slug).first()
+        if page is None:
+            return Response(
+                {'error': 'Deleted wiki page not found.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        if not self._can_manage(page):
+            raise PermissionDenied(
+                'Only the author or an allowed editor can restore this page.'
+            )
+        WikiPage.all_objects.filter(pk=page.pk).update(
+            deleted_at=None, deleted_by=None,
+        )
+        AuditLog.objects.create(
+            user=request.user, action='RESTORE_WIKI_PAGE',
+            content_object=page, details={'wiki_page': page.id, 'slug': page.slug},
+        )
+        return Response({'status': 'restored', 'id': page.id, 'slug': page.slug})
 
     def perform_update(self, serializer):
         if not self._can_manage(self.get_object()):

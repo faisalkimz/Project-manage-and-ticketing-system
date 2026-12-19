@@ -17,7 +17,10 @@ class DocumentSerializer(serializers.ModelSerializer):
     class Meta:
         model = Document
         fields = '__all__'
-        read_only_fields = ['uploaded_by', 'file_size', 'file_type', 'created_at', 'updated_at']
+        read_only_fields = [
+            'uploaded_by', 'file_size', 'file_type', 'created_at', 'updated_at',
+            'deleted_at', 'deleted_by',
+        ]
     
     def get_uploaded_by_details(self, obj):
         if obj.uploaded_by:
@@ -54,7 +57,10 @@ class WikiPageSerializer(serializers.ModelSerializer):
     class Meta:
         model = WikiPage
         fields = '__all__'
-        read_only_fields = ['created_by', 'last_edited_by', 'created_at', 'updated_at', 'view_count', 'slug']
+        read_only_fields = [
+            'created_by', 'last_edited_by', 'created_at', 'updated_at',
+            'view_count', 'slug', 'deleted_at', 'deleted_by',
+        ]
     
     def get_created_by_details(self, obj):
         if obj.created_by:

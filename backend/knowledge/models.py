@@ -3,7 +3,9 @@ from django.conf import settings
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
 
-class Document(models.Model):
+from core_api.soft_delete import SoftDeleteModel
+
+class Document(SoftDeleteModel):
     """File uploads and document storage"""
     class Category(models.TextChoices):
         PROJECT_DOC = 'PROJECT_DOC', 'Project Document'
@@ -51,7 +53,7 @@ class Document(models.Model):
     def __str__(self):
         return self.title
 
-class WikiPage(models.Model):
+class WikiPage(SoftDeleteModel):
     """Internal documentation and knowledge base"""
     project = models.ForeignKey('projects.Project', on_delete=models.CASCADE, related_name='wiki_pages', null=True, blank=True)
     

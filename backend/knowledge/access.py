@@ -38,7 +38,7 @@ def assert_project_visible(user, project):
         raise PermissionDenied('You do not have access to that project.')
 
 
-def visible_wiki_pages(user):
+def visible_wiki_pages(user, queryset=None):
     """Wiki pages this user may read.
 
     A page is readable when the user wrote it, it is shared with them, it
@@ -49,8 +49,9 @@ def visible_wiki_pages(user):
     """
     from .models import WikiPage
 
+    base = queryset if queryset is not None else WikiPage.objects.all()
     if getattr(user, 'is_superuser', False):
-        return WikiPage.objects.all()
+        return base
 
     from projects.access import projects_for
 
@@ -60,13 +61,22 @@ def visible_wiki_pages(user):
     if user.enterprise_id:
         scope |= Q(is_public=True, created_by__enterprise_id=user.enterprise_id)
 
-    visible = WikiPage.objects.filter(scope).distinct()
+    visible = base.filter(scope).distinct()
     # A page filed under a project the user cannot open stays hidden, even
     # from the person who wrote it.
     return visible.exclude(
-        pk__in=WikiPage.objects.filter(project__isnull=False)
+        pk__in=base.filter(project__isnull=False)
         .exclude(project__in=accessible_projects)
         .values('pk')
+    )
+
+
+def deleted_wiki_pages_for(user):
+    """Soft-deleted wiki pages the caller may see."""
+    from .models import WikiPage
+
+    return visible_wiki_pages(
+        user, queryset=WikiPage.all_objects.filter(deleted_at__isnull=False),
     )
 
 
@@ -119,7 +129,7 @@ def is_document_approver(user, approval):
     return True
 
 
-def visible_documents(user):
+def visible_documents(user, queryset=None):
     """Documents this user may see.
 
     A document's own sharing fields (``is_public``, ``uploaded_by``,
@@ -133,6 +143,7 @@ def visible_documents(user):
     from projects.models import Milestone, Project, Release, Sprint, Task
     from .models import Document
 
+    base = queryset if queryset is not None else Document.objects.all()
     accessible_projects = projects_for(user)
     visible = Q(uploaded_by=user) | Q(allowed_users=user)
 
@@ -159,4 +170,13 @@ def visible_documents(user):
         public = public & ~Q(content_type__model=model_name, object_id__in=queryset.values('id'))
 
     visible |= public
-    return Document.objects.filter(visible).distinct()
+    return base.filter(visible).distinct()
+
+
+def deleted_documents_for(user):
+    """Soft-deleted documents the caller may see."""
+    from .models import Document
+
+    return visible_documents(
+        user, queryset=Document.all_objects.filter(deleted_at__isnull=False),
+    )

@@ -7,10 +7,10 @@ to a project through an optional `project_task`. Everything that lists tickets
 from django.db.models import Q
 
 
-def tickets_for(user):
+def tickets_for(user, queryset=None):
     from .models import Ticket
 
-    qs = Ticket.objects.all()
+    qs = queryset if queryset is not None else Ticket.objects.all()
     if user.is_superuser:
         return qs
 
@@ -27,3 +27,12 @@ def tickets_for(user):
         Q(assigned_to=user) |
         Q(project_task__project__in=projects_for(user))
     ).distinct()
+
+
+def deleted_tickets_for(user):
+    """Soft-deleted tickets the caller is allowed to see and restore."""
+    from .models import Ticket
+
+    return tickets_for(
+        user, Ticket.all_objects.filter(deleted_at__isnull=False),
+    )

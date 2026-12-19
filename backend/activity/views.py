@@ -71,7 +71,59 @@ class CommentViewSet(viewsets.ModelViewSet):
     def perform_destroy(self, instance):
         if not self._can_manage(instance):
             raise PermissionDenied('Only the author or an admin can delete this comment.')
-        instance.delete()
+        Comment.all_objects.filter(pk=instance.pk).update(
+            deleted_at=timezone.now(), deleted_by=self.request.user,
+        )
+
+    @action(detail=False, methods=['get'], url_path='deleted')
+    def deleted(self, request):
+        user = request.user
+        queryset = Comment.all_objects.filter(
+            deleted_at__isnull=False,
+        ).filter(visible_content_filter(user)).select_related(
+            'content_type'
+        ).order_by('-deleted_at')
+        if not user_role_in(user, INTERNAL_COMMENT_ROLES):
+            queryset = queryset.filter(is_internal=False)
+        return Response([
+            {
+                'id': comment.id,
+                'text': comment.text,
+                'content_type': comment.content_type.model,
+                'object_id': comment.object_id,
+                'user': comment.user_id,
+                'is_internal': comment.is_internal,
+                'deleted_at': comment.deleted_at,
+            }
+            for comment in queryset
+        ])
+
+    @action(detail=True, methods=['post'], url_path='restore')
+    def restore(self, request, pk=None):
+        user = request.user
+        comment = Comment.all_objects.filter(
+            pk=pk, deleted_at__isnull=False,
+        ).filter(visible_content_filter(user)).select_related('content_type').first()
+        if comment is None:
+            return Response(
+                {'error': 'Deleted comment not found.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        if comment.is_internal and not user_role_in(user, INTERNAL_COMMENT_ROLES):
+            return Response(
+                {'error': 'Deleted comment not found.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        if not self._can_manage(comment):
+            raise PermissionDenied('Only the author or an admin can restore this comment.')
+        Comment.all_objects.filter(pk=comment.pk).update(
+            deleted_at=None, deleted_by=None,
+        )
+        AuditLog.objects.create(
+            user=request.user, action='RESTORE_COMMENT',
+            content_object=comment, details={'comment': comment.id},
+        )
+        return Response({'status': 'restored', 'id': comment.id})
 
     def _process_mentions(self, comment):
         try:

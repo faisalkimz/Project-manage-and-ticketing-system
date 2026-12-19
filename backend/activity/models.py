@@ -4,7 +4,9 @@ from django.utils import timezone
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
 
-class Comment(models.Model):
+from core_api.soft_delete import SoftDeleteModel
+
+class Comment(SoftDeleteModel):
     # Null when the comment arrives by email from someone without an account.
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True,

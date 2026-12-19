@@ -4,6 +4,7 @@ from projects.models import Task, Tag
 from django.utils import timezone
 from django.contrib.contenttypes.fields import GenericRelation
 from activity.models import Comment, Attachment, AuditLog
+from core_api.soft_delete import SoftDeleteModel
 import datetime
 import random
 
@@ -72,7 +73,7 @@ class SLAPolicy(models.Model):
     def __str__(self):
         return f"{self.priority} SLA ({self.resolution_time_hours}h)"
 
-class Ticket(models.Model):
+class Ticket(SoftDeleteModel):
     class Category(models.TextChoices):
         BUG = 'BUG', 'Bug'
         FEATURE = 'FEATURE', 'Feature'
