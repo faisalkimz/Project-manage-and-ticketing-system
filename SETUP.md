@@ -192,13 +192,29 @@ cd backend
 python manage.py run_scheduler
 ```
 
-Press Ctrl+C to stop it. On Windows, start it at login with Task Scheduler.
+Press Ctrl+C to stop it. `start.ps1` starts the scheduler in its own window and skips it when one is already running.
+
+### Start the scheduler at login
+
+Run the installer once for your Windows user:
+
+```powershell
+.\scripts\install-scheduler-tasks.ps1
+```
+
+It registers two tasks:
+
+- `Kimz-PMS Scheduler` - starts at login and runs `scripts\run-scheduler-task.ps1`.
+- `Kimz-PMS Backup` - runs every day at 02:00 and runs `scripts\run-backup-task.ps1`.
+
+Use `-BackupTime "03:30"` to change the backup time, `-SkipBackup` or `-SkipScheduler` to register only one task, and `-Uninstall` to remove both tasks. Check them with `Get-ScheduledTask -TaskName 'Kimz-PMS*'`.
 
 ### Mail settings
 
 The mail queue needs a real SMTP account. Set these in `backend/.env`:
 
 ```env
+DEBUG=False
 DEFAULT_FROM_EMAIL=you@your-domain.com
 EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
 EMAIL_HOST=smtp.your-provider.com
@@ -206,9 +222,31 @@ EMAIL_PORT=587
 EMAIL_HOST_USER=you@your-domain.com
 EMAIL_HOST_PASSWORD=your-app-password
 EMAIL_USE_TLS=True
+EMAIL_TIMEOUT=10
 ```
 
-Without them, mail stays in the queue and the console backend is used in development.
+When `DEBUG=False`, the app uses the SMTP backend by default. Do not copy a `EMAIL_BACKEND=...console...` line from a development `.env` to production: it overrides the default and mail never leaves the server. Without SMTP credentials, mail stays in the queue. Development (`DEBUG=True`) still prints mail to the console unless `EMAIL_BACKEND` is set.
+
+### Backups
+
+`backup_data` writes a zip file with the database rows, uploaded media and a manifest:
+
+```powershell
+cd backend
+.\venv\Scripts\Activate.ps1
+python manage.py backup_data
+python manage.py backup_data --output D:\kimz-backups --keep 30
+```
+
+The zip contains `database.json` (Django `dumpdata`), `manifest.json` (time, version and file counts) and `media/...` (the files in `MEDIA_ROOT`). By default the zip goes to `backend\backups\`, which Git ignores. `BACKUP_KEEP` (default 14) sets how many newest zips stay; `--keep 0` keeps all of them. Set `BACKUP_DIR` or `BACKUP_KEEP` in `backend/.env` to change the defaults. The `Kimz-PMS Backup` Windows task runs this command daily at 02:00 and writes to `backend\backups\backup-task.log`. Copy the zips to another disk or computer as well: a backup on the same disk does not survive a disk failure.
+
+To restore a backup:
+
+1. Stop Django, the scheduler and the backup task.
+2. In `backend`, run `python manage.py migrate` on the target database.
+3. Extract the zip. Run `python manage.py loaddata database.json`.
+4. Copy the extracted `media` folder into `MEDIA_ROOT` (`backend\media`).
+5. Start Django and the scheduler again.
 
 ### Migrations
 

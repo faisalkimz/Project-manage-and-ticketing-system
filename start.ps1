@@ -36,6 +36,15 @@ Write-Host ""
 Write-Host "🔧 Starting Django Backend on http://127.0.0.1:8000" -ForegroundColor Cyan
 Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$PWD\backend'; .\venv\Scripts\Activate.ps1; python manage.py runserver"
 
+# Start Scheduler in new window (unless one is already running)
+$scheduler = Get-CimInstance Win32_Process -Filter "Name = 'python.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -like '*manage.py run_scheduler*' }
+if ($scheduler) {
+    Write-Host "✅ Scheduler already running" -ForegroundColor Green
+} else {
+    Write-Host "⏱️  Starting Scheduler (recurring jobs)" -ForegroundColor Cyan
+    Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$PWD\backend'; .\venv\Scripts\Activate.ps1; python manage.py run_scheduler"
+}
+
 # Wait a bit before starting frontend
 Start-Sleep -Seconds 2
 
@@ -44,7 +53,7 @@ Write-Host "⚛️  Starting React Frontend on http://localhost:5173" -Foregroun
 Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$PWD\frontend'; npm run dev"
 
 Write-Host ""
-Write-Host "✨ Both servers are starting!" -ForegroundColor Green
+Write-Host "✨ Backend, frontend and scheduler are starting!" -ForegroundColor Green
 Write-Host ""
 Write-Host "📝 URLs:" -ForegroundColor Yellow
 Write-Host "   Backend:  http://127.0.0.1:8000" -ForegroundColor White
