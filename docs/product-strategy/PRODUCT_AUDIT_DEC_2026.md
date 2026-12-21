@@ -41,7 +41,7 @@
 | Roles | PARTIAL | One `User.role` field for the whole company; no per-project role (viewer / editor / admin) |
 | Audit history | FULLY | `activity.AuditLog`, `Project.recent_activity`, `users/<id>/activity/` |
 | Workspace settings | FULLY | `EnterpriseSettingsView`, `/settings` |
-| Soft delete / restore | FULLY | Project, task, ticket, document, wiki page and comment deletes keep the rows and hide them from normal queries; `deleted` and `restore` actions exist for each, with company-isolation tests (19 December 2026). The UI has no trash view yet. |
+| Soft delete / restore | FULLY | Project, task, ticket, document, wiki page and comment deletes keep the rows and hide them from normal queries; `deleted` and `restore` actions exist for each, with company-isolation tests (19 December 2026). The frontend now has a Trash page at `/trash` that lists deleted items for all six item types and lets users restore them (21 December 2026). |
 
 ### B. Project management
 
@@ -250,7 +250,7 @@ This is a clear gap. A form builder is the cheapest way to win IT, HR and procur
 | CSV injection | FULLY | `safe_csv_row` |
 | Webhook SSRF | FULLY | `automation/net.py` |
 | Password reset | FULLY | Request + confirm pages |
-| Soft delete | FULLY | Projects, tasks, tickets, documents, wiki pages and comments (19 December 2026) |
+| Soft delete | FULLY | Projects, tasks, tickets, documents, wiki pages and comments; the frontend Trash page at `/trash` lists and restores all six item types (21 December 2026) |
 | Data export of a whole workspace | FULLY | `GET /api/users/workspace-export/` downloads one JSON file with the caller's accessible projects, tasks, tickets, documents, wiki pages, comments, time entries and other records. Another company's records, private projects the caller cannot read and secrets are excluded (18 December 2026). A download button is in Settings under Data Export. |
 
 ---
