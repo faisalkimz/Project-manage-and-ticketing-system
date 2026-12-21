@@ -58,6 +58,8 @@ class KnowledgeSoftDeleteTests(APITestCase):
         deleted_list = self.client.get('/api/knowledge/documents/deleted/')
         self.assertEqual(deleted_list.status_code, status.HTTP_200_OK)
         self.assertEqual([row['id'] for row in deleted_list.data], [self.document_a.id])
+        self.assertEqual(deleted_list.data[0]['deleted_by_name'], self.uploader_a.username)
+        self.assertTrue(deleted_list.data[0]['can_restore'])
 
         restored = self.client.post(f'{detail}restore/')
         self.assertEqual(restored.status_code, status.HTTP_200_OK, restored.data)
@@ -94,6 +96,10 @@ class KnowledgeSoftDeleteTests(APITestCase):
         # A company colleague who can see a public deleted document still
         # cannot restore it unless they uploaded it or are a company admin.
         self.client.force_authenticate(user=self.member_a)
+        listed_member = self.client.get('/api/knowledge/documents/deleted/')
+        self.assertEqual(listed_member.status_code, status.HTTP_200_OK)
+        self.assertEqual(listed_member.data[0]['deleted_by_name'], self.uploader_a.username)
+        self.assertFalse(listed_member.data[0]['can_restore'])
         denied_member = self.client.post(
             f'/api/knowledge/documents/{self.document_a.id}/restore/'
         )
@@ -117,6 +123,8 @@ class KnowledgeSoftDeleteTests(APITestCase):
         deleted_list = self.client.get('/api/knowledge/wiki/deleted/')
         self.assertEqual(deleted_list.status_code, status.HTTP_200_OK)
         self.assertEqual([row['slug'] for row in deleted_list.data], [self.page_a.slug])
+        self.assertEqual(deleted_list.data[0]['deleted_by_name'], self.uploader_a.username)
+        self.assertTrue(deleted_list.data[0]['can_restore'])
 
         restored = self.client.post(f'{detail}restore/')
         self.assertEqual(restored.status_code, status.HTTP_200_OK, restored.data)
@@ -162,6 +170,10 @@ class KnowledgeSoftDeleteTests(APITestCase):
         # A colleague who can read the public page still cannot restore it.
         self.client.delete(f'/api/knowledge/wiki/{self.page_a.slug}/')
         self.client.force_authenticate(user=self.member_a)
+        listed_member = self.client.get('/api/knowledge/wiki/deleted/')
+        self.assertEqual(listed_member.status_code, status.HTTP_200_OK)
+        self.assertEqual(listed_member.data[0]['deleted_by_name'], self.uploader_a.username)
+        self.assertFalse(listed_member.data[0]['can_restore'])
         denied_member = self.client.post(
             f'/api/knowledge/wiki/{self.page_a.slug}/restore/'
         )

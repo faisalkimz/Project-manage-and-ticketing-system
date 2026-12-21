@@ -8,6 +8,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from django.utils import timezone
 from activity.models import AuditLog
+from core_api.soft_delete import deleted_by_name
 from users.utils import user_role_in
 from .models import Ticket, TicketNote, TicketQueue, TicketCategory
 from .serializers import (
@@ -198,7 +199,9 @@ class TicketViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['get'], url_path='deleted')
     def deleted(self, request):
-        queryset = deleted_tickets_for(request.user).order_by('-deleted_at')
+        queryset = deleted_tickets_for(request.user).select_related(
+            'deleted_by'
+        ).order_by('-deleted_at')
         return Response([
             {
                 'id': ticket.id,
@@ -207,6 +210,9 @@ class TicketViewSet(viewsets.ModelViewSet):
                 'status': ticket.status,
                 'priority': ticket.priority,
                 'deleted_at': ticket.deleted_at,
+                'deleted_by': ticket.deleted_by_id,
+                'deleted_by_name': deleted_by_name(ticket.deleted_by),
+                'can_restore': self._can_delete_ticket(ticket),
             }
             for ticket in queryset
         ])

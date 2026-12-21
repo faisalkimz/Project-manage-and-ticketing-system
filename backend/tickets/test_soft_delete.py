@@ -66,6 +66,10 @@ class TicketSoftDeleteTests(APITestCase):
     def test_assignee_can_restore_but_other_member_cannot(self):
         self.client.delete(f'/api/tickets/tickets/{self.ticket_a.id}/')
         self.client.force_authenticate(user=self.colleague_a)
+        listed = self.client.get('/api/tickets/tickets/deleted/')
+        self.assertEqual(listed.status_code, status.HTTP_200_OK)
+        self.assertEqual(listed.data[0]['deleted_by_name'], self.owner_a.username)
+        self.assertFalse(listed.data[0]['can_restore'])
         denied = self.client.post(f'/api/tickets/tickets/{self.ticket_a.id}/restore/')
         self.assertEqual(denied.status_code, status.HTTP_403_FORBIDDEN)
         self.assertTrue(Ticket.all_objects.filter(
@@ -73,6 +77,9 @@ class TicketSoftDeleteTests(APITestCase):
         ).exists())
 
         self.client.force_authenticate(user=self.member_a)
+        self.assertTrue(
+            self.client.get('/api/tickets/tickets/deleted/').data[0]['can_restore']
+        )
         allowed = self.client.post(f'/api/tickets/tickets/{self.ticket_a.id}/restore/')
         self.assertEqual(allowed.status_code, status.HTTP_200_OK, allowed.data)
         self.assertTrue(Ticket.objects.filter(pk=self.ticket_a.id).exists())

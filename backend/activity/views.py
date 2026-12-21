@@ -6,6 +6,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.utils import timezone
 from users.utils import user_role_in
 from users.permissions import is_admin
+from core_api.soft_delete import deleted_by_name
 from .models import Comment, Attachment, AuditLog, RecentItem
 from .serializers import (
     CommentSerializer, AttachmentSerializer, AuditLogSerializer,
@@ -81,7 +82,7 @@ class CommentViewSet(viewsets.ModelViewSet):
         queryset = Comment.all_objects.filter(
             deleted_at__isnull=False,
         ).filter(visible_content_filter(user)).select_related(
-            'content_type'
+            'content_type', 'deleted_by', 'user'
         ).order_by('-deleted_at')
         if not user_role_in(user, INTERNAL_COMMENT_ROLES):
             queryset = queryset.filter(is_internal=False)
@@ -94,6 +95,9 @@ class CommentViewSet(viewsets.ModelViewSet):
                 'user': comment.user_id,
                 'is_internal': comment.is_internal,
                 'deleted_at': comment.deleted_at,
+                'deleted_by': comment.deleted_by_id,
+                'deleted_by_name': deleted_by_name(comment.deleted_by),
+                'can_restore': self._can_manage(comment),
             }
             for comment in queryset
         ])

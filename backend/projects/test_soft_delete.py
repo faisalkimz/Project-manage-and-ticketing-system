@@ -60,6 +60,8 @@ class SoftDeleteTests(APITestCase):
         res = self.client.get('/api/projects/tasks/deleted/')
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.assertEqual([row['id'] for row in res.data], [self.task.id])
+        self.assertEqual(res.data[0]['deleted_by_name'], self.admin.username)
+        self.assertTrue(res.data[0]['can_restore'])
 
         res = self.client.post(f'/api/projects/tasks/{self.task.id}/restore/')
         self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
@@ -101,6 +103,8 @@ class SoftDeleteTests(APITestCase):
         res = self.client.get('/api/projects/projects/deleted/')
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.assertEqual([row['id'] for row in res.data], [self.project.id])
+        self.assertEqual(res.data[0]['deleted_by_name'], self.admin.username)
+        self.assertTrue(res.data[0]['can_restore'])
 
         res = self.client.post(f'/api/projects/projects/{self.project.id}/restore/')
         self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
@@ -167,6 +171,11 @@ class SoftDeleteTests(APITestCase):
     def test_project_viewer_cannot_restore_a_task(self):
         self.delete_task(self.task)
         self.client.force_authenticate(user=self.viewer)
+        listed = self.client.get('/api/projects/tasks/deleted/')
+        self.assertEqual(listed.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(listed.data), 1)
+        self.assertFalse(listed.data[0]['can_restore'])
+        self.assertEqual(listed.data[0]['deleted_by_name'], self.admin.username)
         res = self.client.post(f'/api/projects/tasks/{self.task.id}/restore/')
         self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
         self.assertTrue(

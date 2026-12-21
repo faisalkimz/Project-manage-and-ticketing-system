@@ -10,6 +10,7 @@ only thing keeping it private:
 """
 from django.db.models import Q
 
+from users.permissions import TASK_WRITER_ROLES
 from users.utils import user_has_role, user_role_in
 
 from .models import Portfolio, Program, Project, ProjectMember
@@ -81,6 +82,13 @@ def can_delete_task(user, task):
     if task.assigned_to_id == user_id:
         return True
     return task.assignees.filter(pk=user_id).exists()
+
+
+def can_restore_task(user, task):
+    """A task can be restored by whoever may write it and delete it."""
+    if not (getattr(user, 'is_superuser', False) or user_role_in(user, TASK_WRITER_ROLES)):
+        return False
+    return can_write_project_tasks(user, task.project) and can_delete_task(user, task)
 
 
 def can_restore_project(user, project):

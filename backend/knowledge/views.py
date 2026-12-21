@@ -13,6 +13,7 @@ from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
 from core_api.upload_types import check_uploaded_file
 from activity.models import AuditLog
+from core_api.soft_delete import deleted_by_name
 from django.db.models import Q
 from django.utils.text import slugify
 from users.permissions import is_admin
@@ -100,7 +101,9 @@ class DocumentViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['get'], url_path='deleted')
     def deleted(self, request):
-        queryset = deleted_documents_for(request.user).order_by('-deleted_at')
+        queryset = deleted_documents_for(request.user).select_related(
+            'deleted_by', 'uploaded_by'
+        ).order_by('-deleted_at')
         return Response([
             {
                 'id': document.id,
@@ -108,6 +111,9 @@ class DocumentViewSet(viewsets.ModelViewSet):
                 'category': document.category,
                 'uploaded_by': document.uploaded_by_id,
                 'deleted_at': document.deleted_at,
+                'deleted_by': document.deleted_by_id,
+                'deleted_by_name': deleted_by_name(document.deleted_by),
+                'can_restore': self._can_manage(document),
             }
             for document in queryset
         ])
@@ -273,7 +279,9 @@ class WikiPageViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['get'], url_path='deleted')
     def deleted(self, request):
-        queryset = deleted_wiki_pages_for(request.user).order_by('-deleted_at')
+        queryset = deleted_wiki_pages_for(request.user).select_related(
+            'deleted_by', 'created_by'
+        ).order_by('-deleted_at')
         return Response([
             {
                 'id': page.id,
@@ -281,6 +289,9 @@ class WikiPageViewSet(viewsets.ModelViewSet):
                 'slug': page.slug,
                 'project': page.project_id,
                 'deleted_at': page.deleted_at,
+                'deleted_by': page.deleted_by_id,
+                'deleted_by_name': deleted_by_name(page.deleted_by),
+                'can_restore': self._can_manage(page),
             }
             for page in queryset
         ])

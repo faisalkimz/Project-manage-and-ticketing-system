@@ -7,10 +7,11 @@ from users.permissions import require_project_creator, require_project_editor, r
 from django.utils import timezone
 from django.db.models import Prefetch, Q, F
 from activity.models import AuditLog
+from core_api.soft_delete import deleted_by_name
 from .csv_import import CsvImportError, import_tasks_from_csv
 from .access import (
     can_access_project, can_delete_task, can_manage_project_members,
-    can_restore_project, can_use_tenant_row, can_write_project_tasks,
+    can_restore_project, can_restore_task, can_use_tenant_row, can_write_project_tasks,
     deleted_projects_for, enterprise_visible, portfolios_for, programs_for,
     project_role, projects_for, scoped_to_visible_projects,
 )
@@ -537,9 +538,17 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['get'], url_path='deleted')
     def deleted(self, request):
-        queryset = deleted_projects_for(request.user).order_by('-deleted_at')
+        queryset = deleted_projects_for(request.user).select_related(
+            'deleted_by'
+        ).order_by('-deleted_at')
         serializer = self.get_serializer(queryset, many=True)
-        return Response(serializer.data)
+        rows = []
+        for project, data in zip(queryset, serializer.data):
+            row = dict(data)
+            row['deleted_by_name'] = deleted_by_name(project.deleted_by)
+            row['can_restore'] = can_restore_project(request.user, project)
+            rows.append(row)
+        return Response(rows)
 
     @action(detail=True, methods=['post'], url_path='restore')
     def restore(self, request, pk=None):
@@ -1235,7 +1244,7 @@ class TaskViewSet(viewsets.ModelViewSet):
         queryset = Task.all_objects.filter(
             deleted_at__isnull=False,
             project__in=projects_for(request.user),
-        ).select_related('project').order_by('-deleted_at')
+        ).select_related('project', 'deleted_by').order_by('-deleted_at')
         project_id = request.query_params.get('project_id')
         if project_id:
             queryset = queryset.filter(project_id=project_id)
@@ -1247,6 +1256,9 @@ class TaskViewSet(viewsets.ModelViewSet):
                 'project': task.project_id,
                 'project_name': task.project.name,
                 'deleted_at': task.deleted_at,
+                'deleted_by': task.deleted_by_id,
+                'deleted_by_name': deleted_by_name(task.deleted_by),
+                'can_restore': can_restore_task(request.user, task),
             }
             for task in queryset
         ]

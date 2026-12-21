@@ -67,6 +67,8 @@ class CommentSoftDeleteTests(APITestCase):
         deleted_list = self.client.get('/api/activity/comments/deleted/')
         self.assertEqual(deleted_list.status_code, status.HTTP_200_OK)
         self.assertEqual([row['id'] for row in deleted_list.data], [self.comment_a.id])
+        self.assertEqual(deleted_list.data[0]['deleted_by_name'], self.member_a.username)
+        self.assertTrue(deleted_list.data[0]['can_restore'])
 
         restored = self.client.post(f'{detail}restore/')
         self.assertEqual(restored.status_code, status.HTTP_200_OK, restored.data)
@@ -104,6 +106,10 @@ class CommentSoftDeleteTests(APITestCase):
     def test_other_member_cannot_restore_a_comment(self):
         self.client.delete(f'/api/activity/comments/{self.comment_a.id}/')
         self.client.force_authenticate(user=self.colleague_a)
+        listed = self.client.get('/api/activity/comments/deleted/')
+        self.assertEqual(listed.status_code, status.HTTP_200_OK)
+        self.assertEqual(listed.data[0]['deleted_by_name'], self.member_a.username)
+        self.assertFalse(listed.data[0]['can_restore'])
         denied = self.client.post(f'/api/activity/comments/{self.comment_a.id}/restore/')
         self.assertEqual(denied.status_code, status.HTTP_403_FORBIDDEN)
         self.assertTrue(Comment.all_objects.filter(

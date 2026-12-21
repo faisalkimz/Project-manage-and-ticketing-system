@@ -88,6 +88,14 @@ const formatDeletedAt = (value) => {
     return date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 };
 
+const deletedInfo = (item) => {
+    const date = formatDeletedAt(item.deleted_at);
+    if (!date) return '';
+    return item.deleted_by_name
+        ? `Deleted by ${item.deleted_by_name} on ${date}`
+        : `Deleted on ${date}`;
+};
+
 const Trash = () => {
     const { showToast } = useToast();
     const [activeKey, setActiveKey] = useState('projects');
@@ -260,7 +268,8 @@ const Trash = () => {
                             const rowKey = `${activeType.key}:${item.id}`;
                             const busy = restoring === rowKey;
                             const detail = activeType.detail(item);
-                            const deletedDate = formatDeletedAt(item.deleted_at);
+                            const deletedFor = deletedInfo(item);
+                            const cannotRestore = item.can_restore === false;
                             return (
                                 <li
                                     key={`${activeType.key}-${item.id}-${item.slug || ''}`}
@@ -275,10 +284,10 @@ const Trash = () => {
                                         </p>
                                         <p className="text-[11.5px] text-[#9AA2B1] truncate mt-0.5">
                                             {detail || 'No extra details'}
-                                            {deletedDate && (
+                                            {deletedFor && (
                                                 <>
                                                     {detail ? ' · ' : ''}
-                                                    Deleted {deletedDate}
+                                                    {deletedFor}
                                                 </>
                                             )}
                                         </p>
@@ -286,11 +295,16 @@ const Trash = () => {
                                     <button
                                         type="button"
                                         onClick={() => handleRestore(item)}
-                                        disabled={busy}
+                                        disabled={busy || cannotRestore}
+                                        title={cannotRestore
+                                            ? 'You do not have permission to restore this item.'
+                                            : undefined}
                                         className="btn btn-secondary shrink-0 disabled:opacity-50"
                                     >
                                         <RotateCcw size={13} />
-                                        {busy ? 'Restoring...' : 'Restore'}
+                                        {busy
+                                            ? 'Restoring...'
+                                            : cannotRestore ? 'Cannot restore' : 'Restore'}
                                     </button>
                                 </li>
                             );

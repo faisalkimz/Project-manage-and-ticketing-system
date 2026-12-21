@@ -41,3 +41,10 @@ def restore(instance):
     type(instance).all_objects.filter(pk=instance.pk).update(
         deleted_at=None, deleted_by=None,
     )
+
+
+def deleted_by_name(user):
+    """Display name of the person who deleted a row, or None."""
+    if user is None:
+        return None
+    return (user.get_full_name() or '').strip() or user.username
