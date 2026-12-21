@@ -267,6 +267,7 @@ EMAIL_BACKEND = os.getenv(
 EMAIL_HOST = os.getenv('EMAIL_HOST', 'smtp.gmail.com')
 EMAIL_PORT = int(os.getenv('EMAIL_PORT', 587))
 EMAIL_USE_TLS = os.getenv('EMAIL_USE_TLS', 'True').lower() in ('true', '1', 'yes')
+EMAIL_TIMEOUT = int(os.getenv('EMAIL_TIMEOUT') or '10')
 EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '')
 EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
 DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'noreply@kimz-pms.local')
@@ -282,6 +283,10 @@ elif not DEBUG and EMAIL_BACKEND == 'django.core.mail.backends.smtp.EmailBackend
     EMAIL_CONFIG_ISSUES = ['EMAIL_HOST_USER and EMAIL_HOST_PASSWORD are not set, so SMTP auth will fail.']
 else:
     EMAIL_CONFIG_ISSUES = []
+
+# Backups: the backup_data command writes zip files here and keeps this many.
+BACKUP_DIR = os.getenv('BACKUP_DIR') or str(BASE_DIR / 'backups')
+BACKUP_KEEP = int(os.getenv('BACKUP_KEEP') or '14')
 
 # Celery Configuration Options
 CELERY_TIMEZONE = TIME_ZONE
