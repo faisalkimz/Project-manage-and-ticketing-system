@@ -3,7 +3,7 @@ import {
     Home, Inbox, Briefcase, Layers, MessageSquare, Activity, BarChart, Users,
     PieChart, BookOpen, MessagesSquare, Zap, Cpu, Clock, Settings, Star,
     Menu, X, LogOut, Search, LayoutDashboard, ChevronRight, ClipboardList, Sparkles, CheckSquare,
-    CalendarClock
+    CalendarClock, Trash2
 } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import useAuthStore from '../store/authStore';
@@ -69,6 +69,7 @@ const Sidebar = ({ isOpen, onClose, isMobile, onOpenSearch }) => {
                 { name: 'Forms', path: '/forms', icon: ClipboardList },
                 { name: 'Integrations', path: '/integrations', icon: Cpu },
                 { name: 'Jira import', path: '/jira', icon: Layers },
+                { name: 'Trash', path: '/trash', icon: Trash2 },
             ],
         },
     ];

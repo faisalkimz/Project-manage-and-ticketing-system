@@ -36,7 +36,8 @@ import Epics from './pages/Epics';
 import InviteAccept from './pages/InviteAccept';
 import Forms from './pages/Forms';
 import PublicForm from './pages/PublicForm';
-import AIAssistant from './pages/AIAssistant';
+import AIAssistant from './pages/AIAssistant'
+import Trash from './pages/Trash';
 import MyTasks from './pages/MyTasks';
 import GlobalSearch from './components/GlobalSearch';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -217,6 +218,7 @@ function App() {
             <Route path="epics" element={<ProtectedRoute><Epics /></ProtectedRoute>} />
             <Route path="forms" element={<ProtectedRoute><Forms /></ProtectedRoute>} />
             <Route path="assistant" element={<ProtectedRoute><AIAssistant /></ProtectedRoute>} />
+            <Route path="trash" element={<ProtectedRoute><Trash /></ProtectedRoute>} />
           </Route>
         </Routes>
         </ConfirmProvider>
