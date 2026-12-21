@@ -2,6 +2,8 @@ from django.db import models
 from django.conf import settings
 from django.utils import timezone
 
+from core_api.soft_delete import SoftDeleteModel
+
 
 class LiveManager(models.Manager):
     """Hide soft-deleted rows from normal queries."""
@@ -172,7 +174,7 @@ def next_project_key(name, exclude_pk=None):
         count += 1
     return key
 
-class ProjectRisk(models.Model):
+class ProjectRisk(SoftDeleteModel):
     """One stored risk in a project's risk register."""
     class Status(models.TextChoices):
         OPEN = 'OPEN', 'Open'
@@ -207,7 +209,7 @@ class ProjectRisk(models.Model):
         return f"{self.project.name} - {self.title}"
 
 
-class ProjectGoal(models.Model):
+class ProjectGoal(SoftDeleteModel):
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='goals')
     title = models.CharField(max_length=255)
     description = models.TextField(blank=True)
@@ -228,7 +230,7 @@ class Tag(models.Model):
     def __str__(self):
         return self.name
 
-class Milestone(models.Model):
+class Milestone(SoftDeleteModel):
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='milestones')
     name = models.CharField(max_length=255)
     description = models.TextField(blank=True)
@@ -239,7 +241,7 @@ class Milestone(models.Model):
     def __str__(self):
         return f"{self.project.name} - {self.name}"
 
-class Deliverable(models.Model):
+class Deliverable(SoftDeleteModel):
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='deliverables')
     milestone = models.ForeignKey(Milestone, on_delete=models.SET_NULL, null=True, blank=True, related_name='deliverables')
     name = models.CharField(max_length=255)
@@ -301,7 +303,7 @@ class ProjectStatus(models.Model):
     def __str__(self):
         return f"{self.project.name} - {self.name}"
 
-class Sprint(models.Model):
+class Sprint(SoftDeleteModel):
     class Status(models.TextChoices):
         PLANNED = 'PLANNED', 'Planned'
         ACTIVE = 'ACTIVE', 'Active'
@@ -314,6 +316,30 @@ class Sprint(models.Model):
     end_date = models.DateField()
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.PLANNED)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.project.name} - {self.name}"
+
+class ProjectPhase(SoftDeleteModel):
+    """One stage of a project plan, such as Discovery or Delivery."""
+    class Status(models.TextChoices):
+        PLANNED = 'PLANNED', 'Planned'
+        ACTIVE = 'ACTIVE', 'Active'
+        COMPLETED = 'COMPLETED', 'Completed'
+
+    project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='phases')
+    name = models.CharField(max_length=255)
+    description = models.TextField(blank=True)
+    start_date = models.DateField(null=True, blank=True)
+    end_date = models.DateField(null=True, blank=True)
+    status = models.CharField(
+        max_length=20, choices=Status.choices, default=Status.PLANNED,
+    )
+    order = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['order', 'id']
 
     def __str__(self):
         return f"{self.project.name} - {self.name}"
@@ -360,6 +386,7 @@ class Task(models.Model):
     parent_task = models.ForeignKey('self', on_delete=models.CASCADE, null=True, blank=True, related_name='subtasks')
     milestone = models.ForeignKey(Milestone, on_delete=models.SET_NULL, null=True, blank=True, related_name='tasks')
     sprint = models.ForeignKey(Sprint, on_delete=models.SET_NULL, null=True, blank=True, related_name='tasks')
+    phase = models.ForeignKey(ProjectPhase, on_delete=models.SET_NULL, null=True, blank=True, related_name='tasks')
     is_archived = models.BooleanField(default=False)
     deleted_at = models.DateTimeField(null=True, blank=True, db_index=True)
     deleted_by = models.ForeignKey(
@@ -484,7 +511,7 @@ class TaskChecklistItem(models.Model):
     def __str__(self):
         return f"{self.task.title} - {self.text}"
 
-class Release(models.Model):
+class Release(SoftDeleteModel):
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='releases')
     name = models.CharField(max_length=100)
     version = models.CharField(max_length=20, blank=True)

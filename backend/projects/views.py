@@ -7,17 +7,18 @@ from users.permissions import require_project_creator, require_project_editor, r
 from django.utils import timezone
 from django.db.models import Prefetch, Q, F
 from activity.models import AuditLog
-from core_api.soft_delete import deleted_by_name
+from core_api.soft_delete import SoftDeleteRestoreMixin, deleted_by_name, soft_delete
 from .csv_import import CsvImportError, import_tasks_from_csv
 from .access import (
     can_access_project, can_delete_task, can_manage_project_members,
-    can_restore_project, can_restore_task, can_use_tenant_row, can_write_project_tasks,
+    can_restore_project, can_restore_project_content, can_restore_task,
+    can_use_tenant_row, can_write_project_tasks,
     deleted_projects_for, enterprise_visible, portfolios_for, programs_for,
     project_role, projects_for, scoped_to_visible_projects,
 )
 from .models import (
     Project, Task, TaskChecklistItem, Tag, Milestone, ProjectCategory,
-    Portfolio, Program, ProjectGoal, Deliverable, ProjectStatus, Sprint,
+    Portfolio, Program, ProjectGoal, Deliverable, ProjectStatus, Sprint, ProjectPhase,
     Release, SprintRetrospective, SprintCapacity, TaskHistory, CustomFieldDefinition,
     Report, TaskTemplate, ScheduledReport, ProjectMember, ProjectRisk,
     ApprovalRequest, resolve_task_status, new_card_status, next_project_key,
@@ -27,7 +28,7 @@ from .serializers import (
     ProjectSerializer, TaskSerializer, TaskChecklistItemSerializer, TagSerializer, MilestoneSerializer,
     ProjectCategorySerializer, PortfolioSerializer, ProgramSerializer,
     ProjectGoalSerializer, DeliverableSerializer, ProjectStatusSerializer,
-    SprintSerializer, ReleaseSerializer, SprintRetrospectiveSerializer,
+    SprintSerializer, ProjectPhaseSerializer, ReleaseSerializer, SprintRetrospectiveSerializer,
     SprintCapacitySerializer, ReminderSerializer, CustomFieldDefinitionSerializer,
     ReportSerializer, TaskTemplateSerializer, ScheduledReportSerializer,
     ProjectRiskSerializer, ApprovalRequestSerializer,
@@ -45,6 +46,24 @@ def _require_project_writer(user, project):
     """A project viewer may read a project, never change it."""
     if not can_write_project_tasks(user, project):
         raise PermissionDenied('Your project role is read-only.')
+
+
+class ProjectContentSoftDeleteMixin(SoftDeleteRestoreMixin):
+    """Deleted list and restore for rows that belong to a project."""
+
+    def deleted_queryset(self, request):
+        model = self.queryset.model
+        qs = model.all_objects.filter(
+            deleted_at__isnull=False,
+            project__in=projects_for(request.user),
+        ).select_related('project', 'deleted_by')
+        project_id = request.query_params.get('project_id')
+        if project_id:
+            qs = qs.filter(project_id=project_id)
+        return qs
+
+    def can_restore_row(self, request, obj):
+        return can_restore_project_content(request.user, obj.project)
 
 
 class ProjectCategoryViewSet(viewsets.ModelViewSet):
@@ -154,10 +173,22 @@ class ProgramViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         serializer.save(owner=self.request.user)
 
-class ProjectGoalViewSet(viewsets.ModelViewSet):
+class ProjectGoalViewSet(ProjectContentSoftDeleteMixin, viewsets.ModelViewSet):
     queryset = ProjectGoal.objects.all()
     serializer_class = ProjectGoalSerializer
     permission_classes = [permissions.IsAuthenticated]
+    restore_audit_action = 'RESTORE_PROJECT_GOAL'
+    deleted_label = 'goal'
+
+    def deleted_row(self, obj, request):
+        row = super().deleted_row(obj, request)
+        row.update({
+            'title': obj.title,
+            'project': obj.project_id,
+            'project_name': obj.project.name,
+            'is_achieved': obj.is_achieved,
+        })
+        return row
 
     def get_queryset(self):
         # Goals carry project details, so the project's visibility applies.
@@ -182,12 +213,24 @@ class ProjectGoalViewSet(viewsets.ModelViewSet):
 
     def perform_destroy(self, instance):
         _require_project_writer(self.request.user, instance.project)
-        instance.delete()
+        soft_delete(instance, self.request.user)
 
-class DeliverableViewSet(viewsets.ModelViewSet):
+class DeliverableViewSet(ProjectContentSoftDeleteMixin, viewsets.ModelViewSet):
     queryset = Deliverable.objects.all()
     serializer_class = DeliverableSerializer
     permission_classes = [permissions.IsAuthenticated]
+    restore_audit_action = 'RESTORE_DELIVERABLE'
+    deleted_label = 'deliverable'
+
+    def deleted_row(self, obj, request):
+        row = super().deleted_row(obj, request)
+        row.update({
+            'name': obj.name,
+            'project': obj.project_id,
+            'project_name': obj.project.name,
+            'is_completed': obj.is_completed,
+        })
+        return row
 
     def get_queryset(self):
         return scoped_to_visible_projects(
@@ -211,7 +254,7 @@ class DeliverableViewSet(viewsets.ModelViewSet):
 
     def perform_destroy(self, instance):
         _require_project_writer(self.request.user, instance.project)
-        instance.delete()
+        soft_delete(instance, self.request.user)
 
 class ProjectStatusViewSet(viewsets.ModelViewSet):
     queryset = ProjectStatus.objects.all()
@@ -332,10 +375,22 @@ class ProjectStatusViewSet(viewsets.ModelViewSet):
             status=201,
         )
 
-class SprintViewSet(viewsets.ModelViewSet):
+class SprintViewSet(ProjectContentSoftDeleteMixin, viewsets.ModelViewSet):
     queryset = Sprint.objects.all()
     serializer_class = SprintSerializer
     permission_classes = [permissions.IsAuthenticated]
+    restore_audit_action = 'RESTORE_SPRINT'
+    deleted_label = 'sprint'
+
+    def deleted_row(self, obj, request):
+        row = super().deleted_row(obj, request)
+        row.update({
+            'name': obj.name,
+            'status': obj.status,
+            'project': obj.project_id,
+            'project_name': obj.project.name,
+        })
+        return row
 
     def get_queryset(self):
         return scoped_to_visible_projects(
@@ -359,7 +414,7 @@ class SprintViewSet(viewsets.ModelViewSet):
 
     def perform_destroy(self, instance):
         _require_project_writer(self.request.user, instance.project)
-        instance.delete()
+        soft_delete(instance, self.request.user)
 
     @action(detail=True, methods=['post'])
     def start_sprint(self, request, pk=None):
@@ -408,6 +463,47 @@ class SprintViewSet(viewsets.ModelViewSet):
             'target_sprint_id': target_sprint.id if target_sprint else None,
             'target_sprint_name': target_sprint.name if target_sprint else 'Backlog'
         })
+
+class ProjectPhaseViewSet(ProjectContentSoftDeleteMixin, viewsets.ModelViewSet):
+    queryset = ProjectPhase.objects.all()
+    serializer_class = ProjectPhaseSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    restore_audit_action = 'RESTORE_PHASE'
+    deleted_label = 'phase'
+
+    def deleted_row(self, obj, request):
+        row = super().deleted_row(obj, request)
+        row.update({
+            'name': obj.name,
+            'status': obj.status,
+            'project': obj.project_id,
+            'project_name': obj.project.name,
+        })
+        return row
+
+    def get_queryset(self):
+        return scoped_to_visible_projects(
+            ProjectPhase.objects.select_related('project'), self.request.user,
+            project_id=self.request.query_params.get('project_id'),
+        )
+
+    def perform_create(self, serializer):
+        project = serializer.validated_data.get('project')
+        if not can_access_project(self.request.user, project):
+            raise PermissionDenied('You do not have access to that project.')
+        _require_project_writer(self.request.user, project)
+        serializer.save()
+
+    def perform_update(self, serializer):
+        _require_project_writer(self.request.user, self.get_object().project)
+        project = serializer.validated_data.get('project')
+        if project is not None and not can_access_project(self.request.user, project):
+            raise PermissionDenied('You do not have access to that project.')
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        _require_project_writer(self.request.user, instance.project)
+        soft_delete(instance, self.request.user)
 
 class TagViewSet(viewsets.ModelViewSet):
     queryset = Tag.objects.all()
@@ -1014,11 +1110,23 @@ class ApprovalRequestViewSet(
         return Response(self.get_serializer(approval).data)
 
 
-class ProjectRiskViewSet(viewsets.ModelViewSet):
+class ProjectRiskViewSet(ProjectContentSoftDeleteMixin, viewsets.ModelViewSet):
     """Stored project risks, limited to the projects the caller can see."""
     queryset = ProjectRisk.objects.all()
     serializer_class = ProjectRiskSerializer
     permission_classes = [permissions.IsAuthenticated]
+    restore_audit_action = 'RESTORE_PROJECT_RISK'
+    deleted_label = 'risk'
+
+    def deleted_row(self, obj, request):
+        row = super().deleted_row(obj, request)
+        row.update({
+            'title': obj.title,
+            'status': obj.status,
+            'project': obj.project_id,
+            'project_name': obj.project.name,
+        })
+        return row
 
     def get_queryset(self):
         return scoped_to_visible_projects(
@@ -1052,13 +1160,25 @@ class ProjectRiskViewSet(viewsets.ModelViewSet):
 
     def perform_destroy(self, instance):
         _require_project_writer(self.request.user, instance.project)
-        instance.delete()
+        soft_delete(instance, self.request.user)
 
 
-class MilestoneViewSet(viewsets.ModelViewSet):
+class MilestoneViewSet(ProjectContentSoftDeleteMixin, viewsets.ModelViewSet):
     queryset = Milestone.objects.all()
     serializer_class = MilestoneSerializer
     permission_classes = [permissions.IsAuthenticated]
+    restore_audit_action = 'RESTORE_MILESTONE'
+    deleted_label = 'milestone'
+
+    def deleted_row(self, obj, request):
+        row = super().deleted_row(obj, request)
+        row.update({
+            'name': obj.name,
+            'project': obj.project_id,
+            'project_name': obj.project.name,
+            'is_completed': obj.is_completed,
+        })
+        return row
 
     def get_queryset(self):
         return scoped_to_visible_projects(
@@ -1082,7 +1202,7 @@ class MilestoneViewSet(viewsets.ModelViewSet):
 
     def perform_destroy(self, instance):
         _require_project_writer(self.request.user, instance.project)
-        instance.delete()
+        soft_delete(instance, self.request.user)
 
     @action(detail=False, methods=['get'], url_path='ical')
     def ical_feed(self, request):
@@ -1127,7 +1247,7 @@ class TaskViewSet(viewsets.ModelViewSet):
             'project__custom_statuses'
         )
         qs = Task.objects.select_related(
-            'project', 'assigned_to', 'sprint'
+            'project', 'assigned_to', 'sprint', 'phase'
         ).prefetch_related(
             'tags', Prefetch('dependencies', queryset=dependency_qs),
         ).filter(
@@ -1136,6 +1256,9 @@ class TaskViewSet(viewsets.ModelViewSet):
 
         if task_key:
             qs = qs.filter(key__iexact=task_key.strip())
+        phase_id = self.request.query_params.get('phase')
+        if phase_id:
+            qs = qs.filter(phase_id=phase_id)
         if project_id:
             return qs.filter(project_id=project_id)
         return qs
@@ -1630,10 +1753,22 @@ class RemindersViewSet(viewsets.ViewSet):
         serializer = ReminderSerializer(items, many=True, context={'request': request})
         return Response(serializer.data)
 
-class ReleaseViewSet(viewsets.ModelViewSet):
+class ReleaseViewSet(ProjectContentSoftDeleteMixin, viewsets.ModelViewSet):
     queryset = Release.objects.all()
     serializer_class = ReleaseSerializer
     permission_classes = [permissions.IsAuthenticated]
+    restore_audit_action = 'RESTORE_RELEASE'
+    deleted_label = 'release'
+
+    def deleted_row(self, obj, request):
+        row = super().deleted_row(obj, request)
+        row.update({
+            'name': obj.name,
+            'version': obj.version,
+            'project': obj.project_id,
+            'project_name': obj.project.name,
+        })
+        return row
 
     def get_queryset(self):
         return scoped_to_visible_projects(
@@ -1657,7 +1792,7 @@ class ReleaseViewSet(viewsets.ModelViewSet):
 
     def perform_destroy(self, instance):
         _require_project_writer(self.request.user, instance.project)
-        instance.delete()
+        soft_delete(instance, self.request.user)
 
 class SprintRetrospectiveViewSet(viewsets.ModelViewSet):
     queryset = SprintRetrospective.objects.all()

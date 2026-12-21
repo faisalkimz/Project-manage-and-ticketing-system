@@ -21,8 +21,11 @@ class AnnouncementSerializer(serializers.ModelSerializer):
     
     class Meta:
         model = Announcement
-        fields = ['id', 'project', 'author', 'author_details', 'title', 'content', 'is_pinned', 'created_at']
-        read_only_fields = ['author']
+        fields = [
+            'id', 'project', 'author', 'author_details', 'title', 'content',
+            'is_pinned', 'created_at', 'deleted_at', 'deleted_by',
+        ]
+        read_only_fields = ['author', 'deleted_at', 'deleted_by']
 
 class ChatMessageSerializer(serializers.ModelSerializer):
     sender_details = UserSerializer(source='sender', read_only=True)
@@ -70,7 +73,9 @@ class MeetingNoteSerializer(serializers.ModelSerializer):
     class Meta:
         model = MeetingNote
         fields = '__all__'
-        read_only_fields = ['created_by', 'created_at', 'updated_at']
+        read_only_fields = [
+            'created_by', 'created_at', 'updated_at', 'deleted_at', 'deleted_by',
+        ]
 
     def get_can_edit(self, obj):
         from projects.access import can_write_project_tasks

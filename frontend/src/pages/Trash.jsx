@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-    BookOpen, Briefcase, CheckSquare, FileText, MessageCircle, MessageSquare,
-    RefreshCw, RotateCcw, Trash2,
+    AlertTriangle, BookOpen, Briefcase, CalendarClock, CheckSquare, ClipboardList,
+    FileText, Flag, Megaphone, MessageCircle, MessageSquare, RefreshCw,
+    Rocket, RotateCcw, Target, Trash2,
 } from 'lucide-react';
 import api from '../services/api';
 import { useToast } from '../components/Toast';
@@ -71,6 +72,109 @@ const TYPES = [
         title: (item) => item.text || '(empty comment)',
         detail: (item) => [item.content_type, item.is_internal && 'internal']
             .filter(Boolean).join(' · '),
+    },
+    {
+        key: 'milestones',
+        label: 'Milestones',
+        singular: 'Milestone',
+        icon: Flag,
+        listUrl: '/projects/milestones/deleted/',
+        restoreUrl: (item) => `/projects/milestones/${item.id}/restore/`,
+        title: (item) => item.name,
+        detail: (item) => [
+            item.project_name,
+            item.is_completed && 'completed',
+        ].filter(Boolean).join(' · '),
+    },
+    {
+        key: 'phases',
+        label: 'Phases',
+        singular: 'Phase',
+        icon: Flag,
+        listUrl: '/projects/phases/deleted/',
+        restoreUrl: (item) => `/projects/phases/${item.id}/restore/`,
+        title: (item) => item.name,
+        detail: (item) => [item.project_name, item.status]
+            .filter(Boolean).join(' · '),
+    },
+    {
+        key: 'sprints',
+        label: 'Sprints',
+        singular: 'Sprint',
+        icon: RefreshCw,
+        listUrl: '/projects/sprints/deleted/',
+        restoreUrl: (item) => `/projects/sprints/${item.id}/restore/`,
+        title: (item) => item.name,
+        detail: (item) => [item.project_name, item.status]
+            .filter(Boolean).join(' · '),
+    },
+    {
+        key: 'releases',
+        label: 'Releases',
+        singular: 'Release',
+        icon: Rocket,
+        listUrl: '/projects/releases/deleted/',
+        restoreUrl: (item) => `/projects/releases/${item.id}/restore/`,
+        title: (item) => item.name,
+        detail: (item) => [item.version, item.project_name]
+            .filter(Boolean).join(' · '),
+    },
+    {
+        key: 'risks',
+        label: 'Risks',
+        singular: 'Risk',
+        icon: AlertTriangle,
+        listUrl: '/projects/risks/deleted/',
+        restoreUrl: (item) => `/projects/risks/${item.id}/restore/`,
+        title: (item) => item.title,
+        detail: (item) => [item.project_name, item.status]
+            .filter(Boolean).join(' · '),
+    },
+    {
+        key: 'goals',
+        label: 'Goals',
+        singular: 'Goal',
+        icon: Target,
+        listUrl: '/projects/goals/deleted/',
+        restoreUrl: (item) => `/projects/goals/${item.id}/restore/`,
+        title: (item) => item.title,
+        detail: (item) => [
+            item.project_name,
+            item.is_achieved && 'achieved',
+        ].filter(Boolean).join(' · '),
+    },
+    {
+        key: 'deliverables',
+        label: 'Deliverables',
+        singular: 'Deliverable',
+        icon: ClipboardList,
+        listUrl: '/projects/deliverables/deleted/',
+        restoreUrl: (item) => `/projects/deliverables/${item.id}/restore/`,
+        title: (item) => item.name,
+        detail: (item) => [
+            item.project_name,
+            item.is_completed && 'completed',
+        ].filter(Boolean).join(' · '),
+    },
+    {
+        key: 'announcements',
+        label: 'Announcements',
+        singular: 'Announcement',
+        icon: Megaphone,
+        listUrl: '/collaboration/announcements/deleted/',
+        restoreUrl: (item) => `/collaboration/announcements/${item.id}/restore/`,
+        title: (item) => item.title,
+        detail: (item) => item.project_name,
+    },
+    {
+        key: 'meetings',
+        label: 'Meeting notes',
+        singular: 'Meeting note',
+        icon: CalendarClock,
+        listUrl: '/collaboration/meetings/deleted/',
+        restoreUrl: (item) => `/collaboration/meetings/${item.id}/restore/`,
+        title: (item) => item.title,
+        detail: (item) => item.project_name,
     },
 ];
 

@@ -4,6 +4,8 @@ from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
 from django.utils import timezone
 
+from core_api.soft_delete import SoftDeleteModel
+
 class Notification(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='notifications')
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name='notifications_triggered')
@@ -24,7 +26,7 @@ class Notification(models.Model):
     def __str__(self):
         return f"{self.user.username} - {self.verb}"
 
-class Announcement(models.Model):
+class Announcement(SoftDeleteModel):
     project = models.ForeignKey('projects.Project', on_delete=models.CASCADE, related_name='announcements')
     author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     title = models.CharField(max_length=255)
@@ -69,7 +71,7 @@ class DirectMessage(models.Model):
         return f"{self.sender.username} -> {self.recipient.username}: {self.text[:20]}"
 
 
-class MeetingNote(models.Model):
+class MeetingNote(SoftDeleteModel):
     """Notes, agenda and action items from one project meeting."""
     project = models.ForeignKey(
         'projects.Project', on_delete=models.CASCADE, related_name='meeting_notes',

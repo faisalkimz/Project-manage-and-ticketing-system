@@ -91,6 +91,16 @@ def can_restore_task(user, task):
     return can_write_project_tasks(user, task.project) and can_delete_task(user, task)
 
 
+def can_restore_project_content(user, project):
+    """A deleted project item follows the same rule as deleting it."""
+    if user.is_superuser:
+        return True
+    return (
+        user_role_in(user, TASK_WRITER_ROLES)
+        and can_write_project_tasks(user, project)
+    )
+
+
 def can_restore_project(user, project):
     """Only a company admin or manager, or the creator, may restore a project."""
     if user.is_superuser:

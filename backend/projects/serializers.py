@@ -4,7 +4,7 @@ from .models import (
     Portfolio, Program, ProjectGoal, Deliverable, ProjectStatus, Sprint,
     Release, SprintRetrospective, SprintCapacity, TaskHistory, CustomFieldDefinition,
     Report, TaskTemplate, ScheduledReport, ProjectMember, RetiredProjectKey,
-    ProjectRisk, ApprovalRequest, done_status_values, resolve_task_status,
+    ProjectRisk, ProjectPhase, ApprovalRequest, done_status_values, resolve_task_status,
     project_dependency_cycle, task_dependency_cycle,
 )
 from .recurrence import normalize_rule
@@ -53,7 +53,9 @@ class ProjectRiskSerializer(serializers.ModelSerializer):
     class Meta:
         model = ProjectRisk
         fields = '__all__'
-        read_only_fields = ['created_by', 'created_at', 'updated_at']
+        read_only_fields = [
+            'created_by', 'created_at', 'updated_at', 'deleted_at', 'deleted_by',
+        ]
 
     def validate_probability(self, value):
         if not 1 <= value <= 5:
@@ -70,11 +72,13 @@ class ProjectGoalSerializer(serializers.ModelSerializer):
     class Meta:
         model = ProjectGoal
         fields = '__all__'
+        read_only_fields = ['deleted_at', 'deleted_by']
 
 class DeliverableSerializer(serializers.ModelSerializer):
     class Meta:
         model = Deliverable
         fields = '__all__'
+        read_only_fields = ['deleted_at', 'deleted_by']
 
 class ProjectMemberSerializer(serializers.ModelSerializer):
     username = serializers.CharField(source='user.username', read_only=True)
@@ -102,6 +106,23 @@ class SprintSerializer(serializers.ModelSerializer):
     class Meta:
         model = Sprint
         fields = '__all__'
+        read_only_fields = ['deleted_at', 'deleted_by']
+
+    def get_completed_tasks(self, obj):
+        return obj.tasks.filter(status__in=done_status_values(obj.project)).count()
+
+class ProjectPhaseSerializer(serializers.ModelSerializer):
+    project_name = serializers.CharField(source='project.name', read_only=True)
+    task_count = serializers.SerializerMethodField()
+    completed_tasks = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ProjectPhase
+        fields = '__all__'
+        read_only_fields = ['deleted_at', 'deleted_by']
+
+    def get_task_count(self, obj):
+        return obj.tasks.count()
 
     def get_completed_tasks(self, obj):
         return obj.tasks.filter(status__in=done_status_values(obj.project)).count()
@@ -110,6 +131,7 @@ class ReleaseSerializer(serializers.ModelSerializer):
     class Meta:
         model = Release
         fields = '__all__'
+        read_only_fields = ['deleted_at', 'deleted_by']
 
 class SprintRetrospectiveSerializer(serializers.ModelSerializer):
     class Meta:
@@ -131,6 +153,7 @@ class MilestoneSerializer(serializers.ModelSerializer):
     class Meta:
         model = Milestone
         fields = '__all__'
+        read_only_fields = ['deleted_at', 'deleted_by']
 
     def get_completed_tasks(self, obj):
         return obj.tasks.filter(status__in=done_status_values(obj.project)).count()
@@ -191,6 +214,14 @@ class TaskSerializer(serializers.ModelSerializer):
                     'status': f'"{value}" is not a status of this project.',
                 })
             attrs['status'] = stored_name
+
+        phase = attrs.get('phase')
+        if phase is not None:
+            project = attrs.get('project') or getattr(self.instance, 'project', None)
+            if project is not None and phase.project_id != project.id:
+                raise serializers.ValidationError({
+                    'phase': 'Choose a phase from this project.',
+                })
 
         if 'dependencies' in attrs and self.instance is not None:
             dependency_ids = [

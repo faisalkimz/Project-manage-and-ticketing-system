@@ -3,6 +3,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.views import APIView
+from core_api.soft_delete import SoftDeleteRestoreMixin, soft_delete
 from .models import (
     Notification, Announcement, ChatMessage, DirectMessage,
     MeetingNote, CheckInSchedule, CheckIn,
@@ -40,9 +41,34 @@ class NotificationViewSet(viewsets.ModelViewSet):
         return Response({'status': 'notification marked as read'})
 
 
-class AnnouncementViewSet(viewsets.ModelViewSet):
+class AnnouncementViewSet(SoftDeleteRestoreMixin, viewsets.ModelViewSet):
     serializer_class = AnnouncementSerializer
     permission_classes = [permissions.IsAuthenticated]
+    restore_audit_action = 'RESTORE_ANNOUNCEMENT'
+    deleted_label = 'announcement'
+
+    def deleted_queryset(self, request):
+        qs = Announcement.all_objects.filter(
+            deleted_at__isnull=False,
+        ).select_related('project', 'author', 'deleted_by')
+        if not request.user.is_superuser:
+            from projects.access import projects_for
+
+            qs = qs.filter(project__in=projects_for(request.user))
+        return qs
+
+    def can_restore_row(self, request, obj):
+        return self._can_manage(obj)
+
+    def deleted_row(self, obj, request):
+        row = super().deleted_row(obj, request)
+        row.update({
+            'title': obj.title,
+            'project': obj.project_id,
+            'project_name': obj.project.name,
+            'author': obj.author_id,
+        })
+        return row
 
     def get_queryset(self):
         user = self.request.user
@@ -92,13 +118,40 @@ class AnnouncementViewSet(viewsets.ModelViewSet):
     def perform_destroy(self, instance):
         if not self._can_manage(instance):
             raise PermissionDenied('Only the author or an admin can delete this announcement.')
-        instance.delete()
+        soft_delete(instance, self.request.user)
 
 
-class MeetingNoteViewSet(viewsets.ModelViewSet):
+class MeetingNoteViewSet(SoftDeleteRestoreMixin, viewsets.ModelViewSet):
     """Meeting notes for projects the caller can open."""
     serializer_class = MeetingNoteSerializer
     permission_classes = [permissions.IsAuthenticated]
+    restore_audit_action = 'RESTORE_MEETING_NOTE'
+    deleted_label = 'meeting note'
+
+    def deleted_queryset(self, request):
+        qs = MeetingNote.all_objects.filter(
+            deleted_at__isnull=False,
+        ).select_related('project', 'created_by', 'deleted_by')
+        if not request.user.is_superuser:
+            from projects.access import projects_for
+
+            qs = qs.filter(project__in=projects_for(request.user))
+        return qs
+
+    def can_restore_row(self, request, obj):
+        from projects.access import can_write_project_tasks
+
+        user = request.user
+        return user.is_superuser or can_write_project_tasks(user, obj.project)
+
+    def deleted_row(self, obj, request):
+        row = super().deleted_row(obj, request)
+        row.update({
+            'title': obj.title,
+            'project': obj.project_id,
+            'project_name': obj.project.name,
+        })
+        return row
 
     def get_queryset(self):
         from projects.access import projects_for
@@ -161,7 +214,7 @@ class MeetingNoteViewSet(viewsets.ModelViewSet):
         user = self.request.user
         if not user.is_superuser and not can_write_project_tasks(user, instance.project):
             raise PermissionDenied('Your project role is read-only.')
-        instance.delete()
+        soft_delete(instance, self.request.user)
 
 
 class CheckInScheduleViewSet(viewsets.ModelViewSet):
