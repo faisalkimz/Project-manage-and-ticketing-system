@@ -16,7 +16,8 @@ from knowledge.models import SavedView
 from projects.access import enterprise_visible, projects_for
 from projects.models import (
     ApprovalRequest, Deliverable, Milestone, ProjectGoal, ProjectMember,
-    ProjectRisk, ProjectStatus, Release, Sprint, Tag, Task, TaskChecklistItem,
+    ProjectPhase, ProjectRisk, ProjectStatus, Release, Sprint, Tag, Task,
+    TaskChecklistItem,
 )
 from tickets.access import tickets_for
 from timetracking.models import TimeEntry, Timesheet
@@ -123,6 +124,11 @@ def build_workspace_export(user):
         ['id', 'project_id', 'name', 'description', 'due_date',
          'is_completed', 'created_at'],
     )
+    phases = _rows(
+        ProjectPhase.objects.filter(project_id__in=project_ids).order_by('id'),
+        ['id', 'project_id', 'name', 'description', 'start_date', 'end_date',
+         'status', 'order', 'created_at'],
+    )
     deliverables = _rows(
         Deliverable.objects.filter(project_id__in=project_ids).order_by('id'),
         ['id', 'project_id', 'milestone_id', 'name', 'description',
@@ -193,6 +199,7 @@ def build_workspace_export(user):
             'parent_task': task.parent_task_id,
             'milestone': task.milestone_id,
             'sprint': task.sprint_id,
+            'phase': task.phase_id,
             'tags': sorted(tag.name for tag in task.tags.all()),
             'dependencies': sorted(dep.id for dep in task.dependencies.all()),
             'custom_fields': task.custom_fields,
@@ -364,6 +371,7 @@ def build_workspace_export(user):
         'tasks': tasks,
         'task_checklist_items': checklist_items,
         'milestones': milestones,
+        'phases': phases,
         'deliverables': deliverables,
         'sprints': sprints,
         'releases': releases,
