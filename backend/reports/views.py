@@ -138,36 +138,58 @@ class ReportsViewSet(viewsets.ViewSet):
         start, end, error = parse_date_range(request)
         if error:
             return error
-        projects = get_accessible_projects_qs(request.user)
-        projects = filter_date_range(projects, 'start_date', start, end)
+        projects = list(
+            filter_date_range(projects_for(request.user), 'start_date', start, end)
+        )
+        project_ids = [project.id for project in projects]
+
+        # Fixed number of grouped queries, whatever the number of projects.
+        tasks = annotate_task_done(Task.objects.filter(project_id__in=project_ids))
+        tasks = filter_created_range(tasks, start, end)
+        totals = dict(
+            tasks.values('project_id').annotate(total=Count('id'))
+            .values_list('project_id', 'total')
+        )
+        completed = dict(
+            tasks.filter(is_done_status=True).values('project_id')
+            .annotate(total=Count('id')).values_list('project_id', 'total')
+        )
+        overdue = dict(
+            tasks.filter(
+                due_date__lt=timezone.now().date(), is_done_status=False,
+            ).values('project_id').annotate(total=Count('id'))
+            .values_list('project_id', 'total')
+        )
+        member_counts = dict(
+            Project.members.through.objects.filter(project_id__in=project_ids)
+            .values('project_id').annotate(total=Count('user_id'))
+            .values_list('project_id', 'total')
+        )
+
         data = []
-        
         for project in projects:
-            tasks = filter_created_range(project.tasks, start, end)
-            total_tasks = tasks.count()
-            completed = tasks.filter(status__in=done_status_values(project)).count()
-            overdue = annotate_task_done(tasks).filter(
-                due_date__lt=timezone.now().date(), is_done_status=False
-            ).count()
-            
-            progress = int((completed / total_tasks * 100)) if total_tasks > 0 else 0
-            
+            total_tasks = totals.get(project.id, 0)
+            done_tasks = completed.get(project.id, 0)
+            overdue_tasks = overdue.get(project.id, 0)
+
+            progress = int((done_tasks / total_tasks * 100)) if total_tasks > 0 else 0
+
             # Determine health status dynamically
             health = 'ON_TRACK'
-            if overdue > 5: health = 'AT_RISK'
-            if overdue > 10: health = 'CRITICAL'
-            
+            if overdue_tasks > 5: health = 'AT_RISK'
+            if overdue_tasks > 10: health = 'CRITICAL'
+
             data.append({
                 'id': project.id,
                 'name': project.name,
                 'progress': progress,
                 'total_tasks': total_tasks,
-                'completed_tasks': completed,
-                'overdue_tasks': overdue,
+                'completed_tasks': done_tasks,
+                'overdue_tasks': overdue_tasks,
                 'health': health,
-                'members': project.members.count()
+                'members': member_counts.get(project.id, 0),
             })
-            
+
         return Response(data)
 
     @action(detail=False, methods=['get'])
