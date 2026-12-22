@@ -63,7 +63,7 @@ Priority values:
 | KN-02 | Rich-text documents with tables and file embeds | Partial | Markdown editor supports common formatting. Full rich documents with embedded files and tables are not present. | P1 |
 | KN-03 | Document templates | Missing | No document template model or UI found. | P1 |
 | KN-04 | Real-time collaborative document editing | Done | Wiki pages now have a Live Editor with autosave, live updates from teammates, editor presence and revision conflict handling. Stale saves return 409 with the latest content, so the user can load it or save a draft on top. A teammate's autosaved draft stays in version history when another user saves on top. Final saves record a version. Closing with unsaved changes asks for confirmation. | P2 |
-| KN-05 | Clear document to task and project linking UI | Partial | Generic content attachment exists. Full linking controls are limited. | P1 |
+| KN-05 | Clear document to task and project linking UI | Done | Documents can link to a visible project or task during upload or from the document card. Cards show the linked target with a direct link to the project or task. Users can change or remove the link. Wiki pages can link to a project from the article view or the create form. Link choices are limited to projects and tasks the user can open. | P1 |
 
 ## G. Automation and workflows
 
@@ -155,7 +155,7 @@ Priority values:
 - [ ] KN-01 Document version history UI
 - [ ] KN-02 Rich-text documents with tables and embeds
 - [ ] KN-03 Document templates
-- [ ] KN-05 Document linking UI
+- [x] KN-05 Document linking UI
 - [ ] AU-01 Form, approval and overdue triggers
 - [ ] AU-02 Add label and project update actions
 - [ ] AU-03 Workflow action retries
@@ -206,4 +206,5 @@ Add one line for each feature when it is finished. Include the commit and the ch
 | 2026-12-22 | PR-04 | Added baseline snapshot model, comparison API and Baselines tab with schedule variance | c83ddb3 | Backend tests pass, frontend build passes, browser check done |
 | 2026-12-22 | TK-04 | Added cross-project task link search API and task detail links with project labels | a33b6d0 | Backend tests pass, frontend build passes, browser check done |
 | 2026-12-22 | CL-02 | Added channel guide, clearer chat/DM/comment/announcement labels and a new DM picker | 64d0937 | Frontend build passes, browser check done |
-| 2026-12-22 | KN-04 | Added live collaborative wiki editing with revision conflict checks, autosave, live updates and editor presence | uncommitted | Backend tests pass, frontend build passes, browser check done |
+| 2026-12-22 | KN-04 | Added live collaborative wiki editing with revision conflict checks, autosave, live updates and editor presence | 92c77c3 | Backend tests pass, frontend build passes, browser check done |
+| 2026-12-22 | KN-05 | Added document link controls for projects and tasks plus wiki project linking | uncommitted | Backend tests pass, frontend build passes, browser check done |

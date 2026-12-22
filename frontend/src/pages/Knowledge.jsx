@@ -22,7 +22,10 @@ import {
     FileSpreadsheet,
     FileCheck,
     Shield,
-    MessageSquare
+    MessageSquare,
+    Link2,
+    ListTodo,
+    ExternalLink
 } from 'lucide-react';
 import api from '../services/api';
 import CollaborativeWikiEditor from '../components/CollaborativeWikiEditor';
@@ -41,7 +44,7 @@ const Knowledge = () => {
     const [loadingWiki, setLoadingWiki] = useState(true);
     const [wikiSearch, setWikiSearch] = useState('');
     const [isEditingWiki, setIsEditingWiki] = useState(false);
-    const [wikiForm, setWikiForm] = useState({ title: '', content: '', parent_page: null, is_public: true });
+    const [wikiForm, setWikiForm] = useState({ title: '', content: '', parent_page: null, is_public: true, project: null });
     const [showNewWikiModal, setShowNewWikiModal] = useState(false);
     
     // Versions modal
@@ -54,7 +57,13 @@ const Knowledge = () => {
     const [loadingDocs, setLoadingDocs] = useState(true);
     const [docSearch, setDocSearch] = useState('');
     const [showUploadModal, setShowUploadModal] = useState(false);
-    const [newDoc, setNewDoc] = useState({ title: '', description: '', category: 'PROJECT_DOC', file: null, folder: '' });
+    const [newDoc, setNewDoc] = useState({
+        title: '', description: '', category: 'PROJECT_DOC', file: null, folder: '',
+        link_type: '', link_project: '', link_task: '', task_project: '',
+    });
+    const [linkTargets, setLinkTargets] = useState({ projects: [], tasks: [] });
+    const [linkDoc, setLinkDoc] = useState(null);
+    const [linkForm, setLinkForm] = useState({ type: '', project_id: '', task_id: '', task_project: '' });
 
     // Folders states
     const [folders, setFolders] = useState([]);
@@ -77,6 +86,7 @@ const Knowledge = () => {
         fetchWikiPages();
         fetchDocuments();
         fetchFolders();
+        fetchLinkTargets();
         api.get('/users/list/').then(r => setAllUsers(r.data.results || r.data || [])).catch(() => {});
     }, []);
 
@@ -115,6 +125,28 @@ const Knowledge = () => {
         } catch (err) {
             console.error('Failed to fetch folders:', err);
         }
+    };
+
+    const fetchLinkTargets = async () => {
+        try {
+            const res = await api.get('/knowledge/documents/link-targets/');
+            setLinkTargets({
+                projects: res.data.projects || [],
+                tasks: res.data.tasks || [],
+            });
+        } catch (err) {
+            /* Linking targets are optional; the document list still loads. */
+        }
+    };
+
+    const linkPayload = (type, projectId, taskId) => {
+        if (type === 'project' && projectId) {
+            return { content_type_name: 'project', object_id: Number(projectId) };
+        }
+        if (type === 'task' && taskId) {
+            return { content_type_name: 'task', object_id: Number(taskId) };
+        }
+        return { content_type_name: '', object_id: null };
     };
 
     const openNewFolder = (parentId = null) => {
@@ -282,7 +314,7 @@ const Knowledge = () => {
             setWikiPages([res.data, ...wikiPages]);
             setSelectedPage(res.data);
             setShowNewWikiModal(false);
-            setWikiForm({ title: '', content: '', parent_page: null, is_public: true });
+            setWikiForm({ title: '', content: '', parent_page: null, is_public: true, project: null });
             showToast('New wiki article published!', 'success');
         } catch (err) {
             console.error('Save wiki failed:', err);
@@ -353,12 +385,23 @@ const Knowledge = () => {
             showToast('Please select a file to upload', 'info');
             return;
         }
+        if (newDoc.link_type === 'project' && !newDoc.link_project) {
+            showToast('Choose a project to link, or set the link to None.', 'info');
+            return;
+        }
+        if (newDoc.link_type === 'task' && !newDoc.link_task) {
+            showToast('Choose a task to link, or set the link to None.', 'info');
+            return;
+        }
         const formData = new FormData();
         formData.append('title', newDoc.title);
         formData.append('description', newDoc.description);
         formData.append('category', newDoc.category);
         formData.append('file', newDoc.file);
         if (newDoc.folder) formData.append('folder', newDoc.folder);
+        const link = linkPayload(newDoc.link_type, newDoc.link_project, newDoc.link_task);
+        formData.append('content_type_name', link.content_type_name);
+        if (link.object_id !== null) formData.append('object_id', link.object_id);
 
         try {
             const res = await api.post('/knowledge/documents/', formData, {
@@ -366,12 +409,62 @@ const Knowledge = () => {
             });
             setDocuments([res.data, ...documents]);
             setShowUploadModal(false);
-            setNewDoc({ title: '', description: '', category: 'PROJECT_DOC', file: null, folder: '' });
+            setNewDoc({
+                title: '', description: '', category: 'PROJECT_DOC', file: null, folder: '',
+                link_type: '', link_project: '', link_task: '', task_project: '',
+            });
             fetchFolders();
             showToast('Document uploaded successfully!', 'success');
         } catch (err) {
             console.error('Doc upload failed:', err);
             showToast('Upload failed', 'error');
+        }
+    };
+
+    const openLinkDoc = (doc) => {
+        setLinkForm({
+            type: doc.linked_type || '',
+            project_id: doc.linked_project_id ? String(doc.linked_project_id) : '',
+            task_id: doc.linked_type === 'task' ? String(doc.linked_id) : '',
+            task_project: doc.linked_type === 'task' && doc.linked_project_id
+                ? String(doc.linked_project_id) : '',
+        });
+        setLinkDoc(doc);
+    };
+
+    const handleSaveLink = async (e) => {
+        e.preventDefault();
+        if (!linkDoc) return;
+        if (linkForm.type === 'project' && !linkForm.project_id) {
+            showToast('Choose a project to link, or set the link to None.', 'info');
+            return;
+        }
+        if (linkForm.type === 'task' && !linkForm.task_id) {
+            showToast('Choose a task to link, or set the link to None.', 'info');
+            return;
+        }
+        const payload = linkPayload(linkForm.type, linkForm.project_id, linkForm.task_id);
+        try {
+            const res = await api.patch(`/knowledge/documents/${linkDoc.id}/`, payload);
+            setDocuments(prev => prev.map(d => d.id === linkDoc.id ? res.data : d));
+            setLinkDoc(null);
+            showToast(payload.content_type_name ? 'Document link updated' : 'Document unlinked', 'success');
+        } catch (err) {
+            showToast(err.response?.data?.detail || err.response?.data?.error || 'Failed to update document link', 'error');
+        }
+    };
+
+    const handleLinkWikiProject = async (projectId) => {
+        if (!selectedPage) return;
+        try {
+            const res = await api.patch(`/knowledge/wiki/${selectedPage.slug}/`, {
+                project: projectId ? Number(projectId) : null,
+            });
+            setSelectedPage(res.data);
+            setWikiPages(prev => prev.map(p => p.slug === res.data.slug ? res.data : p));
+            showToast(projectId ? 'Wiki page linked to project' : 'Wiki page unlinked from project', 'success');
+        } catch (err) {
+            showToast(err.response?.data?.detail || 'Failed to update wiki project link', 'error');
         }
     };
 
@@ -458,7 +551,7 @@ const Knowledge = () => {
                     {activeTab === 'wiki' ? (
                         <button
                             onClick={() => {
-                                setWikiForm({ title: '', content: '', parent_page: null, is_public: true });
+                                setWikiForm({ title: '', content: '', parent_page: null, is_public: true, project: null });
                                 setShowNewWikiModal(true);
                             }}
                             className="px-4 py-2 bg-[#3B54D6] hover:bg-[#2E42B4] text-white rounded-lg text-sm font-semibold flex items-center gap-2 shadow-sm transition-all"
@@ -581,6 +674,31 @@ const Knowledge = () => {
                                                     <span className="flex items-center gap-1">
                                                         <User size={12} /> by {selectedPage.last_edited_by_details.username}
                                                     </span>
+                                                )}
+                                            </div>
+                                            <div className="flex flex-wrap items-center gap-2 text-xs text-[#697180]">
+                                                <Link2 size={12} />
+                                                <label className="flex items-center gap-1.5">
+                                                    Linked project:
+                                                    <select
+                                                        value={selectedPage.project || ''}
+                                                        onChange={e => handleLinkWikiProject(e.target.value)}
+                                                        title="Link wiki page to a project"
+                                                        className="px-2 py-1 border border-[#E3E6EB] rounded text-[11px] text-[#1B1F27] bg-white outline-none focus:border-[#3B54D6]"
+                                                    >
+                                                        <option value="">None</option>
+                                                        {linkTargets.projects.map(project => (
+                                                            <option key={project.id} value={project.id}>{project.name}</option>
+                                                        ))}
+                                                    </select>
+                                                </label>
+                                                {selectedPage.project && (
+                                                    <a
+                                                        href={`/projects/${selectedPage.project}`}
+                                                        className="inline-flex items-center gap-1 font-semibold text-[#3B54D6] hover:underline"
+                                                    >
+                                                        Open project <ExternalLink size={11} />
+                                                    </a>
                                                 )}
                                             </div>
                                         </div>
@@ -721,6 +839,24 @@ const Knowledge = () => {
                                                 <option key={folder.id} value={folder.id}>{folder.path || folder.name}</option>
                                             ))}
                                         </select>
+                                        {doc.linked_type && doc.linked_title ? (
+                                            <a
+                                                href={doc.linked_url || '#'}
+                                                className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-blue-50/70 border border-blue-100 text-[11px] font-semibold text-[#3B54D6] hover:bg-blue-50"
+                                                title="Open linked work item"
+                                            >
+                                                {doc.linked_type === 'task'
+                                                    ? <ListTodo size={12} className="shrink-0" />
+                                                    : <FolderIcon size={12} className="shrink-0" />}
+                                                <span className="truncate">
+                                                    {doc.linked_type === 'task' ? 'Task: ' : doc.linked_type === 'project' ? 'Project: ' : `${doc.linked_type}: `}
+                                                    {doc.linked_key ? `${doc.linked_key} · ` : ''}{doc.linked_title}
+                                                </span>
+                                                <ExternalLink size={11} className="shrink-0" />
+                                            </a>
+                                        ) : (
+                                            <p className="text-[11px] text-[#9AA2B1]">Not linked to a project or task.</p>
+                                        )}
                                     </div>
 
                                     <div className="pt-4 mt-2 flex items-center gap-2">
@@ -752,6 +888,13 @@ const Knowledge = () => {
                                                 }}
                                             />
                                         </label>
+                                        <button
+                                            onClick={() => openLinkDoc(doc)}
+                                            title="Link to project or task"
+                                            className={`p-2 rounded-lg transition-colors ${doc.linked_type ? 'text-[#3B54D6] bg-blue-50 hover:bg-blue-100' : 'text-slate-500 hover:text-[#3B54D6] hover:bg-blue-50'}`}
+                                        >
+                                            <Link2 size={14} />
+                                        </button>
                                         <button
                                             onClick={() => handleExportDocPdf(doc)}
                                             title="Export document summary as PDF"
@@ -815,6 +958,19 @@ const Knowledge = () => {
                                     onChange={e => setWikiForm({ ...wikiForm, title: e.target.value })}
                                     className="w-full px-3 py-2 border rounded-lg text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500"
                                 />
+                            </div>
+                            <div>
+                                <label className="block text-xs font-semibold text-slate-700 mb-1">Linked Project (optional)</label>
+                                <select
+                                    value={wikiForm.project || ''}
+                                    onChange={e => setWikiForm({ ...wikiForm, project: e.target.value ? Number(e.target.value) : null })}
+                                    className="w-full px-3 py-2 border rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                >
+                                    <option value="">No project</option>
+                                    {linkTargets.projects.map(project => (
+                                        <option key={project.id} value={project.id}>{project.name}</option>
+                                    ))}
+                                </select>
                             </div>
                             <div>
                                 <label className="block text-xs font-semibold text-slate-700 mb-1">Content (Markdown)</label>
@@ -894,6 +1050,75 @@ const Knowledge = () => {
                                     ))}
                                 </select>
                             </div>
+                            <div>
+                                <label className="block text-xs font-semibold text-slate-700 mb-1">Link to (optional)</label>
+                                <select
+                                    value={newDoc.link_type}
+                                    onChange={e => setNewDoc({
+                                        ...newDoc,
+                                        link_type: e.target.value,
+                                        link_project: '', link_task: '', task_project: '',
+                                    })}
+                                    className="w-full px-3 py-2 border rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                >
+                                    <option value="">No project or task</option>
+                                    <option value="project">Project</option>
+                                    <option value="task">Task</option>
+                                </select>
+                            </div>
+                            {newDoc.link_type === 'project' && (
+                                <div>
+                                    <label className="block text-xs font-semibold text-slate-700 mb-1">Project</label>
+                                    <select
+                                        required
+                                        value={newDoc.link_project}
+                                        onChange={e => setNewDoc({ ...newDoc, link_project: e.target.value })}
+                                        className="w-full px-3 py-2 border rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    >
+                                        <option value="">Choose a project</option>
+                                        {linkTargets.projects.map(project => (
+                                            <option key={project.id} value={project.id}>
+                                                {project.key ? `${project.key} · ` : ''}{project.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                            )}
+                            {newDoc.link_type === 'task' && (
+                                <>
+                                    <div>
+                                        <label className="block text-xs font-semibold text-slate-700 mb-1">Filter tasks by project (optional)</label>
+                                        <select
+                                            value={newDoc.task_project}
+                                            onChange={e => setNewDoc({ ...newDoc, task_project: e.target.value, link_task: '' })}
+                                            className="w-full px-3 py-2 border rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        >
+                                            <option value="">All projects</option>
+                                            {linkTargets.projects.map(project => (
+                                                <option key={project.id} value={project.id}>{project.name}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-semibold text-slate-700 mb-1">Task</label>
+                                        <select
+                                            required
+                                            value={newDoc.link_task}
+                                            onChange={e => setNewDoc({ ...newDoc, link_task: e.target.value })}
+                                            className="w-full px-3 py-2 border rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        >
+                                            <option value="">Choose a task</option>
+                                            {linkTargets.tasks
+                                                .filter(task => !newDoc.task_project || String(task.project_id) === String(newDoc.task_project))
+                                                .map(task => (
+                                                    <option key={task.id} value={task.id}>
+                                                        {task.key ? `[${task.key}] ` : ''}{task.title} — {task.project_name}
+                                                    </option>
+                                                ))}
+                                        </select>
+                                    </div>
+                                </>
+                            )}
                             <div>
                                 <label className="block text-xs font-semibold text-slate-700 mb-1">Select File</label>
                                 <input
@@ -1018,6 +1243,116 @@ const Knowledge = () => {
                                 </button>
                                 <button type="submit" className="px-4 py-2 bg-[#3B54D6] hover:bg-[#2E42B4] text-white rounded-lg text-xs font-bold">
                                     Create Folder
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+
+            {/* Modal: Link Document to Project or Task */}
+            {linkDoc && (
+                <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={() => setLinkDoc(null)}>
+                    <div className="bg-white rounded-lg shadow-2xl w-full max-w-md overflow-hidden animate-scale-in" onClick={e => e.stopPropagation()}>
+                        <div className="p-4 border-b flex items-center justify-between bg-slate-50">
+                            <h3 className="font-bold text-[#1B1F27] text-base flex items-center gap-2">
+                                <Link2 size={17} className="text-[#3B54D6]" /> Link Document
+                            </h3>
+                            <button onClick={() => setLinkDoc(null)} className="p-1 hover:bg-slate-200 rounded">
+                                <X size={18} className="text-[#697180]" />
+                            </button>
+                        </div>
+                        <form onSubmit={handleSaveLink} className="p-5 space-y-4">
+                            <p className="text-xs text-[#697180]">
+                                <span className="font-semibold text-[#1B1F27]">{linkDoc.title}</span>
+                                {linkDoc.linked_type && linkDoc.linked_title && (
+                                    <span className="block mt-1">
+                                        Current link: {linkDoc.linked_type === 'task' ? 'Task' : linkDoc.linked_type === 'project' ? 'Project' : linkDoc.linked_type} · {linkDoc.linked_title}
+                                    </span>
+                                )}
+                            </p>
+                            <div>
+                                <label className="block text-xs font-semibold text-slate-700 mb-1">Link type</label>
+                                <select
+                                    value={linkForm.type}
+                                    onChange={e => setLinkForm({
+                                        ...linkForm,
+                                        type: e.target.value,
+                                        project_id: '', task_id: '', task_project: '',
+                                    })}
+                                    className="w-full px-3 py-2 border rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                >
+                                    <option value="">No link</option>
+                                    <option value="project">Project</option>
+                                    <option value="task">Task</option>
+                                </select>
+                            </div>
+                            {linkForm.type === 'project' && (
+                                <div>
+                                    <label className="block text-xs font-semibold text-slate-700 mb-1">Project</label>
+                                    <select
+                                        required
+                                        value={linkForm.project_id}
+                                        onChange={e => setLinkForm({ ...linkForm, project_id: e.target.value })}
+                                        className="w-full px-3 py-2 border rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    >
+                                        <option value="">Choose a project</option>
+                                        {linkTargets.projects.map(project => (
+                                            <option key={project.id} value={project.id}>
+                                                {project.key ? `${project.key} · ` : ''}{project.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                            )}
+                            {linkForm.type === 'task' && (
+                                <>
+                                    <div>
+                                        <label className="block text-xs font-semibold text-slate-700 mb-1">Filter tasks by project (optional)</label>
+                                        <select
+                                            value={linkForm.task_project}
+                                            onChange={e => setLinkForm({ ...linkForm, task_project: e.target.value, task_id: '' })}
+                                            className="w-full px-3 py-2 border rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        >
+                                            <option value="">All projects</option>
+                                            {linkTargets.projects.map(project => (
+                                                <option key={project.id} value={project.id}>{project.name}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-semibold text-slate-700 mb-1">Task</label>
+                                        <select
+                                            required
+                                            value={linkForm.task_id}
+                                            onChange={e => setLinkForm({ ...linkForm, task_id: e.target.value })}
+                                            className="w-full px-3 py-2 border rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        >
+                                            <option value="">Choose a task</option>
+                                            {linkTargets.tasks
+                                                .filter(task => !linkForm.task_project || String(task.project_id) === String(linkForm.task_project))
+                                                .map(task => (
+                                                    <option key={task.id} value={task.id}>
+                                                        {task.key ? `[${task.key}] ` : ''}{task.title} — {task.project_name}
+                                                    </option>
+                                                ))}
+                                        </select>
+                                    </div>
+                                </>
+                            )}
+                            <div className="flex justify-end gap-2 pt-3 border-t">
+                                <button
+                                    type="button"
+                                    onClick={() => setLinkDoc(null)}
+                                    className="px-4 py-2 border rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-50"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="submit"
+                                    className="px-4 py-2 bg-[#3B54D6] hover:bg-[#2E42B4] text-white rounded-lg text-xs font-bold"
+                                >
+                                    Save Link
                                 </button>
                             </div>
                         </form>

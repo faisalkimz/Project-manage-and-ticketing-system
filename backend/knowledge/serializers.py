@@ -1,3 +1,4 @@
+from django.contrib.contenttypes.models import ContentType
 from rest_framework import serializers
 from .models import (
     Document, WikiPage, WikiPageVersion, Folder, SavedView, DocumentApproval,
@@ -12,6 +13,16 @@ User = get_user_model()
 class DocumentSerializer(serializers.ModelSerializer):
     uploaded_by_details = serializers.SerializerMethodField()
     file_url = serializers.SerializerMethodField()
+    content_type_name = serializers.CharField(
+        write_only=True, required=False, allow_blank=True,
+    )
+    linked_type = serializers.SerializerMethodField()
+    linked_id = serializers.SerializerMethodField()
+    linked_title = serializers.SerializerMethodField()
+    linked_key = serializers.SerializerMethodField()
+    linked_url = serializers.SerializerMethodField()
+    linked_project_id = serializers.SerializerMethodField()
+    linked_project_name = serializers.SerializerMethodField()
     file = serializers.FileField(required=False, allow_null=True, validators=[validate_uploaded_file])
     
     class Meta:
@@ -21,7 +32,29 @@ class DocumentSerializer(serializers.ModelSerializer):
             'uploaded_by', 'file_size', 'file_type', 'created_at', 'updated_at',
             'deleted_at', 'deleted_by',
         ]
-    
+
+    def validate(self, attrs):
+        if 'content_type_name' in attrs:
+            name = (attrs.pop('content_type_name') or '').strip().lower()
+            if not name:
+                attrs['content_type'] = None
+            else:
+                content_type = ContentType.objects.filter(model=name).first()
+                if content_type is None:
+                    raise serializers.ValidationError({
+                        'content_type_name': 'Unknown link target type.',
+                    })
+                attrs['content_type'] = content_type
+        return attrs
+
+    def _linked_target(self, obj):
+        if not obj.content_type_id or not obj.object_id:
+            return None
+        try:
+            return obj.attached_to
+        except Exception:
+            return None
+
     def get_uploaded_by_details(self, obj):
         if obj.uploaded_by:
             return {
@@ -29,6 +62,71 @@ class DocumentSerializer(serializers.ModelSerializer):
                 'username': obj.uploaded_by.username,
                 'email': obj.uploaded_by.email
             }
+        return None
+
+    def get_linked_type(self, obj):
+        if self._linked_target(obj) is None:
+            return None
+        return getattr(obj.content_type, 'model', None)
+
+    def get_linked_id(self, obj):
+        if self._linked_target(obj) is None:
+            return None
+        return obj.object_id
+
+    def get_linked_title(self, obj):
+        target = self._linked_target(obj)
+        if target is None:
+            return None
+        model = getattr(obj.content_type, 'model', None)
+        if model == 'project':
+            return target.name
+        if model == 'task':
+            return target.title
+        return str(target)
+
+    def get_linked_key(self, obj):
+        target = self._linked_target(obj)
+        if target is None:
+            return None
+        model = getattr(obj.content_type, 'model', None)
+        if model in ('project', 'task'):
+            return getattr(target, 'key', None)
+        return None
+
+    def get_linked_url(self, obj):
+        target = self._linked_target(obj)
+        if target is None:
+            return None
+        model = getattr(obj.content_type, 'model', None)
+        if model == 'project':
+            return f'/projects/{target.pk}'
+        if model == 'task':
+            return f'/projects/{target.project_id}/tasks/{target.pk}'
+        if model == 'ticket':
+            return f'/tickets/{target.pk}'
+        return None
+
+    def get_linked_project_id(self, obj):
+        target = self._linked_target(obj)
+        if target is None:
+            return None
+        model = getattr(obj.content_type, 'model', None)
+        if model == 'project':
+            return target.pk
+        if model == 'task':
+            return target.project_id
+        return None
+
+    def get_linked_project_name(self, obj):
+        target = self._linked_target(obj)
+        if target is None:
+            return None
+        model = getattr(obj.content_type, 'model', None)
+        if model == 'project':
+            return target.name
+        if model == 'task':
+            return target.project.name
         return None
     
     def get_file_url(self, obj):
@@ -53,6 +151,9 @@ class WikiPageSerializer(serializers.ModelSerializer):
     created_by_details = serializers.SerializerMethodField()
     last_edited_by_details = serializers.SerializerMethodField()
     child_pages_count = serializers.SerializerMethodField()
+    project_name = serializers.CharField(
+        source='project.name', read_only=True, default=None,
+    )
     
     class Meta:
         model = WikiPage

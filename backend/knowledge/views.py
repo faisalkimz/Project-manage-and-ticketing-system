@@ -100,6 +100,32 @@ class DocumentViewSet(viewsets.ModelViewSet):
             deleted_at=timezone.now(), deleted_by=self.request.user,
         )
 
+    @action(detail=False, methods=['get'], url_path='link-targets')
+    def link_targets(self, request):
+        """Projects and tasks the caller may link a document to."""
+        from projects.access import projects_for
+        from projects.models import Task
+
+        projects = projects_for(request.user).order_by('name')
+        project_rows = [
+            {'id': project.id, 'name': project.name, 'key': project.key}
+            for project in projects
+        ]
+        tasks = Task.objects.filter(project__in=projects).select_related(
+            'project'
+        ).order_by('title')
+        task_rows = [
+            {
+                'id': task.id,
+                'title': task.title,
+                'key': task.key,
+                'project_id': task.project_id,
+                'project_name': task.project.name,
+            }
+            for task in tasks
+        ]
+        return Response({'projects': project_rows, 'tasks': task_rows})
+
     @action(detail=False, methods=['get'], url_path='deleted')
     def deleted(self, request):
         queryset = deleted_documents_for(request.user).select_related(
