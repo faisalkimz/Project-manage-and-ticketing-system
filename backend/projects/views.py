@@ -771,6 +771,187 @@ class ProjectViewSet(viewsets.ModelViewSet):
         serializer = self.get_serializer(template)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
+    @action(detail=True, methods=['post'])
+    def duplicate(self, request, pk=None):
+        """Create a new project with a copy of the source project structure."""
+        from django.db import transaction
+
+        require_project_creator(request.user)
+        project = self.get_object()
+        _require_project_writer(request.user, project)
+
+        name = (request.data.get('name') or '').strip() or f'Copy of {project.name}'
+        source_status = project.status
+        if source_status in (Project.Status.COMPLETED, Project.Status.CANCELLED):
+            source_status = Project.Status.PLANNING
+
+        with transaction.atomic():
+            new_project = Project.objects.create(
+                name=name,
+                key=next_project_key(name),
+                description=project.description,
+                start_date=project.start_date,
+                end_date=project.end_date,
+                status=source_status,
+                visibility=project.visibility,
+                background_color=project.background_color,
+                budget=project.budget,
+                budget_currency=project.budget_currency,
+                hourly_rate=project.hourly_rate,
+                created_by=request.user,
+                team=project.team,
+                parent_project=project.parent_project,
+                category=project.category,
+                program=project.program,
+                portfolio=project.portfolio,
+                is_template=False,
+                is_archived=False,
+            )
+            new_project.members.set(project.members.all())
+            new_project.members.add(request.user)
+            for role_row in project.member_roles.all():
+                ProjectMember.objects.update_or_create(
+                    project=new_project, user=role_row.user,
+                    defaults={'role': role_row.role},
+                )
+            ProjectMember.objects.update_or_create(
+                project=new_project, user=request.user,
+                defaults={'role': ProjectMember.Role.ADMIN},
+            )
+
+            status_map = {}
+            for column in project.custom_statuses.order_by('order', 'id'):
+                status_map[column.id] = ProjectStatus.objects.create(
+                    project=new_project,
+                    name=column.name,
+                    category=column.category,
+                    color=column.color,
+                    order=column.order,
+                )
+
+            phase_map = {}
+            for phase in project.phases.order_by('order', 'id'):
+                phase_map[phase.id] = ProjectPhase.objects.create(
+                    project=new_project,
+                    name=phase.name,
+                    description=phase.description,
+                    start_date=phase.start_date,
+                    end_date=phase.end_date,
+                    status=phase.status,
+                    order=phase.order,
+                )
+
+            milestone_map = {}
+            for milestone in project.milestones.order_by('due_date', 'id'):
+                milestone_map[milestone.id] = Milestone.objects.create(
+                    project=new_project,
+                    name=milestone.name,
+                    description=milestone.description,
+                    due_date=milestone.due_date,
+                    is_completed=milestone.is_completed,
+                )
+
+            for deliverable in project.deliverables.all():
+                Deliverable.objects.create(
+                    project=new_project,
+                    milestone=milestone_map.get(deliverable.milestone_id),
+                    name=deliverable.name,
+                    description=deliverable.description,
+                    due_date=deliverable.due_date,
+                    is_completed=deliverable.is_completed,
+                )
+
+            sprint_map = {}
+            for sprint in project.sprints.all():
+                sprint_map[sprint.id] = Sprint.objects.create(
+                    project=new_project,
+                    name=sprint.name,
+                    goal=sprint.goal,
+                    start_date=sprint.start_date,
+                    end_date=sprint.end_date,
+                    status=sprint.status,
+                )
+
+            for goal in project.goals.all():
+                ProjectGoal.objects.create(
+                    project=new_project,
+                    title=goal.title,
+                    description=goal.description,
+                    target_date=goal.target_date,
+                    is_achieved=goal.is_achieved,
+                )
+
+            for release in project.releases.all():
+                Release.objects.create(
+                    project=new_project,
+                    name=release.name,
+                    version=release.version,
+                    description=release.description,
+                    release_date=release.release_date,
+                    is_released=release.is_released,
+                )
+
+            for risk in project.risks.all():
+                ProjectRisk.objects.create(
+                    project=new_project,
+                    title=risk.title,
+                    description=risk.description,
+                    probability=risk.probability,
+                    impact=risk.impact,
+                    status=risk.status,
+                    owner=risk.owner,
+                    mitigation_plan=risk.mitigation_plan,
+                    due_date=risk.due_date,
+                    created_by=request.user,
+                )
+
+            task_map = {}
+            for task in project.tasks.all().order_by('id'):
+                cloned = Task.objects.create(
+                    project=new_project,
+                    title=task.title,
+                    description=task.description,
+                    priority=task.priority,
+                    issue_type=task.issue_type,
+                    status=resolve_task_status(new_project, task.status)
+                    or new_card_status(new_project),
+                    story_points=task.story_points,
+                    estimated_hours=task.estimated_hours,
+                    start_date=task.start_date,
+                    due_date=task.due_date,
+                    assigned_to=task.assigned_to,
+                    is_archived=task.is_archived,
+                    custom_fields=task.custom_fields,
+                    milestone=milestone_map.get(task.milestone_id),
+                    sprint=sprint_map.get(task.sprint_id),
+                    phase=phase_map.get(task.phase_id),
+                )
+                cloned.assignees.set(task.assignees.all())
+                cloned.tags.set(task.tags.all())
+                task_map[task.id] = cloned
+                for item in task.checklist_items.all():
+                    TaskChecklistItem.objects.create(
+                        task=cloned, text=item.text, is_completed=item.is_completed,
+                    )
+
+            for task in project.tasks.all().order_by('id'):
+                cloned = task_map[task.id]
+                parent = task_map.get(task.parent_task_id)
+                if parent is not None:
+                    Task.objects.filter(pk=cloned.pk).update(parent_task=parent)
+                deps = [task_map[dep.id] for dep in task.dependencies.all() if dep.id in task_map]
+                if deps:
+                    cloned.dependencies.add(*deps)
+
+            AuditLog.objects.create(
+                user=request.user, action='DUPLICATE_PROJECT',
+                content_object=new_project,
+                details={'source_project': project.id, 'new_project': new_project.id},
+            )
+
+        serializer = self.get_serializer(new_project)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
     @staticmethod
     def _member_role_value(value):
         """A valid project role name, or None."""

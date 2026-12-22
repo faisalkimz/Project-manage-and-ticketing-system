@@ -1,4 +1,4 @@
-const SettingsModal = ({ Archive, Copy, Trash2, X, handleCreateStatus, handleDeleteStatus, handleMoveStatus, handleRenameStatus, handleSaveAsTemplate, handleSeedDefaultStatuses, handleToggleArchiveProject, handleUpdateProjectSettings, handleUpdateStatusField, isSavingTemplate, newStatusCategory, newStatusColor, newStatusName, project, setNewStatusCategory, setNewStatusColor, setNewStatusName, setSettingsForm, setShowSettingsModal, settingsForm, showSettingsModal }) => (
+const SettingsModal = ({ Archive, Copy, Trash2, X, handleCreateStatus, handleDeleteStatus, handleDuplicateProject, handleMoveStatus, handleRenameStatus, handleSaveAsTemplate, handleSeedDefaultStatuses, handleToggleArchiveProject, handleUpdateProjectSettings, handleUpdateStatusField, isDuplicatingProject, isSavingTemplate, newStatusCategory, newStatusColor, newStatusName, project, setNewStatusCategory, setNewStatusColor, setNewStatusName, setSettingsForm, setShowSettingsModal, settingsForm, showSettingsModal }) => (
     <>
         {showSettingsModal && (
                     <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={() => setShowSettingsModal(false)}>
@@ -193,8 +193,17 @@ const SettingsModal = ({ Archive, Copy, Trash2, X, handleCreateStatus, handleDel
                                     </p>
                                 </div>
 
-                                {/* Save as Template & Archive Actions */}
-                                <div className="pt-4 border-t border-[#E3E6EB] flex items-center justify-between">
+                                {/* Duplicate, Save as Template & Archive Actions */}
+                                <div className="pt-4 border-t border-[#E3E6EB] flex flex-wrap items-center justify-between gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={handleDuplicateProject}
+                                        disabled={isDuplicatingProject}
+                                        className="px-3 py-1.5 bg-[#EAEDFB] hover:bg-[#DCE2FA] text-[#3B54D6] border border-[#CBD5F2] rounded text-xs font-semibold flex items-center gap-1.5 transition disabled:opacity-50"
+                                    >
+                                        <Copy size={13} />
+                                        <span>{isDuplicatingProject ? 'Duplicating...' : 'Duplicate Project'}</span>
+                                    </button>
                                     <button
                                         type="button"
                                         onClick={handleSaveAsTemplate}

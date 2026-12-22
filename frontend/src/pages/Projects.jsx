@@ -20,7 +20,7 @@ const HEALTH = {
     OFF_TRACK: { label: 'Off track', dot: 'bg-[#CF4E42]' },
 };
 
-const ProjectCard = ({ project, muted = false, allProjects, onToggleStar, onToggleWatch, onRestore }) => {
+const ProjectCard = ({ project, muted = false, allProjects, onToggleStar, onToggleWatch, onRestore, onDuplicate, canDuplicate = true }) => {
     const visible = VISIBILITY[project.visibility] || VISIBILITY.TEAM_ONLY;
     const VisIcon = visible.icon;
     const health = HEALTH[project.health_status] || HEALTH.HEALTHY;
@@ -52,6 +52,16 @@ const ProjectCard = ({ project, muted = false, allProjects, onToggleStar, onTogg
                     </p>
                 </div>
                 <div className="flex items-center -mr-1 shrink-0">
+                    {canDuplicate && (
+                        <button
+                            onClick={(e) => onDuplicate(e, project.id)}
+                            className="p-1 rounded transition-colors text-[#C9CFD9] opacity-0 group-hover:opacity-100 hover:bg-[#F6F7F9] hover:text-[#3B54D6]"
+                            title="Duplicate project"
+                            aria-label={`Duplicate ${project.name}`}
+                        >
+                            <Copy size={12} />
+                        </button>
+                    )}
                     <button
                         onClick={(e) => onToggleWatch(e, project.id)}
                         className={`p-1 rounded transition-colors hover:bg-[#F6F7F9] ${project.is_watching ? 'text-[#D08A2C]' : 'text-[#C9CFD9] opacity-0 group-hover:opacity-100'}`}
@@ -239,6 +249,19 @@ const Projects = () => {
         } catch (err) { console.error('Failed to toggle watch', err); }
     };
 
+    const handleDuplicateProject = async (e, projectId) => {
+        e.preventDefault();
+        e.stopPropagation();
+        try {
+            const res = await api.post(`/projects/projects/${projectId}/duplicate/`);
+            showToast('Project duplicated!', 'success');
+            navigate(`/projects/${res.data.id}`);
+        } catch (err) {
+            console.error('Failed to duplicate project', err);
+            showToast(err.response?.data?.error || 'Failed to duplicate project', 'error');
+        }
+    };
+
     const handleUnarchiveProject = async (e, projectId) => {
         e.preventDefault();
         e.stopPropagation();
@@ -347,6 +370,8 @@ const Projects = () => {
                             onToggleStar={handleToggleStar}
                             onToggleWatch={handleToggleWatch}
                             onRestore={handleUnarchiveProject}
+                            onDuplicate={handleDuplicateProject}
+                            canDuplicate={user?.role !== 'GUEST'}
                         />
                     ))}
                     {filteredProjects.length === 0 && (
@@ -377,6 +402,8 @@ const Projects = () => {
                                 onToggleStar={handleToggleStar}
                                 onToggleWatch={handleToggleWatch}
                                 onRestore={handleUnarchiveProject}
+                                onDuplicate={handleDuplicateProject}
+                                canDuplicate={user?.role !== 'GUEST'}
                             />
                         ))}
                     </div>
@@ -399,6 +426,8 @@ const Projects = () => {
                                 onToggleStar={handleToggleStar}
                                 onToggleWatch={handleToggleWatch}
                                 onRestore={handleUnarchiveProject}
+                                onDuplicate={handleDuplicateProject}
+                                canDuplicate={user?.role !== 'GUEST'}
                                 muted
                             />
                         ))}

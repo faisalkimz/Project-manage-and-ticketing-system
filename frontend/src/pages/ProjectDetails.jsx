@@ -1036,6 +1036,30 @@ const ProjectDetails = () => {
         }
     };
 
+    const [isDuplicatingProject, setIsDuplicatingProject] = useState(false);
+    const handleDuplicateProject = async () => {
+        if (!project) return;
+        const ok = await confirm({
+            title: 'Duplicate project?',
+            message: `This creates a new project with a copy of the tasks, columns, phases and other content from "${project.name}".`,
+            confirmText: 'Duplicate project',
+            isDanger: false,
+        });
+        if (!ok) return;
+        setIsDuplicatingProject(true);
+        try {
+            const res = await api.post(`/projects/projects/${id}/duplicate/`);
+            setShowSettingsModal(false);
+            showToast('Project duplicated!', 'success');
+            navigate(`/projects/${res.data.id}`);
+        } catch (err) {
+            console.error('Failed to duplicate project', err);
+            showToast(err.response?.data?.error || 'Failed to duplicate project', 'error');
+        } finally {
+            setIsDuplicatingProject(false);
+        }
+    };
+
     const handleToggleArchiveProject = async () => {
         try {
             const endpoint = project?.is_archived ? 'unarchive' : 'archive';
@@ -1947,6 +1971,7 @@ const ProjectDetails = () => {
                 X={X}
                 handleCreateStatus={handleCreateStatus}
                 handleDeleteStatus={handleDeleteStatus}
+                handleDuplicateProject={handleDuplicateProject}
                 handleMoveStatus={handleMoveStatus}
                 handleRenameStatus={handleRenameStatus}
                 handleSaveAsTemplate={handleSaveAsTemplate}
@@ -1954,6 +1979,7 @@ const ProjectDetails = () => {
                 handleToggleArchiveProject={handleToggleArchiveProject}
                 handleUpdateProjectSettings={handleUpdateProjectSettings}
                 handleUpdateStatusField={handleUpdateStatusField}
+                isDuplicatingProject={isDuplicatingProject}
                 isSavingTemplate={isSavingTemplate}
                 newStatusCategory={newStatusCategory}
                 newStatusColor={newStatusColor}

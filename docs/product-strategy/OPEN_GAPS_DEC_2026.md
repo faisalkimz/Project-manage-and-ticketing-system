@@ -28,7 +28,7 @@ Priority values:
 
 | ID | Feature | Status | Evidence and gap | Priority |
 |---|---|---|---|---|
-| PR-01 | Direct duplicate project action | Partial | Templates can be saved and applied. No direct duplicate-project action found. | P1 |
+| PR-01 | Direct duplicate project action | Done | Added `duplicate` project API and Duplicate buttons in project settings and project cards. Copies columns, phases, tasks, subtasks, checklists, dependencies, milestones, sprints, goals, releases, risks and member roles. | P1 |
 | PR-02 | Cross-project reporting by portfolio or program | Partial | Reports have a project filter and all-project health view. No dedicated portfolio report page was verified. | P1 |
 | PR-03 | Critical path planning | Missing | No critical path calculation found. | P2 |
 | PR-04 | Baseline schedules | Missing | No baseline snapshot or baseline comparison found. | P2 |
@@ -146,7 +146,7 @@ Priority values:
 
 ### P1 next
 - [x] WS-02 Workspace settings page
-- [ ] PR-01 Duplicate project action
+- [x] PR-01 Duplicate project action
 - [ ] PR-02 Cross-project portfolio reporting
 - [ ] TK-01 Full rich-text task description
 - [ ] TK-02 Bulk edit more task fields
@@ -199,4 +199,5 @@ Add one line for each feature when it is finished. Include the commit and the ch
 | Date | ID | Change | Commit | Check |
 |---|---|---|---|---|
 | 2026-12-22 | WS-01 | Added workspace list, switcher, create flow and workspace API page | 0ab6ce5 | Backend tests pass, frontend build passes, browser check done |
-| 2026-12-22 | WS-02 | Added workspace settings page with details and member management | uncommitted | Backend tests pass, frontend build passes, browser check done |
+| 2026-12-22 | WS-02 | Added workspace settings page with details and member management | cdb39c0 | Backend tests pass, frontend build passes, browser check done |
+| 2026-12-22 | PR-01 | Added direct project duplicate API and UI actions | uncommitted | Backend tests pass, frontend build passes, browser check done |

@@ -10,8 +10,8 @@ from activity.models import AuditLog
 from users.models import User, Enterprise
 from .models import (
     ApprovalRequest, Deliverable, Milestone, Portfolio, Project, ProjectCategory,
-    ProjectGoal, ProjectMember, ProjectRisk, ProjectStatus, Sprint, SprintCapacity,
-    SprintRetrospective, Tag, Task, TaskTemplate,
+    ProjectGoal, ProjectMember, ProjectRisk, ProjectPhase, ProjectStatus, Release,
+    Sprint, SprintCapacity, SprintRetrospective, Tag, Task, TaskChecklistItem, TaskTemplate,
 )
 
 
@@ -1796,3 +1796,153 @@ class NewCardStatusPathsTests(APITestCase):
         ).exclude(id=recurring.id).first()
         self.assertIsNotNone(follow_up)
         self.assertEqual(follow_up.status, 'Backlog')
+
+
+class ProjectDuplicateTests(APITestCase):
+    """A direct duplicate copies project structure and content safely."""
+
+    def setUp(self):
+        self.enterprise = Enterprise.objects.create(name='Dup Co', domain='dup.test')
+        self.other_enterprise = Enterprise.objects.create(name='Other Dup Co', domain='other-dup.test')
+        self.owner = User.objects.create_user(
+            username='dup_owner', email='owner@dup.test', password='Password123!',
+            role='ADMIN', enterprise=self.enterprise,
+        )
+        self.member = User.objects.create_user(
+            username='dup_member', email='member@dup.test', password='Password123!',
+            role='MEMBER', enterprise=self.enterprise,
+        )
+        self.viewer = User.objects.create_user(
+            username='dup_viewer', email='viewer@dup.test', password='Password123!',
+            role='MEMBER', enterprise=self.enterprise,
+        )
+        self.outsider = User.objects.create_user(
+            username='dup_outsider', email='outsider@other-dup.test', password='Password123!',
+            role='ADMIN', enterprise=self.other_enterprise,
+        )
+        self.project = Project.objects.create(
+            name='Source Project', key='SRC', created_by=self.owner,
+            description='Source description', visibility='PRIVATE',
+            background_color='#123456', budget='5000.00', hourly_rate='75.00',
+        )
+        self.project.members.add(self.owner, self.member, self.viewer)
+        ProjectMember.objects.create(project=self.project, user=self.member, role='MANAGER')
+        ProjectMember.objects.create(project=self.project, user=self.viewer, role='VIEWER')
+
+        ProjectStatus.objects.create(
+            project=self.project, name='Backlog', category='TODO', order=0,
+        )
+        ProjectStatus.objects.create(
+            project=self.project, name='Shipped', category='DONE', order=1,
+        )
+        self.phase = ProjectPhase.objects.create(
+            project=self.project, name='Build', order=1, status='ACTIVE',
+        )
+        self.milestone = Milestone.objects.create(
+            project=self.project, name='Launch', due_date=date.today(),
+        )
+        Deliverable.objects.create(
+            project=self.project, milestone=self.milestone, name='Release notes',
+        )
+        self.sprint = Sprint.objects.create(
+            project=self.project, name='Sprint 1',
+            start_date=date.today(), end_date=date.today() + timedelta(days=7),
+        )
+        ProjectGoal.objects.create(project=self.project, title='Ship v1')
+        Release.objects.create(
+            project=self.project, name='v1', version='1.0', release_date=date.today(),
+        )
+        ProjectRisk.objects.create(
+            project=self.project, title='Schedule risk', created_by=self.owner,
+        )
+        self.tag = Tag.objects.create(name='urgent', enterprise=self.enterprise)
+
+        self.parent_task = Task.objects.create(
+            project=self.project, title='Parent task', status='Backlog',
+            assigned_to=self.member, milestone=self.milestone,
+            sprint=self.sprint, phase=self.phase, story_points=5,
+        )
+        self.parent_task.assignees.add(self.member)
+        self.parent_task.tags.add(self.tag)
+        TaskChecklistItem.objects.create(task=self.parent_task, text='Check me')
+        self.child_task = Task.objects.create(
+            project=self.project, title='Child task', status='Shipped',
+            parent_task=self.parent_task,
+        )
+        self.parent_task.dependencies.add(self.child_task)
+
+    def test_owner_duplicates_project_with_structure(self):
+        self.client.force_authenticate(user=self.owner)
+        res = self.client.post(
+            f'/api/projects/projects/{self.project.id}/duplicate/',
+            {'name': 'Source Copy'}, format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+        copy_id = res.data['id']
+        self.assertNotEqual(copy_id, self.project.id)
+        copy = Project.objects.get(pk=copy_id)
+        self.assertEqual(copy.name, 'Source Copy')
+        self.assertEqual(copy.description, 'Source description')
+        self.assertEqual(copy.visibility, 'PRIVATE')
+        self.assertEqual(copy.background_color, '#123456')
+        self.assertEqual(copy.created_by, self.owner)
+        self.assertNotEqual(copy.key, self.project.key)
+        self.assertFalse(copy.is_template)
+        self.assertFalse(copy.is_archived)
+        self.assertTrue(copy.members.filter(pk=self.member.pk).exists())
+        self.assertEqual(
+            ProjectMember.objects.get(project=copy, user=self.member).role, 'MANAGER',
+        )
+        self.assertEqual(
+            ProjectMember.objects.get(project=copy, user=self.owner).role, 'ADMIN',
+        )
+        self.assertEqual(
+            list(copy.custom_statuses.order_by('order').values_list('name', flat=True)),
+            ['Backlog', 'Shipped'],
+        )
+        self.assertEqual(copy.phases.get().name, 'Build')
+        self.assertEqual(copy.milestones.get().name, 'Launch')
+        self.assertEqual(copy.deliverables.get().milestone.name, 'Launch')
+        self.assertEqual(copy.sprints.get().name, 'Sprint 1')
+        self.assertEqual(copy.goals.get().title, 'Ship v1')
+        self.assertEqual(copy.releases.get().name, 'v1')
+        self.assertEqual(copy.risks.get().title, 'Schedule risk')
+
+        copied_parent = Task.objects.get(project=copy, title='Parent task')
+        copied_child = Task.objects.get(project=copy, title='Child task')
+        self.assertEqual(copied_parent.status, 'Backlog')
+        self.assertEqual(copied_child.status, 'Shipped')
+        self.assertEqual(copied_parent.phase.name, 'Build')
+        self.assertEqual(copied_parent.milestone.name, 'Launch')
+        self.assertEqual(copied_parent.sprint.name, 'Sprint 1')
+        self.assertEqual(copied_child.parent_task, copied_parent)
+        self.assertEqual(copied_parent.assigned_to, self.member)
+        self.assertTrue(copied_parent.assignees.filter(pk=self.member.pk).exists())
+        self.assertEqual(list(copied_parent.tags.values_list('name', flat=True)), ['urgent'])
+        self.assertEqual(copied_parent.checklist_items.get().text, 'Check me')
+        self.assertTrue(copied_parent.dependencies.filter(pk=copied_child.pk).exists())
+        self.assertTrue(copied_parent.key.startswith(copy.key))
+
+        # The source stays unchanged.
+        self.assertEqual(self.project.tasks.count(), 2)
+        self.assertEqual(self.project.custom_statuses.count(), 2)
+
+    def test_default_name_and_access_checks(self):
+        self.client.force_authenticate(user=self.owner)
+        res = self.client.post(
+            f'/api/projects/projects/{self.project.id}/duplicate/', {}, format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+        self.assertEqual(res.data['name'], 'Copy of Source Project')
+
+        self.client.force_authenticate(user=self.viewer)
+        res = self.client.post(
+            f'/api/projects/projects/{self.project.id}/duplicate/', {}, format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+
+        self.client.force_authenticate(user=self.outsider)
+        res = self.client.post(
+            f'/api/projects/projects/{self.project.id}/duplicate/', {}, format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_404_NOT_FOUND)
