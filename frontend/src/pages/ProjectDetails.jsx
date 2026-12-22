@@ -90,6 +90,12 @@ const ProjectDetails = () => {
     useEffect(() => {
         api.get('/projects/task-templates/').then(r => setTaskTemplates(Array.isArray(r.data) ? r.data : [])).catch(() => {});
     }, []);
+    const [richTextFiles, setRichTextFiles] = useState([]);
+    useEffect(() => {
+        api.get('/knowledge/documents/')
+            .then(r => setRichTextFiles((r.data.results || r.data || []).filter(d => d.file_url)))
+            .catch(() => {});
+    }, []);
     const [showSprintModal, setShowSprintModal] = useState(false);
     const [newSprint, setNewSprint] = useState({ name: '', goal: '', start_date: '', end_date: '' });
     const [searchParams, setSearchParams] = useSearchParams();
@@ -1809,6 +1815,7 @@ const ProjectDetails = () => {
                 Plus={Plus}
                 Repeat={Repeat}
                 RichTextEditor={RichTextEditor}
+                richTextFiles={richTextFiles}
                 Sparkles={Sparkles}
                 Star={Star}
                 Tag={Tag}
@@ -2091,6 +2098,7 @@ const ProjectDetails = () => {
                 PRESET_TAG_COLORS={PRESET_TAG_COLORS}
                 Plus={Plus}
                 RichTextEditor={RichTextEditor}
+                richTextFiles={richTextFiles}
                 Sparkles={Sparkles}
                 X={X}
                 allUsers={allUsers}

@@ -6,6 +6,7 @@ import {
     Calendar, User, Tag, ChevronRight, MoreVertical, Trash2
 } from 'lucide-react';
 import api from '../services/api';
+import MarkdownContent from '../components/MarkdownContent';
 import { SkeletonList } from '../components/Skeleton';
 import { Link } from 'react-router-dom';
 import { useToast } from '../components/Toast';
@@ -769,9 +770,11 @@ const Jira = () => {
 
                                     <div>
                                         <h3 className="text-sm font-bold text-[#1B1F27] mb-3">Description</h3>
-                                        <p className="text-[#1B1F27] text-[15px] leading-relaxed whitespace-pre-wrap">
-                                            {selectedTask.description || "No description provided."}
-                                        </p>
+                                        <MarkdownContent
+                                            text={selectedTask.description || ''}
+                                            className="text-[15px]"
+                                            emptyText="No description provided."
+                                        />
                                     </div>
 
                                     <div>

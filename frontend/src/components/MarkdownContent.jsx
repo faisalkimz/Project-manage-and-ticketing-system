@@ -1,5 +1,5 @@
 import React from 'react';
-import { Download, FileText } from 'lucide-react';
+import { Check, Download, FileText } from 'lucide-react';
 
 const SAFE_URL = /^(https?:\/\/|mailto:|\/(?!\/)|#)/i;
 
@@ -126,7 +126,7 @@ const renderPlain = (text, keyPrefix) => {
     return nodes;
 };
 
-const INLINE_RE = /(\{\{file:(\d+)(?:\|[^}]*)?\}\}|!\[([^\]]*)\]\(([^)\s]+)\)|\[([^\]]+)\]\(([^)\s]+)\)|`([^`]+)`|\*\*([^*]+)\*\*|\*([^*]+)\*)/;
+const INLINE_RE = /(\{\{file:(\d+)(?:\|[^}]*)?\}\}|!\[([^\]]*)\]\(([^)\s]+)\)|\[([^\]]+)\]\(([^)\s]+)\)|`([^`]+)`|\*\*([^*]+)\*\*|\*([^*]+)\*|~~([^~]+)~~)/;
 
 const renderInline = (text, files, keyPrefix = 'inline') => {
     if (!text) return null;
@@ -180,6 +180,8 @@ const renderInline = (text, files, keyPrefix = 'inline') => {
             nodes.push(<strong key={key}>{renderInline(match[8], files, key)}</strong>);
         } else if (match[9] !== undefined) {
             nodes.push(<em key={key}>{renderInline(match[9], files, key)}</em>);
+        } else if (match[10] !== undefined) {
+            nodes.push(<del key={key} className="line-through text-[#697180]">{renderInline(match[10], files, key)}</del>);
         }
         last = match.index + match[0].length;
     }
@@ -332,6 +334,33 @@ const MarkdownContent = ({ text = '', files = [], className = '', emptyText = 'N
                         </tbody>
                     </table>
                 </div>,
+            );
+            continue;
+        }
+
+        if (/^\s*[-*+]\s+\[[ xX]\]\s+/.test(line)) {
+            const items = [];
+            while (i < lines.length && /^\s*[-*+]\s+\[[ xX]\]\s+/.test(lines[i])) {
+                const itemMatch = lines[i].match(/^\s*[-*+]\s+\[([ xX])\]\s+(.*)$/);
+                items.push({ checked: itemMatch[1].toLowerCase() === 'x', text: itemMatch[2] });
+                i += 1;
+            }
+            const listKey = `block-${key++}`;
+            blocks.push(
+                <ul key={listKey} className="space-y-1 my-2 list-none">
+                    {items.map((item, itemIndex) => (
+                        <li key={itemIndex} className="flex items-start gap-2">
+                            <span
+                                className={`mt-0.5 w-4 h-4 rounded border flex items-center justify-center shrink-0 ${item.checked ? 'bg-[#3B54D6] border-[#3B54D6] text-white' : 'border-[#C9CED8] bg-white text-transparent'}`}
+                            >
+                                <Check size={11} />
+                            </span>
+                            <span className={item.checked ? 'line-through text-[#697180]' : ''}>
+                                {renderInline(item.text, files, `${listKey}-${itemIndex}`)}
+                            </span>
+                        </li>
+                    ))}
+                </ul>,
             );
             continue;
         }

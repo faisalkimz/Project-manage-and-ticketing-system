@@ -37,7 +37,7 @@ Priority values:
 
 | ID | Feature | Status | Evidence and gap | Priority |
 |---|---|---|---|---|
-| TK-01 | Full rich-text task description | Partial | `RichTextEditor` supports markdown formatting. It is not a full block editor. | P1 |
+| TK-01 | Full rich-text task description | Done | Task descriptions now use the shared block editor with paragraph, heading, bullet list, numbered list, checklist, quote, code block, divider, table, link, mention and file embed blocks. The editor has block type detection, bold, italic, strikethrough, inline code, keyboard shortcuts and a word count. Task detail and Jira task view render rich blocks, checklists, tables, links and embedded files. Task editors load accessible vault files for embeds. | P1 |
 | TK-02 | Bulk edit for more task fields | Partial | Bulk bar covers status move, archive and delete. No general bulk field edit found. | P1 |
 | TK-03 | Single-task archive and unarchive | Partial | Bulk archive and archived filtering exist. No single-task archive button found in task detail. | P1 |
 | TK-04 | Cross-project task relationships | Done | Added `/api/projects/tasks/linkable/` to search tasks in all accessible projects. Task detail can link cross-project tasks, shows their project name and key, and opens them in their project. Dependency responses include project details; company isolation and cross-project loop checks still hold. | P2 |
@@ -148,7 +148,7 @@ Priority values:
 - [x] WS-02 Workspace settings page
 - [x] PR-01 Duplicate project action
 - [x] PR-02 Cross-project portfolio reporting
-- [ ] TK-01 Full rich-text task description
+- [x] TK-01 Full rich-text task description
 - [ ] TK-02 Bulk edit more task fields
 - [ ] TK-03 Single-task archive and unarchive
 - [ ] VW-01 Saved board, list and table filters
@@ -210,4 +210,5 @@ Add one line for each feature when it is finished. Include the commit and the ch
 | 2026-12-22 | KN-05 | Added document link controls for projects and tasks plus wiki project linking | fef20d6 | Backend tests pass, frontend build passes, browser check done |
 | 2026-12-22 | KN-01 | Added document version history dialog, upload notes, download links, old-version restore and latest-only grid | 37f1346 | Backend tests pass, frontend build passes, browser check done |
 | 2026-12-22 | KN-02 | Added rich text toolbar, table insertion, file embeds, safe Markdown renderer and wiki viewer support | 60aa38c | Frontend build passes, browser check done |
-| 2026-12-22 | KN-03 | Added company-scoped document template model, API, template manager and use-template flow | uncommitted | Backend tests pass, frontend build passes, browser check done |
+| 2026-12-22 | KN-03 | Added company-scoped document template model, API, template manager and use-template flow | b1fa1a0 | Backend tests pass, frontend build passes, browser check done |
+| 2026-12-22 | TK-01 | Added full block editor for task descriptions, rich rendering in task views and file embeds in task editors | uncommitted | Frontend build passes, browser check done |

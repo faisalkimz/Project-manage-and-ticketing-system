@@ -1,4 +1,4 @@
-const CreateTaskModal = ({ Check, PRESET_TAG_COLORS, Plus, RichTextEditor, Sparkles, X, allUsers, availableTags, getIssueTypeIcon, handleCreateInlineTag, handleCreateTask, handleSaveAsTemplate, handleSuggestPriority, isCreatingTag, isSavingTemplate, isSuggestingPriority, isTaskModalOpen, newTagColor, newTagName, newTask, phases = [], project, selectedAssigneeIds, selectedTagIds, setIsTaskModalOpen, setNewTagColor, setNewTagName, setNewTask, setSelectedAssigneeIds, setSelectedTagIds, setShowInlineTagCreate, showInlineTagCreate, taskTemplates, tasks }) => (
+const CreateTaskModal = ({ Check, PRESET_TAG_COLORS, Plus, RichTextEditor, richTextFiles = [], Sparkles, X, allUsers, availableTags, getIssueTypeIcon, handleCreateInlineTag, handleCreateTask, handleSaveAsTemplate, handleSuggestPriority, isCreatingTag, isSavingTemplate, isSuggestingPriority, isTaskModalOpen, newTagColor, newTagName, newTask, phases = [], project, selectedAssigneeIds, selectedTagIds, setIsTaskModalOpen, setNewTagColor, setNewTagName, setNewTask, setSelectedAssigneeIds, setSelectedTagIds, setShowInlineTagCreate, showInlineTagCreate, taskTemplates, tasks }) => (
     <>
         {isTaskModalOpen && (
                     <div className="fixed inset-0 z-[100] bg-black/50 flex items-center justify-center p-4">
@@ -131,13 +131,15 @@ const CreateTaskModal = ({ Check, PRESET_TAG_COLORS, Plus, RichTextEditor, Spark
                                 </div>
 
                                 <div>
-                                    <label className="block text-xs font-bold text-[#697180] uppercase mb-1">Description (Markdown Supported)</label>
+                                    <label className="block text-xs font-bold text-[#697180] uppercase mb-1">Description (Rich Text)</label>
                                     <RichTextEditor
                                         value={newTask.description || ''}
                                         onChange={val => setNewTask({ ...newTask, description: val })}
                                         members={project?.members_details || []}
+                                        files={richTextFiles}
                                         placeholder="Add more details about this issue..."
                                         minHeight="90px"
+                                        emptyText="No description yet."
                                     />
                                 </div>
 
