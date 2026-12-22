@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { ChevronLeft, ChevronRight, Info, AlertCircle } from 'lucide-react';
 import api from '../services/api';
 
-const GanttChart = ({ tasks, onTaskClick, onUpdateTask }) => {
+const GanttChart = ({ tasks, criticalPath = null, onTaskClick, onUpdateTask }) => {
     const [currentDate, setCurrentDate] = useState(new Date());
     const [viewMode, setViewMode] = useState('month'); // 'day', 'week', 'month'
     const [draggedTask, setDraggedTask] = useState(null);
@@ -63,6 +63,10 @@ const GanttChart = ({ tasks, onTaskClick, onUpdateTask }) => {
     };
 
     const visibleTasks = tasks.map(t => ({ ...t, pos: getTaskPos(t) })).filter(t => t.pos !== null);
+    const criticalIds = new Set(criticalPath?.critical_task_ids || []);
+    const criticalEdges = new Set(
+        (criticalPath?.critical_edges || []).map(([fromId, toId]) => `${fromId}-${toId}`)
+    );
 
     const handlePrev = () => {
         const newDate = new Date(currentDate);
@@ -113,16 +117,17 @@ const GanttChart = ({ tasks, onTaskClick, onUpdateTask }) => {
                         const midXpx = startXpx + (endXpx - startXpx) / 2;
                         const startY = depPos.y;
                         const endY = currentPos.y;
+                        const isCriticalEdge = criticalEdges.has(`${depId}-${task.id}`);
 
                         lines.push(
                             <path
                                 key={`${depId}-${task.id}`}
                                 d={`M ${startXpx.toFixed(2)} ${startY} L ${midXpx.toFixed(2)} ${startY} L ${midXpx.toFixed(2)} ${endY} L ${endXpx.toFixed(2)} ${endY}`}
                                 fill="none"
-                                stroke="#B0B7C3"
-                                strokeWidth="1.5"
-                                markerEnd="url(#arrowhead)"
-                                className="opacity-40"
+                                stroke={isCriticalEdge ? '#C24734' : '#B0B7C3'}
+                                strokeWidth={isCriticalEdge ? '2.5' : '1.5'}
+                                markerEnd={isCriticalEdge ? 'url(#arrowhead-critical)' : 'url(#arrowhead)'}
+                                className={isCriticalEdge ? 'opacity-100' : 'opacity-40'}
                             />
                         );
                     }
@@ -135,6 +140,9 @@ const GanttChart = ({ tasks, onTaskClick, onUpdateTask }) => {
                 <defs>
                     <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto">
                         <polygon points="0 0, 10 3.5, 0 7" fill="#B0B7C3" />
+                    </marker>
+                    <marker id="arrowhead-critical" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto">
+                        <polygon points="0 0, 10 3.5, 0 7" fill="#C24734" />
                     </marker>
                 </defs>
                 {lines}
@@ -214,6 +222,12 @@ const GanttChart = ({ tasks, onTaskClick, onUpdateTask }) => {
             <header className="px-6 py-4 flex items-center justify-between border-b border-[#E3E6EB] bg-white z-40">
                 <div className="flex items-center gap-6">
                     <h2 className="text-[15px] font-semibold text-[#1B1F27]">Timeline</h2>
+                    {criticalPath && criticalPath.open_task_count > 0 && (
+                        <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-[#FBEAE7] text-[10px] font-bold text-[#9E3523]" title="Critical path length from linked task dependencies">
+                            <AlertCircle size={12} />
+                            Critical path: {criticalPath.critical_task_ids?.length || 0} tasks · {criticalPath.total_duration_days} days
+                        </span>
+                    )}
                     <div className="flex items-center bg-[#EEF0F4] h-8 rounded-sm p-0.5">
                         <button onClick={handlePrev} className="px-2 h-full hover:bg-white rounded-sm text-[#4B5563] transition-colors"><ChevronLeft size={16} /></button>
                         <button
@@ -243,9 +257,31 @@ const GanttChart = ({ tasks, onTaskClick, onUpdateTask }) => {
                 </div>
                 <div className="flex items-center gap-4 text-[10px] font-bold text-[#697180] uppercase tracking-wider">
                     <div className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-[#B0B7C3]" /> Dependencies</div>
+                    <div className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-[#C24734]" /> Critical path</div>
                     <div className="flex items-center gap-1.5"><AlertCircle size={14} className="text-[#3B54D6]" /> Drag bars to reschedule</div>
                 </div>
             </header>
+
+            {criticalPath && criticalPath.critical_path?.length > 0 && (
+                <div className="px-6 py-2.5 bg-[#FDF3F2] border-b border-[#F0D5D0] flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#9E3523]">
+                    <span className="font-bold flex items-center gap-1.5 shrink-0">
+                        <AlertCircle size={14} /> Critical path:
+                    </span>
+                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 min-w-0">
+                        {criticalPath.critical_path.map((task, index) => (
+                            <span key={task.id} className="inline-flex items-center gap-1.5">
+                                {index > 0 && <span className="text-[#C24734] font-bold">→</span>}
+                                <span className="font-semibold text-[#1B1F27] bg-white border border-[#F0D5D0] rounded px-1.5 py-0.5">
+                                    {task.key ? `${task.key} ` : ''}{task.title}
+                                </span>
+                            </span>
+                        ))}
+                    </div>
+                    <span className="ml-auto text-[10px] text-[#9E3523]/80 whitespace-nowrap">
+                        {criticalPath.total_duration_days} days total · dates, then estimates (8h = 1 day), then 1 day
+                    </span>
+                </div>
+            )}
 
             <div className="flex-1 overflow-auto relative custom-scrollbar flex flex-col min-h-0 bg-[#FBFBFC]">
                 {/* Timeline Header */}
@@ -281,6 +317,14 @@ const GanttChart = ({ tasks, onTaskClick, onUpdateTask }) => {
                                                 <span className="text-[#697180] mr-2 text-xs">{task.key || `TASK-${task.id}`}</span>
                                                 {task.title}
                                             </span>
+                                            {criticalIds.has(task.id) && (
+                                                <span
+                                                    className="ml-auto shrink-0 text-[9px] font-bold uppercase tracking-wide text-[#9E3523] bg-[#FBEAE7] px-1.5 py-0.5 rounded"
+                                                    title="Critical path task"
+                                                >
+                                                    Critical
+                                                </span>
+                                            )}
                                         </div>
                                         <div className="flex-1 relative min-w-[1200px]">
                                             <div
@@ -292,12 +336,13 @@ const GanttChart = ({ tasks, onTaskClick, onUpdateTask }) => {
                                                     ${task.status === 'DONE' ? 'bg-[#00875A] border-[#1F6B4A]' :
                                                         task.priority === 'CRITICAL' || task.priority === 'HIGH' ? 'bg-[#C24734] border-[#9E3523]' :
                                                             'bg-[#3B54D6] border-[#2E42B4]'}
+                                                    ${criticalIds.has(task.id) ? 'ring-2 ring-[#C24734] ring-offset-1' : ''}
                                                     ${isDragged ? 'opacity-50 scale-[1.02] shadow-xl z-50 transition-none' : 'transition-all'}`}
                                                 style={{
                                                     left: `${task.pos.left + (isDragged ? dragOffset : 0)}%`,
                                                     width: `${task.pos.width}%`
                                                 }}
-                                                title={`${task.title} (${task.status}) - Drag to reschedule`}
+                                                title={`${task.title} (${task.status})${criticalIds.has(task.id) ? ' - Critical path' : ''} - Drag to reschedule`}
                                             >
                                                 {task.pos.width > 5 && task.title}
                                             </div>

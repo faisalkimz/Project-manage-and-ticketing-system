@@ -80,9 +80,10 @@ function CalendarPanel() {
 }
 
 function TimelinePanel() {
-    const { TimelineTab, handleUpdateTask, setSelectedTask, tasks } = useProjectView();
+    const { TimelineTab, handleUpdateTask, id, setSelectedTask, tasks } = useProjectView();
     return (
         <TimelineTab
+            projectId={id}
             tasks={tasks}
             setSelectedTask={setSelectedTask}
             handleUpdateTask={handleUpdateTask}

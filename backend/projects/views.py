@@ -9,6 +9,7 @@ from django.db.models import Prefetch, Q, F
 from activity.models import AuditLog
 from core_api.soft_delete import SoftDeleteRestoreMixin, deleted_by_name, soft_delete
 from .csv_import import CsvImportError, import_tasks_from_csv
+from .scheduling import build_critical_path
 from .access import (
     can_access_project, can_delete_task, can_manage_project_members,
     can_restore_project, can_restore_project_content, can_restore_task,
@@ -1033,6 +1034,12 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
         serializer = self.get_serializer(new_project)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=['get'], url_path='critical-path')
+    def critical_path(self, request, pk=None):
+        """Return the critical path and task slack for this project."""
+        project = self.get_object()
+        return Response(build_critical_path(project))
 
     @staticmethod
     def _member_role_value(value):
