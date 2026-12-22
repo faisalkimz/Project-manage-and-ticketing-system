@@ -125,6 +125,9 @@ const ProjectDetails = () => {
     const [showSubtaskInput, setShowSubtaskInput] = useState(false);
     const [showDependencyInput, setShowDependencyInput] = useState(false);
     const [dependencySearch, setDependencySearch] = useState('');
+    const [dependencyResults, setDependencyResults] = useState([]);
+    const [isSearchingDependencies, setIsSearchingDependencies] = useState(false);
+    const dependencySearchSeq = useRef(0);
     const [isRoadmapModalOpen, setIsRoadmapModalOpen] = useState(false);
     const [newMilestone, setNewMilestone] = useState({ name: '', due_date: '', description: '' });
     const [releases, setReleases] = useState([]);
@@ -1114,6 +1117,36 @@ const ProjectDetails = () => {
         } catch (error) { }
     };
 
+    const searchDependencyTasks = async (query) => {
+        if (!selectedTask) return;
+        const seq = ++dependencySearchSeq.current;
+        setIsSearchingDependencies(true);
+        try {
+            const params = { task_id: selectedTask.id };
+            if (query.trim()) params.search = query.trim();
+            const res = await api.get('/projects/tasks/linkable/', { params });
+            if (seq === dependencySearchSeq.current) {
+                setDependencyResults(Array.isArray(res.data) ? res.data : (res.data?.results || []));
+            }
+        } catch (error) {
+            if (seq === dependencySearchSeq.current) setDependencyResults([]);
+        } finally {
+            if (seq === dependencySearchSeq.current) setIsSearchingDependencies(false);
+        }
+    };
+
+    const handleDependencySearchChange = (value) => {
+        setDependencySearch(value);
+        searchDependencyTasks(value);
+    };
+
+    const handleOpenDependencyLinker = () => {
+        setShowDependencyInput(true);
+        setDependencySearch('');
+        setDependencyResults([]);
+        searchDependencyTasks('');
+    };
+
     const handleAddDependency = async (depId) => {
         const currentDeps = selectedTask.dependencies || [];
         if (currentDeps.includes(depId)) return;
@@ -1122,8 +1155,12 @@ const ProjectDetails = () => {
                 dependencies: [...currentDeps, depId]
             });
             fetchProjectDetails();
+            showToast('Task linked', 'success');
             setShowDependencyInput(false);
             setDependencySearch('');
+            setDependencyResults([]);
+            setIsSearchingDependencies(false);
+            dependencySearchSeq.current += 1;
         } catch (error) {
             const message = error?.response?.data?.dependencies?.[0] || error?.response?.data?.detail;
             showToast(message || 'Failed to add dependency', 'error');
@@ -1137,6 +1174,7 @@ const ProjectDetails = () => {
                 dependencies: currentDeps.filter(id => id !== depId)
             });
             fetchProjectDetails();
+            showToast('Task link removed', 'success');
         } catch (error) { showToast('Failed to remove dependency', 'error'); }
     };
 
@@ -1789,6 +1827,7 @@ const ProjectDetails = () => {
                 columns={columns}
                 comments={comments}
                 customFieldDefs={customFieldDefs}
+                dependencyResults={dependencyResults}
                 dependencySearch={dependencySearch}
                 elapsedTime={elapsedTime}
                 fetchProjectDetails={fetchProjectDetails}
@@ -1797,6 +1836,9 @@ const ProjectDetails = () => {
                 handleAddChecklistItem={handleAddChecklistItem}
                 handleAddDependency={handleAddDependency}
                 handleAddSubtask={handleAddSubtask}
+                handleDependencySearchChange={handleDependencySearchChange}
+                handleOpenDependencyLinker={handleOpenDependencyLinker}
+                isSearchingDependencies={isSearchingDependencies}
                 handleAiBreakdownSubtasks={handleAiBreakdownSubtasks}
                 handleCreateInlineTag={handleCreateInlineTag}
                 handleDeleteCard={handleDeleteCard}

@@ -1635,6 +1635,53 @@ class TaskViewSet(viewsets.ModelViewSet):
         resp['Content-Disposition'] = 'attachment; filename="kimz_pms_tasks.ics"'
         return resp
 
+    @action(detail=False, methods=['get'], url_path='linkable')
+    def linkable(self, request):
+        """Task choices from every project the caller can reach, for linking."""
+        search = (request.query_params.get('search') or '').strip()
+        task_id = request.query_params.get('task_id')
+        qs = Task.objects.filter(
+            project__in=projects_for(request.user),
+            is_archived=False,
+        ).select_related('project').order_by('project__name', 'id')
+
+        if task_id:
+            try:
+                source = Task.objects.filter(
+                    pk=int(task_id),
+                    project__in=projects_for(request.user),
+                ).first()
+            except (TypeError, ValueError):
+                source = None
+            if source is not None:
+                qs = qs.exclude(pk=source.pk).exclude(
+                    pk__in=source.dependencies.values_list('pk', flat=True),
+                )
+
+        if search:
+            qs = qs.filter(
+                Q(title__icontains=search)
+                | Q(key__icontains=search)
+                | Q(project__name__icontains=search)
+                | Q(project__key__icontains=search)
+            )
+
+        rows = [
+            {
+                'id': task.id,
+                'key': task.key,
+                'title': task.title,
+                'status': task.status,
+                'priority': task.priority,
+                'project': task.project_id,
+                'project_name': task.project.name,
+                'project_key': task.project.key,
+                'due_date': task.due_date.isoformat() if task.due_date else None,
+            }
+            for task in qs[:30]
+        ]
+        return Response(rows)
+
     def _assert_project_writable(self, project):
         """A task may only be created or moved into a project you can reach."""
         if project is None or not can_access_project(self.request.user, project):

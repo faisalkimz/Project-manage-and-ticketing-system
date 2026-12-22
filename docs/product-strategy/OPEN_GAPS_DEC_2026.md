@@ -40,7 +40,7 @@ Priority values:
 | TK-01 | Full rich-text task description | Partial | `RichTextEditor` supports markdown formatting. It is not a full block editor. | P1 |
 | TK-02 | Bulk edit for more task fields | Partial | Bulk bar covers status move, archive and delete. No general bulk field edit found. | P1 |
 | TK-03 | Single-task archive and unarchive | Partial | Bulk archive and archived filtering exist. No single-task archive button found in task detail. | P1 |
-| TK-04 | Cross-project task relationships | Missing | Task dependencies exist, but no clear cross-project task link feature found. | P2 |
+| TK-04 | Cross-project task relationships | Done | Added `/api/projects/tasks/linkable/` to search tasks in all accessible projects. Task detail can link cross-project tasks, shows their project name and key, and opens them in their project. Dependency responses include project details; company isolation and cross-project loop checks still hold. | P2 |
 
 ## D. Project views
 
@@ -176,7 +176,7 @@ Priority values:
 - [ ] WS-03 Workspace archive and recovery
 - [x] PR-03 Critical path planning
 - [x] PR-04 Baseline schedules
-- [ ] TK-04 Cross-project task relationships
+- [x] TK-04 Cross-project task relationships
 - [ ] CL-02 Clearer communication channels
 - [ ] KN-04 Collaborative document editing
 - [ ] SE-05 Breadcrumbs
@@ -203,4 +203,5 @@ Add one line for each feature when it is finished. Include the commit and the ch
 | 2026-12-22 | PR-01 | Added direct project duplicate API and UI actions | 61e989c | Backend tests pass, frontend build passes, browser check done |
 | 2026-12-22 | PR-02 | Added portfolio and program reports page, program report API and project portfolio/program settings | f508ead | Backend tests pass, frontend build passes, browser check done |
 | 2026-12-22 | PR-03 | Added critical path API and timeline highlights for critical tasks, links and path | 1c2a438 | Backend tests pass, frontend build passes, browser check done |
-| 2026-12-22 | PR-04 | Added baseline snapshot model, comparison API and Baselines tab with schedule variance | uncommitted | Backend tests pass, frontend build passes, browser check done |
+| 2026-12-22 | PR-04 | Added baseline snapshot model, comparison API and Baselines tab with schedule variance | c83ddb3 | Backend tests pass, frontend build passes, browser check done |
+| 2026-12-22 | TK-04 | Added cross-project task link search API and task detail links with project labels | uncommitted | Backend tests pass, frontend build passes, browser check done |

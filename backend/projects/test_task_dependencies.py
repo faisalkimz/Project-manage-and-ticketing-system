@@ -135,3 +135,80 @@ class TaskDependencyTests(APITestCase):
         res = self.patch_task(self.a, {'dependencies': []})
         self.assertEqual(res.status_code, status.HTTP_404_NOT_FOUND)
         self.assertTrue(self.a.dependencies.filter(id=self.b.id).exists())
+
+    def test_cross_project_dependency_is_allowed_with_project_details(self):
+        other_project = Project.objects.create(
+            name='Other Board', key='OHER', created_by=self.admin,
+        )
+        other_project.members.add(self.admin)
+        external = Task.objects.create(
+            project=other_project, title='External dependency',
+        )
+
+        res = self.patch_task(self.a, {'dependencies': [external.id]})
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        self.assertTrue(self.a.dependencies.filter(id=external.id).exists())
+
+        detail = self.client.get(f'/api/projects/tasks/{self.a.id}/')
+        self.assertEqual(detail.status_code, status.HTTP_200_OK)
+        dep = detail.data['dependencies_details'][0]
+        self.assertEqual(dep['id'], external.id)
+        self.assertEqual(dep['project'], other_project.id)
+        self.assertEqual(dep['project_name'], 'Other Board')
+        self.assertEqual(dep['project_key'], 'OHER')
+
+        external_detail = self.client.get(f'/api/projects/tasks/{external.id}/')
+        dependent = external_detail.data['dependents_details'][0]
+        self.assertEqual(dependent['id'], self.a.id)
+        self.assertEqual(dependent['project'], self.project.id)
+        self.assertEqual(dependent['project_name'], 'Deps Board')
+
+        # A loop across two projects is still refused.
+        loop = self.patch_task(external, {'dependencies': [self.a.id]})
+        self.assertEqual(loop.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(external.dependencies.filter(id=self.a.id).exists())
+
+    def test_linkable_searches_all_reachable_projects_and_hides_other_company(self):
+        other_project = Project.objects.create(
+            name='Other Board', key='OHER', created_by=self.admin,
+        )
+        other_project.members.add(self.admin)
+        external = Task.objects.create(
+            project=other_project, title='External dependency',
+        )
+        self.patch_task(self.a, {'dependencies': [self.b.id]})
+
+        res = self.client.get('/api/projects/tasks/linkable/', {'task_id': self.a.id})
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        ids = {row['id'] for row in res.data}
+        self.assertIn(external.id, ids)
+        self.assertIn(self.c.id, ids)
+        self.assertNotIn(self.a.id, ids)
+        self.assertNotIn(self.b.id, ids)
+        row = next(item for item in res.data if item['id'] == external.id)
+        self.assertEqual(row['project'], other_project.id)
+        self.assertEqual(row['project_name'], 'Other Board')
+        self.assertEqual(row['project_key'], 'OHER')
+
+        searched = self.client.get(
+            '/api/projects/tasks/linkable/',
+            {'task_id': self.a.id, 'search': 'External'},
+        )
+        self.assertEqual([item['id'] for item in searched.data], [external.id])
+
+        other_project_2 = Project.objects.create(
+            name='Secret Board', key='SECR', created_by=self.other_admin,
+        )
+        other_task = Task.objects.create(
+            project=other_project_2, title='External secret',
+        )
+        res = self.client.get(
+            '/api/projects/tasks/linkable/', {'search': 'External'},
+        )
+        self.assertNotIn(other_task.id, {item['id'] for item in res.data})
+
+        self.client.force_authenticate(user=self.other_admin)
+        outsider = self.client.get(
+            '/api/projects/tasks/linkable/', {'search': 'External dependency'},
+        )
+        self.assertEqual(outsider.data, [])

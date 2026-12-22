@@ -180,10 +180,15 @@ class MilestoneSerializer(serializers.ModelSerializer):
 class SubTaskSerializer(serializers.ModelSerializer):
     """ Simplified serializer for subtasks/dependencies to avoid deep recursion overhead """
     assigned_to_details = UserSerializer(source='assigned_to', read_only=True)
+    project_name = serializers.CharField(source='project.name', read_only=True)
+    project_key = serializers.CharField(source='project.key', read_only=True)
     
     class Meta:
         model = Task
-        fields = ['id', 'key', 'title', 'status', 'priority', 'assigned_to_details', 'due_date', 'issue_type']
+        fields = [
+            'id', 'key', 'title', 'status', 'priority', 'assigned_to_details',
+            'due_date', 'issue_type', 'project', 'project_name', 'project_key',
+        ]
 
 class TaskChecklistItemSerializer(serializers.ModelSerializer):
     class Meta:

@@ -1,5 +1,5 @@
 import { ArrowRight, Sliders } from 'lucide-react';
-const TaskDetailModal = ({ BookmarkPlus, Check, CheckSquare, Clock, Copy, Flag, GitMerge, Loader2, PRESET_TAG_COLORS, Paperclip, Plus, Repeat, RichTextEditor, Sparkles, Star, Tag, Trash2, TrendingUp, Users, X, activeTimer, aiSummary, allUsers, api, assigneeSearchQuery, auditLogs, availableTags, checklistItems, columns, comments, customFieldDefs, dependencySearch, elapsedTime, fetchProjectDetails, formatTime, getPriorityColor, handleAddChecklistItem, handleAddDependency, handleAddSubtask, handleAiBreakdownSubtasks, handleCreateInlineTag, handleDeleteCard, handleDeleteChecklistItem, handleDuplicateTask, handleGenerateTaskSummary, handleMoveCard, handlePostComment, handleRemoveDependency, handleToggleAssignee, handleToggleChecklistItem, handleToggleSubtaskStatus, handleToggleTaskTag, handleUpdateTask, isAiBreakingDown, isCreatingTag, isDuplicatingTask, isSummarizingTask, navigate, newChecklistText, newComment, newSubtaskTitle, newTagColor, newTagName, phases = [], project, replyText, replyingTo, selectedTask, setAiSummary, setAssigneeSearchQuery, setDependencySearch, setNewChecklistText, setNewComment, setNewSubtaskTitle, setNewTagColor, setNewTagName, setReplyText, setReplyingTo, setSelectedTask, setShowAssigneeDropdown, setShowAttachmentModal, setShowDatesModal, setShowDependencyInput, setShowInlineTagCreate, setShowLabelsModal, setShowMembersModal, setShowSubtaskInput, setTaskTemplates, showAssigneeDropdown, showDependencyInput, showInlineTagCreate, showSubtaskInput, showToast, startTimer, stopTimer, tasks, user }) => (
+const TaskDetailModal = ({ BookmarkPlus, Check, CheckSquare, Clock, Copy, Flag, GitMerge, Loader2, PRESET_TAG_COLORS, Paperclip, Plus, Repeat, RichTextEditor, Sparkles, Star, Tag, Trash2, TrendingUp, Users, X, activeTimer, aiSummary, allUsers, api, assigneeSearchQuery, auditLogs, availableTags, checklistItems, columns, comments, customFieldDefs, dependencyResults = [], dependencySearch, elapsedTime, fetchProjectDetails, formatTime, getPriorityColor, handleAddChecklistItem, handleAddDependency, handleAddSubtask, handleAiBreakdownSubtasks, handleCreateInlineTag, handleDeleteCard, handleDeleteChecklistItem, handleDependencySearchChange, handleDuplicateTask, handleGenerateTaskSummary, handleMoveCard, handleOpenDependencyLinker, handlePostComment, handleRemoveDependency, handleToggleAssignee, handleToggleChecklistItem, handleToggleSubtaskStatus, handleToggleTaskTag, handleUpdateTask, isAiBreakingDown, isCreatingTag, isDuplicatingTask, isSearchingDependencies, isSummarizingTask, navigate, newChecklistText, newComment, newSubtaskTitle, newTagColor, newTagName, phases = [], project, replyText, replyingTo, selectedTask, setAiSummary, setAssigneeSearchQuery, setNewChecklistText, setNewComment, setNewSubtaskTitle, setNewTagColor, setNewTagName, setReplyText, setReplyingTo, setSelectedTask, setShowAssigneeDropdown, setShowAttachmentModal, setShowDatesModal, setShowDependencyInput, setShowInlineTagCreate, setShowLabelsModal, setShowMembersModal, setShowSubtaskInput, setTaskTemplates, showAssigneeDropdown, showDependencyInput, showInlineTagCreate, showSubtaskInput, showToast, startTimer, stopTimer, tasks, user }) => (
     <>
         {selectedTask && (
                     <div className="fixed inset-0 z-50 bg-black/50 flex items-start justify-center pt-12 overflow-y-auto" onClick={() => setSelectedTask(null)}>
@@ -721,20 +721,35 @@ const TaskDetailModal = ({ BookmarkPlus, Check, CheckSquare, Clock, Copy, Flag, 
                                         </div>
                                     </div>
 
-                                    {/* Dependencies */}
+                                    {/* Dependencies and cross-project links */}
                                     <div>
-                                        <h4 className="text-xs font-semibold text-[#697180] uppercase mb-2">Dependencies</h4>
+                                        <h4 className="text-xs font-semibold text-[#697180] uppercase mb-1">Dependencies &amp; linked tasks</h4>
+                                        <p className="text-[10px] text-[#9AA2B1] mb-2">Link tasks in this board or in another project you can access.</p>
                                         <div className="space-y-2 mb-3">
                                             {selectedTask.dependencies_details?.map(dep => (
                                                 <div key={dep.id} className="flex items-center gap-3 p-2 bg-white border border-[#E3E6EB] rounded text-sm group hover:border-[#CF4E42] transition-colors">
-                                                    <GitMerge size={14} className="text-[#CF4E42]" />
+                                                    <GitMerge size={14} className="text-[#CF4E42] shrink-0" />
                                                     <div className="flex-1 min-w-0">
                                                         <p className="font-medium text-[#1B1F27] truncate">{dep.title}</p>
-                                                        <p className="text-[10px] text-[#697180] uppercase">{dep.status.replace('_', ' ')}</p>
+                                                        <p className="text-[10px] text-[#697180] uppercase truncate">
+                                                            {dep.key || `TASK-${dep.id}`}
+                                                            {dep.project_name ? ` · ${dep.project_name}` : ''}
+                                                            {` · ${dep.status.replace('_', ' ')}`}
+                                                        </p>
                                                     </div>
+                                                    {dep.project && project?.id && String(dep.project) !== String(project.id) && (
+                                                        <button
+                                                            onClick={() => navigate(`/projects/${dep.project}/tasks/${dep.id}`)}
+                                                            className="p-1 text-[#3B54D6] hover:bg-[#F0F3FE] rounded shrink-0"
+                                                            title="Open task in its project"
+                                                        >
+                                                            <ArrowRight size={14} />
+                                                        </button>
+                                                    )}
                                                     <button
                                                         onClick={() => handleRemoveDependency(dep.id)}
-                                                        className="opacity-0 group-hover:opacity-100 p-1 hover:bg-red-50 text-[#697180] hover:text-[#CF4E42] rounded transition-all"
+                                                        className="opacity-0 group-hover:opacity-100 p-1 hover:bg-red-50 text-[#697180] hover:text-[#CF4E42] rounded transition-all shrink-0"
+                                                        title="Remove link"
                                                     >
                                                         <X size={14} />
                                                     </button>
@@ -745,9 +760,24 @@ const TaskDetailModal = ({ BookmarkPlus, Check, CheckSquare, Clock, Copy, Flag, 
                                                 <div className="pt-2">
                                                     <p className="text-[10px] font-bold text-[#697180] uppercase mb-2 italic">Blocking these tasks:</p>
                                                     {selectedTask.dependents_details.map(dep => (
-                                                        <div key={dep.id} className="flex items-center gap-2 p-1.5 opacity-70">
-                                                            <GitMerge size={12} className="text-[#2F9E63] rotate-180" />
-                                                            <span className="text-xs text-[#1B1F27] truncate">{dep.title}</span>
+                                                        <div key={dep.id} className="flex items-center gap-2 p-1.5 opacity-80">
+                                                            <GitMerge size={12} className="text-[#2F9E63] rotate-180 shrink-0" />
+                                                            <div className="flex-1 min-w-0">
+                                                                <p className="text-xs text-[#1B1F27] truncate">{dep.title}</p>
+                                                                <p className="text-[10px] text-[#697180] truncate">
+                                                                    {dep.key || `TASK-${dep.id}`}
+                                                                    {dep.project_name ? ` · ${dep.project_name}` : ''}
+                                                                </p>
+                                                            </div>
+                                                            {dep.project && project?.id && String(dep.project) !== String(project.id) && (
+                                                                <button
+                                                                    onClick={() => navigate(`/projects/${dep.project}/tasks/${dep.id}`)}
+                                                                    className="p-1 text-[#3B54D6] hover:bg-[#F0F3FE] rounded shrink-0"
+                                                                    title="Open task in its project"
+                                                                >
+                                                                    <ArrowRight size={12} />
+                                                                </button>
+                                                            )}
                                                         </div>
                                                     ))}
                                                 </div>
@@ -760,36 +790,52 @@ const TaskDetailModal = ({ BookmarkPlus, Check, CheckSquare, Clock, Copy, Flag, 
                                                     autoFocus
                                                     type="text"
                                                     className="w-full px-3 py-1.5 border border-[#E3E6EB] rounded text-sm outline-none focus:border-[#3B54D6] mb-2"
-                                                    placeholder="Search tasks in this board..."
+                                                    placeholder="Search tasks in all projects..."
                                                     value={dependencySearch}
-                                                    onChange={e => setDependencySearch(e.target.value)}
+                                                    onChange={e => handleDependencySearchChange(e.target.value)}
                                                 />
-                                                <div className="max-h-32 overflow-y-auto mb-2 custom-scrollbar">
-                                                    {tasks
-                                                        .filter(t =>
-                                                            t.id !== selectedTask.id &&
-                                                            !selectedTask.dependencies?.includes(t.id) &&
-                                                            t.title.toLowerCase().includes(dependencySearch.toLowerCase())
-                                                        )
-                                                        .map(t => (
-                                                            <button
-                                                                key={t.id}
-                                                                onClick={() => handleAddDependency(t.id)}
-                                                                className="w-full text-left px-2 py-1.5 text-xs text-[#1B1F27] hover:bg-[#F6F7F9] rounded flex items-center justify-between"
-                                                            >
-                                                                <span className="truncate">{t.title}</span>
-                                                                <span className="text-[10px] text-[#697180] uppercase shrink-0 ml-2">{t.status}</span>
-                                                            </button>
-                                                        ))}
+                                                <div className="max-h-44 overflow-y-auto mb-2 custom-scrollbar">
+                                                    {isSearchingDependencies ? (
+                                                        <p className="px-2 py-2 text-xs text-[#697180]">Searching projects...</p>
+                                                    ) : dependencyResults.length > 0 ? (
+                                                        dependencyResults.map(t => {
+                                                            const isCrossProject = t.project && project?.id && String(t.project) !== String(project.id);
+                                                            return (
+                                                                <button
+                                                                    key={t.id}
+                                                                    onClick={() => handleAddDependency(t.id)}
+                                                                    className="w-full text-left px-2 py-1.5 text-xs text-[#1B1F27] hover:bg-[#F6F7F9] rounded flex items-center justify-between gap-2"
+                                                                >
+                                                                    <div className="min-w-0">
+                                                                        <p className="truncate">
+                                                                            {t.key && <span className="text-[#697180] mr-1">{t.key}</span>}
+                                                                            {t.title}
+                                                                        </p>
+                                                                        <p className="text-[10px] text-[#697180] truncate flex items-center gap-1">
+                                                                            {t.project_name || 'Project'}
+                                                                            {isCrossProject && (
+                                                                                <span className="px-1 py-0.5 rounded bg-[#F0F3FE] text-[#3B54D6] font-bold uppercase text-[9px]">
+                                                                                    Other project
+                                                                                </span>
+                                                                            )}
+                                                                        </p>
+                                                                    </div>
+                                                                    <span className="text-[10px] text-[#697180] uppercase shrink-0">{t.status}</span>
+                                                                </button>
+                                                            );
+                                                        })
+                                                    ) : (
+                                                        <p className="px-2 py-2 text-xs text-[#697180]">No tasks found in your projects.</p>
+                                                    )}
                                                 </div>
                                                 <button onClick={() => setShowDependencyInput(false)} className="text-xs text-[#697180] hover:underline">Cancel</button>
                                             </div>
                                         ) : (
                                             <button
-                                                onClick={() => setShowDependencyInput(true)}
+                                                onClick={handleOpenDependencyLinker}
                                                 className="px-3 py-1.5 bg-[#EEF0F4] hover:bg-[#E3E6EB] text-[#1B1F27] rounded text-sm font-medium transition-colors flex items-center gap-2"
                                             >
-                                                <Plus size={14} /> Add dependency
+                                                <Plus size={14} /> Link a task
                                             </button>
                                         )}
                                     </div>
