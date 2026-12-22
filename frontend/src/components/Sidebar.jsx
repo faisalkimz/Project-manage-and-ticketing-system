@@ -61,6 +61,7 @@ const Sidebar = ({ isOpen, onClose, isMobile, onOpenSearch }) => {
             label: 'Workspace',
             items: [
                 { name: 'Workspaces', path: '/workspaces', icon: Building2 },
+                { name: 'Workspace settings', path: '/workspaces/settings', icon: Settings },
                 { name: 'Team', path: '/team', icon: Users, roles: ['ADMIN', 'DEVELOPER', 'PROJECT_MANAGER'] },
                 { name: 'AI Assistant', path: '/assistant', icon: Sparkles },
                 { name: 'Meetings & Check-ins', path: '/meetings', icon: CalendarClock },
@@ -170,7 +171,9 @@ const Sidebar = ({ isOpen, onClose, isMobile, onOpenSearch }) => {
     }, [user]);
 
     const isActive = (path) =>
-        path === '/' ? location.pathname === '/' : location.pathname.startsWith(path);
+        path === '/' || path === '/workspaces'
+            ? location.pathname === path
+            : location.pathname.startsWith(path);
 
     const linkClass = (active) =>
         `group relative flex items-center gap-2.5 h-8 rounded px-2 text-[13px] transition-colors ${

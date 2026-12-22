@@ -211,9 +211,12 @@ const Workspace = () => {
                             <section className="bg-white border border-[#E3E6EB] rounded-sm p-12 text-center text-[#697180]">
                                 <Settings size={48} className="mx-auto mb-4 opacity-20" />
                                 <h3 className="text-lg font-semibold mb-1">Workspace Settings</h3>
-                                <p className="text-sm">Manage visibility, integrations, and workspace preferences.</p>
-                                <Link to="/settings" className="mt-8 inline-block px-6 py-2 bg-[#F6F7F9] text-[#1B1F27] font-bold rounded-sm text-sm hover:bg-[#EEF0F4]">
-                                    Open Settings
+                                <p className="text-sm">Change the workspace name, description, slug, and members.</p>
+                                <Link
+                                    to={`/workspaces/settings?id=${workspace.id}`}
+                                    className="mt-8 inline-block px-6 py-2 bg-[#3B54D6] text-white font-bold rounded-sm text-sm hover:bg-[#2E42B4]"
+                                >
+                                    Open workspace settings
                                 </Link>
                             </section>
                         )}

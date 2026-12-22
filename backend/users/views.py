@@ -575,7 +575,10 @@ class WorkspaceViewSet(viewsets.ModelViewSet):
         if not self._can_manage(workspace):
             raise PermissionDenied('Only the workspace owner can change this workspace.')
         self._assert_members_shareable(serializer)
-        serializer.save()
+        workspace = serializer.save()
+        # The owner always keeps access to their own workspace.
+        if not workspace.members.filter(pk=workspace.owner_id).exists():
+            workspace.members.add(workspace.owner)
 
     def perform_destroy(self, instance):
         if not self._can_manage(instance):

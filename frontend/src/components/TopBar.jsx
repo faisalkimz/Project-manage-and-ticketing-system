@@ -6,6 +6,7 @@ import api from '../services/api';
 import { apiDocsUrl, mediaUrl } from '../services/urls';
 import { usePresence } from './PresenceProvider';
 import WorkspaceSwitcher from './WorkspaceSwitcher';
+import useWorkspaceStore from '../store/workspaceStore';
 
 /**
  * Global application chrome: one persistent place for search, incoming
@@ -15,6 +16,7 @@ import WorkspaceSwitcher from './WorkspaceSwitcher';
 const TopBar = ({ onOpenSearch }) => {
     const { user, logout } = useAuthStore();
     const { onlineUsers } = usePresence();
+    const activeWorkspaceId = useWorkspaceStore(s => s.activeWorkspaceId);
     const [unread, setUnread] = useState(0);
     const [menuOpen, setMenuOpen] = useState(false);
     const menuRef = useRef(null);
@@ -127,7 +129,7 @@ const TopBar = ({ onOpenSearch }) => {
                                 <p className="text-[11px] text-[#9AA2B1] truncate">{user?.email}</p>
                             </div>
                             <Link
-                                to="/settings"
+                                to={activeWorkspaceId ? `/workspaces/settings?id=${activeWorkspaceId}` : '/workspaces/settings'}
                                 onClick={() => setMenuOpen(false)}
                                 className="flex items-center gap-2 px-3 h-8 text-[12.5px] text-[#4B5563] hover:bg-[#F6F7F9]"
                             >

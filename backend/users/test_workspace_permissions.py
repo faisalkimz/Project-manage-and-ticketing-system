@@ -81,6 +81,26 @@ class WorkspacePermissionTests(APITestCase):
         self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
         self.assertFalse(Workspace.objects.filter(slug='leaky-workspace').exists())
 
+    def test_owner_can_update_settings_and_owner_stays_a_member(self):
+        self.client.force_authenticate(user=self.owner)
+        res = self.client.patch(
+            f'/api/users/workspaces/{self.workspace.id}/',
+            {
+                'name': 'Field Ops',
+                'description': 'Updated settings',
+                'slug': 'field-ops',
+                'members': [self.member.id],
+            },
+            format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        self.workspace.refresh_from_db()
+        self.assertEqual(self.workspace.name, 'Field Ops')
+        self.assertEqual(self.workspace.description, 'Updated settings')
+        self.assertEqual(self.workspace.slug, 'field-ops')
+        self.assertTrue(self.workspace.members.filter(pk=self.owner.pk).exists())
+        self.assertTrue(self.workspace.members.filter(pk=self.member.pk).exists())
+
     def test_list_includes_member_and_owner_details(self):
         self.client.force_authenticate(user=self.owner)
         res = self.client.get('/api/users/workspaces/')

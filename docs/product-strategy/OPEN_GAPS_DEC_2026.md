@@ -21,7 +21,7 @@ Priority values:
 | ID | Feature | Status | Evidence and gap | Priority |
 |---|---|---|---|---|
 | WS-01 | Multiple workspace switcher and workspace list | Done | Workspace list page at `/workspaces`, top bar switcher, create flow, active workspace saved in the browser, and workspace page now uses the workspace API. | P0 |
-| WS-02 | Workspace creation and settings page in navigation | Partial | Enterprise settings exist. Workspace create API exists. No full workspace settings page in the main navigation. | P1 |
+| WS-02 | Workspace creation and settings page in navigation | Done | Workspace settings page at `/workspaces/settings` is in the side navigation and top bar menu. Owners can change name, description, slug and members. Non-owners see read-only fields. | P1 |
 | WS-03 | Workspace archive and recovery | Missing | No workspace archive, delete or restore path found. | P2 |
 
 ## B. Project management
@@ -145,7 +145,7 @@ Priority values:
 - [ ] SQ-01 Full responsive and accessibility audit
 
 ### P1 next
-- [ ] WS-02 Workspace settings page
+- [x] WS-02 Workspace settings page
 - [ ] PR-01 Duplicate project action
 - [ ] PR-02 Cross-project portfolio reporting
 - [ ] TK-01 Full rich-text task description
@@ -198,4 +198,5 @@ Add one line for each feature when it is finished. Include the commit and the ch
 
 | Date | ID | Change | Commit | Check |
 |---|---|---|---|---|
-| 2026-12-22 | WS-01 | Added workspace list, switcher, create flow and workspace API page | uncommitted | Backend tests pass, frontend build passes, browser check done |
+| 2026-12-22 | WS-01 | Added workspace list, switcher, create flow and workspace API page | 0ab6ce5 | Backend tests pass, frontend build passes, browser check done |
+| 2026-12-22 | WS-02 | Added workspace settings page with details and member management | uncommitted | Backend tests pass, frontend build passes, browser check done |
