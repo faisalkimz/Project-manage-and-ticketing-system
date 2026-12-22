@@ -1,18 +1,33 @@
-import React, { useState } from 'react';
-import { Bold, Italic, Code, List, Eye, Edit3, AtSign, Link as LinkIcon } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import {
+    Bold, Italic, Code, List, Eye, Edit3, AtSign, Link as LinkIcon,
+    Heading2, Table as TableIcon, Paperclip
+} from 'lucide-react';
+import MarkdownContent from './MarkdownContent';
+
+const TABLE_TEMPLATE = [
+    '| Column 1 | Column 2 | Column 3 |',
+    '| --- | --- | --- |',
+    '| Cell 1 | Cell 2 | Cell 3 |',
+    '| Cell 4 | Cell 5 | Cell 6 |',
+].join('\n');
 
 const RichTextEditor = ({
     value = '',
     onChange,
     placeholder = 'Add a detailed description (Markdown supported)...',
     members = [],
-    minHeight = '110px'
+    files = [],
+    minHeight = '110px',
+    emptyText = 'No content yet.'
 }) => {
     const [mode, setMode] = useState('edit'); // 'edit' | 'preview'
     const [showMentionPicker, setShowMentionPicker] = useState(false);
+    const [showEmbedPicker, setShowEmbedPicker] = useState(false);
+    const textareaRef = useRef(null);
 
     const insertFormatting = (prefix, suffix = '') => {
-        const textarea = document.getElementById('rich-text-textarea');
+        const textarea = textareaRef.current;
         if (!textarea) {
             onChange(value + prefix + suffix);
             return;
@@ -25,35 +40,25 @@ const RichTextEditor = ({
         onChange(newValue);
     };
 
+    const insertBlock = (snippet) => {
+        const textarea = textareaRef.current;
+        const start = textarea?.selectionStart ?? value.length;
+        const end = textarea?.selectionEnd ?? value.length;
+        const before = value.substring(0, start);
+        const after = value.substring(end);
+        const leading = before && !before.endsWith('\n') ? '\n\n' : '';
+        const trailing = after && !after.startsWith('\n') ? '\n\n' : '';
+        onChange(before + leading + snippet + trailing + after);
+    };
+
     const insertMention = (username) => {
-        onChange((value ? value + ' ' : '') + `@${username} `);
+        insertBlock(`@${username} `);
         setShowMentionPicker(false);
     };
 
-    // Lightweight markdown parser for preview
-    const renderMarkdown = (text) => {
-        if (!text) return '<p class="text-[#697180] italic">No description provided.</p>';
-        let html = text
-            // Escape HTML
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            // Code blocks
-            .replace(/```([\s\S]*?)```/g, '<pre class="bg-[#14181D0F] p-3 rounded font-mono text-xs my-2 overflow-x-auto">$1</pre>')
-            // Inline code
-            .replace(/`([^`]+)`/g, '<code class="bg-[#14181D0F] px-1.5 py-0.5 rounded font-mono text-xs text-[#E5493A]">$1</code>')
-            // Bold
-            .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-            // Italic
-            .replace(/\*([^*]+)\*/g, '<em>$1</em>')
-            // Mentions
-            .replace(/@([a-zA-Z0-9_]+)/g, '<span class="bg-[#EAEDFB] text-[#3B54D6] font-bold px-1.5 py-0.5 rounded text-xs">@$1</span>')
-            // Bullet lists
-            .replace(/^\s*-\s+(.*)$/gm, '<li class="ml-4 list-disc">$1</li>')
-            // Line breaks
-            .replace(/\n/g, '<br/>');
-
-        return html;
+    const insertEmbed = (file) => {
+        insertBlock(`{{file:${file.id}}}`);
+        setShowEmbedPicker(false);
     };
 
     return (
@@ -101,11 +106,64 @@ const RichTextEditor = ({
                     >
                         <List size={13} />
                     </button>
+                    <button
+                        type="button"
+                        onClick={() => insertFormatting('\n## ')}
+                        className="p-1.5 hover:bg-[#EEF0F4] rounded text-[#4B5563]"
+                        title="Heading (## text)"
+                    >
+                        <Heading2 size={13} />
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => insertBlock(TABLE_TEMPLATE)}
+                        className="p-1.5 hover:bg-[#EEF0F4] rounded text-[#4B5563]"
+                        title="Insert table"
+                    >
+                        <TableIcon size={13} />
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => insertFormatting('[', '](https://)')}
+                        className="p-1.5 hover:bg-[#EEF0F4] rounded text-[#4B5563]"
+                        title="Link ([text](url))"
+                    >
+                        <LinkIcon size={13} />
+                    </button>
                     <div className="h-4 w-px bg-[#E3E6EB] mx-1" />
                     <div className="relative">
                         <button
                             type="button"
-                            onClick={() => setShowMentionPicker(!showMentionPicker)}
+                            onClick={() => { setShowEmbedPicker(!showEmbedPicker); setShowMentionPicker(false); }}
+                            className="p-1.5 hover:bg-[#EEF0F4] rounded text-[#4B5563]"
+                            title="Embed a document file"
+                        >
+                            <Paperclip size={13} />
+                        </button>
+                        {showEmbedPicker && (
+                            <div className="absolute left-0 top-full mt-1 w-64 bg-white border border-[#E3E6EB] shadow-lg rounded-md py-1 z-30 max-h-60 overflow-y-auto">
+                                <span className="text-[10px] uppercase font-bold text-[#697180] px-3 py-1 block">Embed file</span>
+                                {files.length === 0 ? (
+                                    <p className="px-3 py-2 text-xs text-[#697180]">Upload a document first.</p>
+                                ) : files.map((file) => (
+                                    <button
+                                        key={file.id}
+                                        type="button"
+                                        onClick={() => insertEmbed(file)}
+                                        className="w-full text-left px-3 py-1.5 text-xs text-[#1B1F27] hover:bg-[#F6F7F9] flex items-center gap-2"
+                                    >
+                                        <Paperclip size={12} className="text-[#3B54D6] shrink-0" />
+                                        <span className="truncate flex-1">{file.title}</span>
+                                        <span className="text-[10px] text-[#697180] shrink-0">v{file.version || 1}</span>
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                    <div className="relative">
+                        <button
+                            type="button"
+                            onClick={() => { setShowMentionPicker(!showMentionPicker); setShowEmbedPicker(false); }}
                             className="p-1.5 hover:bg-[#EEF0F4] rounded text-[#3B54D6] flex items-center gap-1 font-bold"
                             title="@Mention user"
                         >
@@ -153,19 +211,21 @@ const RichTextEditor = ({
             {/* Content Area */}
             {mode === 'edit' ? (
                 <textarea
+                    ref={textareaRef}
                     id="rich-text-textarea"
                     value={value}
                     onChange={(e) => onChange(e.target.value)}
                     placeholder={placeholder}
-                    className="w-full p-3 text-sm text-[#1B1F27] outline-none resize-none bg-white font-sans"
+                    className="w-full p-3 text-sm text-[#1B1F27] outline-none resize-y bg-white font-sans"
                     style={{ minHeight }}
                 />
             ) : (
                 <div
-                    className="p-3 text-sm text-[#1B1F27] leading-relaxed overflow-y-auto bg-white custom-scrollbar prose prose-sm max-w-none"
+                    className="p-3 overflow-y-auto bg-white custom-scrollbar"
                     style={{ minHeight }}
-                    dangerouslySetInnerHTML={{ __html: renderMarkdown(value) }}
-                />
+                >
+                    <MarkdownContent text={value} files={files} emptyText={emptyText} />
+                </div>
             )}
         </div>
     );

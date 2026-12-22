@@ -4,6 +4,7 @@ import {
 } from 'lucide-react';
 import api from '../services/api';
 import useAuthStore from '../store/authStore';
+import RichTextEditor from './RichTextEditor';
 import { useConfirm } from './ConfirmModal';
 import { useToast } from './Toast';
 
@@ -11,7 +12,7 @@ const POLL_MS = 2000;
 const AUTOSAVE_MS = 1600;
 const PRESENCE_MS = 5000;
 
-const CollaborativeWikiEditor = ({ page, onSaved, onClose }) => {
+const CollaborativeWikiEditor = ({ page, files = [], onSaved, onClose }) => {
     const { showToast } = useToast();
     const { confirm } = useConfirm();
     const { user } = useAuthStore();
@@ -464,14 +465,15 @@ const CollaborativeWikiEditor = ({ page, onSaved, onClose }) => {
 
                 <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        Markdown Content
+                        Rich Text Content
                     </label>
-                    <textarea
-                        required
-                        rows={16}
+                    <RichTextEditor
                         value={content}
-                        onChange={(e) => handleContentChange(e.target.value)}
-                        className="w-full p-3 border rounded-lg text-sm font-mono leading-relaxed focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        onChange={handleContentChange}
+                        placeholder="Write with headings, tables and file embeds..."
+                        minHeight="320px"
+                        files={files}
+                        emptyText="This article has no content yet."
                     />
                 </div>
                 <p className="text-[11px] text-[#697180]">

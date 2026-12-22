@@ -29,6 +29,8 @@ import {
 } from 'lucide-react';
 import api from '../services/api';
 import CollaborativeWikiEditor from '../components/CollaborativeWikiEditor';
+import MarkdownContent from '../components/MarkdownContent';
+import RichTextEditor from '../components/RichTextEditor';
 import { SkeletonList } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
 import { useConfirm } from '../components/ConfirmModal';
@@ -373,6 +375,10 @@ const Knowledge = () => {
 
     const handleSaveWiki = async (e) => {
         e.preventDefault();
+        if (!wikiForm.content.trim()) {
+            showToast('Write some content before publishing.', 'info');
+            return;
+        }
         try {
             const res = await api.post('/knowledge/wiki/', wikiForm);
             setWikiPages([res.data, ...wikiPages]);
@@ -543,6 +549,7 @@ const Knowledge = () => {
             (d.description && d.description.toLowerCase().includes(docSearch.toLowerCase()))
         )
     );
+    const embedFiles = documents.filter(d => d.file_url);
 
     const childFolders = (parentId) => folders.filter(f => (f.parent_folder || null) === parentId);
     const rootFolders = folders.filter(f => {
@@ -719,6 +726,7 @@ const Knowledge = () => {
                             isEditingWiki ? (
                                 <CollaborativeWikiEditor
                                     page={selectedPage}
+                                    files={embedFiles}
                                     onSaved={(updated) => {
                                         setSelectedPage(updated);
                                         setWikiPages(prev => prev.map(p => p.slug === updated.slug ? updated : p));
@@ -805,9 +813,11 @@ const Knowledge = () => {
                                     </div>
 
                                     {/* Article Body */}
-                                    <div className="prose max-w-none text-[#1B1F27] leading-relaxed whitespace-pre-line text-sm font-sans">
-                                        {selectedPage.content}
-                                    </div>
+                                    <MarkdownContent
+                                        text={selectedPage.content}
+                                        files={embedFiles}
+                                        emptyText="This article has no content yet."
+                                    />
                                 </div>
                             )
                         ) : (
@@ -1039,14 +1049,14 @@ const Knowledge = () => {
                                 </select>
                             </div>
                             <div>
-                                <label className="block text-xs font-semibold text-slate-700 mb-1">Content (Markdown)</label>
-                                <textarea
-                                    required
-                                    rows={10}
-                                    placeholder="Write your article content here..."
+                                <label className="block text-xs font-semibold text-slate-700 mb-1">Content (Rich Text / Markdown)</label>
+                                <RichTextEditor
                                     value={wikiForm.content}
-                                    onChange={e => setWikiForm({ ...wikiForm, content: e.target.value })}
-                                    className="w-full p-3 border rounded-lg text-sm font-mono leading-relaxed focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    onChange={value => setWikiForm({ ...wikiForm, content: value })}
+                                    placeholder="Write with headings, tables and file embeds..."
+                                    minHeight="220px"
+                                    files={embedFiles}
+                                    emptyText="Nothing to preview yet."
                                 />
                             </div>
                             <div className="flex justify-end gap-2 pt-3 border-t">

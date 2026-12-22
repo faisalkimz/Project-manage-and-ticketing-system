@@ -60,7 +60,7 @@ Priority values:
 | ID | Feature | Status | Evidence and gap | Priority |
 |---|---|---|---|---|
 | KN-01 | Deeper document version history UI | Done | Documents now have a version history dialog with every version, uploader, date, file size, version note, download link and a Latest badge. Users can upload a new version with a note and restore an old version as a new latest version. Old versions are hidden from the main document grid and remain in history. Version uploads keep document sharing and links. | P1 |
-| KN-02 | Rich-text documents with tables and file embeds | Partial | Markdown editor supports common formatting. Full rich documents with embedded files and tables are not present. | P1 |
+| KN-02 | Rich-text documents with tables and file embeds | Done | Wiki editors now use a shared rich text toolbar with headings, bold, italic, links, code, lists, tables and file embeds. Users can insert a table or pick a vault document to embed. Preview and article view render headings, tables, links and safe images. Embedded files show as a file card or image with a download link. File embeds only resolve for documents the user can see. | P1 |
 | KN-03 | Document templates | Missing | No document template model or UI found. | P1 |
 | KN-04 | Real-time collaborative document editing | Done | Wiki pages now have a Live Editor with autosave, live updates from teammates, editor presence and revision conflict handling. Stale saves return 409 with the latest content, so the user can load it or save a draft on top. A teammate's autosaved draft stays in version history when another user saves on top. Final saves record a version. Closing with unsaved changes asks for confirmation. | P2 |
 | KN-05 | Clear document to task and project linking UI | Done | Documents can link to a visible project or task during upload or from the document card. Cards show the linked target with a direct link to the project or task. Users can change or remove the link. Wiki pages can link to a project from the article view or the create form. Link choices are limited to projects and tasks the user can open. | P1 |
@@ -153,7 +153,7 @@ Priority values:
 - [ ] TK-03 Single-task archive and unarchive
 - [ ] VW-01 Saved board, list and table filters
 - [x] KN-01 Document version history UI
-- [ ] KN-02 Rich-text documents with tables and embeds
+- [x] KN-02 Rich-text documents with tables and embeds
 - [ ] KN-03 Document templates
 - [x] KN-05 Document linking UI
 - [ ] AU-01 Form, approval and overdue triggers
@@ -208,4 +208,5 @@ Add one line for each feature when it is finished. Include the commit and the ch
 | 2026-12-22 | CL-02 | Added channel guide, clearer chat/DM/comment/announcement labels and a new DM picker | 64d0937 | Frontend build passes, browser check done |
 | 2026-12-22 | KN-04 | Added live collaborative wiki editing with revision conflict checks, autosave, live updates and editor presence | 92c77c3 | Backend tests pass, frontend build passes, browser check done |
 | 2026-12-22 | KN-05 | Added document link controls for projects and tasks plus wiki project linking | fef20d6 | Backend tests pass, frontend build passes, browser check done |
-| 2026-12-22 | KN-01 | Added document version history dialog, upload notes, download links, old-version restore and latest-only grid | uncommitted | Backend tests pass, frontend build passes, browser check done |
+| 2026-12-22 | KN-01 | Added document version history dialog, upload notes, download links, old-version restore and latest-only grid | 37f1346 | Backend tests pass, frontend build passes, browser check done |
+| 2026-12-22 | KN-02 | Added rich text toolbar, table insertion, file embeds, safe Markdown renderer and wiki viewer support | uncommitted | Frontend build passes, browser check done |
