@@ -534,7 +534,15 @@ class WorkspaceViewSet(viewsets.ModelViewSet):
         from .models import Workspace
         from django.db.models import Q
         user = self.request.user
-        return Workspace.objects.filter(Q(owner=user) | Q(members=user)).distinct().order_by('name')
+        company_filter = Q(enterprise=user.enterprise) if user.enterprise_id else Q(enterprise__isnull=True)
+        return (
+            Workspace.objects.filter(company_filter)
+            .filter(Q(owner=user) | Q(members=user))
+            .select_related('owner')
+            .prefetch_related('members')
+            .distinct()
+            .order_by('name')
+        )
 
     def _can_manage(self, workspace):
         user = self.request.user

@@ -173,11 +173,59 @@ class OAuthConnectionSerializer(serializers.ModelSerializer):
 
 
 class WorkspaceSerializer(serializers.ModelSerializer):
+    slug = serializers.SlugField(required=False, allow_blank=True)
+    owner_details = serializers.SerializerMethodField()
+    members_details = serializers.SerializerMethodField()
+    member_count = serializers.SerializerMethodField()
+    is_owner = serializers.SerializerMethodField()
+
     class Meta:
         from .models import Workspace
         model = Workspace
-        fields = ['id', 'name', 'slug', 'description', 'owner', 'members', 'created_at']
+        fields = [
+            'id', 'name', 'slug', 'description', 'owner', 'members',
+            'owner_details', 'members_details', 'member_count', 'is_owner',
+            'created_at',
+        ]
         read_only_fields = ['owner', 'created_at']
+
+    def _user_row(self, user):
+        return {
+            'id': user.id,
+            'username': user.username,
+            'email': user.email,
+            'role': user.role,
+            'department': user.department,
+        }
+
+    def get_owner_details(self, obj):
+        return self._user_row(obj.owner) if obj.owner else None
+
+    def get_members_details(self, obj):
+        return [self._user_row(member) for member in obj.members.all()]
+
+    def get_member_count(self, obj):
+        return obj.members.count()
+
+    def get_is_owner(self, obj):
+        request = self.context.get('request')
+        if not request or not request.user.is_authenticated:
+            return False
+        return request.user.is_superuser or obj.owner_id == request.user.id
+
+    def create(self, validated_data):
+        from django.utils.text import slugify
+        from .models import Workspace
+
+        if not validated_data.get('slug'):
+            base = slugify(validated_data.get('name', '')) or 'workspace'
+            candidate = base
+            suffix = 2
+            while Workspace.objects.filter(slug=candidate).exists():
+                candidate = f'{base}-{suffix}'
+                suffix += 1
+            validated_data['slug'] = candidate
+        return super().create(validated_data)
 
 
 class UserSessionSerializer(serializers.ModelSerializer):

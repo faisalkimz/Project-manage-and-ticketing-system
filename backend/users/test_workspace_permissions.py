@@ -81,6 +81,33 @@ class WorkspacePermissionTests(APITestCase):
         self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
         self.assertFalse(Workspace.objects.filter(slug='leaky-workspace').exists())
 
+    def test_list_includes_member_and_owner_details(self):
+        self.client.force_authenticate(user=self.owner)
+        res = self.client.get('/api/users/workspaces/')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        row = res.data[0]
+        self.assertEqual(row['member_count'], 2)
+        self.assertTrue(row['is_owner'])
+        self.assertEqual(row['owner_details']['username'], 'ws_owner')
+        self.assertEqual(
+            sorted(m['username'] for m in row['members_details']),
+            ['ws_member', 'ws_owner'],
+        )
+
+    def test_create_without_slug_makes_unique_slugs(self):
+        self.client.force_authenticate(user=self.owner)
+        first = self.client.post(
+            '/api/users/workspaces/', {'name': 'Field Ops'}, format='json',
+        )
+        second = self.client.post(
+            '/api/users/workspaces/', {'name': 'Field Ops'}, format='json',
+        )
+        self.assertEqual(first.status_code, status.HTTP_201_CREATED, first.data)
+        self.assertEqual(second.status_code, status.HTTP_201_CREATED, second.data)
+        self.assertEqual(first.data['slug'], 'field-ops')
+        self.assertEqual(second.data['slug'], 'field-ops-2')
+        self.assertEqual(first.data['owner_details']['username'], 'ws_owner')
+
     def test_owner_can_delete_the_workspace(self):
         self.client.force_authenticate(user=self.owner)
         res = self.client.delete(f'/api/users/workspaces/{self.workspace.id}/')

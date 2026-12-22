@@ -5,6 +5,7 @@ import useAuthStore from '../store/authStore';
 import api from '../services/api';
 import { apiDocsUrl, mediaUrl } from '../services/urls';
 import { usePresence } from './PresenceProvider';
+import WorkspaceSwitcher from './WorkspaceSwitcher';
 
 /**
  * Global application chrome: one persistent place for search, incoming
@@ -41,6 +42,7 @@ const TopBar = ({ onOpenSearch }) => {
 
     return (
         <header className="sticky top-0 z-40 h-11 bg-white/90 backdrop-blur border-b border-[#E3E6EB] flex items-center gap-3 px-4 md:px-7">
+            <WorkspaceSwitcher />
             <button
                 onClick={onOpenSearch}
                 className="group flex items-center gap-2 h-7 w-full max-w-[380px] px-2 rounded border border-transparent hover:border-[#D5D9E0] hover:bg-[#F6F7F9] text-[#9AA2B1] hover:text-[#697180] transition-colors"

@@ -7,6 +7,7 @@ import Dashboard from './pages/Dashboard';
 import Projects from './pages/Projects';
 import ProjectDetails from './pages/ProjectDetails';
 import Workspace from './pages/Workspace';
+import Workspaces from './pages/Workspaces';
 import Tickets from './pages/Tickets';
 import TicketDetails from './pages/TicketDetails';
 import Team from './pages/Team';
@@ -199,6 +200,7 @@ function App() {
             <Route path="projects/:id/tasks/:taskId" element={<ProtectedRoute><ProjectDetails /></ProtectedRoute>} />
             <Route path="portfolios" element={<ProtectedRoute><Portfolios /></ProtectedRoute>} />
             <Route path="portfolios/:id" element={<ProtectedRoute><PortfolioDetails /></ProtectedRoute>} />
+            <Route path="workspaces" element={<ProtectedRoute><Workspaces /></ProtectedRoute>} />
             <Route path="workspace/:id" element={<ProtectedRoute><Workspace /></ProtectedRoute>} />
             <Route path="tickets" element={<ProtectedRoute><Tickets /></ProtectedRoute>} />
             <Route path="tickets/:id" element={<ProtectedRoute><TicketDetails /></ProtectedRoute>} />

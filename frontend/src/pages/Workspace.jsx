@@ -1,30 +1,41 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { Layout, Settings, Plus } from 'lucide-react';
+import { Layout, Settings, Plus, Users, Check } from 'lucide-react';
 import api from '../services/api';
-import useAuthStore from '../store/authStore';
 import { SkeletonBoard } from '../components/Skeleton';
+import useWorkspaceStore from '../store/workspaceStore';
+import { useToast } from '../components/Toast';
 
 const Workspace = () => {
     const { id } = useParams();
-    const { user } = useAuthStore();
+    const { showToast } = useToast();
+    const { activeWorkspaceId, setActiveWorkspace, fetchWorkspaces, loaded } = useWorkspaceStore();
     const [workspace, setWorkspace] = useState(null);
     const [loading, setLoading] = useState(true);
-    const [activeTab, setActiveTab] = useState('Projects');
+    const [activeTab, setActiveTab] = useState('Overview');
 
     useEffect(() => {
+        if (!loaded) fetchWorkspaces().catch(() => {});
         const fetchWorkspace = async () => {
+            setLoading(true);
             try {
-                const res = await api.get(`/users/teams/${id}/`);
+                const res = await api.get(`/users/workspaces/${id}/`);
                 setWorkspace(res.data);
             } catch (error) {
                 console.error('Failed to fetch workspace', error);
+                setWorkspace(null);
             } finally {
                 setLoading(false);
             }
         };
         fetchWorkspace();
-    }, [id]);
+    }, [id, loaded, fetchWorkspaces]);
+
+    const switchToWorkspace = () => {
+        if (!workspace) return;
+        setActiveWorkspace(workspace.id);
+        showToast(`Switched to ${workspace.name}.`, 'success');
+    };
 
     if (loading) return (
         <div className="p-8 bg-[#FBFBFC] min-h-screen">
@@ -35,40 +46,22 @@ const Workspace = () => {
     if (!workspace) return (
         <div className="p-12 text-center">
             <h2 className="text-[20px] font-semibold text-[#1B1F27]">Workspace not found</h2>
-            <Link to="/" className="text-[#3B54D6] hover:underline mt-4 inline-block">Back to Dashboard</Link>
+            <Link to="/workspaces" className="text-[#3B54D6] hover:underline mt-4 inline-block">Back to Workspaces</Link>
         </div>
     );
 
-    const getWorkspaceStyle = (name) => {
-        const lowerName = name.toLowerCase();
-        if (lowerName.includes('engineering')) return {
-            from: '#3B54D6', to: '#2E42B4',
-            accent: 'bg-[#EAEDFB] text-[#3B54D6]',
-            banner: 'bg-gradient-to-r from-[#3B54D6] to-[#2E42B4]'
-        };
-        if (lowerName.includes('design')) return {
-            from: '#C24734', to: '#9E3523',
-            accent: 'bg-[#FBEAE7] text-[#9E3523]',
-            banner: 'bg-gradient-to-r from-[#C24734] to-[#9E3523]'
-        };
-        if (lowerName.includes('success') || lowerName.includes('customer')) return {
-            from: '#00875A', to: '#1F6B4A',
-            accent: 'bg-[#E6F4EC] text-[#1F6B4A]',
-            banner: 'bg-gradient-to-r from-[#00875A] to-[#1F6B4A]'
-        };
-        return {
-            from: '#3B54D6', to: '#026AA7',
-            accent: 'bg-[#E6F0F7] text-[#3B54D6]',
-            banner: 'bg-gradient-to-r from-[#3B54D6] to-[#026AA7]'
-        };
+    const style = {
+        from: '#3B54D6',
+        accent: 'bg-[#EAEDFB] text-[#3B54D6]',
+        banner: 'bg-gradient-to-r from-[#3B54D6] to-[#2E42B4]',
     };
-
-    const style = getWorkspaceStyle(workspace.name);
     const initials = workspace.name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
+    const isActive = workspace.id === activeWorkspaceId;
+    const members = workspace.members_details || [];
+    const owner = workspace.owner_details;
 
     return (
         <div className="min-h-screen bg-[#FBFBFC]">
-            {/* Workspace Hero Banner */}
             <div className={`h-32 ${style.banner} w-full`} />
 
             <div className="bg-white border-b border-[#E3E6EB] -mt-12">
@@ -81,40 +74,51 @@ const Workspace = () => {
                             {initials}
                         </div>
                         <div className="flex-1 pb-2">
-                            <div className="flex items-center justify-between mb-2">
+                            <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
                                 <div className="flex items-center gap-3">
                                     <h1 className="text-[20px] font-semibold text-[#1B1F27]">{workspace.name}</h1>
                                     <span className={`px-2 py-0.5 rounded-sm text-[10px] font-bold uppercase tracking-wider ${style.accent}`}>
                                         Workspace
                                     </span>
+                                    {isActive && (
+                                        <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase text-[#00875A]">
+                                            <Check size={11} /> Current
+                                        </span>
+                                    )}
                                 </div>
-                                <div className="flex gap-2">
+                                <div className="flex flex-wrap gap-2">
+                                    {!isActive && (
+                                        <button
+                                            type="button"
+                                            onClick={switchToWorkspace}
+                                            className="flex items-center gap-2 px-3 py-1.5 bg-[#3B54D6] hover:bg-[#2E42B4] text-white rounded-sm text-xs font-bold transition-colors"
+                                        >
+                                            Switch to this workspace
+                                        </button>
+                                    )}
+                                    <Link to="/workspaces" className="flex items-center gap-2 px-3 py-1.5 bg-[#EEF0F4] hover:bg-[#E3E6EB] text-[#1B1F27] rounded-sm text-xs font-bold transition-colors">
+                                        All workspaces
+                                    </Link>
                                     <Link to="/team?invite=1" className="flex items-center gap-2 px-3 py-1.5 bg-[#EEF0F4] hover:bg-[#E3E6EB] text-[#1B1F27] rounded-sm text-xs font-bold transition-colors">
                                         <Plus size={14} />
                                         Invite
                                     </Link>
-                                    <Link to="/settings" className="flex items-center gap-2 px-3 py-1.5 bg-[#EEF0F4] hover:bg-[#E3E6EB] text-[#1B1F27] rounded-sm text-xs font-bold transition-colors">
-                                        <Settings size={14} />
-                                        Settings
-                                    </Link>
                                 </div>
                             </div>
                             <p className="text-[#697180] text-sm max-w-2xl">
-                                {workspace.description || "The central hub for all our projects and team collaboration."}
+                                {workspace.description || 'No description yet.'}
                             </p>
                         </div>
                     </div>
                 </div>
 
-                {/* Navigation Tabs */}
                 <div className="max-w-6xl mx-auto px-6">
                     <div className="flex gap-8 border-b border-transparent">
-                        {['Projects', 'Members', 'Settings'].map(tab => (
+                        {['Overview', 'Members', 'Settings'].map(tab => (
                             <button
                                 key={tab}
                                 onClick={() => setActiveTab(tab)}
-                                className={`pb-3 text-sm font-medium border-b-2 transition-colors ${activeTab === tab ? 'border-[#3B54D6] text-[#3B54D6]' : 'border-transparent text-[#697180] hover:text-[#1B1F27]'
-                                    }`}
+                                className={`pb-3 text-sm font-medium border-b-2 transition-colors ${activeTab === tab ? 'border-[#3B54D6] text-[#3B54D6]' : 'border-transparent text-[#697180] hover:text-[#1B1F27]'}`}
                             >
                                 {tab}
                             </button>
@@ -125,50 +129,42 @@ const Workspace = () => {
 
             <div className="max-w-6xl mx-auto px-6 py-10">
                 <div className="grid grid-cols-1 lg:grid-cols-4 gap-10">
-                    {/* Main Content */}
                     <div className="lg:col-span-3 space-y-10">
-                        {activeTab === 'Projects' ? (
+                        {activeTab === 'Overview' && (
                             <section>
-                                <div className="flex items-center justify-between mb-6">
-                                    <h2 className="text-lg font-semibold text-[#1B1F27] flex items-center gap-2">
-                                        <Layout size={20} className="text-[#697180]" />
-                                        Projects
-                                    </h2>
-                                    <Link to="/projects?create=1" className="text-sm font-bold text-[#3B54D6] hover:underline flex items-center gap-1">
-                                        <Plus size={16} />
-                                        New project
-                                    </Link>
-                                </div>
-
+                                <h2 className="text-lg font-semibold text-[#1B1F27] flex items-center gap-2 mb-6">
+                                    <Layout size={20} className="text-[#697180]" />
+                                    Overview
+                                </h2>
                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                    {workspace.projects_details?.map((project) => (
-                                        <Link
-                                            key={project.id}
-                                            to={`/projects/${project.id}`}
-                                            className="group relative h-28 rounded-sm overflow-hidden shadow-sm hover:shadow-md transition-all p-4 flex flex-col justify-between"
-                                            style={{ backgroundColor: project.background_color || '#3B54D6' }}
-                                        >
-                                            <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors" />
-                                            <div className="relative z-10">
-                                                <h3 className="text-white font-bold text-base leading-tight">{project.name}</h3>
-                                            </div>
-                                            <div className="relative z-10 flex items-center justify-between text-white/90 text-xs font-medium">
-                                                <span>{project.task_stats?.total || 0} tasks</span>
-                                                <div className="flex items-center gap-1">
-                                                    <div className="w-1.5 h-1.5 rounded-full bg-white" />
-                                                    {project.task_stats?.percentage || 0}%
-                                                </div>
-                                            </div>
-                                        </Link>
-                                    ))}
-
-                                    <Link to="/projects?create=1" className="h-28 border-2 border-dashed border-[#E3E6EB] rounded-sm flex flex-col items-center justify-center gap-1.5 text-[#697180] hover:border-[#3B54D6] hover:text-[#3B54D6] hover:bg-[#F6F7F9] transition-all">
-                                        <Plus size={20} />
-                                        <span className="text-xs font-bold uppercase tracking-wider">Create project</span>
-                                    </Link>
+                                    <div className="bg-white border border-[#E3E6EB] rounded p-5">
+                                        <p className="text-xs font-semibold uppercase text-[#697180]">Owner</p>
+                                        <p className="text-sm font-semibold text-[#1B1F27] mt-2">{owner?.username || '—'}</p>
+                                        <p className="text-xs text-[#697180] truncate">{owner?.email || ''}</p>
+                                    </div>
+                                    <div className="bg-white border border-[#E3E6EB] rounded p-5">
+                                        <p className="text-xs font-semibold uppercase text-[#697180]">Members</p>
+                                        <p className="text-2xl font-bold text-[#1B1F27] mt-1">{workspace.member_count ?? members.length}</p>
+                                    </div>
+                                    <div className="bg-white border border-[#E3E6EB] rounded p-5">
+                                        <p className="text-xs font-semibold uppercase text-[#697180]">Created</p>
+                                        <p className="text-sm font-semibold text-[#1B1F27] mt-2">
+                                            {workspace.created_at ? new Date(workspace.created_at).toLocaleDateString() : '—'}
+                                        </p>
+                                    </div>
+                                </div>
+                                <div className="bg-white border border-[#E3E6EB] rounded p-5 mt-4">
+                                    <h3 className="text-sm font-semibold text-[#1B1F27] mb-3">Next steps</h3>
+                                    <div className="flex flex-wrap gap-2">
+                                        <Link to="/projects?create=1" className="trello-btn trello-btn-primary">New project</Link>
+                                        <Link to="/team?invite=1" className="trello-btn">Invite members</Link>
+                                        <Link to="/workspaces?create=1" className="trello-btn">Create another workspace</Link>
+                                    </div>
                                 </div>
                             </section>
-                        ) : activeTab === 'Members' ? (
+                        )}
+
+                        {activeTab === 'Members' && (
                             <section>
                                 <div className="flex items-center justify-between mb-6">
                                     <h2 className="text-lg font-semibold text-[#1B1F27]">Workspace Members</h2>
@@ -184,10 +180,12 @@ const Workspace = () => {
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-[#E3E6EB]">
-                                            {workspace.members_details?.map(m => (
+                                            {members.map(m => (
                                                 <tr key={m.id} className="hover:bg-[#F6F7F9] transition-colors">
                                                     <td className="px-6 py-4 flex items-center gap-3">
-                                                        <div className="w-8 h-8 rounded-full bg-[#EEF0F4] flex items-center justify-center text-xs font-bold">{m.username[0].toUpperCase()}</div>
+                                                        <div className="w-8 h-8 rounded-full bg-[#EEF0F4] flex items-center justify-center text-xs font-bold">
+                                                            {(m.username?.[0] || 'U').toUpperCase()}
+                                                        </div>
                                                         <div>
                                                             <p className="text-sm font-bold text-[#1B1F27]">{m.username}</p>
                                                             <p className="text-xs text-[#697180]">{m.email}</p>
@@ -207,7 +205,9 @@ const Workspace = () => {
                                     </table>
                                 </div>
                             </section>
-                        ) : (
+                        )}
+
+                        {activeTab === 'Settings' && (
                             <section className="bg-white border border-[#E3E6EB] rounded-sm p-12 text-center text-[#697180]">
                                 <Settings size={48} className="mx-auto mb-4 opacity-20" />
                                 <h3 className="text-lg font-semibold mb-1">Workspace Settings</h3>
@@ -219,22 +219,16 @@ const Workspace = () => {
                         )}
                     </div>
 
-                    {/* Right Sidebar */}
                     <div className="space-y-8">
                         <section className="bg-white border border-[#E3E6EB] rounded-sm p-5 shadow-sm">
                             <h3 className="text-xs font-bold text-[#697180] uppercase tracking-wider mb-4">Workspace Quick Stats</h3>
                             <div className="space-y-4">
                                 <div className="flex items-center justify-between">
-                                    <span className="text-sm text-[#697180]">Total Projects</span>
-                                    <span className="text-sm font-bold text-[#1B1F27]">{workspace.projects_details?.length || 0}</span>
-                                </div>
-                                <div className="flex items-center justify-between">
-                                    <span className="text-sm text-[#697180]">Active Members</span>
-                                    <span className="text-sm font-bold text-[#1B1F27]">{workspace.member_count}</span>
+                                    <span className="text-sm text-[#697180] flex items-center gap-1.5"><Users size={14} /> Members</span>
+                                    <span className="text-sm font-bold text-[#1B1F27]">{workspace.member_count ?? members.length}</span>
                                 </div>
                             </div>
                         </section>
-
                     </div>
                 </div>
             </div>

@@ -1,0 +1,201 @@
+# Open Feature Gaps - December 2026
+
+This document lists every feature that is **partial** or **missing** in Kimz-PMS.
+It comes from the code audit done on 21 December 2026.
+
+Use the checkboxes to track work. Mark a feature done only when code, tests and UI check pass.
+
+Status values:
+- **Partial** - some code or UI exists, but a key part is missing.
+- **Missing** - no working implementation found.
+
+Priority values:
+- **P0** - needed before the app is fully ready.
+- **P1** - needed to compete with tools like ClickUp, Asana, Jira and Linear.
+- **P2** - advanced or long-term value.
+
+---
+
+## A. Workspace and organisation
+
+| ID | Feature | Status | Evidence and gap | Priority |
+|---|---|---|---|---|
+| WS-01 | Multiple workspace switcher and workspace list | Done | Workspace list page at `/workspaces`, top bar switcher, create flow, active workspace saved in the browser, and workspace page now uses the workspace API. | P0 |
+| WS-02 | Workspace creation and settings page in navigation | Partial | Enterprise settings exist. Workspace create API exists. No full workspace settings page in the main navigation. | P1 |
+| WS-03 | Workspace archive and recovery | Missing | No workspace archive, delete or restore path found. | P2 |
+
+## B. Project management
+
+| ID | Feature | Status | Evidence and gap | Priority |
+|---|---|---|---|---|
+| PR-01 | Direct duplicate project action | Partial | Templates can be saved and applied. No direct duplicate-project action found. | P1 |
+| PR-02 | Cross-project reporting by portfolio or program | Partial | Reports have a project filter and all-project health view. No dedicated portfolio report page was verified. | P1 |
+| PR-03 | Critical path planning | Missing | No critical path calculation found. | P2 |
+| PR-04 | Baseline schedules | Missing | No baseline snapshot or baseline comparison found. | P2 |
+
+## C. Task management
+
+| ID | Feature | Status | Evidence and gap | Priority |
+|---|---|---|---|---|
+| TK-01 | Full rich-text task description | Partial | `RichTextEditor` supports markdown formatting. It is not a full block editor. | P1 |
+| TK-02 | Bulk edit for more task fields | Partial | Bulk bar covers status move, archive and delete. No general bulk field edit found. | P1 |
+| TK-03 | Single-task archive and unarchive | Partial | Bulk archive and archived filtering exist. No single-task archive button found in task detail. | P1 |
+| TK-04 | Cross-project task relationships | Missing | Task dependencies exist, but no clear cross-project task link feature found. | P2 |
+
+## D. Project views
+
+| ID | Feature | Status | Evidence and gap | Priority |
+|---|---|---|---|---|
+| VW-01 | Saved view preferences for boards, lists and tables | Partial | Saved search views exist. Per-view board/list filter persistence not found. | P1 |
+
+## E. Collaboration
+
+| ID | Feature | Status | Evidence and gap | Priority |
+|---|---|---|---|---|
+| CL-01 | Real push notification delivery | Partial | Preference and device models exist. Frontend test uses the browser Notification API. Full web push delivery is not confirmed. | P0 |
+| CL-02 | Clearer split between chat, DMs, comments and announcements | Partial | Each channel has a purpose, but the UI can feel fragmented. | P2 |
+
+## F. Documents and knowledge
+
+| ID | Feature | Status | Evidence and gap | Priority |
+|---|---|---|---|---|
+| KN-01 | Deeper document version history UI | Partial | Document version fields and `create_version` API exist. UI is lighter than wiki history. | P1 |
+| KN-02 | Rich-text documents with tables and file embeds | Partial | Markdown editor supports common formatting. Full rich documents with embedded files and tables are not present. | P1 |
+| KN-03 | Document templates | Missing | No document template model or UI found. | P1 |
+| KN-04 | Real-time collaborative document editing | Missing | No shared editing or conflict handling found. | P2 |
+| KN-05 | Clear document to task and project linking UI | Partial | Generic content attachment exists. Full linking controls are limited. | P1 |
+
+## G. Automation and workflows
+
+| ID | Feature | Status | Evidence and gap | Priority |
+|---|---|---|---|---|
+| AU-01 | Triggers for form submitted, approval granted and overdue | Partial | Current triggers cover created, updated, status, priority, assignment, comment, due date, scheduled and webhook. The listed triggers are missing. | P1 |
+| AU-02 | Actions for add label and update project details | Partial | Current actions cover status, priority, due date, assign, notify, create task and webhook or Slack. The listed actions are missing. | P1 |
+| AU-03 | Retry handling for all workflow actions | Partial | Webhooks have retries. General workflow action retry is limited. | P1 |
+
+## H. Dashboards and reporting
+
+| ID | Feature | Status | Evidence and gap | Priority |
+|---|---|---|---|---|
+| DA-01 | Arbitrary custom dashboard widgets and chart setup | Partial | `CustomDashboard.jsx` has 4 fixed widget IDs and saves the selected widgets. No full widget builder or chart configuration. | P1 |
+| DA-02 | Separate personal, team and executive dashboards | Partial | Global Dashboard, Reports and CustomDashboard exist. Distinct role-based executive and team dashboard pages are limited. | P1 |
+
+## I. Time and resources
+
+| ID | Feature | Status | Evidence and gap | Priority |
+|---|---|---|---|---|
+| TR-01 | Holidays in workload and capacity calculations | Partial | `ResourceHoliday` model, API and Settings UI exist. Use in workload calculations is not clear. | P1 |
+| TR-02 | Over-allocation warnings | Partial | Workload bars show utilization. No clear hard over-allocation warning or block. | P1 |
+
+## J. Forms and approvals
+
+| ID | Feature | Status | Evidence and gap | Priority |
+|---|---|---|---|---|
+| FM-01 | Form assignment and routing rules | Missing | Form has project and priority only. No assignee or routing rule field found. | P0 |
+| FM-02 | Approval step for form submissions | Partial | General Approvals exist for tasks, projects, documents and timesheets. No form-submission approval path found. | P1 |
+| FM-03 | Form request categories and routing | Partial | Target type task or ticket and project selection exist. No dedicated request category routing. | P1 |
+
+## K. Search, filtering and navigation
+
+| ID | Feature | Status | Evidence and gap | Priority |
+|---|---|---|---|---|
+| SE-01 | Saved board, list and table filters | Partial | Saved views exist for search and Jira mapping. Board and list filters are not saved. | P1 |
+| SE-02 | Unified favourites list | Partial | Project star, wiki pin, task and project watch exist. No single favourites page. | P1 |
+| SE-03 | More keyboard shortcuts | Partial | Ctrl or Cmd plus K opens search. Few other shortcuts found. | P1 |
+| SE-04 | Quick task creation from command palette | Partial | AI workspace can propose task creation. No direct quick-create control in the command palette. | P1 |
+| SE-05 | Breadcrumbs on all main pages | Partial | Some headers show path text. Not consistent across all pages. | P2 |
+
+## L. Integrations and extensibility
+
+| ID | Feature | Status | Evidence and gap | Priority |
+|---|---|---|---|---|
+| IN-01 | Bitbucket integration | Missing | No provider or sync code found. | P2 |
+| IN-02 | Full Slack app sync | Partial | Incoming webhook sending and test endpoint exist. No full Slack OAuth app sync. | P2 |
+| IN-03 | Microsoft Teams integration | Missing | No backend provider found. | P2 |
+| IN-04 | Google Drive integration | Missing | No backend provider found. | P2 |
+| IN-05 | Dropbox integration | Missing | No backend provider found. | P2 |
+| IN-06 | Honest integration status on app cards | Partial | GitHub, GitLab, Slack and Jira cards connect by storing an OAuth token. Real sync uses separate calendar and repository panels. Jira is import only, not bi-directional. | P0 |
+
+## M. AI capabilities
+
+| ID | Feature | Status | Evidence and gap | Priority |
+|---|---|---|---|---|
+| AI-01 | AI project plan from a project description | Partial | Suggest-tasks exists. No dedicated full project-plan generator found. | P2 |
+| AI-02 | AI meeting action-item extraction | Missing | Meeting notes exist, but no AI extraction endpoint found. | P2 |
+| AI-03 | AI automation rule suggestions | Missing | No AI automation suggestion feature found. | P2 |
+| AI-04 | Clear fallback mode when no AI key is set | Partial | `AIService` falls back to rule-based output if OpenAI is not configured. UI should clearly show when real AI is off. | P1 |
+
+## N. Security, quality and administration
+
+| ID | Feature | Status | Evidence and gap | Priority |
+|---|---|---|---|---|
+| SQ-01 | Full responsive and accessibility audit | Partial | Mobile nav and responsive classes exist. No full accessibility or device audit done. | P0 |
+| SQ-02 | Security verification for CSRF, XSS and injection | Partial | React escaping and Django ORM usage are present. No dedicated security scan done. | P1 |
+| SQ-03 | Native mobile application | Missing | Responsive web and mobile navigation exist. No native app found. | P2 |
+
+---
+
+## Suggested working order
+
+### P0 first
+- [x] WS-01 Multiple workspace switcher and workspace list
+- [ ] CL-01 Real push notification delivery
+- [ ] FM-01 Form assignment and routing rules
+- [ ] IN-06 Honest integration status on app cards
+- [ ] SQ-01 Full responsive and accessibility audit
+
+### P1 next
+- [ ] WS-02 Workspace settings page
+- [ ] PR-01 Duplicate project action
+- [ ] PR-02 Cross-project portfolio reporting
+- [ ] TK-01 Full rich-text task description
+- [ ] TK-02 Bulk edit more task fields
+- [ ] TK-03 Single-task archive and unarchive
+- [ ] VW-01 Saved board, list and table filters
+- [ ] KN-01 Document version history UI
+- [ ] KN-02 Rich-text documents with tables and embeds
+- [ ] KN-03 Document templates
+- [ ] KN-05 Document linking UI
+- [ ] AU-01 Form, approval and overdue triggers
+- [ ] AU-02 Add label and project update actions
+- [ ] AU-03 Workflow action retries
+- [ ] DA-01 Custom dashboard widgets
+- [ ] DA-02 Personal, team and executive dashboards
+- [ ] TR-01 Holidays in workload calculations
+- [ ] TR-02 Over-allocation warnings
+- [ ] FM-02 Form submission approval
+- [ ] FM-03 Form request categories
+- [ ] SE-01 Saved filters
+- [ ] SE-02 Favourites page
+- [ ] SE-03 More keyboard shortcuts
+- [ ] SE-04 Quick task creation
+- [ ] AI-04 Clear AI fallback mode
+- [ ] SQ-02 Security verification
+
+### P2 later
+- [ ] WS-03 Workspace archive and recovery
+- [ ] PR-03 Critical path planning
+- [ ] PR-04 Baseline schedules
+- [ ] TK-04 Cross-project task relationships
+- [ ] CL-02 Clearer communication channels
+- [ ] KN-04 Collaborative document editing
+- [ ] SE-05 Breadcrumbs
+- [ ] IN-01 Bitbucket
+- [ ] IN-02 Full Slack app sync
+- [ ] IN-03 Microsoft Teams
+- [ ] IN-04 Google Drive
+- [ ] IN-05 Dropbox
+- [ ] AI-01 AI project plan generator
+- [ ] AI-02 AI meeting action items
+- [ ] AI-03 AI automation suggestions
+- [ ] SQ-03 Native mobile app
+
+---
+
+## Progress log
+
+Add one line for each feature when it is finished. Include the commit and the check result.
+
+| Date | ID | Change | Commit | Check |
+|---|---|---|---|---|
+| 2026-12-22 | WS-01 | Added workspace list, switcher, create flow and workspace API page | uncommitted | Backend tests pass, frontend build passes, browser check done |

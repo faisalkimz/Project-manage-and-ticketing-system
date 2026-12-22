@@ -3,7 +3,7 @@ import {
     Home, Inbox, Briefcase, Layers, MessageSquare, Activity, BarChart, Users,
     PieChart, BookOpen, MessagesSquare, Zap, Cpu, Clock, Settings, Star,
     Menu, X, LogOut, Search, LayoutDashboard, ChevronRight, ClipboardList, Sparkles, CheckSquare,
-    CalendarClock, Trash2
+    CalendarClock, Trash2, Building2
 } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import useAuthStore from '../store/authStore';
@@ -60,6 +60,7 @@ const Sidebar = ({ isOpen, onClose, isMobile, onOpenSearch }) => {
         {
             label: 'Workspace',
             items: [
+                { name: 'Workspaces', path: '/workspaces', icon: Building2 },
                 { name: 'Team', path: '/team', icon: Users, roles: ['ADMIN', 'DEVELOPER', 'PROJECT_MANAGER'] },
                 { name: 'AI Assistant', path: '/assistant', icon: Sparkles },
                 { name: 'Meetings & Check-ins', path: '/meetings', icon: CalendarClock },
