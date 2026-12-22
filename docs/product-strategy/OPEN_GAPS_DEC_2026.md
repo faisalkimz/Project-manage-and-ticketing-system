@@ -62,7 +62,7 @@ Priority values:
 | KN-01 | Deeper document version history UI | Partial | Document version fields and `create_version` API exist. UI is lighter than wiki history. | P1 |
 | KN-02 | Rich-text documents with tables and file embeds | Partial | Markdown editor supports common formatting. Full rich documents with embedded files and tables are not present. | P1 |
 | KN-03 | Document templates | Missing | No document template model or UI found. | P1 |
-| KN-04 | Real-time collaborative document editing | Missing | No shared editing or conflict handling found. | P2 |
+| KN-04 | Real-time collaborative document editing | Done | Wiki pages now have a Live Editor with autosave, live updates from teammates, editor presence and revision conflict handling. Stale saves return 409 with the latest content, so the user can load it or save a draft on top. A teammate's autosaved draft stays in version history when another user saves on top. Final saves record a version. Closing with unsaved changes asks for confirmation. | P2 |
 | KN-05 | Clear document to task and project linking UI | Partial | Generic content attachment exists. Full linking controls are limited. | P1 |
 
 ## G. Automation and workflows
@@ -178,7 +178,7 @@ Priority values:
 - [x] PR-04 Baseline schedules
 - [x] TK-04 Cross-project task relationships
 - [x] CL-02 Clearer communication channels
-- [ ] KN-04 Collaborative document editing
+- [x] KN-04 Collaborative document editing
 - [ ] SE-05 Breadcrumbs
 - [ ] IN-01 Bitbucket
 - [ ] IN-02 Full Slack app sync
@@ -205,4 +205,5 @@ Add one line for each feature when it is finished. Include the commit and the ch
 | 2026-12-22 | PR-03 | Added critical path API and timeline highlights for critical tasks, links and path | 1c2a438 | Backend tests pass, frontend build passes, browser check done |
 | 2026-12-22 | PR-04 | Added baseline snapshot model, comparison API and Baselines tab with schedule variance | c83ddb3 | Backend tests pass, frontend build passes, browser check done |
 | 2026-12-22 | TK-04 | Added cross-project task link search API and task detail links with project labels | a33b6d0 | Backend tests pass, frontend build passes, browser check done |
-| 2026-12-22 | CL-02 | Added channel guide, clearer chat/DM/comment/announcement labels and a new DM picker | uncommitted | Frontend build passes, browser check done |
+| 2026-12-22 | CL-02 | Added channel guide, clearer chat/DM/comment/announcement labels and a new DM picker | 64d0937 | Frontend build passes, browser check done |
+| 2026-12-22 | KN-04 | Added live collaborative wiki editing with revision conflict checks, autosave, live updates and editor presence | uncommitted | Backend tests pass, frontend build passes, browser check done |

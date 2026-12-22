@@ -60,6 +60,7 @@ class WikiPageSerializer(serializers.ModelSerializer):
         read_only_fields = [
             'created_by', 'last_edited_by', 'created_at', 'updated_at',
             'view_count', 'slug', 'deleted_at', 'deleted_by',
+            'edit_revision',
         ]
     
     def get_created_by_details(self, obj):

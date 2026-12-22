@@ -25,6 +25,7 @@ import {
     MessageSquare
 } from 'lucide-react';
 import api from '../services/api';
+import CollaborativeWikiEditor from '../components/CollaborativeWikiEditor';
 import { SkeletonList } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
 import { useConfirm } from '../components/ConfirmModal';
@@ -277,23 +278,12 @@ const Knowledge = () => {
     const handleSaveWiki = async (e) => {
         e.preventDefault();
         try {
-            if (isEditingWiki && selectedPage) {
-                const res = await api.patch(`/knowledge/wiki/${selectedPage.slug}/`, {
-                    title: wikiForm.title,
-                    content: wikiForm.content
-                });
-                setSelectedPage(res.data);
-                setWikiPages(prev => prev.map(p => p.slug === selectedPage.slug ? res.data : p));
-                setIsEditingWiki(false);
-                showToast('Article updated!', 'success');
-            } else {
-                const res = await api.post('/knowledge/wiki/', wikiForm);
-                setWikiPages([res.data, ...wikiPages]);
-                setSelectedPage(res.data);
-                setShowNewWikiModal(false);
-                setWikiForm({ title: '', content: '', parent_page: null, is_public: true });
-                showToast('New wiki article published!', 'success');
-            }
+            const res = await api.post('/knowledge/wiki/', wikiForm);
+            setWikiPages([res.data, ...wikiPages]);
+            setSelectedPage(res.data);
+            setShowNewWikiModal(false);
+            setWikiForm({ title: '', content: '', parent_page: null, is_public: true });
+            showToast('New wiki article published!', 'success');
         } catch (err) {
             console.error('Save wiki failed:', err);
             showToast('Failed to save article', 'error');
@@ -335,13 +325,24 @@ const Knowledge = () => {
     const handleRestoreVersion = async (versionId) => {
         try {
             const res = await api.post(`/knowledge/wiki/${selectedPage.slug}/restore_version/`, {
-                version_id: versionId
+                version_id: versionId,
+                expected_revision: selectedPage.edit_revision,
             });
             setSelectedPage(res.data);
             setWikiPages(prev => prev.map(p => p.slug === selectedPage.slug ? res.data : p));
             setShowVersionsModal(false);
             showToast('Version restored successfully!', 'success');
         } catch (err) {
+            if (err.response?.status === 409) {
+                const latest = err.response.data?.current;
+                if (latest) {
+                    setSelectedPage(latest);
+                    setWikiPages(prev => prev.map(p => p.slug === latest.slug ? latest : p));
+                }
+                showToast('This page changed. Reload the article and try again.', 'error');
+                setShowVersionsModal(false);
+                return;
+            }
             showToast('Failed to restore version', 'error');
         }
     };
@@ -557,49 +558,14 @@ const Knowledge = () => {
                     <div className="lg:col-span-8 bg-white rounded-lg border border-[#E3E6EB] shadow-sm p-6">
                         {selectedPage ? (
                             isEditingWiki ? (
-                                /* EDIT FORM */
-                                <form onSubmit={handleSaveWiki} className="space-y-4">
-                                    <div className="flex items-center justify-between border-b pb-3">
-                                        <h3 className="font-bold text-[#1B1F27] text-lg">Edit Article</h3>
-                                        <div className="flex gap-2">
-                                            <button
-                                                type="button"
-                                                onClick={() => setIsEditingWiki(false)}
-                                                className="px-3 py-1.5 border rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-50"
-                                            >
-                                                Cancel
-                                            </button>
-                                            <button
-                                                type="submit"
-                                                className="px-3 py-1.5 bg-[#3B54D6] text-white rounded-lg text-xs font-semibold hover:bg-[#2E42B4]"
-                                            >
-                                                Save Changes
-                                            </button>
-                                        </div>
-                                    </div>
-
-                                    <div>
-                                        <label className="block text-xs font-semibold text-slate-700 mb-1">Article Title</label>
-                                        <input
-                                            type="text"
-                                            required
-                                            value={wikiForm.title}
-                                            onChange={e => setWikiForm({ ...wikiForm, title: e.target.value })}
-                                            className="w-full px-3 py-2 border rounded-lg text-sm font-bold focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                        />
-                                    </div>
-
-                                    <div>
-                                        <label className="block text-xs font-semibold text-slate-700 mb-1">Markdown Content</label>
-                                        <textarea
-                                            required
-                                            rows={14}
-                                            value={wikiForm.content}
-                                            onChange={e => setWikiForm({ ...wikiForm, content: e.target.value })}
-                                            className="w-full p-3 border rounded-lg text-sm font-mono leading-relaxed focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                        />
-                                    </div>
-                                </form>
+                                <CollaborativeWikiEditor
+                                    page={selectedPage}
+                                    onSaved={(updated) => {
+                                        setSelectedPage(updated);
+                                        setWikiPages(prev => prev.map(p => p.slug === updated.slug ? updated : p));
+                                    }}
+                                    onClose={() => setIsEditingWiki(false)}
+                                />
                             ) : (
                                 /* ARTICLE VIEWER */
                                 <div className="space-y-6">
@@ -639,18 +605,10 @@ const Knowledge = () => {
                                                 <History size={14} /> History
                                             </button>
                                             <button
-                                                onClick={() => {
-                                                    setWikiForm({
-                                                        title: selectedPage.title,
-                                                        content: selectedPage.content,
-                                                        parent_page: selectedPage.parent_page,
-                                                        is_public: selectedPage.is_public
-                                                    });
-                                                    setIsEditingWiki(true);
-                                                }}
+                                                onClick={() => setIsEditingWiki(true)}
                                                 className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-semibold flex items-center gap-1.5"
                                             >
-                                                <Edit3 size={14} /> Edit
+                                                <Edit3 size={14} /> Live edit
                                             </button>
                                             <button
                                                 onClick={() => handleDeleteWiki(selectedPage.slug)}

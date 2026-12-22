@@ -14,6 +14,7 @@ from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
 from core_api.upload_types import check_uploaded_file
 from activity.models import AuditLog
 from core_api.soft_delete import deleted_by_name
+from django.db import transaction
 from django.db.models import Q
 from django.utils.text import slugify
 from users.permissions import is_admin
@@ -317,20 +318,80 @@ class WikiPageViewSet(viewsets.ModelViewSet):
         )
         return Response({'status': 'restored', 'id': page.id, 'slug': page.slug})
 
-    def perform_update(self, serializer):
-        if not self._can_manage(self.get_object()):
-            raise PermissionDenied('Only the author or an allowed editor can edit this page.')
-        self._assert_payload_scope(serializer)
-        page = serializer.save(last_edited_by=self.request.user)
-        
-        # Create version history
-        change_summary = self.request.data.get('change_summary', 'Updated')
+    @staticmethod
+    def _expected_revision(value):
+        if value in (None, ''):
+            return None
+        try:
+            return int(value)
+        except (TypeError, ValueError):
+            from rest_framework.exceptions import ValidationError
+
+            raise ValidationError({'expected_revision': 'Must be an integer.'})
+
+    def _conflict_response(self, page, expected_revision):
+        return Response(
+            {
+                'error': 'This page changed since you started editing.',
+                'code': 'edit_conflict',
+                'expected_revision': expected_revision,
+                'current_revision': page.edit_revision,
+                'current': self.get_serializer(page).data,
+            },
+            status=status.HTTP_409_CONFLICT,
+        )
+
+    def _preserve_autosaved_draft(self, page, user):
+        """Keep a teammate's autosaved content before another user saves over it."""
+        if page.last_edited_by_id is None or page.last_edited_by_id == user.id:
+            return
+        latest = page.versions.first()
+        if latest is not None and latest.content == page.content:
+            return
         WikiPageVersion.objects.create(
             page=page,
             content=page.content,
-            edited_by=self.request.user,
-            change_summary=change_summary
+            edited_by=page.last_edited_by,
+            change_summary=(
+                f'Autosaved draft kept before {user.username} saved a newer change'
+            ),
         )
+
+    def update(self, request, *args, **kwargs):
+        """Save an edit with an optional optimistic lock on edit_revision."""
+        partial = kwargs.pop('partial', False)
+        with transaction.atomic():
+            visible = self.get_object()
+            page = WikiPage.objects.select_for_update().get(pk=visible.pk)
+            if not self._can_manage(page):
+                raise PermissionDenied(
+                    'Only the author or an allowed editor can edit this page.'
+                )
+            expected = self._expected_revision(request.data.get('expected_revision'))
+            if expected is not None and expected != page.edit_revision:
+                return self._conflict_response(page, expected)
+            serializer = self.get_serializer(page, data=request.data, partial=partial)
+            serializer.is_valid(raise_exception=True)
+            self._assert_payload_scope(serializer)
+            autosave = str(request.data.get('autosave', '')).strip().lower() in (
+                '1', 'true', 'yes', 'on',
+            )
+            if not autosave:
+                self._preserve_autosaved_draft(page, request.user)
+            page = serializer.save(
+                last_edited_by=request.user,
+                edit_revision=page.edit_revision + 1,
+            )
+            if not autosave:
+                latest = page.versions.first()
+                if latest is None or latest.content != page.content:
+                    WikiPageVersion.objects.create(
+                        page=page,
+                        content=page.content,
+                        edited_by=request.user,
+                        change_summary=request.data.get('change_summary', 'Updated'),
+                    )
+        return Response(self.get_serializer(page).data)
     
     @action(detail=True, methods=['get'])
     def view(self, request, slug=None):
@@ -365,25 +426,39 @@ class WikiPageViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'])
     def restore_version(self, request, slug=None):
         """Restore wiki page content from a previous version"""
-        page = self.get_object()
-        if not self._can_manage(page):
-            raise PermissionDenied('Only the author or an allowed editor can restore this page.')
-        version_id = request.data.get('version_id')
-        try:
-            version = page.versions.get(id=version_id)
-        except WikiPageVersion.DoesNotExist:
-            return Response({'error': 'Version not found'}, status=status.HTTP_404_NOT_FOUND)
+        with transaction.atomic():
+            visible = self.get_object()
+            page = WikiPage.objects.select_for_update().get(pk=visible.pk)
+            if not self._can_manage(page):
+                raise PermissionDenied(
+                    'Only the author or an allowed editor can restore this page.'
+                )
+            expected = self._expected_revision(request.data.get('expected_revision'))
+            if expected is not None and expected != page.edit_revision:
+                return self._conflict_response(page, expected)
+            version_id = request.data.get('version_id')
+            try:
+                version = page.versions.get(id=version_id)
+            except WikiPageVersion.DoesNotExist:
+                return Response(
+                    {'error': 'Version not found'},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
 
-        page.content = version.content
-        page.last_edited_by = request.user
-        page.save(update_fields=['content', 'last_edited_by', 'updated_at'])
+            self._preserve_autosaved_draft(page, request.user)
+            page.content = version.content
+            page.last_edited_by = request.user
+            page.edit_revision += 1
+            page.save(update_fields=[
+                'content', 'last_edited_by', 'edit_revision', 'updated_at',
+            ])
 
-        WikiPageVersion.objects.create(
-            page=page,
-            content=page.content,
-            edited_by=request.user,
-            change_summary=f"Restored from version #{version.id}"
-        )
+            WikiPageVersion.objects.create(
+                page=page,
+                content=page.content,
+                edited_by=request.user,
+                change_summary=f"Restored from version #{version.id}"
+            )
         return Response(self.get_serializer(page).data)
     
     @action(detail=False, methods=['get'])

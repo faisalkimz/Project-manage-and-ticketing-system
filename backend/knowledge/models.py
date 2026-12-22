@@ -68,6 +68,8 @@ class WikiPage(SoftDeleteModel):
     
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    # Increases on each save, so a stale editor can detect a conflict.
+    edit_revision = models.PositiveIntegerField(default=1)
     
     # Permissions
     is_public = models.BooleanField(default=True)

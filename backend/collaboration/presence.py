@@ -14,7 +14,7 @@ from .models import UserPresence
 ONLINE_WINDOW_SECONDS = 60
 VISIBLE_WINDOW_SECONDS = 300
 TYPING_WINDOW_SECONDS = 6
-ALLOWED_CONTEXT_TYPES = ('team', 'project', 'ticket', 'task', 'dm')
+ALLOWED_CONTEXT_TYPES = ('team', 'project', 'ticket', 'task', 'dm', 'wiki')
 
 
 def _integer(value, field):
@@ -75,6 +75,13 @@ def validate_context(user, context_type='', context_id=None):
             pk=context_id, project__in=projects_for(user)
         ).exists():
             raise PermissionDenied('You do not have access to that task.')
+        return context_type, context_id
+
+    if context_type == 'wiki':
+        from knowledge.access import visible_wiki_pages
+
+        if not visible_wiki_pages(user).filter(pk=context_id).exists():
+            raise PermissionDenied('You do not have access to that wiki page.')
         return context_type, context_id
 
     # Direct message typing context. The target must be a different active
