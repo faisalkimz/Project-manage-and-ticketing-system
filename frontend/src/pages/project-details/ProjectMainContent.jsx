@@ -338,6 +338,11 @@ function PhasesPanel() {
     );
 }
 
+function BaselinesPanel() {
+    const { BaselinesView, project } = useProjectView();
+    return <BaselinesView project={project} />;
+}
+
 export default function ProjectMainContent() {
     const { viewMode } = useProjectView();
 
@@ -360,6 +365,7 @@ export default function ProjectMainContent() {
             {viewMode === 'risks' && <RisksPanel />}
             {viewMode === 'overview' && <OverviewPanel />}
             {viewMode === 'phases' && <PhasesPanel />}
+            {viewMode === 'baselines' && <BaselinesPanel />}
         </main>
     );
 }

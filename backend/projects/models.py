@@ -454,6 +454,53 @@ class Task(models.Model):
         return self.title
 
 
+class ProjectBaseline(models.Model):
+    """A saved schedule snapshot for one project."""
+    project = models.ForeignKey(
+        Project, on_delete=models.CASCADE, related_name='baselines',
+    )
+    name = models.CharField(max_length=255)
+    note = models.TextField(blank=True)
+    project_start_date = models.DateField(null=True, blank=True)
+    project_end_date = models.DateField(null=True, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='created_baselines',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+
+    def __str__(self):
+        return f'{self.project.name} - {self.name}'
+
+
+class BaselineTask(models.Model):
+    """One task row saved inside a project baseline."""
+    baseline = models.ForeignKey(
+        ProjectBaseline, on_delete=models.CASCADE, related_name='tasks',
+    )
+    task = models.ForeignKey(
+        Task, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='baseline_entries',
+    )
+    task_key = models.CharField(max_length=32, blank=True)
+    title = models.CharField(max_length=255)
+    start_date = models.DateTimeField(null=True, blank=True)
+    due_date = models.DateTimeField(null=True, blank=True)
+    status = models.CharField(max_length=50, blank=True)
+    estimated_hours = models.DecimalField(
+        max_digits=6, decimal_places=2, null=True, blank=True,
+    )
+
+    class Meta:
+        ordering = ['id']
+
+    def __str__(self):
+        return f'{self.baseline.name} - {self.title}'
+
+
 class ApprovalRequest(models.Model):
     """A request to approve a project or one of its tasks."""
 

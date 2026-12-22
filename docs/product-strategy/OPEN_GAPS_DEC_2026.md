@@ -31,7 +31,7 @@ Priority values:
 | PR-01 | Direct duplicate project action | Done | Added `duplicate` project API and Duplicate buttons in project settings and project cards. Copies columns, phases, tasks, subtasks, checklists, dependencies, milestones, sprints, goals, releases, risks and member roles. | P1 |
 | PR-02 | Cross-project reporting by portfolio or program | Done | Added `/portfolio-reports` page with portfolio and program scope. Portfolio reports include direct and program projects; program reports cover one program. Added `/api/projects/programs/:id/report/` and portfolio report summary fields. Project settings now link projects to a portfolio or program. | P1 |
 | PR-03 | Critical path planning | Done | Added `/api/projects/projects/:id/critical-path/` with task durations, earliest/latest dates, slack and critical path. Timeline highlights critical tasks, critical dependency arrows and the ordered path. Done tasks in custom done columns are left out. | P2 |
-| PR-04 | Baseline schedules | Missing | No baseline snapshot or baseline comparison found. | P2 |
+| PR-04 | Baseline schedules | Done | Added project baseline snapshots and comparison API. The Baselines tab saves a snapshot, lists saved versions, and compares baseline vs current dates, estimates, added tasks and removed tasks with day variance. | P2 |
 
 ## C. Task management
 
@@ -175,7 +175,7 @@ Priority values:
 ### P2 later
 - [ ] WS-03 Workspace archive and recovery
 - [x] PR-03 Critical path planning
-- [ ] PR-04 Baseline schedules
+- [x] PR-04 Baseline schedules
 - [ ] TK-04 Cross-project task relationships
 - [ ] CL-02 Clearer communication channels
 - [ ] KN-04 Collaborative document editing
@@ -202,4 +202,5 @@ Add one line for each feature when it is finished. Include the commit and the ch
 | 2026-12-22 | WS-02 | Added workspace settings page with details and member management | cdb39c0 | Backend tests pass, frontend build passes, browser check done |
 | 2026-12-22 | PR-01 | Added direct project duplicate API and UI actions | 61e989c | Backend tests pass, frontend build passes, browser check done |
 | 2026-12-22 | PR-02 | Added portfolio and program reports page, program report API and project portfolio/program settings | f508ead | Backend tests pass, frontend build passes, browser check done |
-| 2026-12-22 | PR-03 | Added critical path API and timeline highlights for critical tasks, links and path | uncommitted | Backend tests pass, frontend build passes, browser check done |
+| 2026-12-22 | PR-03 | Added critical path API and timeline highlights for critical tasks, links and path | 1c2a438 | Backend tests pass, frontend build passes, browser check done |
+| 2026-12-22 | PR-04 | Added baseline snapshot model, comparison API and Baselines tab with schedule variance | uncommitted | Backend tests pass, frontend build passes, browser check done |

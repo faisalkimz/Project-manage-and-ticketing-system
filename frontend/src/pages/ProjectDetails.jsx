@@ -29,6 +29,7 @@ import { TimesheetsView } from './project-details/TimesheetsView';
 import { OverviewView } from './project-details/OverviewView';
 import { RisksView } from './project-details/RisksView';
 import PhasesView from './project-details/PhasesView';
+import { BaselinesView } from './project-details/BaselinesView';
 import ProjectMainContent from './project-details/ProjectMainContent';
 import { ProjectViewProvider } from './project-details/ProjectViewContext';
 import ProjectHeader from './project-details/ProjectHeader';
@@ -1708,7 +1709,7 @@ const ProjectDetails = () => {
 
             <ProjectViewProvider
                 value={{
-                    BoardFilters, BoardView, CalendarTab, CollaborationView, GridView,
+                    BaselinesView, BoardFilters, BoardView, CalendarTab, CollaborationView, GridView,
                     ListView, MindMapView, OverviewView, PhasesView, ReleasesView,
                     ReportsView, RisksView, RoadmapView, TableView, TimelineTab,
                     TimesheetsView, WhiteboardView, WorkloadAIBalance, WorkloadResources,

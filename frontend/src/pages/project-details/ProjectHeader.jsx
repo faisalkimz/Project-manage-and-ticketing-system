@@ -160,6 +160,9 @@ const ProjectHeader = ({ AlertCircle, ChevronDown, Kanban, MoreHorizontal, Plus,
                         <button onClick={() => setViewMode('timeline')} className={`px-2.5 h-9 flex items-center border-b-2 text-[13px] font-medium transition-colors ${viewMode === 'timeline' ? 'border-[#1B1F27] text-[#1B1F27]' : 'border-transparent text-[#697180] hover:text-[#1B1F27]'}`}>
                             Timeline
                         </button>
+                        <button onClick={() => setViewMode('baselines')} className={`px-2.5 h-9 flex items-center border-b-2 text-[13px] font-medium transition-colors ${viewMode === 'baselines' ? 'border-[#1B1F27] text-[#1B1F27]' : 'border-transparent text-[#697180] hover:text-[#1B1F27]'}`}>
+                            Baselines
+                        </button>
                         <button onClick={() => setViewMode('grid')} className={`px-2.5 h-9 flex items-center border-b-2 text-[13px] font-medium transition-colors ${viewMode === 'grid' ? 'border-[#1B1F27] text-[#1B1F27]' : 'border-transparent text-[#697180] hover:text-[#1B1F27]'}`}>
                             Grid
                         </button>

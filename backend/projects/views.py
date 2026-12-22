@@ -10,6 +10,7 @@ from activity.models import AuditLog
 from core_api.soft_delete import SoftDeleteRestoreMixin, deleted_by_name, soft_delete
 from .csv_import import CsvImportError, import_tasks_from_csv
 from .scheduling import build_critical_path
+from .baselines import baseline_summary, compare_baseline, create_baseline
 from .access import (
     can_access_project, can_delete_task, can_manage_project_members,
     can_restore_project, can_restore_project_content, can_restore_task,
@@ -22,6 +23,7 @@ from .models import (
     Portfolio, Program, ProjectGoal, Deliverable, ProjectStatus, Sprint, ProjectPhase,
     Release, SprintRetrospective, SprintCapacity, TaskHistory, CustomFieldDefinition,
     Report, TaskTemplate, ScheduledReport, ProjectMember, ProjectRisk,
+    ProjectBaseline,
     ApprovalRequest, resolve_task_status, new_card_status, next_project_key,
     done_status_values, annotate_task_done, project_dependency_cycle,
 )
@@ -1040,6 +1042,69 @@ class ProjectViewSet(viewsets.ModelViewSet):
         """Return the critical path and task slack for this project."""
         project = self.get_object()
         return Response(build_critical_path(project))
+
+    @action(detail=True, methods=['get', 'post'], url_path='baselines')
+    def baselines(self, request, pk=None):
+        """List saved baselines or save a new schedule snapshot."""
+        project = self.get_object()
+        if request.method == 'GET':
+            rows = [
+                baseline_summary(baseline)
+                for baseline in project.baselines.select_related('created_by').all()
+            ]
+            return Response(rows)
+
+        _require_project_writer(request.user, project)
+        name = (request.data.get('name') or '').strip()
+        note = (request.data.get('note') or '').strip()
+        if not name:
+            name = f'Baseline {project.baselines.count() + 1}'
+        if len(name) > 255:
+            return Response(
+                {'name': 'Keep the baseline name under 255 characters.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        baseline = create_baseline(project, request.user, name, note)
+        AuditLog.objects.create(
+            user=request.user, action='CREATE_BASELINE',
+            content_object=project,
+            details={'baseline': baseline.id, 'project': project.id},
+        )
+        baseline = project.baselines.select_related('created_by').get(pk=baseline.pk)
+        return Response(baseline_summary(baseline), status=status.HTTP_201_CREATED)
+
+    @action(
+        detail=True, methods=['get', 'delete'],
+        url_path=r'baselines/(?P<baseline_id>[^/.]+)',
+    )
+    def baseline_detail(self, request, pk=None, baseline_id=None):
+        """Return baseline comparison details, or delete the baseline."""
+        project = self.get_object()
+        try:
+            baseline = project.baselines.select_related('created_by').get(
+                pk=int(baseline_id),
+            )
+        except (TypeError, ValueError, ProjectBaseline.DoesNotExist):
+            return Response(
+                {'error': 'Baseline not found.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        if request.method == 'DELETE':
+            _require_project_writer(request.user, project)
+            baseline_id_value = baseline.id
+            baseline_name = baseline.name
+            baseline.delete()
+            AuditLog.objects.create(
+                user=request.user, action='DELETE_BASELINE',
+                content_object=project,
+                details={
+                    'baseline': baseline_id_value,
+                    'name': baseline_name,
+                    'project': project.id,
+                },
+            )
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        return Response(compare_baseline(project, baseline))
 
     @staticmethod
     def _member_role_value(value):
