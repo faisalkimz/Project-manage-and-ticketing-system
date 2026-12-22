@@ -21,14 +21,16 @@ from users.permissions import is_admin
 from .access import (
     assert_project_visible, assert_users_shareable, deleted_documents_for,
     deleted_wiki_pages_for, is_document_approver, visible_documents,
-    visible_folders, visible_wiki_pages,
+    visible_document_templates, visible_folders, visible_wiki_pages,
 )
 from .models import (
-    Document, WikiPage, WikiPageVersion, Folder, SavedView, DocumentApproval,
+    Document, DocumentTemplate, WikiPage, WikiPageVersion, Folder, SavedView,
+    DocumentApproval,
 )
 from .serializers import (
-    DocumentSerializer, WikiPageSerializer, WikiPageVersionSerializer,
-    FolderSerializer, SavedViewSerializer, DocumentApprovalSerializer,
+    DocumentSerializer, DocumentTemplateSerializer, WikiPageSerializer,
+    WikiPageVersionSerializer, FolderSerializer, SavedViewSerializer,
+    DocumentApprovalSerializer,
 )
 
 class DocumentViewSet(viewsets.ModelViewSet):
@@ -607,6 +609,45 @@ class WikiPageViewSet(viewsets.ModelViewSet):
         
         serializer = self.get_serializer(results, many=True)
         return Response(serializer.data)
+
+class DocumentTemplateViewSet(viewsets.ModelViewSet):
+    queryset = DocumentTemplate.objects.all()
+    serializer_class = DocumentTemplateSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return visible_document_templates(self.request.user).select_related(
+            'created_by'
+        )
+
+    def _can_manage(self, template):
+        user = self.request.user
+        if user.is_superuser or template.created_by_id == user.id:
+            return True
+        return bool(
+            is_admin(user)
+            and user.enterprise_id is not None
+            and template.created_by is not None
+            and template.created_by.enterprise_id == user.enterprise_id
+        )
+
+    def perform_create(self, serializer):
+        serializer.save(created_by=self.request.user)
+
+    def perform_update(self, serializer):
+        if not self._can_manage(self.get_object()):
+            raise PermissionDenied(
+                'Only the creator or a company admin can change this template.'
+            )
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        if not self._can_manage(instance):
+            raise PermissionDenied(
+                'Only the creator or a company admin can delete this template.'
+            )
+        instance.delete()
+
 
 class DocumentApprovalViewSet(
     mixins.CreateModelMixin,

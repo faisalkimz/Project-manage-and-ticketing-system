@@ -173,6 +173,20 @@ def visible_documents(user, queryset=None):
     return base.filter(visible).distinct()
 
 
+def visible_document_templates(user, queryset=None):
+    """Document templates shared inside the creator's company."""
+    from .models import DocumentTemplate
+
+    base = queryset if queryset is not None else DocumentTemplate.objects.all()
+    if getattr(user, 'is_superuser', False):
+        return base
+    if user.enterprise_id:
+        return base.filter(
+            Q(created_by=user) | Q(created_by__enterprise_id=user.enterprise_id)
+        ).distinct()
+    return base.filter(created_by=user).distinct()
+
+
 def deleted_documents_for(user):
     """Soft-deleted documents the caller may see."""
     from .models import Document

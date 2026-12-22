@@ -1,7 +1,8 @@
 from django.contrib.contenttypes.models import ContentType
 from rest_framework import serializers
 from .models import (
-    Document, WikiPage, WikiPageVersion, Folder, SavedView, DocumentApproval,
+    Document, DocumentTemplate, WikiPage, WikiPageVersion, Folder, SavedView,
+    DocumentApproval,
 )
 from users.serializers import UserSerializer
 from django.contrib.auth import get_user_model
@@ -150,6 +151,26 @@ class DocumentSerializer(serializers.ModelSerializer):
             request,
         )
         return data
+
+class DocumentTemplateSerializer(serializers.ModelSerializer):
+    created_by_details = serializers.SerializerMethodField()
+
+    class Meta:
+        model = DocumentTemplate
+        fields = '__all__'
+        read_only_fields = ['created_by', 'created_at', 'updated_at']
+
+    def validate_name(self, value):
+        name = (value or '').strip()
+        if not name:
+            raise serializers.ValidationError('Template name is required.')
+        return name
+
+    def get_created_by_details(self, obj):
+        if obj.created_by:
+            return {'id': obj.created_by.id, 'username': obj.created_by.username}
+        return None
+
 
 class WikiPageSerializer(serializers.ModelSerializer):
     created_by_details = serializers.SerializerMethodField()

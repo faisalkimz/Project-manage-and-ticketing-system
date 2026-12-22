@@ -54,6 +54,29 @@ class Document(SoftDeleteModel):
     def __str__(self):
         return self.title
 
+class DocumentTemplate(models.Model):
+    """Reusable rich-text template for new knowledge documents."""
+    name = models.CharField(max_length=255)
+    description = models.TextField(blank=True)
+    category = models.CharField(
+        max_length=20, choices=Document.Category.choices,
+        default=Document.Category.PROJECT_DOC,
+    )
+    content = models.TextField(blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
+        related_name='document_templates',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['name']
+
+    def __str__(self):
+        return self.name
+
+
 class WikiPage(SoftDeleteModel):
     """Internal documentation and knowledge base"""
     project = models.ForeignKey('projects.Project', on_delete=models.CASCADE, related_name='wiki_pages', null=True, blank=True)

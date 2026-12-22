@@ -35,6 +35,14 @@ import { SkeletonList } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
 import { useConfirm } from '../components/ConfirmModal';
 
+const DOCUMENT_CATEGORIES = [
+    { value: 'PROJECT_DOC', label: 'Project Document' },
+    { value: 'WIKI', label: 'Wiki Page' },
+    { value: 'NOTE', label: 'Note' },
+    { value: 'ATTACHMENT', label: 'Attachment' },
+    { value: 'RESOURCE', label: 'Resource' },
+];
+
 const Knowledge = () => {
     const { showToast } = useToast();
     const { confirm } = useConfirm();
@@ -59,6 +67,10 @@ const Knowledge = () => {
     const [loadingDocs, setLoadingDocs] = useState(true);
     const [docSearch, setDocSearch] = useState('');
     const [showUploadModal, setShowUploadModal] = useState(false);
+    const [showTemplatesModal, setShowTemplatesModal] = useState(false);
+    const [templates, setTemplates] = useState([]);
+    const [templateForm, setTemplateForm] = useState(null);
+    const [savingTemplate, setSavingTemplate] = useState(false);
     const [newDoc, setNewDoc] = useState({
         title: '', description: '', category: 'PROJECT_DOC', file: null, folder: '',
         link_type: '', link_project: '', link_task: '', task_project: '',
@@ -97,6 +109,7 @@ const Knowledge = () => {
         fetchWikiPages();
         fetchDocuments();
         fetchFolders();
+        fetchTemplates();
         fetchLinkTargets();
         api.get('/users/list/').then(r => setAllUsers(r.data.results || r.data || [])).catch(() => {});
     }, []);
@@ -135,6 +148,15 @@ const Knowledge = () => {
             setFolders(res.data.results || res.data || []);
         } catch (err) {
             console.error('Failed to fetch folders:', err);
+        }
+    };
+
+    const fetchTemplates = async () => {
+        try {
+            const res = await api.get('/knowledge/document-templates/');
+            setTemplates(res.data.results || res.data || []);
+        } catch (err) {
+            /* Templates are optional; the document list still loads. */
         }
     };
 
@@ -491,6 +513,97 @@ const Knowledge = () => {
         }
     };
 
+    const openTemplatesModal = () => {
+        setTemplateForm(null);
+        setShowTemplatesModal(true);
+        fetchTemplates();
+    };
+
+    const openNewTemplate = () => {
+        setTemplateForm({
+            id: null, name: '', description: '', category: 'PROJECT_DOC', content: '',
+        });
+    };
+
+    const openEditTemplate = (template) => {
+        setTemplateForm({
+            id: template.id,
+            name: template.name || '',
+            description: template.description || '',
+            category: template.category || 'PROJECT_DOC',
+            content: template.content || '',
+        });
+    };
+
+    const handleSaveTemplate = async (e) => {
+        e.preventDefault();
+        if (!templateForm?.name.trim()) {
+            showToast('Template name is required.', 'info');
+            return;
+        }
+        setSavingTemplate(true);
+        const payload = {
+            name: templateForm.name.trim(),
+            description: templateForm.description || '',
+            category: templateForm.category,
+            content: templateForm.content || '',
+        };
+        try {
+            if (templateForm.id) {
+                const res = await api.patch(`/knowledge/document-templates/${templateForm.id}/`, payload);
+                setTemplates(prev => prev.map(t => t.id === res.data.id ? res.data : t));
+                showToast('Template updated', 'success');
+            } else {
+                const res = await api.post('/knowledge/document-templates/', payload);
+                setTemplates(prev => [...prev, res.data].sort((a, b) => a.name.localeCompare(b.name)));
+                showToast('Template created', 'success');
+            }
+            setTemplateForm(null);
+        } catch (err) {
+            showToast(
+                err.response?.data?.name?.[0]
+                || err.response?.data?.detail
+                || 'Failed to save template',
+                'error',
+            );
+        } finally {
+            setSavingTemplate(false);
+        }
+    };
+
+    const handleDeleteTemplate = async (template) => {
+        const ok = await confirm({
+            title: 'Delete Template',
+            message: `Delete the template "${template.name}"? Existing pages are not changed.`,
+            confirmText: 'Delete Template',
+            isDanger: true,
+        });
+        if (!ok) return;
+        try {
+            await api.delete(`/knowledge/document-templates/${template.id}/`);
+            setTemplates(prev => prev.filter(t => t.id !== template.id));
+            if (templateForm?.id === template.id) setTemplateForm(null);
+            showToast('Template deleted', 'info');
+        } catch (err) {
+            showToast(err.response?.data?.detail || 'Failed to delete template', 'error');
+        }
+    };
+
+    const handleUseTemplate = (template) => {
+        setShowTemplatesModal(false);
+        setTemplateForm(null);
+        setActiveTab('wiki');
+        setWikiForm({
+            title: template.name,
+            content: template.content || '',
+            parent_page: null,
+            is_public: true,
+            project: null,
+        });
+        setShowNewWikiModal(true);
+        showToast('Template loaded. Edit the page and publish it.', 'info');
+    };
+
     const openLinkDoc = (doc) => {
         setLinkForm({
             type: doc.linked_type || '',
@@ -620,7 +733,14 @@ const Knowledge = () => {
                     </div>
                 </div>
 
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2">
+                    <button
+                        onClick={openTemplatesModal}
+                        className="px-3 py-2 border border-[#E3E6EB] bg-white hover:border-[#3B54D6] text-[#1B1F27] rounded-lg text-sm font-semibold flex items-center gap-2 transition-all"
+                        title="Create and reuse document templates"
+                    >
+                        <FileCheck size={16} /> Templates
+                    </button>
                     {activeTab === 'wiki' ? (
                         <button
                             onClick={() => {
@@ -1075,6 +1195,181 @@ const Knowledge = () => {
                                 </button>
                             </div>
                         </form>
+                    </div>
+                </div>
+            )}
+
+            {/* Modal: Document Templates */}
+            {showTemplatesModal && (
+                <div
+                    className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+                    onClick={() => setShowTemplatesModal(false)}
+                >
+                    <div
+                        className="bg-white rounded-lg shadow-2xl w-full max-w-3xl overflow-hidden animate-scale-in"
+                        onClick={e => e.stopPropagation()}
+                    >
+                        <div className="p-4 border-b flex items-center justify-between bg-slate-50 gap-3">
+                            <h3 className="font-bold text-[#1B1F27] text-base flex items-center gap-2 min-w-0">
+                                <FileCheck size={18} className="text-[#3B54D6] shrink-0" />
+                                <span className="truncate">
+                                    {templateForm
+                                        ? (templateForm.id ? 'Edit Template' : 'New Template')
+                                        : 'Document Templates'}
+                                </span>
+                            </h3>
+                            <div className="flex items-center gap-2 shrink-0">
+                                {!templateForm && (
+                                    <button
+                                        type="button"
+                                        onClick={openNewTemplate}
+                                        className="px-3 py-1.5 bg-[#3B54D6] hover:bg-[#2E42B4] text-white rounded-lg text-xs font-bold flex items-center gap-1"
+                                    >
+                                        <Plus size={13} /> New Template
+                                    </button>
+                                )}
+                                <button
+                                    type="button"
+                                    onClick={() => setShowTemplatesModal(false)}
+                                    className="p-1 hover:bg-slate-200 rounded"
+                                >
+                                    <X size={18} className="text-[#697180]" />
+                                </button>
+                            </div>
+                        </div>
+                        <div className="p-6">
+                            {templateForm ? (
+                                <form onSubmit={handleSaveTemplate} className="space-y-4">
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        <div>
+                                            <label className="block text-xs font-semibold text-slate-700 mb-1">Template Name</label>
+                                            <input
+                                                type="text"
+                                                required
+                                                autoFocus
+                                                placeholder="e.g. Project Charter"
+                                                value={templateForm.name}
+                                                onChange={e => setTemplateForm({ ...templateForm, name: e.target.value })}
+                                                className="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block text-xs font-semibold text-slate-700 mb-1">Category</label>
+                                            <select
+                                                value={templateForm.category}
+                                                onChange={e => setTemplateForm({ ...templateForm, category: e.target.value })}
+                                                className="w-full px-3 py-2 border rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                            >
+                                                {DOCUMENT_CATEGORIES.map(category => (
+                                                    <option key={category.value} value={category.value}>{category.label}</option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-semibold text-slate-700 mb-1">Description</label>
+                                        <textarea
+                                            rows={2}
+                                            placeholder="What is this template for?"
+                                            value={templateForm.description}
+                                            onChange={e => setTemplateForm({ ...templateForm, description: e.target.value })}
+                                            className="w-full p-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-semibold text-slate-700 mb-1">Template Content (Rich Text / Markdown)</label>
+                                        <RichTextEditor
+                                            value={templateForm.content}
+                                            onChange={value => setTemplateForm({ ...templateForm, content: value })}
+                                            placeholder="Write headings, tables, file embeds and starter text..."
+                                            minHeight="200px"
+                                            files={embedFiles}
+                                            emptyText="Nothing to preview yet."
+                                        />
+                                    </div>
+                                    <div className="flex justify-between items-center gap-2 pt-3 border-t">
+                                        <button
+                                            type="button"
+                                            onClick={() => setTemplateForm(null)}
+                                            className="px-3 py-2 border rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-50"
+                                        >
+                                            Back to templates
+                                        </button>
+                                        <div className="flex items-center gap-2">
+                                            <button
+                                                type="button"
+                                                onClick={() => setShowTemplatesModal(false)}
+                                                className="px-4 py-2 border rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-50"
+                                            >
+                                                Cancel
+                                            </button>
+                                            <button
+                                                type="submit"
+                                                disabled={savingTemplate}
+                                                className="px-4 py-2 bg-[#3B54D6] hover:bg-[#2E42B4] text-white rounded-lg text-xs font-bold disabled:opacity-50"
+                                            >
+                                                {savingTemplate ? 'Saving...' : 'Save Template'}
+                                            </button>
+                                        </div>
+                                    </div>
+                                </form>
+                            ) : templates.length === 0 ? (
+                                <div className="py-10 text-center text-xs text-[#697180] border-2 border-dashed border-[#E3E6EB] rounded-lg">
+                                    No document templates yet. Click "New Template" to create one.
+                                </div>
+                            ) : (
+                                <div className="space-y-3 max-h-[480px] overflow-y-auto pr-1">
+                                    {templates.map(template => (
+                                        <div
+                                            key={template.id}
+                                            className="p-4 border border-[#E3E6EB] rounded-lg hover:border-[#3B54D6] transition-colors"
+                                        >
+                                            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                                                <div className="min-w-0 space-y-1">
+                                                    <div className="flex flex-wrap items-center gap-2">
+                                                        <h4 className="text-sm font-semibold text-[#1B1F27] truncate">{template.name}</h4>
+                                                        <span className="px-2 py-0.5 rounded-full bg-blue-50 text-[#3B54D6] text-[10px] font-bold uppercase">
+                                                            {(DOCUMENT_CATEGORIES.find(c => c.value === template.category)?.label) || template.category}
+                                                        </span>
+                                                    </div>
+                                                    {template.description && (
+                                                        <p className="text-xs text-[#697180] whitespace-pre-line">{template.description}</p>
+                                                    )}
+                                                    <p className="text-[11px] text-[#697180]">
+                                                        Updated {new Date(template.updated_at).toLocaleDateString()}
+                                                        {template.created_by_details?.username ? ` by ${template.created_by_details.username}` : ''}
+                                                    </p>
+                                                </div>
+                                                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleUseTemplate(template)}
+                                                        className="px-2.5 py-1.5 bg-[#3B54D6] hover:bg-[#2E42B4] text-white rounded-lg text-xs font-bold"
+                                                    >
+                                                        Use Template
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => openEditTemplate(template)}
+                                                        className="px-2.5 py-1.5 border border-[#E3E6EB] hover:border-[#3B54D6] rounded-lg text-xs font-bold text-[#1B1F27]"
+                                                    >
+                                                        Edit
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleDeleteTemplate(template)}
+                                                        className="p-1.5 text-[#697180] hover:text-[#C0442E] rounded"
+                                                        title="Delete template"
+                                                    >
+                                                        <Trash2 size={14} />
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
                     </div>
                 </div>
             )}
