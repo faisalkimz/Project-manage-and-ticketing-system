@@ -23,6 +23,7 @@ class DocumentSerializer(serializers.ModelSerializer):
     linked_url = serializers.SerializerMethodField()
     linked_project_id = serializers.SerializerMethodField()
     linked_project_name = serializers.SerializerMethodField()
+    is_latest = serializers.SerializerMethodField()
     file = serializers.FileField(required=False, allow_null=True, validators=[validate_uploaded_file])
     
     class Meta:
@@ -63,6 +64,9 @@ class DocumentSerializer(serializers.ModelSerializer):
                 'email': obj.uploaded_by.email
             }
         return None
+
+    def get_is_latest(self, obj):
+        return not obj.versions.exists()
 
     def get_linked_type(self, obj):
         if self._linked_target(obj) is None:

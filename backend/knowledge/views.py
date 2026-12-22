@@ -166,33 +166,138 @@ class DocumentViewSet(viewsets.ModelViewSet):
         )
         return Response({'status': 'restored', 'id': document.id})
 
+    def _version_chain(self, document):
+        """All live versions connected to this document through parent links."""
+        node = document
+        seen = {node.pk}
+        while node.parent_version_id and node.parent_version_id not in seen:
+            parent = Document.objects.filter(pk=node.parent_version_id).first()
+            if parent is None:
+                break
+            seen.add(parent.pk)
+            node = parent
+        root = node
+        chain = []
+        visited = set()
+        queue = [root]
+        while queue:
+            current = queue.pop(0)
+            if current.pk in visited:
+                continue
+            visited.add(current.pk)
+            chain.append(current)
+            children = Document.objects.filter(
+                parent_version_id=current.pk,
+            ).order_by('version', 'created_at', 'id')
+            queue.extend(list(children))
+        return chain
+
+    def _visible_version_chain(self, document):
+        chain = self._version_chain(document)
+        visible_ids = set(
+            visible_documents(self.request.user)
+            .filter(pk__in=[item.pk for item in chain])
+            .values_list('pk', flat=True)
+        )
+        return [item for item in chain if item.pk in visible_ids]
+
+    @staticmethod
+    def _latest_in_chain(chain):
+        return max(
+            chain,
+            key=lambda item: (item.version or 0, item.created_at, item.pk),
+        )
+
+    @action(detail=True, methods=['get'])
+    def versions(self, request, pk=None):
+        """List every visible version in this document's version chain."""
+        document = self.get_object()
+        chain = self._visible_version_chain(document)
+        chain.sort(
+            key=lambda item: (item.version or 0, item.created_at, item.pk),
+            reverse=True,
+        )
+        return Response(self.get_serializer(chain, many=True).data)
+
     @action(detail=True, methods=['post'])
     def create_version(self, request, pk=None):
-        """Create a new version of a document"""
+        """Upload a new version at the end of the document's version chain."""
         document = self.get_object()
         new_file = request.FILES.get('file')
-        
+
         if not new_file:
             return Response({'error': 'No file provided'}, status=status.HTTP_400_BAD_REQUEST)
         check_uploaded_file(new_file)
-        
-        # Create new version
+        chain = self._visible_version_chain(document) or [document]
+        latest = self._latest_in_chain(chain)
+        version_note = str(request.data.get('version_note') or '').strip()[:255]
+
         new_version = Document.objects.create(
-            title=document.title,
-            description=document.description,
-            category=document.category,
+            title=latest.title,
+            description=latest.description,
+            category=latest.category,
             file=new_file,
             file_size=new_file.size,
             file_type=new_file.content_type,
             uploaded_by=request.user,
-            version=document.version + 1,
-            parent_version=document,
-            content_type=document.content_type,
-            object_id=document.object_id,
-            folder=document.folder,
+            version=(latest.version or 1) + 1,
+            parent_version=latest,
+            version_note=version_note,
+            content_type=latest.content_type,
+            object_id=latest.object_id,
+            folder=latest.folder,
+            is_public=latest.is_public,
         )
-        
-        return Response(DocumentSerializer(new_version).data, status=status.HTTP_201_CREATED)
+        new_version.allowed_users.set(latest.allowed_users.all())
+        new_version.tags.set(latest.tags.all())
+        return Response(
+            self.get_serializer(new_version).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+    @action(detail=True, methods=['post'])
+    def restore_version(self, request, pk=None):
+        """Create a new latest version from an older version's file."""
+        version = self.get_object()
+        if not version.file:
+            return Response(
+                {'error': 'This version has no file to restore.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        chain = self._visible_version_chain(version)
+        latest = self._latest_in_chain(chain)
+        if version.pk == latest.pk:
+            return Response(
+                {'error': 'This is already the latest version.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        version_note = str(
+            request.data.get('version_note') or (
+                f'Restored from v{version.version or 1}'
+            )
+        ).strip()[:255]
+        new_version = Document.objects.create(
+            title=latest.title,
+            description=latest.description,
+            category=latest.category,
+            file=version.file.name,
+            file_size=version.file_size,
+            file_type=version.file_type,
+            uploaded_by=request.user,
+            version=(latest.version or 1) + 1,
+            parent_version=latest,
+            version_note=version_note,
+            content_type=latest.content_type,
+            object_id=latest.object_id,
+            folder=latest.folder,
+            is_public=latest.is_public,
+        )
+        new_version.allowed_users.set(latest.allowed_users.all())
+        new_version.tags.set(latest.tags.all())
+        return Response(
+            self.get_serializer(new_version).data,
+            status=status.HTTP_201_CREATED,
+        )
     
     @action(detail=True, methods=['get'], url_path='export_pdf')
     def export_pdf(self, request, pk=None):

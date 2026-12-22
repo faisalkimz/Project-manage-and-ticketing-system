@@ -59,7 +59,7 @@ Priority values:
 
 | ID | Feature | Status | Evidence and gap | Priority |
 |---|---|---|---|---|
-| KN-01 | Deeper document version history UI | Partial | Document version fields and `create_version` API exist. UI is lighter than wiki history. | P1 |
+| KN-01 | Deeper document version history UI | Done | Documents now have a version history dialog with every version, uploader, date, file size, version note, download link and a Latest badge. Users can upload a new version with a note and restore an old version as a new latest version. Old versions are hidden from the main document grid and remain in history. Version uploads keep document sharing and links. | P1 |
 | KN-02 | Rich-text documents with tables and file embeds | Partial | Markdown editor supports common formatting. Full rich documents with embedded files and tables are not present. | P1 |
 | KN-03 | Document templates | Missing | No document template model or UI found. | P1 |
 | KN-04 | Real-time collaborative document editing | Done | Wiki pages now have a Live Editor with autosave, live updates from teammates, editor presence and revision conflict handling. Stale saves return 409 with the latest content, so the user can load it or save a draft on top. A teammate's autosaved draft stays in version history when another user saves on top. Final saves record a version. Closing with unsaved changes asks for confirmation. | P2 |
@@ -152,7 +152,7 @@ Priority values:
 - [ ] TK-02 Bulk edit more task fields
 - [ ] TK-03 Single-task archive and unarchive
 - [ ] VW-01 Saved board, list and table filters
-- [ ] KN-01 Document version history UI
+- [x] KN-01 Document version history UI
 - [ ] KN-02 Rich-text documents with tables and embeds
 - [ ] KN-03 Document templates
 - [x] KN-05 Document linking UI
@@ -207,4 +207,5 @@ Add one line for each feature when it is finished. Include the commit and the ch
 | 2026-12-22 | TK-04 | Added cross-project task link search API and task detail links with project labels | a33b6d0 | Backend tests pass, frontend build passes, browser check done |
 | 2026-12-22 | CL-02 | Added channel guide, clearer chat/DM/comment/announcement labels and a new DM picker | 64d0937 | Frontend build passes, browser check done |
 | 2026-12-22 | KN-04 | Added live collaborative wiki editing with revision conflict checks, autosave, live updates and editor presence | 92c77c3 | Backend tests pass, frontend build passes, browser check done |
-| 2026-12-22 | KN-05 | Added document link controls for projects and tasks plus wiki project linking | uncommitted | Backend tests pass, frontend build passes, browser check done |
+| 2026-12-22 | KN-05 | Added document link controls for projects and tasks plus wiki project linking | fef20d6 | Backend tests pass, frontend build passes, browser check done |
+| 2026-12-22 | KN-01 | Added document version history dialog, upload notes, download links, old-version restore and latest-only grid | uncommitted | Backend tests pass, frontend build passes, browser check done |

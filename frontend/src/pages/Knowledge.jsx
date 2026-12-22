@@ -65,6 +65,15 @@ const Knowledge = () => {
     const [linkDoc, setLinkDoc] = useState(null);
     const [linkForm, setLinkForm] = useState({ type: '', project_id: '', task_id: '', task_project: '' });
 
+    // Document version history states
+    const [historyDoc, setHistoryDoc] = useState(null);
+    const [docVersions, setDocVersions] = useState([]);
+    const [loadingDocVersions, setLoadingDocVersions] = useState(false);
+    const [restoringVersionId, setRestoringVersionId] = useState(null);
+    const [uploadVersionDoc, setUploadVersionDoc] = useState(null);
+    const [uploadVersionFile, setUploadVersionFile] = useState(null);
+    const [uploadVersionNote, setUploadVersionNote] = useState('');
+
     // Folders states
     const [folders, setFolders] = useState([]);
     const [showNewFolderModal, setShowNewFolderModal] = useState(false);
@@ -202,18 +211,73 @@ const Knowledge = () => {
         }
     };
 
-    const handleUploadNewDocVersion = async (docId, file) => {
-        if (!file) return;
+    const openUploadVersion = (doc) => {
+        setUploadVersionDoc(doc);
+        setUploadVersionFile(null);
+        setUploadVersionNote('');
+    };
+
+    const handleUploadNewVersion = async (e) => {
+        e.preventDefault();
+        if (!uploadVersionDoc || !uploadVersionFile) {
+            showToast('Please select a file to upload', 'info');
+            return;
+        }
         const formData = new FormData();
-        formData.append('file', file);
+        formData.append('file', uploadVersionFile);
+        if (uploadVersionNote.trim()) formData.append('version_note', uploadVersionNote.trim());
         try {
-            const res = await api.post(`/knowledge/documents/${docId}/create_version/`, formData, {
-                headers: { 'Content-Type': 'multipart/form-data' }
-            });
-            setDocuments([res.data, ...documents]);
+            const res = await api.post(
+                `/knowledge/documents/${uploadVersionDoc.id}/create_version/`,
+                formData,
+                { headers: { 'Content-Type': 'multipart/form-data' } },
+            );
+            setUploadVersionDoc(null);
+            setUploadVersionFile(null);
+            setUploadVersionNote('');
+            await fetchDocuments();
             showToast(`Uploaded v${res.data.version}!`, 'success');
         } catch (err) {
-            showToast('Failed to upload new version', 'error');
+            showToast(err.response?.data?.detail || err.response?.data?.error || 'Failed to upload new version', 'error');
+        }
+    };
+
+    const fetchDocVersions = async (docId) => {
+        const res = await api.get(`/knowledge/documents/${docId}/versions/`);
+        setDocVersions(res.data.results || res.data || []);
+    };
+
+    const openDocVersions = async (doc) => {
+        setHistoryDoc(doc);
+        setDocVersions([]);
+        setLoadingDocVersions(true);
+        try {
+            await fetchDocVersions(doc.id);
+        } catch (err) {
+            showToast('Failed to load version history', 'error');
+        } finally {
+            setLoadingDocVersions(false);
+        }
+    };
+
+    const handleRestoreDocVersion = async (version) => {
+        if (!historyDoc) return;
+        const ok = await confirm({
+            title: 'Restore this version?',
+            message: `v${version.version || 1} will be copied into a new latest version. Current files stay in version history.`,
+            confirmText: 'Restore as new version',
+        });
+        if (!ok) return;
+        setRestoringVersionId(version.id);
+        try {
+            const res = await api.post(`/knowledge/documents/${version.id}/restore_version/`);
+            await fetchDocuments();
+            await fetchDocVersions(historyDoc.id);
+            showToast(`Restored v${version.version || 1} as v${res.data.version}`, 'success');
+        } catch (err) {
+            showToast(err.response?.data?.detail || err.response?.data?.error || 'Failed to restore version', 'error');
+        } finally {
+            setRestoringVersionId(null);
         }
     };
 
@@ -474,8 +538,10 @@ const Knowledge = () => {
     );
 
     const filteredDocs = documents.filter(d =>
-        d.title.toLowerCase().includes(docSearch.toLowerCase()) ||
-        (d.description && d.description.toLowerCase().includes(docSearch.toLowerCase()))
+        d.is_latest !== false && (
+            d.title.toLowerCase().includes(docSearch.toLowerCase()) ||
+            (d.description && d.description.toLowerCase().includes(docSearch.toLowerCase()))
+        )
     );
 
     const childFolders = (parentId) => folders.filter(f => (f.parent_folder || null) === parentId);
@@ -874,20 +940,20 @@ const Knowledge = () => {
                                                 No Attachment
                                             </button>
                                         )}
-                                        <label
+                                        <button
+                                            onClick={() => openUploadVersion(doc)}
                                             title="Upload new version"
                                             className="px-2.5 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg text-xs font-bold cursor-pointer flex items-center gap-1 transition-colors"
                                         >
                                             <Upload size={13} /> v{(doc.version || 1) + 1}
-                                            <input
-                                                type="file"
-                                                className="hidden"
-                                                onChange={e => {
-                                                    if (e.target.files?.[0]) handleUploadNewDocVersion(doc.id, e.target.files[0]);
-                                                    e.target.value = '';
-                                                }}
-                                            />
-                                        </label>
+                                        </button>
+                                        <button
+                                            onClick={() => openDocVersions(doc)}
+                                            title="Version history"
+                                            className="p-2 text-slate-500 hover:text-[#3B54D6] hover:bg-blue-50 rounded-lg transition-colors"
+                                        >
+                                            <History size={14} />
+                                        </button>
                                         <button
                                             onClick={() => openLinkDoc(doc)}
                                             title="Link to project or task"
@@ -1144,6 +1210,147 @@ const Knowledge = () => {
                                 </button>
                             </div>
                         </form>
+                    </div>
+                </div>
+            )}
+
+            {/* Modal: Upload New Document Version */}
+            {uploadVersionDoc && (
+                <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={() => setUploadVersionDoc(null)}>
+                    <div className="bg-white rounded-lg shadow-2xl w-full max-w-md overflow-hidden animate-scale-in" onClick={e => e.stopPropagation()}>
+                        <div className="p-4 border-b flex items-center justify-between bg-slate-50">
+                            <h3 className="font-bold text-[#1B1F27] text-base flex items-center gap-2">
+                                <Upload size={17} className="text-[#3B54D6]" /> Upload New Version
+                            </h3>
+                            <button onClick={() => setUploadVersionDoc(null)} className="p-1 hover:bg-slate-200 rounded">
+                                <X size={18} className="text-[#697180]" />
+                            </button>
+                        </div>
+                        <form onSubmit={handleUploadNewVersion} className="p-6 space-y-4">
+                            <p className="text-xs text-[#697180]">
+                                <span className="font-semibold text-[#1B1F27]">{uploadVersionDoc.title}</span>
+                                <span className="block mt-1">
+                                    This creates v{(uploadVersionDoc.version || 1) + 1}. Older versions stay in history.
+                                </span>
+                            </p>
+                            <div>
+                                <label className="block text-xs font-semibold text-slate-700 mb-1">File</label>
+                                <input
+                                    type="file"
+                                    required
+                                    onChange={e => setUploadVersionFile(e.target.files?.[0] || null)}
+                                    className="w-full text-xs text-slate-600 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-xs font-semibold text-slate-700 mb-1">Version note (optional)</label>
+                                <input
+                                    type="text"
+                                    maxLength={255}
+                                    placeholder="e.g. Updated budget and timeline"
+                                    value={uploadVersionNote}
+                                    onChange={e => setUploadVersionNote(e.target.value)}
+                                    className="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                />
+                            </div>
+                            <div className="flex justify-end gap-2 pt-3 border-t">
+                                <button
+                                    type="button"
+                                    onClick={() => setUploadVersionDoc(null)}
+                                    className="px-4 py-2 border rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-50"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={!uploadVersionFile}
+                                    className="px-4 py-2 bg-[#3B54D6] hover:bg-[#2E42B4] text-white rounded-lg text-xs font-bold disabled:opacity-50"
+                                >
+                                    Upload Version
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+
+            {/* Modal: Document Version History */}
+            {historyDoc && (
+                <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={() => setHistoryDoc(null)}>
+                    <div className="bg-white rounded-lg shadow-2xl w-full max-w-2xl overflow-hidden animate-scale-in" onClick={e => e.stopPropagation()}>
+                        <div className="p-4 border-b flex items-center justify-between bg-slate-50">
+                            <h3 className="font-bold text-[#1B1F27] text-base flex items-center gap-2 min-w-0">
+                                <History size={18} className="text-[#3B54D6] shrink-0" />
+                                <span className="truncate">Version History: {historyDoc.title}</span>
+                            </h3>
+                            <button onClick={() => setHistoryDoc(null)} className="p-1 hover:bg-slate-200 rounded shrink-0">
+                                <X size={18} className="text-[#697180]" />
+                            </button>
+                        </div>
+                        <div className="p-6">
+                            {loadingDocVersions ? (
+                                <div className="py-8 text-center text-xs text-[#697180]">Loading versions...</div>
+                            ) : docVersions.length === 0 ? (
+                                <div className="py-8 text-center text-xs text-[#697180]">
+                                    No versions recorded for this document.
+                                </div>
+                            ) : (
+                                <div className="space-y-3 max-h-[420px] overflow-y-auto pr-1">
+                                    {docVersions.map(version => (
+                                        <div
+                                            key={version.id}
+                                            className={`p-4 border rounded-lg ${version.is_latest ? 'border-blue-200 bg-blue-50/40' : 'border-[#E3E6EB]'}`}
+                                        >
+                                            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                                                <div className="min-w-0 space-y-1.5">
+                                                    <div className="flex flex-wrap items-center gap-2">
+                                                        <span className="font-bold text-sm text-[#1B1F27]">v{version.version || 1}</span>
+                                                        {version.is_latest && (
+                                                            <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 text-[10px] font-bold uppercase">Latest</span>
+                                                        )}
+                                                        {version.id === historyDoc.id && (
+                                                            <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-semibold">Opened</span>
+                                                        )}
+                                                    </div>
+                                                    <div className="text-[11px] text-[#697180] flex flex-wrap gap-x-3 gap-y-1">
+                                                        <span>{new Date(version.created_at).toLocaleString()}</span>
+                                                        <span>by {version.uploaded_by_details?.username || 'Unknown'}</span>
+                                                        <span>{Math.round((version.file_size || 0) / 1024)} KB</span>
+                                                    </div>
+                                                    {version.version_note && (
+                                                        <p className="text-xs text-[#1B1F27] whitespace-pre-line">{version.version_note}</p>
+                                                    )}
+                                                </div>
+                                                <div className="flex items-center gap-2 shrink-0">
+                                                    {version.file_url ? (
+                                                        <a
+                                                            href={version.file_url}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            className="px-2.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-bold flex items-center gap-1 transition-colors"
+                                                        >
+                                                            <Download size={13} /> Download
+                                                        </a>
+                                                    ) : (
+                                                        <span className="text-[11px] text-[#9AA2B1]">No file</span>
+                                                    )}
+                                                    {!version.is_latest && version.file_url && (
+                                                        <button
+                                                            onClick={() => handleRestoreDocVersion(version)}
+                                                            disabled={restoringVersionId === version.id}
+                                                            className="px-2.5 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg text-xs font-bold disabled:opacity-50"
+                                                            title="Copy this file into a new latest version"
+                                                        >
+                                                            {restoringVersionId === version.id ? 'Restoring...' : 'Restore as new'}
+                                                        </button>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
                     </div>
                 </div>
             )}

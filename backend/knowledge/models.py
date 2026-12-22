@@ -33,6 +33,7 @@ class Document(SoftDeleteModel):
     # Version control
     version = models.IntegerField(default=1)
     parent_version = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True, related_name='versions')
+    version_note = models.CharField(max_length=255, blank=True)
     
     # Permissions
     is_public = models.BooleanField(default=False)
