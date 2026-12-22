@@ -9,7 +9,7 @@ from rest_framework import status
 from activity.models import AuditLog
 from users.models import User, Enterprise
 from .models import (
-    ApprovalRequest, Deliverable, Milestone, Portfolio, Project, ProjectCategory,
+    ApprovalRequest, Deliverable, Milestone, Portfolio, Program, Project, ProjectCategory,
     ProjectGoal, ProjectMember, ProjectRisk, ProjectPhase, ProjectStatus, Release,
     Sprint, SprintCapacity, SprintRetrospective, Tag, Task, TaskChecklistItem, TaskTemplate,
 )
@@ -1946,3 +1946,115 @@ class ProjectDuplicateTests(APITestCase):
             f'/api/projects/projects/{self.project.id}/duplicate/', {}, format='json',
         )
         self.assertEqual(res.status_code, status.HTTP_404_NOT_FOUND)
+
+
+class PortfolioAndProgramReportTests(APITestCase):
+    """Portfolio and program reports combine visible projects only."""
+
+    def setUp(self):
+        self.org_a = Enterprise.objects.create(name='Report Org A', domain='report-a.test')
+        self.org_b = Enterprise.objects.create(name='Report Org B', domain='report-b.test')
+        self.owner = User.objects.create_user(
+            username='report_owner', email='owner@report-a.test', password='Password123!',
+            role='ADMIN', enterprise=self.org_a,
+        )
+        self.member = User.objects.create_user(
+            username='report_member', email='member@report-a.test', password='Password123!',
+            role='MEMBER', enterprise=self.org_a,
+        )
+        self.outsider = User.objects.create_user(
+            username='report_outsider', email='owner@report-b.test', password='Password123!',
+            role='ADMIN', enterprise=self.org_b,
+        )
+        self.portfolio = Portfolio.objects.create(name='Growth Portfolio', owner=self.owner)
+        self.program = Program.objects.create(
+            name='Web Program', owner=self.owner, portfolio=self.portfolio,
+        )
+        self.program2 = Program.objects.create(
+            name='Mobile Program', owner=self.owner, portfolio=self.portfolio,
+        )
+        self.direct_project = Project.objects.create(
+            name='Direct Project', key='RPTD', created_by=self.owner,
+            portfolio=self.portfolio, budget='1000.00',
+        )
+        self.program_project = Project.objects.create(
+            name='Program Project', key='RPTG', created_by=self.owner,
+            program=self.program, budget='500.00',
+        )
+        self.unlinked_project = Project.objects.create(
+            name='Unlinked Project', key='RPTU', created_by=self.owner,
+            budget='9999.00',
+        )
+        for project in (self.direct_project, self.program_project, self.unlinked_project):
+            project.members.add(self.owner, self.member)
+
+        ProjectStatus.objects.create(
+            project=self.direct_project, name='Shipped', category='DONE', order=0,
+        )
+        Task.objects.create(project=self.direct_project, title='Done custom', status='Shipped')
+        Task.objects.create(
+            project=self.direct_project, title='Late task', status='TODO',
+            due_date=timezone.now() - timedelta(days=2),
+        )
+        Task.objects.create(project=self.program_project, title='Done built in', status='DONE')
+        Task.objects.create(project=self.program_project, title='Open task', status='TODO')
+        Task.objects.create(project=self.unlinked_project, title='Other task', status='DONE')
+
+    def test_portfolio_report_groups_direct_and_program_projects(self):
+        self.client.force_authenticate(user=self.owner)
+        res = self.client.get(f'/api/projects/portfolios/{self.portfolio.id}/report/')
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        data = res.data
+        self.assertEqual(data['scope'], 'portfolio')
+        self.assertEqual(data['name'], 'Growth Portfolio')
+        self.assertEqual(data['total_projects'], 2)
+        self.assertEqual(data['total_tasks'], 4)
+        self.assertEqual(data['completed_tasks'], 2)
+        self.assertEqual(data['overdue_tasks'], 1)
+        self.assertEqual(data['completion_rate'], 50.0)
+        self.assertEqual(data['total_budget'], 1500.0)
+        self.assertEqual(data['unique_members'], 2)
+        self.assertEqual(
+            sorted(row['name'] for row in data['projects_summary']),
+            ['Direct Project', 'Program Project'],
+        )
+        self.assertEqual(
+            {row['name']: row['project_count'] for row in data['programs_summary']},
+            {'Web Program': 1, 'Mobile Program': 0},
+        )
+        direct_row = next(
+            row for row in data['projects_summary'] if row['name'] == 'Direct Project'
+        )
+        self.assertEqual(direct_row['done_count'], 1)
+        self.assertEqual(direct_row['overdue_count'], 1)
+        self.assertEqual(direct_row['completion_rate'], 50.0)
+
+    def test_program_report_only_counts_its_projects(self):
+        self.client.force_authenticate(user=self.owner)
+        res = self.client.get(f'/api/projects/programs/{self.program.id}/report/')
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        data = res.data
+        self.assertEqual(data['scope'], 'program')
+        self.assertEqual(data['program_name'], 'Web Program')
+        self.assertEqual(data['portfolio_name'], 'Growth Portfolio')
+        self.assertEqual(data['total_projects'], 1)
+        self.assertEqual(data['total_tasks'], 2)
+        self.assertEqual(data['completed_tasks'], 1)
+        self.assertEqual(data['total_budget'], 500.0)
+        self.assertEqual([row['name'] for row in data['projects_summary']], ['Program Project'])
+
+        programs = self.client.get('/api/projects/programs/')
+        self.assertEqual(programs.status_code, status.HTTP_200_OK)
+        web = next(row for row in programs.data if row['id'] == self.program.id)
+        self.assertEqual([project['name'] for project in web['projects']], ['Program Project'])
+
+    def test_other_company_cannot_read_structure_reports(self):
+        self.client.force_authenticate(user=self.outsider)
+        self.assertEqual(
+            self.client.get(f'/api/projects/portfolios/{self.portfolio.id}/report/').status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+        self.assertEqual(
+            self.client.get(f'/api/projects/programs/{self.program.id}/report/').status_code,
+            status.HTTP_404_NOT_FOUND,
+        )

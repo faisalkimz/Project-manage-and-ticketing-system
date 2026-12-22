@@ -42,9 +42,28 @@ class PortfolioSerializer(serializers.ModelSerializer):
 
 class ProgramSerializer(serializers.ModelSerializer):
     owner_details = UserSerializer(source='owner', read_only=True)
+    projects = serializers.SerializerMethodField()
+    portfolio_name = serializers.CharField(source='portfolio.name', read_only=True, default=None)
+
     class Meta:
         model = Program
         fields = '__all__'
+
+    def get_projects(self, obj):
+        request = self.context.get('request')
+        projects = obj.projects.all()
+        if request and request.user.is_authenticated:
+            from .access import projects_for
+            projects = projects.filter(pk__in=projects_for(request.user))
+        return [
+            {
+                'id': p.id,
+                'name': p.name,
+                'key': p.key,
+                'status': p.status,
+            }
+            for p in projects
+        ]
 
 class ProjectRiskSerializer(serializers.ModelSerializer):
     owner_details = UserSerializer(source='owner', read_only=True)

@@ -1,4 +1,4 @@
-const SettingsModal = ({ Archive, Copy, Trash2, X, handleCreateStatus, handleDeleteStatus, handleDuplicateProject, handleMoveStatus, handleRenameStatus, handleSaveAsTemplate, handleSeedDefaultStatuses, handleToggleArchiveProject, handleUpdateProjectSettings, handleUpdateStatusField, isDuplicatingProject, isSavingTemplate, newStatusCategory, newStatusColor, newStatusName, project, setNewStatusCategory, setNewStatusColor, setNewStatusName, setSettingsForm, setShowSettingsModal, settingsForm, showSettingsModal }) => (
+const SettingsModal = ({ Archive, Copy, Trash2, X, handleCreateStatus, handleDeleteStatus, handleDuplicateProject, handleMoveStatus, handleRenameStatus, handleSaveAsTemplate, handleSeedDefaultStatuses, handleToggleArchiveProject, handleUpdateProjectSettings, handleUpdateStatusField, isDuplicatingProject, isSavingTemplate, newStatusCategory, newStatusColor, newStatusName, portfolios = [], programs = [], project, setNewStatusCategory, setNewStatusColor, setNewStatusName, setSettingsForm, setShowSettingsModal, settingsForm, showSettingsModal }) => (
     <>
         {showSettingsModal && (
                     <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={() => setShowSettingsModal(false)}>
@@ -27,6 +27,34 @@ const SettingsModal = ({ Archive, Copy, Trash2, X, handleCreateStatus, handleDel
                                         value={settingsForm.description}
                                         onChange={e => setSettingsForm({ ...settingsForm, description: e.target.value })}
                                     />
+                                </div>
+                                <div className="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label className="block text-xs font-bold text-[#697180] uppercase mb-1">Portfolio</label>
+                                        <select
+                                            className="w-full p-2 border border-[#E3E6EB] rounded bg-white text-[#1B1F27] focus:border-[#3B54D6] outline-none"
+                                            value={settingsForm.portfolio ?? ''}
+                                            onChange={e => setSettingsForm({ ...settingsForm, portfolio: e.target.value })}
+                                        >
+                                            <option value="">No portfolio</option>
+                                            {portfolios.map(item => (
+                                                <option key={item.id} value={item.id}>{item.name}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-bold text-[#697180] uppercase mb-1">Program</label>
+                                        <select
+                                            className="w-full p-2 border border-[#E3E6EB] rounded bg-white text-[#1B1F27] focus:border-[#3B54D6] outline-none"
+                                            value={settingsForm.program ?? ''}
+                                            onChange={e => setSettingsForm({ ...settingsForm, program: e.target.value })}
+                                        >
+                                            <option value="">No program</option>
+                                            {programs.map(item => (
+                                                <option key={item.id} value={item.id}>{item.name}</option>
+                                            ))}
+                                        </select>
+                                    </div>
                                 </div>
                                 <div className="grid grid-cols-2 gap-3">
                                     <div>

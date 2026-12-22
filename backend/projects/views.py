@@ -22,7 +22,7 @@ from .models import (
     Release, SprintRetrospective, SprintCapacity, TaskHistory, CustomFieldDefinition,
     Report, TaskTemplate, ScheduledReport, ProjectMember, ProjectRisk,
     ApprovalRequest, resolve_task_status, new_card_status, next_project_key,
-    done_status_values, project_dependency_cycle,
+    done_status_values, annotate_task_done, project_dependency_cycle,
 )
 from .serializers import (
     ProjectSerializer, TaskSerializer, TaskChecklistItemSerializer, TagSerializer, MilestoneSerializer,
@@ -46,6 +46,107 @@ def _require_project_writer(user, project):
     """A project viewer may read a project, never change it."""
     if not can_write_project_tasks(user, project):
         raise PermissionDenied('Your project role is read-only.')
+
+
+def build_structure_report(scope, obj, projects, programs=None):
+    """Cross-project metrics for one portfolio or program.
+
+    Only projects already limited to the caller may be passed in.
+    """
+    projects = projects.filter(is_template=False).distinct().select_related(
+        'program', 'portfolio'
+    ).prefetch_related('members')
+    project_list = list(projects)
+    project_ids = [p.id for p in project_list]
+    tasks = Task.objects.filter(project_id__in=project_ids)
+    annotated_tasks = annotate_task_done(tasks)
+    today = timezone.now().date()
+    total_tasks = tasks.count()
+    completed_tasks = annotated_tasks.filter(is_done_status=True).count()
+    in_progress_tasks = tasks.filter(status='IN_PROGRESS').count()
+    todo_tasks = tasks.filter(status='TODO').count()
+    overdue_tasks = annotated_tasks.filter(
+        is_done_status=False, due_date__date__lt=today,
+    ).count()
+    member_ids = set()
+    for project in project_list:
+        member_ids.update(m.id for m in project.members.all())
+
+    project_rows = []
+    health_summary = {}
+    for project in project_list:
+        p_tasks = Task.objects.filter(project=project)
+        p_annotated = annotate_task_done(p_tasks)
+        p_total = p_tasks.count()
+        p_done = p_annotated.filter(is_done_status=True).count()
+        p_overdue = p_annotated.filter(
+            is_done_status=False, due_date__date__lt=today,
+        ).count()
+        health = project.health_status or Project.Health.HEALTHY
+        health_summary[health] = health_summary.get(health, 0) + 1
+        project_rows.append({
+            'id': project.id,
+            'name': project.name,
+            'key': project.key,
+            'status': project.status,
+            'health_status': health,
+            'program': project.program_id,
+            'program_name': project.program.name if project.program_id else None,
+            'portfolio': project.portfolio_id,
+            'portfolio_name': project.portfolio.name if project.portfolio_id else None,
+            'task_count': p_total,
+            'done_count': p_done,
+            'overdue_count': p_overdue,
+            'completion_rate': round((p_done / p_total) * 100, 1) if p_total else 0,
+            'budget': float(project.budget or 0),
+            'member_count': project.members.count(),
+            'end_date': project.end_date.isoformat() if project.end_date else None,
+        })
+
+    payload = {
+        'scope': scope,
+        'id': obj.id,
+        'name': obj.name,
+        'description': obj.description,
+        'owner': {
+            'id': obj.owner_id,
+            'username': obj.owner.username if obj.owner_id else None,
+        },
+        'total_projects': len(project_list),
+        'total_tasks': total_tasks,
+        'completed_tasks': completed_tasks,
+        'in_progress_tasks': in_progress_tasks,
+        'todo_tasks': todo_tasks,
+        'overdue_tasks': overdue_tasks,
+        'completion_rate': round(completed_tasks / total_tasks * 100, 1) if total_tasks else 0,
+        'total_budget': round(sum(float(p.budget or 0) for p in project_list), 2),
+        'unique_members': len(member_ids),
+        'health_summary': health_summary,
+        'projects_summary': project_rows,
+    }
+    if scope == 'portfolio':
+        payload.update({
+            'portfolio_id': obj.id,
+            'portfolio_name': obj.name,
+            'programs_summary': [
+                {
+                    'id': program.id,
+                    'name': program.name,
+                    'project_count': program.projects.filter(
+                        pk__in=[p.id for p in project_list]
+                    ).count(),
+                }
+                for program in (programs if programs is not None else obj.programs.all())
+            ],
+        })
+    else:
+        payload.update({
+            'program_id': obj.id,
+            'program_name': obj.name,
+            'portfolio': obj.portfolio_id,
+            'portfolio_name': obj.portfolio.name if obj.portfolio_id else None,
+        })
+    return payload
 
 
 class ProjectContentSoftDeleteMixin(SoftDeleteRestoreMixin):
@@ -121,46 +222,11 @@ class PortfolioViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['get'], url_path='report')
     def portfolio_report(self, request, pk=None):
         portfolio = self.get_object()
-        projects = portfolio.projects.filter(pk__in=projects_for(request.user))
-        tasks = Task.objects.filter(project__in=projects)
-        total_tasks = tasks.count()
-        done_q = Q(status='DONE') | Q(
-            project__custom_statuses__category='DONE',
-            project__custom_statuses__name=F('status'),
-        )
-        completed_tasks = tasks.filter(done_q).count()
-        in_progress_tasks = tasks.filter(status='IN_PROGRESS').count()
-        todo_tasks = tasks.filter(status='TODO').count()
-        overdue_tasks = tasks.filter(
-            due_date__lt=timezone.now().date(),
-        ).exclude(done_q).count()
-        total_budget = sum(float(getattr(p, 'budget', 0) or 0) for p in projects)
-        member_ids = set()
-        for p in projects:
-            member_ids.update(p.members.values_list('id', flat=True))
-        return Response({
-            'portfolio_id': portfolio.id,
-            'portfolio_name': portfolio.name,
-            'total_projects': projects.count(),
-            'total_tasks': total_tasks,
-            'completed_tasks': completed_tasks,
-            'in_progress_tasks': in_progress_tasks,
-            'todo_tasks': todo_tasks,
-            'overdue_tasks': overdue_tasks,
-            'completion_rate': round((completed_tasks / total_tasks) * 100, 1) if total_tasks else 0,
-            'total_budget': total_budget,
-            'unique_members': len(member_ids),
-            'projects_summary': [
-                {
-                    'id': p.id,
-                    'name': p.name,
-                    'status': p.status,
-                    'task_count': p.tasks.count(),
-                    'done_count': p.tasks.filter(status__in=done_status_values(p)).count(),
-                }
-                for p in projects
-            ]
-        })
+        projects = projects_for(request.user).filter(
+            Q(portfolio=portfolio) | Q(program__portfolio=portfolio),
+        ).distinct()
+        programs = portfolio.programs.all()
+        return Response(build_structure_report('portfolio', portfolio, projects, programs))
 
 class ProgramViewSet(viewsets.ModelViewSet):
     queryset = Program.objects.all()
@@ -170,8 +236,24 @@ class ProgramViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         return programs_for(self.request.user)
 
+    def _check_portfolio_access(self, serializer):
+        portfolio = serializer.validated_data.get('portfolio')
+        if portfolio is not None and not portfolios_for(self.request.user).filter(pk=portfolio.pk).exists():
+            raise PermissionDenied('You do not have access to that portfolio.')
+
     def perform_create(self, serializer):
+        self._check_portfolio_access(serializer)
         serializer.save(owner=self.request.user)
+
+    def perform_update(self, serializer):
+        self._check_portfolio_access(serializer)
+        serializer.save()
+
+    @action(detail=True, methods=['get'], url_path='report')
+    def program_report(self, request, pk=None):
+        program = self.get_object()
+        projects = projects_for(request.user).filter(program=program).distinct()
+        return Response(build_structure_report('program', program, projects))
 
 class ProjectGoalViewSet(ProjectContentSoftDeleteMixin, viewsets.ModelViewSet):
     queryset = ProjectGoal.objects.all()

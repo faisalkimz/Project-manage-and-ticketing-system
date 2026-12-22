@@ -137,7 +137,10 @@ const PortfolioDetails = () => {
                     </div>
 
                     <div className="flex items-center gap-3">
-                        <button className="px-4 py-2 bg-white border border-[#E3E6EB] text-[#1B1F27] font-bold rounded-lg hover:bg-[#F6F7F9] text-sm shadow-sm transition-all">
+                        <button
+                            onClick={() => navigate(`/portfolio-reports?portfolio=${portfolio.id}`)}
+                            className="px-4 py-2 bg-white border border-[#E3E6EB] text-[#1B1F27] font-bold rounded-lg hover:bg-[#F6F7F9] text-sm shadow-sm transition-all"
+                        >
                             Generate Report
                         </button>
                         <button className="px-4 py-2 bg-[#3B54D6] text-white font-bold rounded-lg hover:bg-[#4A62E0] text-sm shadow-md transition-all">
@@ -195,7 +198,7 @@ const PortfolioDetails = () => {
                             <h3 className="text-sm font-bold text-[#1B1F27] uppercase tracking-wide flex items-center gap-2">
                                 <Target size={16} /> Associated Projects
                             </h3>
-                            <button className="text-xs font-bold text-[#3B54D6] hover:underline">View All Projects</button>
+                            <button onClick={() => navigate('/projects')} className="text-xs font-bold text-[#3B54D6] hover:underline">View All Projects</button>
                         </div>
 
                         {portfolio.projects && portfolio.projects.length > 0 ? (

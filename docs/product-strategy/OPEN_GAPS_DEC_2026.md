@@ -29,7 +29,7 @@ Priority values:
 | ID | Feature | Status | Evidence and gap | Priority |
 |---|---|---|---|---|
 | PR-01 | Direct duplicate project action | Done | Added `duplicate` project API and Duplicate buttons in project settings and project cards. Copies columns, phases, tasks, subtasks, checklists, dependencies, milestones, sprints, goals, releases, risks and member roles. | P1 |
-| PR-02 | Cross-project reporting by portfolio or program | Partial | Reports have a project filter and all-project health view. No dedicated portfolio report page was verified. | P1 |
+| PR-02 | Cross-project reporting by portfolio or program | Done | Added `/portfolio-reports` page with portfolio and program scope. Portfolio reports include direct and program projects; program reports cover one program. Added `/api/projects/programs/:id/report/` and portfolio report summary fields. Project settings now link projects to a portfolio or program. | P1 |
 | PR-03 | Critical path planning | Missing | No critical path calculation found. | P2 |
 | PR-04 | Baseline schedules | Missing | No baseline snapshot or baseline comparison found. | P2 |
 
@@ -147,7 +147,7 @@ Priority values:
 ### P1 next
 - [x] WS-02 Workspace settings page
 - [x] PR-01 Duplicate project action
-- [ ] PR-02 Cross-project portfolio reporting
+- [x] PR-02 Cross-project portfolio reporting
 - [ ] TK-01 Full rich-text task description
 - [ ] TK-02 Bulk edit more task fields
 - [ ] TK-03 Single-task archive and unarchive
@@ -200,4 +200,5 @@ Add one line for each feature when it is finished. Include the commit and the ch
 |---|---|---|---|---|
 | 2026-12-22 | WS-01 | Added workspace list, switcher, create flow and workspace API page | 0ab6ce5 | Backend tests pass, frontend build passes, browser check done |
 | 2026-12-22 | WS-02 | Added workspace settings page with details and member management | cdb39c0 | Backend tests pass, frontend build passes, browser check done |
-| 2026-12-22 | PR-01 | Added direct project duplicate API and UI actions | uncommitted | Backend tests pass, frontend build passes, browser check done |
+| 2026-12-22 | PR-01 | Added direct project duplicate API and UI actions | 61e989c | Backend tests pass, frontend build passes, browser check done |
+| 2026-12-22 | PR-02 | Added portfolio and program reports page, program report API and project portfolio/program settings | uncommitted | Backend tests pass, frontend build passes, browser check done |

@@ -89,6 +89,9 @@ const Portfolios = () => {
                         <h1 className="text-[20px] font-semibold text-[#1B1F27]">Portfolio & Programs</h1>
                         <p className="text-[#697180]">High-level overview of your organization's initiatives</p>
                     </div>
+                    <Link to="/portfolio-reports" className="inline-flex items-center gap-2 px-4 py-2 bg-white border border-[#E3E6EB] rounded-lg text-sm font-bold text-[#1B1F27] hover:bg-[#F6F7F9]">
+                        <BarChart2 size={15} className="text-[#3B54D6]" /> Portfolio reports
+                    </Link>
                 </div>
 
                 <div className="flex items-center gap-1 mt-8 bg-white p-1 rounded-lg border border-[#E3E6EB] w-fit shadow-sm overflow-x-auto max-w-full">
@@ -186,6 +189,12 @@ const Portfolios = () => {
                                         <Layers size={12} />
                                         <span>{program.projects?.length || 0} Projects</span>
                                     </div>
+                                    <Link
+                                        to={`/portfolio-reports?program=${program.id}`}
+                                        className="text-xs font-bold text-[#3B54D6] hover:underline"
+                                    >
+                                        View report
+                                    </Link>
                                 </div>
                             </div>
                         )) : (

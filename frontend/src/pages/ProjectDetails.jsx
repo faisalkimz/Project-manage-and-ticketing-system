@@ -143,7 +143,9 @@ const ProjectDetails = () => {
     const [shareEmail, setShareEmail] = useState('');
     const [showBackgroundModal, setShowBackgroundModal] = useState(false);
     const [showSettingsModal, setShowSettingsModal] = useState(false);
-    const [settingsForm, setSettingsForm] = useState({ name: '', description: '', budget: '', budget_currency: 'USD', hourly_rate: '', actual_cost: '' });
+    const [settingsForm, setSettingsForm] = useState({ name: '', description: '', budget: '', budget_currency: 'USD', hourly_rate: '', actual_cost: '', portfolio: '', program: '' });
+    const [portfolios, setPortfolios] = useState([]);
+    const [programs, setPrograms] = useState([]);
     const [newStatusName, setNewStatusName] = useState('');
     const [newStatusColor, setNewStatusColor] = useState('#E3E6EB');
     const [newStatusCategory, setNewStatusCategory] = useState('TODO');
@@ -268,6 +270,16 @@ const ProjectDetails = () => {
             try {
                 const allProjRes = await api.get('/projects/projects/');
                 setAllProjectsList(Array.isArray(allProjRes.data) ? allProjRes.data : (allProjRes.data?.results || []));
+            } catch (_) {}
+
+            // Fetch portfolios and programs for project settings
+            try {
+                const [portsRes, progsRes] = await Promise.all([
+                    api.get('/projects/portfolios/'),
+                    api.get('/projects/programs/'),
+                ]);
+                setPortfolios(Array.isArray(portsRes.data) ? portsRes.data : (portsRes.data?.results || []));
+                setPrograms(Array.isArray(progsRes.data) ? progsRes.data : (progsRes.data?.results || []));
             } catch (_) {}
 
             // Fetch time tracking data
@@ -1196,6 +1208,8 @@ const ProjectDetails = () => {
             budget_currency: project.budget_currency || 'USD',
             hourly_rate: project.hourly_rate ?? '',
             actual_cost: project.actual_cost ?? '',
+            portfolio: project.portfolio ?? '',
+            program: project.program ?? '',
         });
         setShowSettingsModal(true);
         setShowMoreMenu(false);
@@ -1301,6 +1315,8 @@ const ProjectDetails = () => {
                 hourly_rate: settingsForm.hourly_rate === '' ? null : settingsForm.hourly_rate,
                 actual_cost: settingsForm.actual_cost === '' ? null : settingsForm.actual_cost,
                 budget_currency: (settingsForm.budget_currency || 'USD').toUpperCase(),
+                portfolio: settingsForm.portfolio || null,
+                program: settingsForm.program || null,
             };
             const res = await api.patch(`/projects/projects/${id}/`, payload);
             setProject({ ...project, ...(res.data || payload) });
@@ -1984,6 +2000,8 @@ const ProjectDetails = () => {
                 newStatusCategory={newStatusCategory}
                 newStatusColor={newStatusColor}
                 newStatusName={newStatusName}
+                portfolios={portfolios}
+                programs={programs}
                 project={project}
                 setNewStatusCategory={setNewStatusCategory}
                 setNewStatusColor={setNewStatusColor}

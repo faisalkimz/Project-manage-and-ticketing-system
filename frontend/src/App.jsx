@@ -22,6 +22,7 @@ import PasswordResetConfirm from './pages/PasswordResetConfirm';
 import Signup from './pages/Signup';
 import Onboarding from './pages/Onboarding';
 import Portfolios from './pages/Portfolios';
+import PortfolioReports from './pages/PortfolioReports';
 import PortfolioDetails from './pages/PortfolioDetails';
 import Notifications from './pages/Notifications';
 import Integrations from './pages/Integrations';
@@ -201,6 +202,7 @@ function App() {
             <Route path="projects/:id/tasks/:taskId" element={<ProtectedRoute><ProjectDetails /></ProtectedRoute>} />
             <Route path="portfolios" element={<ProtectedRoute><Portfolios /></ProtectedRoute>} />
             <Route path="portfolios/:id" element={<ProtectedRoute><PortfolioDetails /></ProtectedRoute>} />
+            <Route path="portfolio-reports" element={<ProtectedRoute><PortfolioReports /></ProtectedRoute>} />
             <Route path="workspaces" element={<ProtectedRoute><Workspaces /></ProtectedRoute>} />
             <Route path="workspaces/settings" element={<ProtectedRoute><WorkspaceSettings /></ProtectedRoute>} />
             <Route path="workspace/:id" element={<ProtectedRoute><Workspace /></ProtectedRoute>} />
