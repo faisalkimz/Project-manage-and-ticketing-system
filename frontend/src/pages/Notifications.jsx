@@ -71,7 +71,7 @@ const Notifications = () => {
             <div className="flex items-center justify-between">
                 <div>
                     <h1 className="text-[22px] font-semibold text-[#1B1F27]">Notifications</h1>
-                    <p className="text-[#697180] mt-1">Manage your alerts and preferences</p>
+                    <p className="text-[#697180] mt-1">Your personal alerts and preferences. Team chat, direct messages, task comments and project announcements are separate channels.</p>
                 </div>
                 <div className="flex gap-2 bg-white p-1 rounded-lg border border-[#E3E6EB]">
                     <button
@@ -92,7 +92,7 @@ const Notifications = () => {
             {activeTab === 'alerts' && (
                 <div className="bg-white rounded-lg border border-[#E3E6EB] shadow-sm overflow-hidden">
                     <div className="p-4 border-b border-[#E3E6EB] flex justify-between items-center bg-[#FBFBFC]">
-                        <h3 className="font-bold text-[#1B1F27]">Recent Activity</h3>
+                        <h3 className="font-bold text-[#1B1F27">Recent alerts</h3>
                         <button onClick={markAllRead} className="text-sm text-[#3B54D6] font-medium hover:underline">
                             Mark all as read
                         </button>

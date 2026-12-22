@@ -53,7 +53,7 @@ Priority values:
 | ID | Feature | Status | Evidence and gap | Priority |
 |---|---|---|---|---|
 | CL-01 | Real push notification delivery | Partial | Preference and device models exist. Frontend test uses the browser Notification API. Full web push delivery is not confirmed. | P0 |
-| CL-02 | Clearer split between chat, DMs, comments and announcements | Partial | Each channel has a purpose, but the UI can feel fragmented. | P2 |
+| CL-02 | Clearer split between chat, DMs, comments and announcements | Done | Added a shared channel guide and clearer labels. Messages separates team chat from private DMs and lets users start a DM with any teammate. Project communication explains team chat vs announcements, task detail labels task comments, and notifications explain that they are personal alerts. | P2 |
 
 ## F. Documents and knowledge
 
@@ -177,7 +177,7 @@ Priority values:
 - [x] PR-03 Critical path planning
 - [x] PR-04 Baseline schedules
 - [x] TK-04 Cross-project task relationships
-- [ ] CL-02 Clearer communication channels
+- [x] CL-02 Clearer communication channels
 - [ ] KN-04 Collaborative document editing
 - [ ] SE-05 Breadcrumbs
 - [ ] IN-01 Bitbucket
@@ -204,4 +204,5 @@ Add one line for each feature when it is finished. Include the commit and the ch
 | 2026-12-22 | PR-02 | Added portfolio and program reports page, program report API and project portfolio/program settings | f508ead | Backend tests pass, frontend build passes, browser check done |
 | 2026-12-22 | PR-03 | Added critical path API and timeline highlights for critical tasks, links and path | 1c2a438 | Backend tests pass, frontend build passes, browser check done |
 | 2026-12-22 | PR-04 | Added baseline snapshot model, comparison API and Baselines tab with schedule variance | c83ddb3 | Backend tests pass, frontend build passes, browser check done |
-| 2026-12-22 | TK-04 | Added cross-project task link search API and task detail links with project labels | uncommitted | Backend tests pass, frontend build passes, browser check done |
+| 2026-12-22 | TK-04 | Added cross-project task link search API and task detail links with project labels | a33b6d0 | Backend tests pass, frontend build passes, browser check done |
+| 2026-12-22 | CL-02 | Added channel guide, clearer chat/DM/comment/announcement labels and a new DM picker | uncommitted | Frontend build passes, browser check done |

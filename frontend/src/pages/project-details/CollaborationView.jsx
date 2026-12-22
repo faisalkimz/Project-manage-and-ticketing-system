@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { MessageSquare, Flag, Activity, Paperclip, X, ChevronUp, Plus, Edit2, Trash2 } from 'lucide-react';
 import api from '../../services/api';
 import { usePresence, typingText } from '../../components/PresenceProvider';
+import ChannelGuide from '../../components/ChannelGuide';
 
 export function CollaborationView({ id, navigate, user, project, announcements, chatMessages, notifications, collaborateMode, setCollaborateMode, newChatText, setNewChatText, chatFile, setChatFile, setShowAnnounceModal, fetchProjectDetails, handleSendChat, handleToggleReaction }) {
     const { users, typingUsers, setTyping } = usePresence();
@@ -47,31 +48,56 @@ export function CollaborationView({ id, navigate, user, project, announcements, 
                             {/* Collaboration Sidebar */}
                             <div className="w-64 border-r border-[#E3E6EB] flex flex-col shrink-0 bg-[#FBFBFC]">
                                 <div className="p-4 border-b border-[#E3E6EB]">
-                                    <h3 className="text-xs font-bold text-[#697180] uppercase tracking-widest">Communication</h3>
+                                    <h3 className="text-xs font-bold text-[#697180] uppercase tracking-widest">Project communication</h3>
+                                    <p className="text-[11px] text-[#697180] mt-1">Pick the right channel for your message.</p>
                                 </div>
                                 <div className="flex-1 overflow-y-auto p-2 space-y-1">
                                     <button
                                         onClick={() => setCollaborateMode('chat')}
-                                        className={`w-full flex items-center gap-3 px-3 py-2 rounded text-sm font-medium transition-colors ${collaborateMode === 'chat' ? 'bg-[#F0EDFB] text-[#443B8E]' : 'text-[#4B5563] hover:bg-[#EEF0F4]'}`}
+                                        className={`w-full flex items-center gap-3 px-3 py-2 rounded text-sm font-medium transition-colors text-left ${collaborateMode === 'chat' ? 'bg-[#F0EDFB] text-[#443B8E]' : 'text-[#4B5563] hover:bg-[#EEF0F4]'}`}
                                     >
-                                        <MessageSquare size={16} /> Team Chat
+                                        <MessageSquare size={16} className="shrink-0" />
+                                        <span className="flex flex-col items-start">
+                                            <span>Team chat</span>
+                                            <span className="text-[10px] font-normal opacity-70">Live project room</span>
+                                        </span>
                                     </button>
                                     <button
                                         onClick={() => setCollaborateMode('announcements')}
-                                        className={`w-full flex items-center gap-3 px-3 py-2 rounded text-sm font-medium transition-colors ${collaborateMode === 'announcements' ? 'bg-[#F0EDFB] text-[#443B8E]' : 'text-[#4B5563] hover:bg-[#EEF0F4]'}`}
+                                        className={`w-full flex items-center gap-3 px-3 py-2 rounded text-sm font-medium transition-colors text-left ${collaborateMode === 'announcements' ? 'bg-[#F0EDFB] text-[#443B8E]' : 'text-[#4B5563] hover:bg-[#EEF0F4]'}`}
                                     >
-                                        <Flag size={16} /> Announcements
+                                        <Flag size={16} className="shrink-0" />
+                                        <span className="flex flex-col items-start">
+                                            <span>Announcements</span>
+                                            <span className="text-[10px] font-normal opacity-70">Formal updates</span>
+                                        </span>
                                     </button>
                                     <button
                                         onClick={() => setCollaborateMode('notifications')}
-                                        className={`w-full flex items-center gap-3 px-3 py-2 rounded text-sm font-medium transition-colors ${collaborateMode === 'notifications' ? 'bg-[#F0EDFB] text-[#443B8E]' : 'text-[#4B5563] hover:bg-[#EEF0F4]'}`}
+                                        className={`w-full flex items-center gap-3 px-3 py-2 rounded text-sm font-medium transition-colors text-left ${collaborateMode === 'notifications' ? 'bg-[#F0EDFB] text-[#443B8E]' : 'text-[#4B5563] hover:bg-[#EEF0F4]'}`}
                                     >
-                                        <Activity size={16} /> Notifications
+                                        <Activity size={16} className="shrink-0" />
+                                        <span className="flex flex-col items-start">
+                                            <span>Notifications</span>
+                                            <span className="text-[10px] font-normal opacity-70">Your alerts</span>
+                                        </span>
                                         {notifications.filter(n => !n.is_read).length > 0 && (
                                             <span className="ml-auto bg-[#C0442E] text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold">
                                                 {notifications.filter(n => !n.is_read).length}
                                             </span>
                                         )}
+                                    </button>
+                                </div>
+                                <div className="p-2 border-t border-[#E3E6EB]">
+                                    <ChannelGuide
+                                        active={collaborateMode === 'announcements' ? 'announcements' : collaborateMode === 'chat' ? 'chat' : null}
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => navigate('/messages')}
+                                        className="w-full mt-2 text-left px-2 py-1.5 text-xs font-bold text-[#3B54D6] hover:underline"
+                                    >
+                                        Open direct messages →
                                     </button>
                                 </div>
                             </div>
@@ -82,7 +108,10 @@ export function CollaborationView({ id, navigate, user, project, announcements, 
                                     <div className="flex-1 flex flex-col overflow-hidden">
                                         <div className="p-4 border-b border-[#E3E6EB] flex items-center justify-between">
                                             <div className="flex items-center gap-3">
-                                                <h2 className="text-[15px] font-semibold text-[#1B1F27]">Project Chat</h2>
+                                                <div>
+                                                    <h2 className="text-[15px] font-semibold text-[#1B1F27]">Team Chat</h2>
+                                                    <p className="text-[11px] text-[#697180]">Live conversation with this project. Use Announcements for formal updates.</p>
+                                                </div>
                                                 {viewingHere.length > 0 && (
                                                     <span className="text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-full px-2 py-0.5">
                                                         {viewingHere.length} viewing this project
@@ -198,7 +227,7 @@ export function CollaborationView({ id, navigate, user, project, announcements, 
                                                 </label>
                                                 <input
                                                     type="text"
-                                                    placeholder="Type a message..."
+                                                    placeholder="Message the project team..."
                                                     className="flex-1 px-4 py-2 border-2 border-[#E3E6EB] rounded-full text-sm outline-none focus:border-[#3B54D6] transition-all"
                                                     value={newChatText}
                                                     onChange={e => setNewChatText(e.target.value)}
@@ -218,8 +247,11 @@ export function CollaborationView({ id, navigate, user, project, announcements, 
 
                                 {collaborateMode === 'announcements' && (
                                     <div className="flex-1 overflow-y-auto p-8 space-y-6">
-                                        <div className="flex items-center justify-between mb-4">
-                                            <h2 className="text-[20px] font-semibold text-[#1B1F27]">Announcements</h2>
+                                        <div className="flex items-start justify-between mb-4 gap-3">
+                                            <div>
+                                                <h2 className="text-[20px] font-semibold text-[#1B1F27]">Announcements</h2>
+                                                <p className="text-xs text-[#697180] mt-0.5">Formal project updates that stay visible. Use Team Chat for live discussion.</p>
+                                            </div>
                                             <button
                                                 onClick={() => setShowAnnounceModal(true)}
                                                 className="px-4 py-2 bg-[#3B54D6] text-white rounded text-sm font-bold flex items-center gap-2 hover:bg-[#2E42B4] transition-colors shadow-md"
@@ -266,8 +298,11 @@ export function CollaborationView({ id, navigate, user, project, announcements, 
 
                                 {collaborateMode === 'notifications' && (
                                     <div className="flex-1 overflow-y-auto p-8 max-w-3xl mx-auto space-y-6">
-                                        <div className="flex items-center justify-between mb-4">
-                                            <h2 className="text-[20px] font-semibold text-[#1B1F27]">Notifications</h2>
+                                        <div className="flex items-start justify-between mb-4 gap-3">
+                                            <div>
+                                                <h2 className="text-[20px] font-semibold text-[#1B1F27]">My notifications</h2>
+                                                <p className="text-xs text-[#697180] mt-0.5">Your personal alerts. Team chat, announcements and task comments are separate channels.</p>
+                                            </div>
                                             <button
                                                 onClick={async () => {
                                                     await api.post('/collaboration/notifications/mark_all_as_read/');

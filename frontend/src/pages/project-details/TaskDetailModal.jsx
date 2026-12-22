@@ -840,16 +840,17 @@ const TaskDetailModal = ({ BookmarkPlus, Check, CheckSquare, Clock, Copy, Flag, 
                                         )}
                                     </div>
 
-                                    {/* Activity */}
+                                    {/* Task comments and activity */}
                                     <div>
-                                        <h4 className="text-xs font-semibold text-[#697180] uppercase mb-3">Activity</h4>
+                                        <h4 className="text-xs font-semibold text-[#697180] uppercase mb-1">Task comments &amp; activity</h4>
+                                        <p className="text-[10px] text-[#9AA2B1] mb-3">Comments stay with this task. Use project chat for team talk.</p>
                                         <div className="flex gap-2 mb-3">
                                             <div className="w-8 h-8 rounded-full bg-[#E3E6EB] flex items-center justify-center text-xs font-semibold shrink-0">
                                                 {user.username[0].toUpperCase()}
                                             </div>
                                             <input
                                                 type="text"
-                                                placeholder="Write a comment... (Type @username to mention a teammate)"
+                                                placeholder="Write a task comment... (Type @username to mention a teammate)"
                                                 className="flex-1 px-3 py-2 bg-white border border-[#E3E6EB] rounded text-sm outline-none hover:border-[#3B54D6] focus:border-[#3B54D6]"
                                                 value={newComment}
                                                 onChange={(e) => setNewComment(e.target.value)}
