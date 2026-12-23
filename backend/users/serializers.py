@@ -185,9 +185,9 @@ class WorkspaceSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'name', 'slug', 'description', 'owner', 'members',
             'owner_details', 'members_details', 'member_count', 'is_owner',
-            'created_at',
+            'is_archived', 'archived_at', 'created_at',
         ]
-        read_only_fields = ['owner', 'created_at']
+        read_only_fields = ['owner', 'is_archived', 'archived_at', 'created_at']
 
     def _user_row(self, user):
         return {

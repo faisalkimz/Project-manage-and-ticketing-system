@@ -1,26 +1,69 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Building2, Check, Plus, Users, X } from 'lucide-react';
+import { Archive, Building2, Check, Plus, RotateCcw, Users, X } from 'lucide-react';
+import api from '../services/api';
 import useWorkspaceStore from '../store/workspaceStore';
 import { useToast } from '../components/Toast';
+import { useConfirm } from '../components/ConfirmModal';
 
 const Workspaces = () => {
     const navigate = useNavigate();
     const { showToast } = useToast();
+    const { confirm } = useConfirm();
     const [searchParams] = useSearchParams();
     const {
         workspaces, activeWorkspaceId, loading, loaded,
         fetchWorkspaces, setActiveWorkspace, createWorkspace,
+        archiveWorkspace, restoreWorkspace,
     } = useWorkspaceStore();
+    const [archivedWorkspaces, setArchivedWorkspaces] = useState([]);
+    const [showArchived, setShowArchived] = useState(false);
     const [showCreate, setShowCreate] = useState(searchParams.get('create') === '1');
     const [name, setName] = useState('');
     const [description, setDescription] = useState('');
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
 
+    const fetchArchived = async () => {
+        try {
+            const res = await api.get('/users/workspaces/?include_archived=1');
+            const list = Array.isArray(res.data) ? res.data : (res.data?.results || []);
+            setArchivedWorkspaces(list.filter(ws => ws.is_archived));
+        } catch {
+            setArchivedWorkspaces([]);
+        }
+    };
+
     useEffect(() => {
         fetchWorkspaces().catch(() => {});
+        fetchArchived();
     }, [fetchWorkspaces]);
+
+    const handleArchive = async (ws) => {
+        const ok = await confirm({
+            title: 'Archive workspace?',
+            message: `"${ws.name}" will leave the workspace list. You can restore it later from the archived list.`,
+            confirmText: 'Archive workspace',
+        });
+        if (!ok) return;
+        try {
+            await archiveWorkspace(ws.id);
+            await fetchArchived();
+            showToast(`Workspace "${ws.name}" archived.`, 'success');
+        } catch (err) {
+            showToast(err.response?.data?.detail || 'Could not archive the workspace.', 'error');
+        }
+    };
+
+    const handleRestore = async (ws) => {
+        try {
+            await restoreWorkspace(ws.id);
+            await fetchArchived();
+            showToast(`Workspace "${ws.name}" restored.`, 'success');
+        } catch (err) {
+            showToast(err.response?.data?.detail || 'Could not restore the workspace.', 'error');
+        }
+    };
 
     const handleCreate = async (e) => {
         e.preventDefault();
@@ -57,13 +100,24 @@ const Workspaces = () => {
                         Pick a workspace to work in, or create a new one.
                     </p>
                 </div>
-                <button
-                    type="button"
-                    onClick={() => { setShowCreate(true); setError(''); }}
-                    className="trello-btn trello-btn-primary"
-                >
-                    <Plus size={15} /> New workspace
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                    {archivedWorkspaces.length > 0 && (
+                        <button
+                            type="button"
+                            onClick={() => setShowArchived(v => !v)}
+                            className="trello-btn"
+                        >
+                            <Archive size={15} /> {showArchived ? 'Hide archived' : `Archived (${archivedWorkspaces.length})`}
+                        </button>
+                    )}
+                    <button
+                        type="button"
+                        onClick={() => { setShowCreate(true); setError(''); }}
+                        className="trello-btn trello-btn-primary"
+                    >
+                        <Plus size={15} /> New workspace
+                    </button>
+                </div>
             </div>
 
             {showCreate && (
@@ -195,11 +249,51 @@ const Workspaces = () => {
                                     >
                                         View details
                                     </Link>
+                                    {ws.is_owner && (
+                                        <button
+                                            type="button"
+                                            onClick={() => handleArchive(ws)}
+                                            className="trello-btn ml-auto text-[#697180]"
+                                            title={`Archive ${ws.name}`}
+                                        >
+                                            <Archive size={14} /> Archive
+                                        </button>
+                                    )}
                                 </div>
                             </div>
                         );
                     })}
                 </div>
+            )}
+
+            {showArchived && archivedWorkspaces.length > 0 && (
+                <section className="mt-8">
+                    <h2 className="text-sm font-semibold text-[#1B1F27] mb-3">Archived workspaces</h2>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {archivedWorkspaces.map(ws => (
+                            <div key={ws.id} className="bg-[#F6F7F9] border border-[#E3E6EB] rounded p-4 flex items-start gap-3">
+                                <span className="w-9 h-9 rounded bg-[#E3E6EB] text-[#697180] font-bold text-sm flex items-center justify-center shrink-0">
+                                    {ws.name?.[0]?.toUpperCase() || 'W'}
+                                </span>
+                                <div className="min-w-0 flex-1">
+                                    <h3 className="text-sm font-semibold text-[#1B1F27] truncate">{ws.name}</h3>
+                                    <p className="text-xs text-[#697180] mt-0.5">
+                                        Archived{ws.archived_at ? ` on ${new Date(ws.archived_at).toLocaleDateString()}` : ''}
+                                    </p>
+                                </div>
+                                {ws.is_owner && (
+                                    <button
+                                        type="button"
+                                        onClick={() => handleRestore(ws)}
+                                        className="trello-btn"
+                                    >
+                                        <RotateCcw size={14} /> Restore
+                                    </button>
+                                )}
+                            </div>
+                        ))}
+                    </div>
+                </section>
             )}
         </div>
     );

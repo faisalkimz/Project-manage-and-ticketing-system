@@ -48,6 +48,18 @@ const useWorkspaceStore = create((set, get) => ({
         get().setActiveWorkspace(res.data.id);
         return res.data;
     },
+
+    archiveWorkspace: async (id) => {
+        const res = await api.post(`/users/workspaces/${id}/archive/`);
+        await get().fetchWorkspaces();
+        return res.data;
+    },
+
+    restoreWorkspace: async (id) => {
+        const res = await api.post(`/users/workspaces/${id}/restore/`);
+        await get().fetchWorkspaces();
+        return res.data;
+    },
 }));
 
 export default useWorkspaceStore;

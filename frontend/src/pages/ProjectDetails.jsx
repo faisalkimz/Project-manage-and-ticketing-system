@@ -659,12 +659,13 @@ const ProjectDetails = () => {
         }
     };
 
-    const handleBulkOperation = async (operation, value = null) => {
+    const handleBulkOperation = async (operation, value = null, fields = null) => {
         try {
             await api.post('/projects/tasks/bulk_operation/', {
                 ids: selectedTaskIds,
                 operation,
-                value
+                value,
+                ...(fields ? { fields } : {}),
             });
             showToast(`Bulk ${operation} successful`, 'success');
             setSelectedTaskIds([]);
@@ -1798,6 +1799,8 @@ const ProjectDetails = () => {
                 selectedTaskIds={selectedTaskIds}
                 setIsBulkMode={setIsBulkMode}
                 setSelectedTaskIds={setSelectedTaskIds}
+                allUsers={allUsers}
+                availableTags={availableTags}
             />
 
             {/* Card Detail Modal */}

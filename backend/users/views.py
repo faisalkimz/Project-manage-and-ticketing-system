@@ -535,7 +535,7 @@ class WorkspaceViewSet(viewsets.ModelViewSet):
         from django.db.models import Q
         user = self.request.user
         company_filter = Q(enterprise=user.enterprise) if user.enterprise_id else Q(enterprise__isnull=True)
-        return (
+        queryset = (
             Workspace.objects.filter(company_filter)
             .filter(Q(owner=user) | Q(members=user))
             .select_related('owner')
@@ -543,6 +543,11 @@ class WorkspaceViewSet(viewsets.ModelViewSet):
             .distinct()
             .order_by('name')
         )
+        if self.action == 'list':
+            include_archived = self.request.query_params.get('include_archived') in ('1', 'true', 'True')
+            if not include_archived:
+                queryset = queryset.filter(is_archived=False)
+        return queryset
 
     def _can_manage(self, workspace):
         user = self.request.user
@@ -584,6 +589,30 @@ class WorkspaceViewSet(viewsets.ModelViewSet):
         if not self._can_manage(instance):
             raise PermissionDenied('Only the workspace owner can delete this workspace.')
         instance.delete()
+
+    @action(detail=True, methods=['post'])
+    def archive(self, request, pk=None):
+        from django.utils import timezone
+
+        workspace = self.get_object()
+        if not self._can_manage(workspace):
+            raise PermissionDenied('Only the workspace owner can archive this workspace.')
+        if not workspace.is_archived:
+            workspace.is_archived = True
+            workspace.archived_at = timezone.now()
+            workspace.save(update_fields=['is_archived', 'archived_at'])
+        return Response(self.get_serializer(workspace).data)
+
+    @action(detail=True, methods=['post'])
+    def restore(self, request, pk=None):
+        workspace = self.get_object()
+        if not self._can_manage(workspace):
+            raise PermissionDenied('Only the workspace owner can restore this workspace.')
+        if workspace.is_archived:
+            workspace.is_archived = False
+            workspace.archived_at = None
+            workspace.save(update_fields=['is_archived', 'archived_at'])
+        return Response(self.get_serializer(workspace).data)
 
 
 class WorkspaceExportView(APIView):

@@ -1887,6 +1887,161 @@ class TaskViewSet(viewsets.ModelViewSet):
             queryset.update(
                 deleted_at=timezone.now(), deleted_by=request.user,
             )
+        elif operation == 'update_fields':
+            from datetime import datetime, time
+            from decimal import Decimal, InvalidOperation
+            from django.utils.dateparse import parse_date, parse_datetime
+            from users.directory import people_you_can_reach
+
+            fields = request.data.get('fields')
+            if not isinstance(fields, dict) or not fields:
+                return Response(
+                    {'error': 'Choose at least one field to change.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            allowed = {
+                'priority', 'issue_type', 'story_points', 'estimated_hours',
+                'due_date', 'assignees', 'tags', 'add_tags', 'remove_tags',
+            }
+            unknown = sorted(set(fields) - allowed)
+            if unknown:
+                return Response(
+                    {'error': f'These fields cannot be bulk edited: {", ".join(unknown)}.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            clean = {}
+            if 'priority' in fields:
+                if fields['priority'] not in Task.Priority.values:
+                    return Response(
+                        {'error': 'Choose LOW, MEDIUM, HIGH or CRITICAL.'},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                clean['priority'] = fields['priority']
+            if 'issue_type' in fields:
+                if fields['issue_type'] not in Task.IssueType.values:
+                    return Response(
+                        {'error': 'Choose a valid task type.'},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                clean['issue_type'] = fields['issue_type']
+            if 'story_points' in fields:
+                try:
+                    points = int(fields['story_points'])
+                except (TypeError, ValueError):
+                    points = -1
+                if points < 0:
+                    return Response(
+                        {'error': 'Story points must be 0 or more.'},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                clean['story_points'] = points
+            if 'estimated_hours' in fields:
+                try:
+                    hours = Decimal(str(fields['estimated_hours']))
+                except (InvalidOperation, TypeError, ValueError):
+                    hours = Decimal('-1')
+                if hours < 0:
+                    return Response(
+                        {'error': 'Estimated hours must be 0 or more.'},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                clean['estimated_hours'] = hours
+            if 'due_date' in fields:
+                if fields['due_date'] in (None, ''):
+                    clean['due_date'] = None
+                else:
+                    parsed = parse_datetime(str(fields['due_date']))
+                    if parsed is None:
+                        day = parse_date(str(fields['due_date']))
+                        if day is None:
+                            return Response(
+                                {'error': 'Use a valid due date.'},
+                                status=status.HTTP_400_BAD_REQUEST,
+                            )
+                        parsed = datetime.combine(day, time(12, 0))
+                    if timezone.is_naive(parsed):
+                        parsed = timezone.make_aware(parsed)
+                    clean['due_date'] = parsed
+
+            def id_list(key):
+                raw = fields.get(key)
+                if raw in (None, ''):
+                    return []
+                if not isinstance(raw, list):
+                    return None
+                try:
+                    return [int(value) for value in raw]
+                except (TypeError, ValueError):
+                    return None
+
+            assignee_ids = None
+            if 'assignees' in fields:
+                assignee_ids = id_list('assignees')
+                if assignee_ids is None:
+                    return Response(
+                        {'error': 'Choose assignees from your company.'},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                assignee_ids = list(set(assignee_ids))
+                allowed_people = set(
+                    people_you_can_reach(request.user)
+                    .filter(id__in=assignee_ids)
+                    .values_list('id', flat=True)
+                )
+                if len(allowed_people) != len(assignee_ids):
+                    return Response(
+                        {'error': 'Choose assignees from your company.'},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+
+            def tag_ids_for(key):
+                ids = id_list(key)
+                if ids is None:
+                    return None
+                allowed_tags = set(
+                    enterprise_visible(Tag.objects.all(), request.user)
+                    .filter(id__in=ids)
+                    .values_list('id', flat=True)
+                )
+                if len(allowed_tags) != len(set(ids)):
+                    return None
+                return list(allowed_tags)
+
+            tag_ids = add_tag_ids = remove_tag_ids = None
+            if 'tags' in fields:
+                tag_ids = tag_ids_for('tags')
+                if tag_ids is None:
+                    return Response(
+                        {'error': 'Choose labels from your company.'},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+            if 'add_tags' in fields:
+                add_tag_ids = tag_ids_for('add_tags')
+                if add_tag_ids is None:
+                    return Response(
+                        {'error': 'Choose labels from your company.'},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+            if 'remove_tags' in fields:
+                remove_tag_ids = tag_ids_for('remove_tags')
+                if remove_tag_ids is None:
+                    return Response(
+                        {'error': 'Choose labels from your company.'},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+
+            if clean:
+                queryset.update(updated_at=timezone.now(), **clean)
+            for task in queryset:
+                if assignee_ids is not None:
+                    task.assignees.set(assignee_ids)
+                if tag_ids is not None:
+                    task.tags.set(tag_ids)
+                if add_tag_ids:
+                    task.tags.add(*add_tag_ids)
+                if remove_tag_ids:
+                    task.tags.remove(*remove_tag_ids)
+
         elif operation == 'update_status':
             # Each task must get a status its own project has, so resolve the
             # value for every project before anything is written.

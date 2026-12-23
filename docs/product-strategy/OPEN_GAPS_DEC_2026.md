@@ -22,7 +22,7 @@ Priority values:
 |---|---|---|---|---|
 | WS-01 | Multiple workspace switcher and workspace list | Done | Workspace list page at `/workspaces`, top bar switcher, create flow, active workspace saved in the browser, and workspace page now uses the workspace API. | P0 |
 | WS-02 | Workspace creation and settings page in navigation | Done | Workspace settings page at `/workspaces/settings` is in the side navigation and top bar menu. Owners can change name, description, slug and members. Non-owners see read-only fields. | P1 |
-| WS-03 | Workspace archive and recovery | Missing | No workspace archive, delete or restore path found. | P2 |
+| WS-03 | Workspace archive and recovery | Done | Workspace owners can archive a workspace and restore it later. Archived workspaces leave the workspace list and switcher, and show in an Archived list with a restore button. Workspace settings and the workspace page show the archived state and a restore control. Only the owner can archive or restore. | P2 |
 
 ## B. Project management
 
@@ -38,7 +38,7 @@ Priority values:
 | ID | Feature | Status | Evidence and gap | Priority |
 |---|---|---|---|---|
 | TK-01 | Full rich-text task description | Done | Task descriptions now use the shared block editor with paragraph, heading, bullet list, numbered list, checklist, quote, code block, divider, table, link, mention and file embed blocks. The editor has block type detection, bold, italic, strikethrough, inline code, keyboard shortcuts and a word count. Task detail and Jira task view render rich blocks, checklists, tables, links and embedded files. Task editors load accessible vault files for embeds. | P1 |
-| TK-02 | Bulk edit for more task fields | Partial | Bulk bar covers status move, archive and delete. No general bulk field edit found. | P1 |
+| TK-02 | Bulk edit for more task fields | Done | Bulk bar now has an Edit fields panel for priority, assignee, due date set or clear and label add. The bulk API accepts priority, type, story points, estimated hours, due date, assignees and labels. All tasks change together or none do. People, labels and tasks stay inside the caller's company. | P1 |
 | TK-03 | Single-task archive and unarchive | Partial | Bulk archive and archived filtering exist. No single-task archive button found in task detail. | P1 |
 | TK-04 | Cross-project task relationships | Done | Added `/api/projects/tasks/linkable/` to search tasks in all accessible projects. Task detail can link cross-project tasks, shows their project name and key, and opens them in their project. Dependency responses include project details; company isolation and cross-project loop checks still hold. | P2 |
 
@@ -149,7 +149,7 @@ Priority values:
 - [x] PR-01 Duplicate project action
 - [x] PR-02 Cross-project portfolio reporting
 - [x] TK-01 Full rich-text task description
-- [ ] TK-02 Bulk edit more task fields
+- [x] TK-02 Bulk edit more task fields
 - [ ] TK-03 Single-task archive and unarchive
 - [ ] VW-01 Saved board, list and table filters
 - [x] KN-01 Document version history UI
@@ -173,7 +173,7 @@ Priority values:
 - [ ] SQ-02 Security verification
 
 ### P2 later
-- [ ] WS-03 Workspace archive and recovery
+- [x] WS-03 Workspace archive and recovery
 - [x] PR-03 Critical path planning
 - [x] PR-04 Baseline schedules
 - [x] TK-04 Cross-project task relationships
@@ -211,4 +211,6 @@ Add one line for each feature when it is finished. Include the commit and the ch
 | 2026-12-22 | KN-01 | Added document version history dialog, upload notes, download links, old-version restore and latest-only grid | 37f1346 | Backend tests pass, frontend build passes, browser check done |
 | 2026-12-22 | KN-02 | Added rich text toolbar, table insertion, file embeds, safe Markdown renderer and wiki viewer support | 60aa38c | Frontend build passes, browser check done |
 | 2026-12-22 | KN-03 | Added company-scoped document template model, API, template manager and use-template flow | b1fa1a0 | Backend tests pass, frontend build passes, browser check done |
-| 2026-12-22 | TK-01 | Added full block editor for task descriptions, rich rendering in task views and file embeds in task editors | uncommitted | Frontend build passes, browser check done |
+| 2026-12-22 | TK-01 | Added full block editor for task descriptions, rich rendering in task views and file embeds in task editors | ec92cbc | Frontend build passes, browser check done |
+| 2026-12-23 | TK-02 | Added bulk field edit for priority, assignee, due date and labels with bulk bar field panel | uncommitted | Backend tests pass, frontend build passes, browser check done |
+| 2026-12-23 | WS-03 | Added workspace archive and restore API, archived list, archived state banners and owner controls | uncommitted | Backend tests pass, frontend build passes, browser check done |

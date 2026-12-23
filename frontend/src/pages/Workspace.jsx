@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { Layout, Settings, Plus, Users, Check } from 'lucide-react';
+import { Layout, Settings, Plus, Users, Check, RotateCcw } from 'lucide-react';
 import api from '../services/api';
 import { SkeletonBoard } from '../components/Skeleton';
 import useWorkspaceStore from '../store/workspaceStore';
@@ -9,7 +9,7 @@ import { useToast } from '../components/Toast';
 const Workspace = () => {
     const { id } = useParams();
     const { showToast } = useToast();
-    const { activeWorkspaceId, setActiveWorkspace, fetchWorkspaces, loaded } = useWorkspaceStore();
+    const { activeWorkspaceId, setActiveWorkspace, fetchWorkspaces, loaded, restoreWorkspace } = useWorkspaceStore();
     const [workspace, setWorkspace] = useState(null);
     const [loading, setLoading] = useState(true);
     const [activeTab, setActiveTab] = useState('Overview');
@@ -35,6 +35,17 @@ const Workspace = () => {
         if (!workspace) return;
         setActiveWorkspace(workspace.id);
         showToast(`Switched to ${workspace.name}.`, 'success');
+    };
+
+    const handleRestore = async () => {
+        if (!workspace) return;
+        try {
+            const res = await restoreWorkspace(workspace.id);
+            setWorkspace(res);
+            showToast('Workspace restored.', 'success');
+        } catch (err) {
+            showToast(err.response?.data?.detail || 'Could not restore the workspace.', 'error');
+        }
     };
 
     if (loading) return (
@@ -128,6 +139,18 @@ const Workspace = () => {
             </div>
 
             <div className="max-w-6xl mx-auto px-6 py-10">
+                {workspace.is_archived && (
+                    <div className="bg-[#FFF8E6] border border-[#F0D8A8] rounded px-4 py-3 text-sm text-[#7A5B16] mb-6 flex flex-wrap items-center justify-between gap-3">
+                        <span>
+                            This workspace is archived. It is hidden from the workspace list and switcher.
+                        </span>
+                        {workspace.is_owner && (
+                            <button type="button" onClick={handleRestore} className="trello-btn trello-btn-primary">
+                                <RotateCcw size={14} /> Restore workspace
+                            </button>
+                        )}
+                    </div>
+                )}
                 <div className="grid grid-cols-1 lg:grid-cols-4 gap-10">
                     <div className="lg:col-span-3 space-y-10">
                         {activeTab === 'Overview' && (

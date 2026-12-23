@@ -1,15 +1,18 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Building2, Settings, UserPlus, Trash2, ArrowLeft } from 'lucide-react';
+import { Archive, Building2, Settings, UserPlus, Trash2, ArrowLeft, RotateCcw } from 'lucide-react';
 import api from '../services/api';
 import useWorkspaceStore from '../store/workspaceStore';
 import { useToast } from '../components/Toast';
+import { useConfirm } from '../components/ConfirmModal';
 
 const WorkspaceSettings = () => {
     const { showToast } = useToast();
+    const { confirm } = useConfirm();
     const [searchParams, setSearchParams] = useSearchParams();
     const {
         workspaces, activeWorkspaceId, fetchWorkspaces, loaded,
+        archiveWorkspace, restoreWorkspace,
     } = useWorkspaceStore();
     const [workspace, setWorkspace] = useState(null);
     const [companyUsers, setCompanyUsers] = useState([]);
@@ -139,6 +142,34 @@ const WorkspaceSettings = () => {
         await updateMembers(next);
     };
 
+    const handleArchive = async () => {
+        if (!workspace) return;
+        const ok = await confirm({
+            title: 'Archive workspace?',
+            message: `"${workspace.name}" will leave the workspace list. You can restore it later.`,
+            confirmText: 'Archive workspace',
+        });
+        if (!ok) return;
+        try {
+            const res = await archiveWorkspace(workspace.id);
+            setWorkspace(res);
+            showToast('Workspace archived.', 'success');
+        } catch (err) {
+            showToast(err.response?.data?.detail || 'Could not archive the workspace.', 'error');
+        }
+    };
+
+    const handleRestore = async () => {
+        if (!workspace) return;
+        try {
+            const res = await restoreWorkspace(workspace.id);
+            setWorkspace(res);
+            showToast('Workspace restored.', 'success');
+        } catch (err) {
+            showToast(err.response?.data?.detail || 'Could not restore the workspace.', 'error');
+        }
+    };
+
     if (loading && !workspace) {
         return (
             <div className="p-8 bg-[#FBFBFC] min-h-screen">
@@ -212,8 +243,24 @@ const WorkspaceSettings = () => {
                     <Link to={`/workspace/${workspace.id}`} className="trello-btn">
                         Open workspace
                     </Link>
+                    {isOwner && !workspace.is_archived && (
+                        <button type="button" onClick={handleArchive} className="trello-btn text-[#697180]">
+                            <Archive size={14} /> Archive
+                        </button>
+                    )}
+                    {isOwner && workspace.is_archived && (
+                        <button type="button" onClick={handleRestore} className="trello-btn trello-btn-primary">
+                            <RotateCcw size={14} /> Restore
+                        </button>
+                    )}
                 </div>
             </div>
+
+            {workspace.is_archived && (
+                <div className="bg-[#FFF8E6] border border-[#F0D8A8] rounded px-4 py-3 text-sm text-[#7A5B16] mb-6">
+                    This workspace is archived. It is hidden from the workspace list and switcher until you restore it.
+                </div>
+            )}
 
             {!isOwner && (
                 <div className="bg-[#FFF8E6] border border-[#F0D8A8] rounded px-4 py-3 text-sm text-[#7A5B16] mb-6">
