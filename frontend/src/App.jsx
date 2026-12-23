@@ -4,6 +4,7 @@ import { Menu, Home, Briefcase, MessageSquare, Search, Inbox } from 'lucide-reac
 import Sidebar from './components/Sidebar';
 import TopBar from './components/TopBar';
 import Dashboard from './pages/Dashboard';
+import RoleDashboard from './pages/RoleDashboard';
 import Projects from './pages/Projects';
 import ProjectDetails from './pages/ProjectDetails';
 import Workspace from './pages/Workspace';
@@ -196,6 +197,9 @@ function App() {
           <Route path="/" element={<MainLayout />}>
             <Route index element={<RootPage />} />
             <Route path="dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+            <Route path="dashboard/personal" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+            <Route path="dashboard/team" element={<ProtectedRoute><RoleDashboard mode="team" /></ProtectedRoute>} />
+            <Route path="dashboard/executive" element={<ProtectedRoute><RoleDashboard mode="executive" /></ProtectedRoute>} />
             <Route path="my-tasks" element={<ProtectedRoute><MyTasks /></ProtectedRoute>} />
             <Route path="projects" element={<ProtectedRoute><Projects /></ProtectedRoute>} />
             <Route path="projects/:id" element={<ProtectedRoute><ProjectDetails /></ProtectedRoute>} />

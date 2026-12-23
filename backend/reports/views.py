@@ -12,6 +12,7 @@ from projects.models import (
     annotate_task_done, done_status_values,
 )
 from tickets.access import tickets_for
+from users.utils import user_role_in
 from core_api.csv_safety import safe_csv_row
 import csv
 import io
@@ -93,6 +94,70 @@ def workload_distribution(workload_tasks, group_fields):
     return output
 
 
+def project_health_rows(projects, start=None, end=None):
+    """Grouped task counts and progress for a set of projects."""
+    project_list = list(projects)
+    project_ids = [project.id for project in project_list]
+    tasks = annotate_task_done(Task.objects.filter(project_id__in=project_ids))
+    tasks = filter_created_range(tasks, start, end)
+    totals = dict(
+        tasks.values('project_id').annotate(total=Count('id'))
+        .values_list('project_id', 'total')
+    )
+    completed = dict(
+        tasks.filter(is_done_status=True).values('project_id')
+        .annotate(total=Count('id')).values_list('project_id', 'total')
+    )
+    overdue = dict(
+        tasks.filter(
+            due_date__lt=timezone.now().date(), is_done_status=False,
+        ).values('project_id').annotate(total=Count('id'))
+        .values_list('project_id', 'total')
+    )
+    member_counts = dict(
+        Project.members.through.objects.filter(project_id__in=project_ids)
+        .values('project_id').annotate(total=Count('user_id'))
+        .values_list('project_id', 'total')
+    )
+    data = []
+    for project in project_list:
+        total_tasks = totals.get(project.id, 0)
+        done_tasks = completed.get(project.id, 0)
+        overdue_tasks = overdue.get(project.id, 0)
+        progress = int((done_tasks / total_tasks * 100)) if total_tasks > 0 else 0
+        health = 'ON_TRACK'
+        if overdue_tasks > 5:
+            health = 'AT_RISK'
+        if overdue_tasks > 10:
+            health = 'CRITICAL'
+        data.append({
+            'id': project.id,
+            'name': project.name,
+            'status': project.status,
+            'health_status': project.health_status,
+            'progress': progress,
+            'total_tasks': total_tasks,
+            'completed_tasks': done_tasks,
+            'overdue_tasks': overdue_tasks,
+            'health': health,
+            'members': member_counts.get(project.id, 0),
+        })
+    return data
+
+
+def ticket_summary(tickets):
+    return {
+        'open_tickets': tickets.exclude(status__in=['RESOLVED', 'CLOSED']).count(),
+        'sla_breached_tickets': tickets.filter(sla_breached=True).count(),
+    }
+
+
+def project_member_count(project_ids):
+    return Project.members.through.objects.filter(
+        project_id__in=project_ids,
+    ).values('user_id').distinct().count()
+
+
 class ReportsViewSet(viewsets.ViewSet):
     permission_classes = [IsAuthenticated]
 
@@ -133,64 +198,146 @@ class ReportsViewSet(viewsets.ViewSet):
         })
 
     @action(detail=False, methods=['get'])
+    def team_dashboard(self, request):
+        """Team workload, project health and support load for accessible work."""
+        user = request.user
+        start, end, error = parse_date_range(request)
+        if error:
+            return error
+        projects = list(filter_date_range(
+            get_accessible_projects_qs(user), 'start_date', start, end,
+        ))
+        project_ids = [project.id for project in projects]
+        tasks = filter_created_range(
+            Task.objects.filter(project_id__in=project_ids), start, end,
+        )
+        open_tasks = annotate_task_done(tasks).filter(is_done_status=False)
+        tickets = tickets_for(user)
+        today = timezone.now().date()
+        status_rows = (
+            annotate_task_done(tasks).values('status')
+            .annotate(count=Count('id')).order_by('-count')
+        )
+        return Response({
+            'summary': {
+                'projects': len(projects),
+                'active_projects': sum(
+                    1 for project in projects if project.status == 'ACTIVE'
+                ),
+                'team_members': project_member_count(project_ids),
+                'open_tasks': open_tasks.count(),
+                'overdue_tasks': open_tasks.filter(due_date__lt=today).count(),
+                **ticket_summary(tickets),
+            },
+            'workload': workload_distribution(
+                tasks, ['assigned_to__username', 'assigned_to__id'],
+            ),
+            'project_health': project_health_rows(projects, start, end),
+            'tasks_by_status': [
+                {'status': row['status'], 'count': row['count']}
+                for row in status_rows
+            ],
+        })
+
+    @action(detail=False, methods=['get'])
+    def executive_dashboard(self, request):
+        """Portfolio health, budgets, risks and delivery for managers."""
+        user = request.user
+        if not (
+            getattr(user, 'is_superuser', False)
+            or user_role_in(user, ('ADMIN', 'MANAGER', 'PROJECT_MANAGER'))
+        ):
+            return Response(
+                {'error': 'Executive dashboard is only available to admins and managers.'},
+                status=403,
+            )
+        start, end, error = parse_date_range(request)
+        if error:
+            return error
+        projects = list(
+            filter_date_range(
+                get_accessible_projects_qs(user), 'start_date', start, end,
+            )
+        )
+        project_ids = [project.id for project in projects]
+        tasks = annotate_task_done(filter_created_range(
+            Task.objects.filter(project_id__in=project_ids), start, end,
+        ))
+        tickets = tickets_for(user)
+        today = timezone.now().date()
+        total_tasks = tasks.count()
+        done_tasks = tasks.filter(is_done_status=True).count()
+        health_rows = project_health_rows(projects, start, end)
+        at_risk = sorted(
+            [
+                row for row in health_rows
+                if row['health'] != 'ON_TRACK'
+                or row['health_status'] in ('AT_RISK', 'OFF_TRACK')
+            ],
+            key=lambda row: row['overdue_tasks'],
+            reverse=True,
+        )
+        money = Project.objects.filter(id__in=project_ids).aggregate(
+            total_budget=Sum('budget'), total_actual_cost=Sum('actual_cost'),
+        )
+        open_risks = ProjectRisk.objects.filter(
+            project_id__in=project_ids, status='OPEN',
+        ).select_related('project')
+        risks = [
+            {
+                'id': risk.id, 'title': risk.title, 'score': risk.score,
+                'status': risk.status, 'project_name': risk.project.name,
+                'project_id': risk.project_id,
+            }
+            for risk in sorted(
+                open_risks, key=lambda item: item.score or 0, reverse=True,
+            )[:5]
+        ]
+        return Response({
+            'summary': {
+                'total_projects': len(project_ids),
+                'active_projects': sum(
+                    1 for project in projects if project.status == 'ACTIVE'
+                ),
+                'projects_at_risk': len(at_risk),
+                'completed_projects': sum(
+                    1 for project in projects if project.status == 'COMPLETED'
+                ),
+                'total_budget': float(money['total_budget'] or 0),
+                'total_actual_cost': float(money['total_actual_cost'] or 0),
+                'total_tasks': total_tasks,
+                'completed_tasks': done_tasks,
+                'completion_rate': (
+                    int(done_tasks / total_tasks * 100) if total_tasks else 0
+                ),
+                'overdue_tasks': tasks.filter(
+                    is_done_status=False, due_date__lt=today,
+                ).count(),
+                **ticket_summary(tickets),
+                'team_members': project_member_count(project_ids),
+            },
+            'projects_by_status': [
+                {'status': row['status'], 'count': row['count']}
+                for row in Project.objects.filter(id__in=project_ids)
+                .values('status').annotate(count=Count('id')).order_by('-count')
+            ],
+            'projects_at_risk': at_risk[:8],
+            'top_risks': risks,
+            'workload': workload_distribution(
+                tasks, ['assigned_to__username', 'assigned_to__id'],
+            )[:8],
+        })
+
+    @action(detail=False, methods=['get'])
     def project_health(self, request):
         """Health metrics for all projects"""
         start, end, error = parse_date_range(request)
         if error:
             return error
-        projects = list(
-            filter_date_range(projects_for(request.user), 'start_date', start, end)
+        projects = filter_date_range(
+            projects_for(request.user), 'start_date', start, end,
         )
-        project_ids = [project.id for project in projects]
-
-        # Fixed number of grouped queries, whatever the number of projects.
-        tasks = annotate_task_done(Task.objects.filter(project_id__in=project_ids))
-        tasks = filter_created_range(tasks, start, end)
-        totals = dict(
-            tasks.values('project_id').annotate(total=Count('id'))
-            .values_list('project_id', 'total')
-        )
-        completed = dict(
-            tasks.filter(is_done_status=True).values('project_id')
-            .annotate(total=Count('id')).values_list('project_id', 'total')
-        )
-        overdue = dict(
-            tasks.filter(
-                due_date__lt=timezone.now().date(), is_done_status=False,
-            ).values('project_id').annotate(total=Count('id'))
-            .values_list('project_id', 'total')
-        )
-        member_counts = dict(
-            Project.members.through.objects.filter(project_id__in=project_ids)
-            .values('project_id').annotate(total=Count('user_id'))
-            .values_list('project_id', 'total')
-        )
-
-        data = []
-        for project in projects:
-            total_tasks = totals.get(project.id, 0)
-            done_tasks = completed.get(project.id, 0)
-            overdue_tasks = overdue.get(project.id, 0)
-
-            progress = int((done_tasks / total_tasks * 100)) if total_tasks > 0 else 0
-
-            # Determine health status dynamically
-            health = 'ON_TRACK'
-            if overdue_tasks > 5: health = 'AT_RISK'
-            if overdue_tasks > 10: health = 'CRITICAL'
-
-            data.append({
-                'id': project.id,
-                'name': project.name,
-                'progress': progress,
-                'total_tasks': total_tasks,
-                'completed_tasks': done_tasks,
-                'overdue_tasks': overdue_tasks,
-                'health': health,
-                'members': member_counts.get(project.id, 0),
-            })
-
-        return Response(data)
+        return Response(project_health_rows(projects, start, end))
 
     @action(detail=False, methods=['get'])
     def burndown(self, request):

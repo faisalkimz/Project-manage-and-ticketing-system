@@ -49,13 +49,21 @@ const Sidebar = ({ isOpen, onClose, isMobile, onOpenSearch }) => {
             ],
         },
         {
+            label: 'Dashboards',
+            items: [
+                { name: 'Personal dashboard', path: '/dashboard/personal', icon: Home },
+                { name: 'Team dashboard', path: '/dashboard/team', icon: Users },
+                { name: 'Executive dashboard', path: '/dashboard/executive', icon: BarChart, roles: ['ADMIN', 'MANAGER', 'PROJECT_MANAGER'] },
+                { name: 'Dashboard builder', path: '/dashboard/custom', icon: LayoutDashboard },
+            ],
+        },
+        {
             label: 'Planning',
             items: [
                 { name: 'Epics', path: '/epics', icon: Layers },
                 { name: 'Portfolios', path: '/portfolios', icon: PieChart, roles: ['ADMIN', 'DEVELOPER', 'PROJECT_MANAGER'] },
                 { name: 'Portfolio reports', path: '/portfolio-reports', icon: BarChart },
                 { name: 'Approvals', path: '/approvals', icon: Clock },
-                { name: 'Dashboard builder', path: '/dashboard/custom', icon: LayoutDashboard },
             ],
         },
         {
@@ -172,7 +180,7 @@ const Sidebar = ({ isOpen, onClose, isMobile, onOpenSearch }) => {
     }, [user]);
 
     const isActive = (path) =>
-        path === '/' || path === '/workspaces'
+        ['/', '/workspaces', '/dashboard'].includes(path)
             ? location.pathname === path
             : location.pathname.startsWith(path);
 

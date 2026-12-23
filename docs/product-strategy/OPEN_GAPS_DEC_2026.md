@@ -78,7 +78,7 @@ Priority values:
 | ID | Feature | Status | Evidence and gap | Priority |
 |---|---|---|---|---|
 | DA-01 | Arbitrary custom dashboard widgets and chart setup | Done | The dashboard builder can create, edit and remove custom widgets with a title, metric (tasks by status, priority or assignee, tickets by status, projects by status, task completion, open tickets, logged hours), chart type (big number, bar chart, donut chart) and chart color. Presets remain available. Layouts save preset IDs and custom widget setup in `Report.config`, and loading a saved layout restores both. The report API validates dashboard preset IDs, metrics, chart types, colors, titles and the custom widget limit. | P1 |
-| DA-02 | Separate personal, team and executive dashboards | Partial | Global Dashboard, Reports and CustomDashboard exist. Distinct role-based executive and team dashboard pages are limited. | P1 |
+| DA-02 | Separate personal, team and executive dashboards | Done | Added separate personal, team and executive dashboard routes. Personal keeps the existing home dashboard. Team dashboard shows scoped open tasks, overdue tasks, tickets, workload, task status counts and project health. Executive dashboard is limited to admins and managers and shows portfolio counts, budget and cost totals, at-risk projects, projects by status, top open risks and team workload. Both endpoints keep project, ticket and company access rules. Added a Dashboards sidebar group and a dashboard tab bar. | P1 |
 
 ## I. Time and resources
 
@@ -160,7 +160,7 @@ Priority values:
 - [x] AU-02 Add label and project update actions
 - [x] AU-03 Workflow action retries
 - [x] DA-01 Custom dashboard widgets
-- [ ] DA-02 Personal, team and executive dashboards
+- [x] DA-02 Personal, team and executive dashboards
 - [ ] TR-01 Holidays in workload calculations
 - [ ] TR-02 Over-allocation warnings
 - [ ] FM-02 Form submission approval
@@ -219,5 +219,6 @@ Add one line for each feature when it is finished. Include the commit and the ch
 | 2026-12-23 | SE-01 | Marked done with VW-01 saved views for board, list and table filters | 07fc795 | Covered by VW-01 checks |
 | 2026-12-23 | AU-01 | Added form submitted, approval granted and overdue triggers with event wiring, overdue scan command, scheduler job and Automation UI options | 07fc795 | Backend tests pass, frontend build passes, browser check done |
 | 2026-12-23 | AU-02 | Added add label and update project details workflow actions with company checks, project field validation and Automation UI controls | 07fc795 | Backend tests pass, frontend build passes, browser check done |
-| 2026-12-23 | AU-03 | Added bounded retries for workflow actions with attempt tracking, clearer failure and partial status, and readable execution log UI; validation errors run once and retries do not block the scheduler | uncommitted | Backend tests pass, frontend build passes, browser check done |
-| 2026-12-23 | DA-01 | Added custom dashboard widget builder with metrics, bar, donut and number charts, color setup, saved layout load and backend config validation | uncommitted | Backend tests pass, frontend build passes, browser check done |
+| 2026-12-23 | AU-03 | Added bounded retries for workflow actions with attempt tracking, clearer failure and partial status, and readable execution log UI; validation errors run once and retries do not block the scheduler | f8b6be2 | Backend tests pass, frontend build passes, browser check done |
+| 2026-12-23 | DA-01 | Added custom dashboard widget builder with metrics, bar, donut and number charts, color setup, saved layout load and backend config validation | f8b6be2 | Backend tests pass, frontend build passes, browser check done |
+| 2026-12-23 | DA-02 | Added separate personal, team and executive dashboard pages, scoped team and executive APIs, sidebar dashboard group and dashboard tabs | uncommitted | Backend tests pass, frontend build passes, browser check done |
