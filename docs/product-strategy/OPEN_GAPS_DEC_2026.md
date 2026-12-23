@@ -85,7 +85,7 @@ Priority values:
 | ID | Feature | Status | Evidence and gap | Priority |
 |---|---|---|---|---|
 | TR-01 | Holidays in workload and capacity calculations | Done | Added shared capacity helper that counts work schedule days and removes holiday dates on work days. Weekly timesheet checks now use holiday-adjusted capacity. Workload API rows and workload CSV export include scheduled hours, capacity hours and holiday days for the selected range or current week. Project workload results include every project member, even with no assigned tasks. Reports workload view and project workload cards use the holiday-adjusted capacity and show holiday days. Holidays outside work days do not reduce capacity. | P1 |
-| TR-02 | Over-allocation warnings | Partial | Workload bars show utilization. No clear hard over-allocation warning or block. | P1 |
+| TR-02 | Over-allocation warnings | Done | Workload API rows include logged hours, utilization and an `over_allocated` flag for the capacity window. Project workload cards and Reports workload view show the real utilization above 100%, a red bar, an Over-allocated badge and the hours over capacity. Daily time entry checks and weekly timesheet checks still block over-capacity time. | P1 |
 
 ## J. Forms and approvals
 
@@ -162,7 +162,7 @@ Priority values:
 - [x] DA-01 Custom dashboard widgets
 - [x] DA-02 Personal, team and executive dashboards
 - [x] TR-01 Holidays in workload calculations
-- [ ] TR-02 Over-allocation warnings
+- [x] TR-02 Over-allocation warnings
 - [ ] FM-02 Form submission approval
 - [ ] FM-03 Form request categories
 - [x] SE-01 Saved filters
@@ -222,4 +222,5 @@ Add one line for each feature when it is finished. Include the commit and the ch
 | 2026-12-23 | AU-03 | Added bounded retries for workflow actions with attempt tracking, clearer failure and partial status, and readable execution log UI; validation errors run once and retries do not block the scheduler | f8b6be2 | Backend tests pass, frontend build passes, browser check done |
 | 2026-12-23 | DA-01 | Added custom dashboard widget builder with metrics, bar, donut and number charts, color setup, saved layout load and backend config validation | f8b6be2 | Backend tests pass, frontend build passes, browser check done |
 | 2026-12-23 | DA-02 | Added separate personal, team and executive dashboard pages, scoped team and executive APIs, sidebar dashboard group and dashboard tabs | 520a5a5 | Backend tests pass, frontend build passes, browser check done |
-| 2026-12-23 | TR-01 | Added schedule and holiday capacity helper, holiday-adjusted timesheet checks, workload API and CSV capacity fields, all project members in project workload results, and holiday-aware workload UI | uncommitted | Backend tests pass, frontend build passes, browser check done |
+| 2026-12-23 | TR-01 | Added schedule and holiday capacity helper, holiday-adjusted timesheet checks, workload API and CSV capacity fields, all project members in project workload results, and holiday-aware workload UI | ee635b8 | Backend tests pass, frontend build passes, browser check done |
+| 2026-12-23 | TR-02 | Added logged hours, utilization and over-allocation flag to workload rows, plus clear over-allocation warnings in project workload cards and Reports workload view | uncommitted | Backend tests pass, frontend build passes, browser check done |

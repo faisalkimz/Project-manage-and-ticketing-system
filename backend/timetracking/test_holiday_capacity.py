@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone as dt_timezone
+from datetime import datetime, time, timedelta, timezone as dt_timezone
 
 from django.utils import timezone
 from rest_framework import status
@@ -118,6 +118,23 @@ class WorkloadHolidayCapacityTests(APITestCase):
         self.assertEqual(row['capacity_hours'], 24.0)
         self.assertEqual(row['scheduled_hours'], 40.0)
         self.assertEqual(row['holiday_days'], 2)
+
+    def test_workload_api_flags_over_allocation(self):
+        TimeEntry.objects.create(
+            user=self.member,
+            start_time=timezone.make_aware(
+                datetime.combine(timezone.localdate(), time(9, 0))
+            ),
+            duration_minutes=25 * 60,
+        )
+        res = self.client.get('/api/reports/analytics/workload/')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        row = next(
+            item for item in res.data if item['assigned_to__id'] == self.member.id
+        )
+        self.assertEqual(row['logged_hours'], 25.0)
+        self.assertEqual(row['utilization'], 104)
+        self.assertTrue(row['over_allocated'])
 
     def test_workload_csv_includes_holiday_capacity(self):
         res = self.client.get('/api/reports/analytics/export_csv/?type=workload')

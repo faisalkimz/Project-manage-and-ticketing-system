@@ -135,12 +135,11 @@ const Reports = () => {
         setLoading(true);
         try {
             const range = dateParams();
-            const [projRes, statsRes, kpiRes, healthRes, workRes] = await Promise.allSettled([
+            const [projRes, statsRes, kpiRes, healthRes] = await Promise.allSettled([
                 api.get('/projects/projects/'),
                 api.get('/reports/analytics/dashboard_stats/', { params: range }),
                 api.get('/reports/analytics/kpis/', { params: range }),
                 api.get('/reports/analytics/project_health/', { params: range }),
-                api.get('/reports/analytics/workload/', { params: range })
             ]);
 
             if (projRes.status === 'fulfilled') {
@@ -158,7 +157,6 @@ const Reports = () => {
             if (statsRes.status === 'fulfilled') setStats(statsRes.value.data);
             if (kpiRes.status === 'fulfilled') setKpis(kpiRes.value.data);
             if (healthRes.status === 'fulfilled') setProjectHealth(Array.isArray(healthRes.value.data) ? healthRes.value.data : []);
-            if (workRes.status === 'fulfilled') setWorkload(Array.isArray(workRes.value.data) ? workRes.value.data : []);
         } catch (err) {
             console.error('Failed to load initial analytics:', err);
             setProjects([]);
@@ -890,10 +888,9 @@ const Reports = () => {
                                 const open = w.open_tasks || 0;
                                 const loadPct = Math.min(100, Math.round((open / total) * 100));
                                 const weeklyCapacityHrs = Number(w.capacity_hours || 0);
-                                const userLoggedHrs = timeEntries
-                                    .filter(e => e.user_details?.username === w.assigned_to__username)
-                                    .reduce((sum, e) => sum + Number(e.hours || 0), 0);
-                                const utilizationPct = weeklyCapacityHrs > 0 ? Math.min(100, Math.round((userLoggedHrs / weeklyCapacityHrs) * 100)) : 0;
+                                const userLoggedHrs = Number(w.logged_hours || 0);
+                                const utilizationPct = Number(w.utilization || 0);
+                                const overAllocated = Boolean(w.over_allocated);
                                 const holidayDays = Number(w.holiday_days || 0);
 
                                 return (
@@ -910,6 +907,11 @@ const Reports = () => {
                                                 {holidayDays > 0 && (
                                                     <div className="text-[10px] text-amber-600 font-semibold mt-0.5">
                                                         {holidayDays} holiday day{holidayDays === 1 ? '' : 's'} in period
+                                                    </div>
+                                                )}
+                                                {overAllocated && (
+                                                    <div className="text-[10px] text-rose-600 font-semibold mt-0.5">
+                                                        Over-allocated by {(userLoggedHrs - weeklyCapacityHrs).toFixed(1)}h
                                                     </div>
                                                 )}
                                             </div>
@@ -936,7 +938,7 @@ const Reports = () => {
                                                 <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
                                                     <div
                                                         className={`h-1.5 rounded-full ${utilizationPct >= 90 ? 'bg-rose-500' : utilizationPct >= 70 ? 'bg-emerald-500' : 'bg-sky-500'}`}
-                                                        style={{ width: `${utilizationPct}%` }}
+                                                        style={{ width: `${Math.min(utilizationPct, 100)}%` }}
                                                     ></div>
                                                 </div>
                                             </div>
@@ -944,9 +946,9 @@ const Reports = () => {
 
                                         <div className="text-right">
                                             <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${
-                                                open > 10 ? 'bg-rose-50 text-rose-700' : open > 5 ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-700'
+                                                overAllocated ? 'bg-rose-100 text-rose-700' : open > 10 ? 'bg-rose-50 text-rose-700' : open > 5 ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-700'
                                             }`}>
-                                                {open > 10 ? 'Heavy Load' : open > 5 ? 'Moderate' : 'Optimal'}
+                                                {overAllocated ? 'Over-allocated' : open > 10 ? 'Heavy Load' : open > 5 ? 'Moderate' : 'Optimal'}
                                             </span>
                                         </div>
                                     </div>

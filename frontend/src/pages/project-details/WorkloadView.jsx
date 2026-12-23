@@ -180,8 +180,9 @@ export function WorkloadResources({ project, tasks, setShowCapacityModal, timeEn
                                         const memberTime = timeEntries.filter(e => e.user === member.id).reduce((acc, e) => acc + (e.duration_minutes || 0), 0);
                                         const workloadRow = workloadRows.find(row => row.assigned_to__id === member.id);
                                         const weeklyHours = Number(workloadRow?.capacity_hours ?? 40);
-                                        const capacityMins = weeklyHours * 60;
-                                        const utilization = capacityMins > 0 ? (memberTime / capacityMins) * 100 : 0;
+                                        const loggedHours = Number(workloadRow?.logged_hours ?? memberTime / 60);
+                                        const utilization = Number(workloadRow?.utilization ?? (weeklyHours > 0 ? (loggedHours / weeklyHours) * 100 : 0));
+                                        const overAllocated = Boolean(workloadRow?.over_allocated);
                                         const holidayDays = Number(workloadRow?.holiday_days || 0);
 
                                         return (
@@ -203,7 +204,7 @@ export function WorkloadResources({ project, tasks, setShowCapacityModal, timeEn
                                                             <p className="text-[15px] font-semibold text-[#1B1F27]">{utilization.toFixed(0)}%</p>
                                                         </div>
                                                         <div className="text-right">
-                                                            <p className="text-[10px] font-bold text-[#697180] uppercase tracking-wider">{memberTime}m / {weeklyHours}h</p>
+                                                            <p className="text-[10px] font-bold text-[#697180] uppercase tracking-wider">{loggedHours}h / {weeklyHours}h</p>
                                                             {holidayDays > 0 && (
                                                                 <p className="text-[10px] font-semibold text-amber-600">{holidayDays} holiday day{holidayDays === 1 ? '' : 's'} this week</p>
                                                             )}
@@ -211,10 +212,15 @@ export function WorkloadResources({ project, tasks, setShowCapacityModal, timeEn
                                                     </div>
                                                     <div className="h-2 bg-[#EEF0F4] rounded-full overflow-hidden">
                                                         <div
-                                                            className={`h-full transition-all duration-700 ${utilization > 100 ? 'bg-red-500' : utilization > 80 ? 'bg-amber-500' : 'bg-green-500'}`}
+                                                            className={`h-full transition-all duration-700 ${overAllocated ? 'bg-red-500' : utilization > 80 ? 'bg-amber-500' : 'bg-green-500'}`}
                                                             style={{ width: `${Math.min(utilization, 100)}%` }}
                                                         />
                                                     </div>
+                                                    {overAllocated && (
+                                                        <div className="rounded border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
+                                                            Over-allocated by {(loggedHours - weeklyHours).toFixed(1)}h
+                                                        </div>
+                                                    )}
 
                                                     <div className="grid grid-cols-2 gap-4 pt-4 border-t border-[#E3E6EB]">
                                                         <div>
