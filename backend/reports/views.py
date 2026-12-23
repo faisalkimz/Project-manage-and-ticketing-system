@@ -12,6 +12,8 @@ from projects.models import (
     annotate_task_done, done_status_values,
 )
 from tickets.access import tickets_for
+from timetracking.capacity import capacity_summary
+from users.models import User
 from users.utils import user_role_in
 from core_api.csv_safety import safe_csv_row
 import csv
@@ -92,6 +94,52 @@ def workload_distribution(workload_tasks, group_fields):
         row['total_points'] = row['total_points'] or 0
         output.append(row)
     return output
+
+
+def capacity_window(start, end):
+    """Return the date window for workload capacity, defaulting to this week."""
+    if start is None and end is None:
+        start = timezone.localdate()
+        start -= timedelta(days=start.weekday())
+    if start is None:
+        start = end - timedelta(days=6)
+    if end is None:
+        end = start + timedelta(days=6)
+    return start, end
+
+
+def include_project_members(rows, project):
+    """Add a zero-task row for each project member without assignments."""
+    listed = {row.get('assigned_to__id') for row in rows}
+    for member in project.members.all():
+        if member.id not in listed:
+            rows.append({
+                'assigned_to__username': member.username,
+                'assigned_to__id': member.id,
+                'total_tasks': 0,
+                'total_points': 0,
+                'open_tasks': 0,
+                'open_points': 0,
+            })
+    return rows
+
+
+def with_workload_capacity(rows, start, end):
+    """Add holiday-aware capacity fields to workload rows."""
+    user_ids = [
+        row.get('assigned_to__id') for row in rows if row.get('assigned_to__id')
+    ]
+    users = User.objects.in_bulk(user_ids)
+    cap_start, cap_end = capacity_window(start, end)
+    for row in rows:
+        user = users.get(row.get('assigned_to__id'))
+        if user is None:
+            row.update({
+                'capacity_hours': 0.0, 'scheduled_hours': 0.0, 'holiday_days': 0,
+            })
+            continue
+        row.update(capacity_summary(user, cap_start, cap_end))
+    return rows
 
 
 def project_health_rows(projects, start=None, end=None):
@@ -427,8 +475,11 @@ class ReportsViewSet(viewsets.ViewSet):
         distribution = workload_distribution(
             workload_tasks, ['assigned_to__username', 'assigned_to__id']
         )
-        
-        return Response(distribution)
+        if project_id:
+            project = projects.first()
+            if project:
+                distribution = include_project_members(distribution, project)
+        return Response(with_workload_capacity(distribution, start, end))
 
     @action(detail=False, methods=['get'])
     def burnup(self, request):
@@ -542,16 +593,22 @@ class ReportsViewSet(viewsets.ViewSet):
                 Task.objects.filter(project__in=all_projects), start, end,
             )
             distribution = workload_distribution(
-                workload_tasks, ['assigned_to__username']
+                workload_tasks, ['assigned_to__username', 'assigned_to__id']
             )
-            
-            writer.writerow(['User', 'Total Tasks', 'Open Tasks', 'Total Story Points'])
+            distribution = with_workload_capacity(distribution, start, end)
+            writer.writerow([
+                'User', 'Total Tasks', 'Open Tasks', 'Total Story Points',
+                'Scheduled Hours', 'Capacity Hours', 'Holiday Days',
+            ])
             for item in distribution:
                 writer.writerow(safe_csv_row([
                     item['assigned_to__username'],
                     item['total_tasks'],
                     item['open_tasks'],
-                    item['total_points'] or 0
+                    item['total_points'] or 0,
+                    item['scheduled_hours'],
+                    item['capacity_hours'],
+                    item['holiday_days'],
                 ]))
 
         elif report_type == 'risks':

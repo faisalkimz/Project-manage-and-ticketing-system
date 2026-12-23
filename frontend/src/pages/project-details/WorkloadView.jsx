@@ -152,7 +152,7 @@ export function WorkloadAIBalance({ id, showToast, setViewMode, reportData, isLo
     );
 }
 
-export function WorkloadResources({ project, tasks, capacities, setShowCapacityModal, timeEntries }) {
+export function WorkloadResources({ project, tasks, setShowCapacityModal, timeEntries, workloadRows = [] }) {
     return (
         <>
 <div className="flex-1 p-8 overflow-y-auto bg-[#F6F7F9]">
@@ -178,8 +178,11 @@ export function WorkloadResources({ project, tasks, capacities, setShowCapacityM
                                         const openPoints = openTasks.reduce((acc, t) => acc + (t.story_points || 0), 0);
 
                                         const memberTime = timeEntries.filter(e => e.user === member.id).reduce((acc, e) => acc + (e.duration_minutes || 0), 0);
-                                        const capacityMins = (capacities.find(c => c.user === member.id)?.capacity_hours || 40) * 60;
+                                        const workloadRow = workloadRows.find(row => row.assigned_to__id === member.id);
+                                        const weeklyHours = Number(workloadRow?.capacity_hours ?? 40);
+                                        const capacityMins = weeklyHours * 60;
                                         const utilization = capacityMins > 0 ? (memberTime / capacityMins) * 100 : 0;
+                                        const holidayDays = Number(workloadRow?.holiday_days || 0);
 
                                         return (
                                             <div key={member.id} className="bg-white border border-[#E3E6EB] rounded-lg p-6 shadow-sm hover:shadow-md transition-all">
@@ -200,7 +203,10 @@ export function WorkloadResources({ project, tasks, capacities, setShowCapacityM
                                                             <p className="text-[15px] font-semibold text-[#1B1F27]">{utilization.toFixed(0)}%</p>
                                                         </div>
                                                         <div className="text-right">
-                                                            <p className="text-[10px] font-bold text-[#697180] uppercase tracking-wider">{memberTime}m / {capacityMins / 60}h</p>
+                                                            <p className="text-[10px] font-bold text-[#697180] uppercase tracking-wider">{memberTime}m / {weeklyHours}h</p>
+                                                            {holidayDays > 0 && (
+                                                                <p className="text-[10px] font-semibold text-amber-600">{holidayDays} holiday day{holidayDays === 1 ? '' : 's'} this week</p>
+                                                            )}
                                                         </div>
                                                     </div>
                                                     <div className="h-2 bg-[#EEF0F4] rounded-full overflow-hidden">

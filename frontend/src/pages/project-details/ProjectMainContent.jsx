@@ -141,11 +141,10 @@ function WhiteboardPanel() {
 
 function WorkloadPanel() {
     const {
-        WorkloadAIBalance, WorkloadResources, capacities, fetchProjectDetails,
-        fetchReportData, id, isBalancingWorkload, isLoadingReports,
-        reportData, setGroupBy, setShowCapacityModal, setIsBalancingWorkload,
-        setViewMode, setWorkloadRecs, showToast, tasks, timeEntries, project,
-        workloadRecs,
+        WorkloadAIBalance, WorkloadResources, fetchProjectDetails, fetchReportData,
+        id, isBalancingWorkload, isLoadingReports, reportData, setGroupBy,
+        setShowCapacityModal, setIsBalancingWorkload, setViewMode, setWorkloadRecs,
+        showToast, tasks, timeEntries, project, workloadRecs,
     } = useProjectView();
 
     return (
@@ -167,9 +166,9 @@ function WorkloadPanel() {
             <WorkloadResources
                 project={project}
                 tasks={tasks}
-                capacities={capacities}
                 setShowCapacityModal={setShowCapacityModal}
                 timeEntries={timeEntries}
+                workloadRows={reportData.workload || []}
             />
         </>
     );

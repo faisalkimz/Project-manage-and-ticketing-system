@@ -4,6 +4,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from users.utils import user_role_in
+from .capacity import capacity_summary
 from .models import TimeEntry, WorkSchedule, ResourceHoliday, Timesheet
 from .serializers import (
     TimeEntrySerializer, WorkScheduleSerializer, ResourceHolidaySerializer,
@@ -334,19 +335,16 @@ class TimesheetViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewset
             )
 
         total = sum(entry.duration_minutes or 0 for entry in entries)
-        schedule = WorkSchedule.objects.filter(user=request.user).first()
-        if schedule:
-            work_days = [d for d in str(schedule.work_days).split(',') if d.strip()]
-            capacity_minutes = int(
-                float(schedule.daily_capacity_hours) * max(1, len(work_days)) * 60
-            )
-        else:
-            capacity_minutes = 40 * 60
+        capacity_minutes = int(
+            capacity_summary(request.user, week_start, week_start + timedelta(days=6))[
+                'capacity_hours'
+            ] * 60
+        )
         if capacity_minutes and total > capacity_minutes:
             return Response(
                 {'error': (
-                    f'This week has {total / 60:g} hours. The work schedule allows '
-                    f'{capacity_minutes / 60:g} hours.'
+                    f'This week has {total / 60:g} hours. The work schedule and '
+                    f'holidays allow {capacity_minutes / 60:g} hours.'
                 )},
                 status=status.HTTP_400_BAD_REQUEST,
             )
