@@ -212,5 +212,5 @@ Add one line for each feature when it is finished. Include the commit and the ch
 | 2026-12-22 | KN-02 | Added rich text toolbar, table insertion, file embeds, safe Markdown renderer and wiki viewer support | 60aa38c | Frontend build passes, browser check done |
 | 2026-12-22 | KN-03 | Added company-scoped document template model, API, template manager and use-template flow | b1fa1a0 | Backend tests pass, frontend build passes, browser check done |
 | 2026-12-22 | TK-01 | Added full block editor for task descriptions, rich rendering in task views and file embeds in task editors | ec92cbc | Frontend build passes, browser check done |
-| 2026-12-23 | TK-02 | Added bulk field edit for priority, assignee, due date and labels with bulk bar field panel | uncommitted | Backend tests pass, frontend build passes, browser check done |
-| 2026-12-23 | WS-03 | Added workspace archive and restore API, archived list, archived state banners and owner controls | uncommitted | Backend tests pass, frontend build passes, browser check done |
+| 2026-12-23 | TK-02 | Added bulk field edit for priority, assignee, due date and labels with bulk bar field panel | 31ccf86 | Backend tests pass, frontend build passes, browser check done |
+| 2026-12-23 | WS-03 | Added workspace archive and restore API, archived list, archived state banners and owner controls | 31ccf86 | Backend tests pass, frontend build passes, browser check done |
