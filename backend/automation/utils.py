@@ -64,7 +64,7 @@ def object_enterprise_id(obj):
     if direct:
         return direct
 
-    project = getattr(obj, 'project', None)
+    project = obj if obj.__class__.__name__ == 'Project' else getattr(obj, 'project', None)
     if project is not None:
         team = getattr(project, 'team', None)
         if team is not None and team.enterprise_id:
@@ -74,7 +74,7 @@ def object_enterprise_id(obj):
     queue = getattr(obj, 'queue', None)
     if queue is not None and queue.enterprise_id:
         return queue.enterprise_id
-    for attr in ('submitted_by', 'assigned_to'):
+    for attr in ('submitted_by', 'assigned_to', 'uploaded_by', 'user'):
         person = getattr(obj, attr, None)
         if person is not None and person.enterprise_id:
             return person.enterprise_id
@@ -154,6 +154,10 @@ def rule_owner_can_act(rule, target_object):
             getattr(target_object, 'submitted_by_id', None),
             getattr(target_object, 'assigned_to_id', None),
         ):
+            return True
+        return user_role_in(owner, ('ADMIN', 'MANAGER', 'PROJECT_MANAGER'))
+    if class_name in ('TimeEntry', 'Timesheet'):
+        if getattr(target_object, 'user_id', None) == owner.id:
             return True
         return user_role_in(owner, ('ADMIN', 'MANAGER', 'PROJECT_MANAGER'))
 
@@ -584,6 +588,83 @@ def execute_action(action_type, action_config, target_object):
         target_object.assigned_to = user
         target_object.save()
         return {'success': True, 'assigned_to': user.username}
+
+    if action_type == 'add_label':
+        if not hasattr(target_object, 'tags'):
+            return {'success': False, 'error': 'Labels are not supported for this item.'}
+        from django.db.models import Q
+        from projects.models import Tag
+
+        tag_id = action_config.get('tag_id')
+        tag_name = str(action_config.get('tag_name') or '').strip()
+        tag = None
+        if tag_id:
+            tag = Tag.objects.filter(pk=tag_id).first()
+            if tag is None:
+                return {'success': False, 'error': 'Label not found.'}
+            tag_company = getattr(tag, 'enterprise_id', None)
+            if tag_company is not None and tag_company != company_id:
+                return {'success': False, 'error': 'Label is not in this company.'}
+        elif tag_name:
+            tag = Tag.objects.filter(
+                Q(enterprise_id=company_id) | Q(enterprise_id__isnull=True),
+                name__iexact=tag_name,
+            ).first()
+            if tag is None:
+                tag = Tag.objects.create(name=tag_name[:50], enterprise_id=company_id)
+        else:
+            return {'success': False, 'error': 'Set tag_id or tag_name.'}
+        target_object.tags.add(tag)
+        return {'success': True, 'label_id': tag.id, 'label_name': tag.name}
+
+    if action_type == 'update_project':
+        from projects.models import Project
+
+        project = (
+            target_object if isinstance(target_object, Project)
+            else getattr(target_object, 'project', None)
+        )
+        if project is None:
+            return {'success': False, 'error': 'No project to update.'}
+        if object_enterprise_id(project) != company_id:
+            return {'success': False, 'error': 'Project is not in this company.'}
+        updates = action_config.get('fields')
+        if not isinstance(updates, dict) or not updates:
+            return {'success': False, 'error': 'No project fields to update.'}
+        applied = {}
+        for field_name in ('name', 'description', 'status', 'health_status', 'end_date'):
+            if field_name not in updates:
+                continue
+            raw = updates.get(field_name)
+            if field_name == 'name':
+                value = str(raw or '').strip()[:255]
+                if not value:
+                    return {'success': False, 'error': 'Project name cannot be empty.'}
+            elif field_name == 'description':
+                value = str(raw or '')
+            elif field_name == 'end_date':
+                if raw in (None, ''):
+                    value = None
+                else:
+                    value = parse_date(str(raw))
+                    if value is None:
+                        return {'success': False, 'error': f'Invalid end_date: {raw}'}
+            else:
+                value = str(raw or '').strip()
+                ok, message = _validate_choice(project, field_name, value)
+                if not ok:
+                    return {'success': False, 'error': message}
+            applied[field_name] = value
+        if not applied:
+            return {'success': False, 'error': 'No project fields to update.'}
+        for field_name, value in applied.items():
+            setattr(project, field_name, value)
+        project.save()
+        return {
+            'success': True,
+            'project_id': project.id,
+            'updated_fields': sorted(applied),
+        }
 
     if action_type == 'send_notification':
         user_ids = action_config.get('user_ids')

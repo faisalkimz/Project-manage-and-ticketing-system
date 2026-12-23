@@ -267,4 +267,9 @@ def create_submission(form, cleaned, user=None, uploads=None):
                 file_size=getattr(file_obj, 'size', 0) or 0,
                 content_type=(getattr(file_obj, 'content_type', '') or '')[:100],
             )
+        delivered = task or ticket
+        if delivered is not None:
+            from automation.queue import fire_automation_trigger
+
+            fire_automation_trigger(delivered, 'FORM_SUBMITTED')
         return submission

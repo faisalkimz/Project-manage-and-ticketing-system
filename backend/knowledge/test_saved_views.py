@@ -90,6 +90,28 @@ class SavedViewIsolationTests(APITestCase):
         url = f'/api/knowledge/saved-views/{self.private.id}/'
         self.assertEqual(self.client.get(url).status_code, status.HTTP_404_NOT_FOUND)
 
+    def test_view_type_filter_keeps_company_scope(self):
+        project_view = SavedView.objects.create(
+            user=self.owner_a, name='Board high priority', view_type='project_7',
+            filters={'view': 'board', 'priority': 'HIGH'}, is_shared=True,
+        )
+        SavedView.objects.create(
+            user=self.owner_a, name='Table bug view', view_type='project_8',
+            filters={'view': 'table'}, is_shared=True,
+        )
+        res = self.client.get('/api/knowledge/saved-views/?view_type=project_7')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual([row['id'] for row in res.data], [project_view.id])
+
+        self.client.force_authenticate(user=self.colleague_a)
+        res = self.client.get('/api/knowledge/saved-views/?view_type=project_7')
+        self.assertEqual([row['id'] for row in res.data], [project_view.id])
+
+        self.client.force_authenticate(user=self.outsider_b)
+        res = self.client.get('/api/knowledge/saved-views/?view_type=project_7')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data, [])
+
     def test_platform_user_does_not_see_company_shared_view(self):
         platform = User.objects.create_user(
             username='sv_platform', email='platform@views.test',

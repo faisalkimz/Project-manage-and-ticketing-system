@@ -163,6 +163,11 @@ const ProjectDetails = () => {
     // Bulk operations
     const [selectedTaskIds, setSelectedTaskIds] = useState([]);
     const [isBulkMode, setIsBulkMode] = useState(false);
+    const [archivedTasks, setArchivedTasks] = useState([]);
+    const [showArchivedTasks, setShowArchivedTasks] = useState(false);
+    const [projectSavedViews, setProjectSavedViews] = useState([]);
+    const [activeSavedViewId, setActiveSavedViewId] = useState(null);
+    const [tableFilters, setTableFilters] = useState({ search: '', statusFilter: 'ALL', priorityFilter: 'ALL', sortField: 'id', sortAsc: true });
     const [auditLogs, setAuditLogs] = useState([]);
     const [reportData, setReportData] = useState({ burndown: { ideal: [], actual: [] }, velocity: [], burnup: [], workload: [] });
     const [isLoadingReports, setIsLoadingReports] = useState(false);
@@ -242,7 +247,7 @@ const ProjectDetails = () => {
         try {
             const [projectRes, tasksRes, userRes, sprintRes, releaseRes, retrosRes, capacityRes, activityRes, announceRes, notifyRes] = await Promise.all([
                 api.get(`/projects/projects/${id}/`),
-                api.get(`/projects/tasks/?project_id=${id}`),
+                api.get(`/projects/tasks/?project_id=${id}&include_archived=1`),
                 api.get('/users/list/'),
                 api.get(`/projects/sprints/?project_id=${id}`),
                 api.get(`/projects/releases/?project_id=${id}`),
@@ -253,7 +258,9 @@ const ProjectDetails = () => {
                 api.get('/collaboration/notifications/')
             ]);
             setProject(projectRes.data);
-            setTasks(tasksRes.data);
+            const allProjectTasks = Array.isArray(tasksRes.data) ? tasksRes.data : (tasksRes.data?.results || []);
+            setTasks(allProjectTasks.filter(t => !t.is_archived));
+            setArchivedTasks(allProjectTasks.filter(t => t.is_archived));
             setAllUsers(userRes.data);
             setSprints(sprintRes.data);
             setReleases(releaseRes.data);
@@ -303,6 +310,104 @@ const ProjectDetails = () => {
                 if (activeSprint) setSelectedReportSprint(activeSprint.id);
             }
         } catch (error) { console.error("Fetch error:", error); }
+    };
+
+    const applyProjectSavedView = (sv, silent = false) => {
+        const f = sv.filters || {};
+        const boardFilters = f.board || {};
+        const savedTable = f.table || {};
+        setGroupBy(boardFilters.groupBy || 'none');
+        setProjectSearchQuery(boardFilters.searchQuery || '');
+        setFilterPriority(boardFilters.priority || 'ALL');
+        setFilterAssignee(boardFilters.assignee || 'ALL');
+        setFilterType(boardFilters.type || 'ALL');
+        setTableFilters({
+            search: savedTable.search || '',
+            statusFilter: savedTable.statusFilter || 'ALL',
+            priorityFilter: savedTable.priorityFilter || 'ALL',
+            sortField: savedTable.sortField || 'id',
+            sortAsc: savedTable.sortAsc !== undefined ? !!savedTable.sortAsc : true,
+        });
+        setActiveSavedViewId(sv.id);
+        if (f.view) setViewMode(f.view);
+        if (!silent) showToast(`Applied view "${sv.name}"`, 'info');
+    };
+
+    const fetchProjectSavedViews = async () => {
+        try {
+            const res = await api.get(`/knowledge/saved-views/?view_type=project_${id}`);
+            const views = Array.isArray(res.data) ? res.data : (res.data?.results || []);
+            setProjectSavedViews(views);
+            setActiveSavedViewId(null);
+            const defaultView = views.find(v => v.is_default);
+            if (defaultView) applyProjectSavedView(defaultView, true);
+        } catch (_) {
+            setProjectSavedViews([]);
+        }
+    };
+
+    useEffect(() => {
+        if (id) fetchProjectSavedViews();
+    }, [id]);
+
+    const handleSaveProjectView = async ({ name, shared }) => {
+        try {
+            const res = await api.post('/knowledge/saved-views/', {
+                name,
+                view_type: `project_${id}`,
+                is_shared: shared,
+                filters: {
+                    project: Number(id),
+                    view: viewMode,
+                    board: {
+                        groupBy,
+                        searchQuery: projectSearchQuery,
+                        priority: filterPriority,
+                        assignee: filterAssignee,
+                        type: filterType,
+                    },
+                    table: tableFilters,
+                },
+            });
+            setProjectSavedViews(prev => [...prev, res.data]);
+            setActiveSavedViewId(res.data.id);
+            showToast(`Saved view "${res.data.name}"`, 'success');
+            return true;
+        } catch (error) {
+            showToast(error?.response?.data?.detail || 'Failed to save view.', 'error');
+            return false;
+        }
+    };
+
+    const handleDeleteProjectView = async (viewId) => {
+        try {
+            await api.delete(`/knowledge/saved-views/${viewId}/`);
+            setProjectSavedViews(prev => prev.filter(v => v.id !== viewId));
+            if (activeSavedViewId === viewId) setActiveSavedViewId(null);
+            showToast('Saved view deleted.', 'info');
+        } catch (error) {
+            showToast(error?.response?.data?.detail || 'Failed to delete saved view.', 'error');
+        }
+    };
+
+    const handleSetDefaultProjectView = async (viewId) => {
+        try {
+            await api.post(`/knowledge/saved-views/${viewId}/set_default/`);
+            setProjectSavedViews(prev => prev.map(v => ({ ...v, is_default: v.id === viewId })));
+            showToast('Default view updated.', 'success');
+        } catch (error) {
+            showToast(error?.response?.data?.detail || 'Failed to set default view.', 'error');
+        }
+    };
+
+    const handleResetProjectView = () => {
+        setGroupBy('none');
+        setProjectSearchQuery('');
+        setFilterPriority('ALL');
+        setFilterAssignee('ALL');
+        setFilterType('ALL');
+        setTableFilters({ search: '', statusFilter: 'ALL', priorityFilter: 'ALL', sortField: 'id', sortAsc: true });
+        setActiveSavedViewId(null);
     };
 
     const handleImportCsv = async (e) => {
@@ -673,6 +778,19 @@ const ProjectDetails = () => {
             fetchProjectDetails();
         } catch (error) {
             showToast("Bulk operation failed", 'error');
+        }
+    };
+
+    const handleToggleTaskArchive = async (taskId, archive) => {
+        try {
+            await api.post(`/projects/tasks/${taskId}/${archive ? 'archive' : 'unarchive'}/`);
+            showToast(archive ? 'Task archived.' : 'Task unarchived.', 'success');
+            setSelectedTaskIds(prev => prev.filter(id => id !== taskId));
+            setSelectedTask(prev => (prev && prev.id === taskId ? { ...prev, is_archived: archive } : prev));
+            if (archive) setSelectedTask(null);
+            await fetchProjectDetails();
+        } catch (error) {
+            showToast(error.response?.data?.error || error.response?.data?.detail || 'Could not change archive state.', 'error');
         }
     };
 
@@ -1758,13 +1876,16 @@ const ProjectDetails = () => {
                     ListView, MindMapView, OverviewView, PhasesView, ReleasesView,
                     ReportsView, RisksView, RoadmapView, TableView, TimelineTab,
                     TimesheetsView, WhiteboardView, WorkloadAIBalance, WorkloadResources,
-                    allProjectsList, allUsers, announcements, auditLogs, availableTags,
+                    allProjectsList, allUsers, announcements, archivedTasks, auditLogs, availableTags,
                     capacities, chatFile, chatMessages, collaborateMode, columns, confirm,
                     editingTimeEntry, fetchProjectDetails, fetchReportData, filterAssignee,
                     filterPriority, filterType, filteredProjectTasks, getIssueTypeIcon,
-                    groupBy, handleDeleteCard, handleDuplicateTask, handleQuickAddCard,
+                    activeSavedViewId, groupBy, handleApplyProjectView: applyProjectSavedView,
+                    handleDeleteCard, handleDeleteProjectView, handleDuplicateTask, handleQuickAddCard,
+                    handleResetProjectView, handleSaveProjectView, handleSetDefaultProjectView,
+                    projectSavedViews, tableFilters, setTableFilters,
                     handleSendChat, handleToggleDeliverable, handleToggleGoal,
-                    handleToggleReaction, handleToggleRelease, handleUpdateTask, id,
+                    handleToggleReaction, handleToggleRelease, handleToggleTaskArchive, handleUpdateTask, id,
                     isAddingCard, isBalancingWorkload, isBulkMode, isLoadingReports,
                     navigate, newChatText, newSubName, notifications, onDragOver,
                     onDragStart, onDrop, openSettings, project, projectSearchQuery, releases,
@@ -1774,7 +1895,7 @@ const ProjectDetails = () => {
                     setFilterPriority, setFilterType, setGroupBy, setIsAddingCard,
                     setIsBalancingWorkload, setIsBulkMode, setIsRoadmapModalOpen,
                     setIsTaskModalOpen, setNewChatText, setNewSubName, setProject,
-                    setProjectSearchQuery, setReportType, setSelectedDepId,
+                    setProjectSearchQuery, setReportType, setSelectedDepId, setShowArchivedTasks, showArchivedTasks,
                     setSelectedReportSprint, setSelectedTask, setSelectedTaskIds,
                     setShowAnnounceModal, setShowCapacityModal, setShowDeliverableModal,
                     setShowGoalModal, setShowManageDeps, setShowNewSubForm,
@@ -1862,6 +1983,7 @@ const ProjectDetails = () => {
                 handleToggleChecklistItem={handleToggleChecklistItem}
                 handleToggleSubtaskStatus={handleToggleSubtaskStatus}
                 handleToggleTaskTag={handleToggleTaskTag}
+                handleToggleTaskArchive={handleToggleTaskArchive}
                 handleUpdateTask={handleUpdateTask}
                 isAiBreakingDown={isAiBreakingDown}
                 isCreatingTag={isCreatingTag}

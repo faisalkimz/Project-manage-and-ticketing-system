@@ -62,18 +62,9 @@ def _evaluate(obj, trigger_type):
     The queue call also skips a save made by a rule action, so a rule cannot
     trigger itself. An automation error never fails the save.
     """
-    if obj is None:
-        return
-    try:
-        from .queue import enqueue_rule_event
+    from .queue import fire_automation_trigger
 
-        enqueue_rule_event(obj, trigger_type)
-    except Exception as exc:
-        import logging
-        logging.getLogger('automation').warning(
-            'Automation signal error (trigger=%s pk=%s): %s',
-            trigger_type, getattr(obj, 'pk', None), exc
-        )
+    fire_automation_trigger(obj, trigger_type)
 
 
 # ---------------------------------------------------------------------------

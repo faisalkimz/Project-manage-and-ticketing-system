@@ -1,5 +1,5 @@
-import { ArrowRight, Sliders } from 'lucide-react';
-const TaskDetailModal = ({ BookmarkPlus, Check, CheckSquare, Clock, Copy, Flag, GitMerge, Loader2, PRESET_TAG_COLORS, Paperclip, Plus, Repeat, RichTextEditor, richTextFiles = [], Sparkles, Star, Tag, Trash2, TrendingUp, Users, X, activeTimer, aiSummary, allUsers, api, assigneeSearchQuery, auditLogs, availableTags, checklistItems, columns, comments, customFieldDefs, dependencyResults = [], dependencySearch, elapsedTime, fetchProjectDetails, formatTime, getPriorityColor, handleAddChecklistItem, handleAddDependency, handleAddSubtask, handleAiBreakdownSubtasks, handleCreateInlineTag, handleDeleteCard, handleDeleteChecklistItem, handleDependencySearchChange, handleDuplicateTask, handleGenerateTaskSummary, handleMoveCard, handleOpenDependencyLinker, handlePostComment, handleRemoveDependency, handleToggleAssignee, handleToggleChecklistItem, handleToggleSubtaskStatus, handleToggleTaskTag, handleUpdateTask, isAiBreakingDown, isCreatingTag, isDuplicatingTask, isSearchingDependencies, isSummarizingTask, navigate, newChecklistText, newComment, newSubtaskTitle, newTagColor, newTagName, phases = [], project, replyText, replyingTo, selectedTask, setAiSummary, setAssigneeSearchQuery, setNewChecklistText, setNewComment, setNewSubtaskTitle, setNewTagColor, setNewTagName, setReplyText, setReplyingTo, setSelectedTask, setShowAssigneeDropdown, setShowAttachmentModal, setShowDatesModal, setShowDependencyInput, setShowInlineTagCreate, setShowLabelsModal, setShowMembersModal, setShowSubtaskInput, setTaskTemplates, showAssigneeDropdown, showDependencyInput, showInlineTagCreate, showSubtaskInput, showToast, startTimer, stopTimer, tasks, user }) => (
+import { Archive, ArrowRight, RotateCcw, Sliders } from 'lucide-react';
+const TaskDetailModal = ({ BookmarkPlus, Check, CheckSquare, Clock, Copy, Flag, GitMerge, Loader2, PRESET_TAG_COLORS, Paperclip, Plus, Repeat, RichTextEditor, richTextFiles = [], Sparkles, Star, Tag, Trash2, TrendingUp, Users, X, activeTimer, aiSummary, allUsers, api, assigneeSearchQuery, auditLogs, availableTags, checklistItems, columns, comments, customFieldDefs, dependencyResults = [], dependencySearch, elapsedTime, fetchProjectDetails, formatTime, getPriorityColor, handleAddChecklistItem, handleAddDependency, handleAddSubtask, handleAiBreakdownSubtasks, handleCreateInlineTag, handleDeleteCard, handleDeleteChecklistItem, handleDependencySearchChange, handleDuplicateTask, handleGenerateTaskSummary, handleMoveCard, handleOpenDependencyLinker, handlePostComment, handleRemoveDependency, handleToggleAssignee, handleToggleChecklistItem, handleToggleSubtaskStatus, handleToggleTaskArchive, handleToggleTaskTag, handleUpdateTask, isAiBreakingDown, isCreatingTag, isDuplicatingTask, isSearchingDependencies, isSummarizingTask, navigate, newChecklistText, newComment, newSubtaskTitle, newTagColor, newTagName, phases = [], project, replyText, replyingTo, selectedTask, setAiSummary, setAssigneeSearchQuery, setNewChecklistText, setNewComment, setNewSubtaskTitle, setNewTagColor, setNewTagName, setReplyText, setReplyingTo, setSelectedTask, setShowAssigneeDropdown, setShowAttachmentModal, setShowDatesModal, setShowDependencyInput, setShowInlineTagCreate, setShowLabelsModal, setShowMembersModal, setShowSubtaskInput, setTaskTemplates, showAssigneeDropdown, showDependencyInput, showInlineTagCreate, showSubtaskInput, showToast, startTimer, stopTimer, tasks, user }) => (
     <>
         {selectedTask && (
                     <div className="fixed inset-0 z-50 bg-black/50 flex items-start justify-center pt-12 overflow-y-auto" onClick={() => setSelectedTask(null)}>
@@ -76,6 +76,19 @@ const TaskDetailModal = ({ BookmarkPlus, Check, CheckSquare, Clock, Copy, Flag, 
                                     </button>
                                 </div>
                             </div>
+
+                            {selectedTask.is_archived && (
+                                <div className="mx-6 mb-4 p-3 bg-[#FFF8E6] border border-[#F0D8A8] rounded-lg text-xs text-[#7A5B16] flex items-center justify-between gap-3">
+                                    <span>This task is archived. It is hidden from the board until you unarchive it.</span>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleToggleTaskArchive(selectedTask.id, false)}
+                                        className="px-2.5 py-1 bg-[#7A5B16] hover:opacity-90 text-white rounded font-bold flex items-center gap-1 shrink-0"
+                                    >
+                                        <RotateCcw size={12} /> Unarchive
+                                    </button>
+                                </div>
+                            )}
 
                             {/* Linked Support Ticket Origin (US-015 / US-016) */}
                             {selectedTask.source_ticket_number && (
@@ -971,6 +984,14 @@ const TaskDetailModal = ({ BookmarkPlus, Check, CheckSquare, Clock, Copy, Flag, 
                                     >
                                         <Star size={14} className={selectedTask.is_watching ? 'fill-[#443B8E]' : ''} />
                                         {selectedTask.is_watching ? 'Watching' : 'Watch'}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleToggleTaskArchive(selectedTask.id, !selectedTask.is_archived)}
+                                        className="w-full text-left px-3 py-2 bg-[#EEF0F4] hover:bg-[#E3E6EB] rounded text-sm font-medium text-[#1B1F27] flex items-center gap-2 transition-colors"
+                                    >
+                                        {selectedTask.is_archived ? <RotateCcw size={14} /> : <Archive size={14} />}
+                                        {selectedTask.is_archived ? 'Unarchive Card' : 'Archive Card'}
                                     </button>
                                     <div className="h-4" />
                                     <p className="text-xs font-semibold text-[#697180] uppercase mb-2">Add to card</p>

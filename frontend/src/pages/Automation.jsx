@@ -43,6 +43,12 @@ const blankRule = () => ({
     action_days: 3,
     action_title: '',
     action_description: '',
+    action_tag_id: '',
+    action_project_name: '',
+    action_project_status: '',
+    action_project_health: '',
+    action_project_end_date: '',
+    action_project_description: '',
     action_webhook_id: '',
 });
 
@@ -56,6 +62,7 @@ const Automation = () => {
     const [executions, setExecutions] = useState([]);
     const [users, setUsers] = useState([]);
     const [webhooks, setWebhooks] = useState([]);
+    const [tags, setTags] = useState([]);
     const [loading, setLoading] = useState(true);
     const [actionLoadingId, setActionLoadingId] = useState(null);
 
@@ -113,6 +120,9 @@ const Automation = () => {
             .catch(() => {});
         api.get('/automation/webhooks/')
             .then(res => setWebhooks(res.data.results || res.data || []))
+            .catch(() => {});
+        api.get('/projects/tags/')
+            .then(res => setTags(res.data.results || res.data || []))
             .catch(() => {});
     }, []);
 
@@ -194,10 +204,26 @@ const Automation = () => {
             showToast('Choose a webhook for this action', 'info');
             return;
         }
+        if (actionType === 'add_label' && !newRule.action_tag_id) {
+            showToast('Choose a label for this action', 'info');
+            return;
+        }
+        const projectFields = {};
+        if (actionType === 'update_project') {
+            if (newRule.action_project_name.trim()) projectFields.name = newRule.action_project_name.trim();
+            if (newRule.action_project_description.trim()) projectFields.description = newRule.action_project_description.trim();
+            if (newRule.action_project_status) projectFields.status = newRule.action_project_status;
+            if (newRule.action_project_health) projectFields.health_status = newRule.action_project_health;
+            if (newRule.action_project_end_date) projectFields.end_date = newRule.action_project_end_date;
+            if (Object.keys(projectFields).length === 0) {
+                showToast('Set at least one project field', 'info');
+                return;
+            }
+        }
         const conditions = {};
         if (newRule.trigger_type === 'DUE_DATE_APPROACHING') {
             conditions.days_before = Number(newRule.days_before) || 1;
-        } else if (newRule.trigger_type !== 'SCHEDULED' && newRule.trigger_field && newRule.trigger_value !== '') {
+        } else if (!['SCHEDULED', 'OVERDUE'].includes(newRule.trigger_type) && newRule.trigger_field && newRule.trigger_value !== '') {
             const op = newRule.trigger_operator;
             let value = newRule.trigger_value;
             if (['in', 'not_in'].includes(op)) {
@@ -225,6 +251,10 @@ const Automation = () => {
             action.description = newRule.action_description;
             action.priority = newRule.action_priority;
             action.due_in_days = Number(newRule.action_days) || 1;
+        } else if (actionType === 'add_label') {
+            action.tag_id = Number(newRule.action_tag_id);
+        } else if (actionType === 'update_project') {
+            action.fields = projectFields;
         } else if (actionType === 'trigger_webhook') {
             action.webhook_id = Number(newRule.action_webhook_id);
         }
@@ -563,6 +593,10 @@ const Automation = () => {
                                 >
                                     <option value="task">Tasks</option>
                                     <option value="ticket">Tickets</option>
+                                    <option value="project">Projects</option>
+                                    <option value="document">Documents</option>
+                                    <option value="timeentry">Time entries</option>
+                                    <option value="timesheet">Timesheets</option>
                                 </select>
                             </div>
 
@@ -573,7 +607,14 @@ const Automation = () => {
                                         <label className="block text-[11px] font-semibold text-slate-600 mb-1">Event</label>
                                         <select
                                             value={newRule.trigger_type}
-                                            onChange={e => setNewRule({ ...newRule, trigger_type: e.target.value })}
+                                            onChange={e => {
+                                                const trigger_type = e.target.value;
+                                                setNewRule({
+                                                    ...newRule,
+                                                    trigger_type,
+                                                    trigger_value: ['FORM_SUBMITTED', 'APPROVAL_GRANTED', 'OVERDUE'].includes(trigger_type) ? '' : newRule.trigger_value,
+                                                });
+                                            }}
                                             className="w-full px-3 py-1.5 border rounded text-xs bg-white"
                                         >
                                             <option value="CREATED">Item Created</option>
@@ -584,6 +625,9 @@ const Automation = () => {
                                             <option value="DUE_DATE_CHANGED">Due Date Changes</option>
                                             <option value="COMMENT_ADDED">Comment Added</option>
                                             <option value="DUE_DATE_APPROACHING">Due Date Approaching</option>
+                                            <option value="OVERDUE">Overdue</option>
+                                            <option value="FORM_SUBMITTED">Form Submitted</option>
+                                            <option value="APPROVAL_GRANTED">Approval Granted</option>
                                             <option value="SCHEDULED">Scheduled Time (Cron)</option>
                                         </select>
                                     </div>
@@ -614,7 +658,7 @@ const Automation = () => {
                                         )}
                                     </div>
                                 </div>
-                                {!['SCHEDULED', 'DUE_DATE_APPROACHING'].includes(newRule.trigger_type) && (
+                                {!['SCHEDULED', 'DUE_DATE_APPROACHING', 'OVERDUE'].includes(newRule.trigger_type) && (
                                     <div className="grid grid-cols-3 gap-2">
                                         <div>
                                             <label className="block text-[11px] font-semibold text-slate-600 mb-1">Condition Field</label>
@@ -678,6 +722,8 @@ const Automation = () => {
                                         <option value="set_priority">Set Priority</option>
                                         <option value="set_due_date">Set Due Date</option>
                                         <option value="create_task">Create Follow-up Task</option>
+                                        <option value="add_label">Add Label</option>
+                                        <option value="update_project">Update Project Details</option>
                                         <option value="trigger_webhook">Trigger Webhook</option>
                                     </select>
                                 </div>
@@ -767,6 +813,82 @@ const Automation = () => {
                                                 type="text"
                                                 value={newRule.action_description}
                                                 onChange={e => setNewRule({ ...newRule, action_description: e.target.value })}
+                                                className="w-full px-3 py-1.5 border rounded text-xs bg-white"
+                                            />
+                                        </div>
+                                    </div>
+                                )}
+                                {newRule.action_type === 'add_label' && (
+                                    <div>
+                                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">Label</label>
+                                        <select
+                                            value={newRule.action_tag_id}
+                                            onChange={e => setNewRule({ ...newRule, action_tag_id: e.target.value })}
+                                            className="w-full px-3 py-1.5 border rounded text-xs bg-white"
+                                        >
+                                            <option value="">Select a label</option>
+                                            {tags.map(tag => (
+                                                <option key={tag.id} value={tag.id}>{tag.name}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                )}
+                                {newRule.action_type === 'update_project' && (
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                        <div>
+                                            <label className="block text-[11px] font-semibold text-slate-600 mb-1">Project Name</label>
+                                            <input
+                                                type="text"
+                                                value={newRule.action_project_name}
+                                                onChange={e => setNewRule({ ...newRule, action_project_name: e.target.value })}
+                                                placeholder="Leave blank to keep"
+                                                className="w-full px-3 py-1.5 border rounded text-xs bg-white"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block text-[11px] font-semibold text-slate-600 mb-1">Project Status</label>
+                                            <select
+                                                value={newRule.action_project_status}
+                                                onChange={e => setNewRule({ ...newRule, action_project_status: e.target.value })}
+                                                className="w-full px-3 py-1.5 border rounded text-xs bg-white"
+                                            >
+                                                <option value="">Leave unchanged</option>
+                                                <option value="PLANNING">Planning</option>
+                                                <option value="ACTIVE">Active</option>
+                                                <option value="ON_HOLD">On Hold</option>
+                                                <option value="COMPLETED">Completed</option>
+                                                <option value="CANCELLED">Cancelled</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label className="block text-[11px] font-semibold text-slate-600 mb-1">Project Health</label>
+                                            <select
+                                                value={newRule.action_project_health}
+                                                onChange={e => setNewRule({ ...newRule, action_project_health: e.target.value })}
+                                                className="w-full px-3 py-1.5 border rounded text-xs bg-white"
+                                            >
+                                                <option value="">Leave unchanged</option>
+                                                <option value="HEALTHY">Healthy</option>
+                                                <option value="AT_RISK">At Risk</option>
+                                                <option value="OFF_TRACK">Off Track</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label className="block text-[11px] font-semibold text-slate-600 mb-1">End Date</label>
+                                            <input
+                                                type="date"
+                                                value={newRule.action_project_end_date}
+                                                onChange={e => setNewRule({ ...newRule, action_project_end_date: e.target.value })}
+                                                className="w-full px-3 py-1.5 border rounded text-xs bg-white"
+                                            />
+                                        </div>
+                                        <div className="sm:col-span-2">
+                                            <label className="block text-[11px] font-semibold text-slate-600 mb-1">Description</label>
+                                            <input
+                                                type="text"
+                                                value={newRule.action_project_description}
+                                                onChange={e => setNewRule({ ...newRule, action_project_description: e.target.value })}
+                                                placeholder="Leave blank to keep"
                                                 className="w-full px-3 py-1.5 border rounded text-xs bg-white"
                                             />
                                         </div>

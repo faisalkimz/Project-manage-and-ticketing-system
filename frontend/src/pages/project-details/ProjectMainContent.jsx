@@ -1,14 +1,17 @@
 import { useProjectView } from './ProjectViewContext';
+import SavedViewsBar from './SavedViewsBar';
 
 function BoardPanel() {
     const {
         BoardFilters, BoardView,
-        allUsers, availableTags, columns, filterAssignee, filterPriority, filterType,
-        filteredProjectTasks, getIssueTypeIcon, groupBy, handleQuickAddCard, isAddingCard,
-        isBulkMode, navigate, onDragOver, onDragStart, onDrop, openSettings, project,
-        projectSearchQuery, selectedTaskIds, setFilterAssignee, setFilterPriority,
-        setFilterType, setIsAddingCard, setIsBulkMode, setGroupBy, setProjectSearchQuery,
-        setSelectedTask, setSelectedTaskIds, swimlanes, tasks,
+        allUsers, archivedTasks, availableTags, columns, filterAssignee, filterPriority, filterType,
+        filteredProjectTasks, getIssueTypeIcon, groupBy, handleQuickAddCard,
+        handleToggleTaskArchive, isAddingCard, isBulkMode, navigate, onDragOver,
+        onDragStart, onDrop, openSettings, project, projectSearchQuery,
+        selectedTaskIds, setFilterAssignee, setFilterPriority, setFilterType,
+        setIsAddingCard, setIsBulkMode, setGroupBy, setProjectSearchQuery,
+        setSelectedTask, setSelectedTaskIds, setShowArchivedTasks, showArchivedTasks,
+        swimlanes, tasks,
     } = useProjectView();
 
     return (
@@ -29,6 +32,41 @@ function BoardPanel() {
                 openSettings={openSettings}
                 filteredProjectTasks={filteredProjectTasks}
             />
+            {archivedTasks?.length > 0 && (
+                <div className="px-4 md:px-6 py-2 bg-[#FBFBFC] border-b border-[#E3E6EB] text-xs">
+                    <button
+                        type="button"
+                        onClick={() => setShowArchivedTasks(v => !v)}
+                        className="font-semibold text-[#697180] hover:text-[#3B54D6]"
+                        aria-expanded={showArchivedTasks}
+                    >
+                        {showArchivedTasks ? 'Hide archived' : `Archived tasks (${archivedTasks.length})`}
+                    </button>
+                    {showArchivedTasks && (
+                        <div className="mt-2 flex flex-wrap gap-2">
+                            {archivedTasks.map(task => (
+                                <div key={task.id} className="flex items-center gap-2 bg-white border border-[#E3E6EB] rounded px-2 py-1">
+                                    <button
+                                        type="button"
+                                        onClick={() => setSelectedTask(task)}
+                                        className="font-medium text-[#1B1F27] hover:text-[#3B54D6] max-w-[220px] truncate"
+                                        title={task.title}
+                                    >
+                                        {task.title}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleToggleTaskArchive(task.id, false)}
+                                        className="px-2 py-0.5 rounded bg-[#EEF0F4] hover:bg-[#E3E6EB] font-bold text-[#1B1F27]"
+                                    >
+                                        Unarchive
+                                    </button>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </div>
+            )}
             <BoardView
                 navigate={navigate}
                 project={project}
@@ -55,15 +93,15 @@ function BoardPanel() {
 
 function ListPanel() {
     const {
-        ListView, confirm, fetchProjectDetails, getIssueTypeIcon, handleUpdateTask,
-        setSelectedTask, setShowSprintModal, showToast, sprints, tasks,
+        ListView, confirm, fetchProjectDetails, filteredProjectTasks, getIssueTypeIcon, handleUpdateTask,
+        setSelectedTask, setShowSprintModal, showToast, sprints,
     } = useProjectView();
 
     return (
         <ListView
             showToast={showToast}
             confirm={confirm}
-            tasks={tasks}
+            tasks={filteredProjectTasks}
             setSelectedTask={setSelectedTask}
             sprints={sprints}
             setShowSprintModal={setShowSprintModal}
@@ -160,7 +198,7 @@ function TablePanel() {
     const {
         TableView, allUsers, columns, handleDeleteCard, handleDuplicateTask,
         handleUpdateTask, project, setIsTaskModalOpen, setSelectedTask,
-        showToast, tasks,
+        setTableFilters, showToast, tableFilters, tasks,
     } = useProjectView();
 
     return (
@@ -168,6 +206,8 @@ function TablePanel() {
             showToast={showToast}
             project={project}
             tasks={tasks}
+            tableFilters={tableFilters}
+            setTableFilters={setTableFilters}
             setSelectedTask={setSelectedTask}
             setIsTaskModalOpen={setIsTaskModalOpen}
             allUsers={allUsers}
@@ -348,6 +388,7 @@ export default function ProjectMainContent() {
 
     return (
         <main className="flex-1 overflow-auto bg-[#F6F7F9] flex flex-col">
+            {['board', 'list', 'table'].includes(viewMode) && <SavedViewsBar />}
             {viewMode === 'board' && <BoardPanel />}
             {viewMode === 'list' && <ListPanel />}
             {viewMode === 'calendar' && <CalendarPanel />}

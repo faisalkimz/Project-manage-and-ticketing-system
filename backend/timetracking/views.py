@@ -181,6 +181,9 @@ class TimeEntryViewSet(viewsets.ModelViewSet):
         entry.approved_at = timezone.now()
         entry.rejection_reason = ''
         entry.save()
+        from automation.queue import fire_automation_trigger
+
+        fire_automation_trigger(entry, 'APPROVAL_GRANTED')
         return Response(TimeEntrySerializer(entry).data)
 
     @action(detail=True, methods=['post'])
@@ -393,6 +396,9 @@ class TimesheetViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewset
             user=request.user, action='APPROVE_TIMESHEET', content_object=sheet,
             details={'week_start': str(sheet.week_start), 'user': sheet.user_id},
         )
+        from automation.queue import fire_automation_trigger
+
+        fire_automation_trigger(sheet, 'APPROVAL_GRANTED')
         return Response(self.get_serializer(sheet).data)
 
     @action(detail=True, methods=['post'])

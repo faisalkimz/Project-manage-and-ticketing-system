@@ -1413,6 +1413,11 @@ class ApprovalRequestViewSet(
                 'task': approval.task_id,
             },
         )
+        if decision == ApprovalRequest.Status.APPROVED:
+            from automation.queue import fire_automation_trigger
+
+            target = approval.task if approval.task_id else approval.project
+            fire_automation_trigger(target, 'APPROVAL_GRANTED')
         return Response(self.get_serializer(approval).data)
 
     @action(detail=True, methods=['post'])
@@ -1594,6 +1599,9 @@ class TaskViewSet(viewsets.ModelViewSet):
         phase_id = self.request.query_params.get('phase')
         if phase_id:
             qs = qs.filter(phase_id=phase_id)
+        include_archived = self.request.query_params.get('include_archived') in ('1', 'true', 'True')
+        if self.action == 'list' and not include_archived:
+            qs = qs.filter(is_archived=False)
         if project_id:
             return qs.filter(project_id=project_id)
         return qs
@@ -1791,6 +1799,26 @@ class TaskViewSet(viewsets.ModelViewSet):
             content_object=task, details={'task': task.id, 'project': task.project_id},
         )
         return Response({'status': 'restored', 'id': task.id})
+
+    @action(detail=True, methods=['post'])
+    def archive(self, request, pk=None):
+        require_task_writer(request.user)
+        task = self.get_object()
+        self._assert_project_role_writable(task.project)
+        if not task.is_archived:
+            task.is_archived = True
+            task.save(update_fields=['is_archived', 'updated_at'])
+        return Response({'status': 'archived', 'is_archived': True, 'id': task.id})
+
+    @action(detail=True, methods=['post'])
+    def unarchive(self, request, pk=None):
+        require_task_writer(request.user)
+        task = self.get_object()
+        self._assert_project_role_writable(task.project)
+        if task.is_archived:
+            task.is_archived = False
+            task.save(update_fields=['is_archived', 'updated_at'])
+        return Response({'status': 'unarchived', 'is_archived': False, 'id': task.id})
 
     @action(detail=True, methods=['post'])
     def toggle_watch(self, request, pk=None):

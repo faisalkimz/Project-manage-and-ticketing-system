@@ -728,6 +728,10 @@ class DocumentApprovalViewSet(
             content_object=approval,
             details={'decision': decision, 'document': approval.document_id},
         )
+        if decision == DocumentApproval.Status.APPROVED:
+            from automation.queue import fire_automation_trigger
+
+            fire_automation_trigger(approval.document, 'APPROVAL_GRANTED')
         return Response(self.get_serializer(approval).data)
 
     @action(detail=True, methods=['post'])
@@ -833,13 +837,18 @@ class SavedViewViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         user = self.request.user
         if user.is_superuser:
-            return SavedView.objects.all()
+            queryset = SavedView.objects.all()
         # A shared view is shared inside its owner's company only.
-        if user.enterprise_id:
+        elif user.enterprise_id:
             shared = Q(is_shared=True, user__enterprise_id=user.enterprise_id)
+            queryset = SavedView.objects.filter(Q(user=user) | shared)
         else:
             shared = Q(is_shared=True, user__enterprise_id__isnull=True)
-        return SavedView.objects.filter(Q(user=user) | shared)
+            queryset = SavedView.objects.filter(Q(user=user) | shared)
+        view_type = self.request.query_params.get('view_type')
+        if view_type:
+            queryset = queryset.filter(view_type=view_type)
+        return queryset
     
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)

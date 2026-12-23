@@ -24,13 +24,25 @@ const TaskTableView = ({
     onDuplicateTask,
     onDeleteTask,
     onOpenCreateModal,
+    filters,
+    setFilters,
     showToast
 }) => {
-    const [search, setSearch] = useState('');
-    const [statusFilter, setStatusFilter] = useState('ALL');
-    const [priorityFilter, setPriorityFilter] = useState('ALL');
-    const [sortField, setSortField] = useState('id');
-    const [sortAsc, setSortAsc] = useState(true);
+    const [localFilters, setLocalFilters] = useState({
+        search: '', statusFilter: 'ALL', priorityFilter: 'ALL', sortField: 'id', sortAsc: true,
+    });
+    const viewFilters = {
+        search: '', statusFilter: 'ALL', priorityFilter: 'ALL', sortField: 'id', sortAsc: true,
+        ...(filters || localFilters),
+    };
+    const { search, statusFilter, priorityFilter, sortField, sortAsc } = viewFilters;
+    const updateFilters = (updates) => {
+        if (setFilters) {
+            setFilters(prev => ({ ...viewFilters, ...(prev || {}), ...updates }));
+        } else {
+            setLocalFilters(prev => ({ ...prev, ...updates }));
+        }
+    };
 
     const getIssueTypeIcon = (type) => {
         switch (type) {
@@ -44,10 +56,9 @@ const TaskTableView = ({
 
     const handleSort = (field) => {
         if (sortField === field) {
-            setSortAsc(!sortAsc);
+            updateFilters({ sortAsc: !sortAsc });
         } else {
-            setSortField(field);
-            setSortAsc(true);
+            updateFilters({ sortField: field, sortAsc: true });
         }
     };
 
@@ -106,7 +117,7 @@ const TaskTableView = ({
                             type="text"
                             placeholder="Filter tasks in table..."
                             value={search}
-                            onChange={e => setSearch(e.target.value)}
+                            onChange={e => updateFilters({ search: e.target.value })}
                             className="pl-8 pr-3 py-1.5 bg-white border border-[#E3E6EB] rounded text-xs outline-none focus:border-[#3B54D6] w-64 shadow-sm"
                         />
                     </div>
@@ -114,7 +125,7 @@ const TaskTableView = ({
                         <span className="text-[10px] font-bold text-[#697180] uppercase">Status:</span>
                         <select
                             value={statusFilter}
-                            onChange={e => setStatusFilter(e.target.value)}
+                            onChange={e => updateFilters({ statusFilter: e.target.value })}
                             className="bg-transparent text-xs font-semibold text-[#1B1F27] outline-none cursor-pointer"
                         >
                             <option value="ALL">All Statuses</option>
@@ -125,7 +136,7 @@ const TaskTableView = ({
                         <span className="text-[10px] font-bold text-[#697180] uppercase">Priority:</span>
                         <select
                             value={priorityFilter}
-                            onChange={e => setPriorityFilter(e.target.value)}
+                            onChange={e => updateFilters({ priorityFilter: e.target.value })}
                             className="bg-transparent text-xs font-semibold text-[#1B1F27] outline-none cursor-pointer"
                         >
                             <option value="ALL">All Priorities</option>

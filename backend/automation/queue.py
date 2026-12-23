@@ -83,6 +83,20 @@ def enqueue_rule_event(obj, trigger_type):
     )
 
 
+def fire_automation_trigger(obj, trigger_type):
+    """Queue a rule event without ever failing the caller's save or request."""
+    if obj is None or getattr(obj, 'pk', None) is None:
+        return None
+    try:
+        return enqueue_rule_event(obj, trigger_type)
+    except Exception:
+        logger.exception(
+            'Automation trigger error (%s %s %s)',
+            trigger_type, obj.__class__.__name__, obj.pk,
+        )
+        return None
+
+
 def _finish(job, status, note):
     job.status = status
     job.note = note[:1000]

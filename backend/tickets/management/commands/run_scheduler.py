@@ -27,8 +27,9 @@ RECURRING_EVERY = timedelta(minutes=15)
 class Command(BaseCommand):
     help = (
         'Run check_sla_breaches every 15 minutes, send_queued_mail every minute, '
-        'run_automation_jobs every 30 seconds, run_due_date_automations every 15 '
-        'minutes, run_recurring_tasks every 15 minutes, send_scheduled_reports '
+        'run_automation_jobs every 30 seconds, run_due_date_automations and '
+        'run_overdue_automations every 15 minutes, run_recurring_tasks every 15 '
+        'minutes, send_scheduled_reports '
         'every 15 minutes, run_checkins every 15 minutes and prune_inbound_emails '
         'daily.'
     )
@@ -53,6 +54,7 @@ class Command(BaseCommand):
             self.run_job('prune_inbound_emails')
             self.run_job('send_queued_mail')
             self.run_job('run_due_date_automations')
+            self.run_job('run_overdue_automations')
             self.run_job('send_scheduled_reports')
             self.run_job('run_checkins')
             self.run_job('run_automation_jobs')
@@ -83,6 +85,7 @@ class Command(BaseCommand):
                     next_mail = now + MAIL_EVERY
                 if now >= next_due:
                     self.run_job('run_due_date_automations')
+                    self.run_job('run_overdue_automations')
                     next_due = now + DUE_EVERY
                 if now >= next_reports:
                     self.run_job('send_scheduled_reports')

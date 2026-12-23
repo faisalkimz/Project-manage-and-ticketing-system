@@ -39,14 +39,14 @@ Priority values:
 |---|---|---|---|---|
 | TK-01 | Full rich-text task description | Done | Task descriptions now use the shared block editor with paragraph, heading, bullet list, numbered list, checklist, quote, code block, divider, table, link, mention and file embed blocks. The editor has block type detection, bold, italic, strikethrough, inline code, keyboard shortcuts and a word count. Task detail and Jira task view render rich blocks, checklists, tables, links and embedded files. Task editors load accessible vault files for embeds. | P1 |
 | TK-02 | Bulk edit for more task fields | Done | Bulk bar now has an Edit fields panel for priority, assignee, due date set or clear and label add. The bulk API accepts priority, type, story points, estimated hours, due date, assignees and labels. All tasks change together or none do. People, labels and tasks stay inside the caller's company. | P1 |
-| TK-03 | Single-task archive and unarchive | Partial | Bulk archive and archived filtering exist. No single-task archive button found in task detail. | P1 |
+| TK-03 | Single-task archive and unarchive | Done | Task detail now has an Archive Card or Unarchive Card button and an archived banner with a restore action. The task API has single-task archive and unarchive actions with project write permission checks. Archived tasks leave the board and task lists by default. The board has an Archived tasks panel that lists archived tasks and lets users restore them. | P1 |
 | TK-04 | Cross-project task relationships | Done | Added `/api/projects/tasks/linkable/` to search tasks in all accessible projects. Task detail can link cross-project tasks, shows their project name and key, and opens them in their project. Dependency responses include project details; company isolation and cross-project loop checks still hold. | P2 |
 
 ## D. Project views
 
 | ID | Feature | Status | Evidence and gap | Priority |
 |---|---|---|---|---|
-| VW-01 | Saved view preferences for boards, lists and tables | Partial | Saved search views exist. Per-view board/list filter persistence not found. | P1 |
+| VW-01 | Saved view preferences for boards, lists and tables | Done | Project board, list and table views now have a saved views bar. Users can save the current view and filters, share a view with their company, set a default, reset filters and delete their own views. Saved views restore board grouping, search, priority, type and assignee filters plus table search, status, priority and sort settings, and switch to the saved tab. The saved views API accepts a `view_type` filter and keeps company isolation. | P1 |
 
 ## E. Collaboration
 
@@ -69,8 +69,8 @@ Priority values:
 
 | ID | Feature | Status | Evidence and gap | Priority |
 |---|---|---|---|---|
-| AU-01 | Triggers for form submitted, approval granted and overdue | Partial | Current triggers cover created, updated, status, priority, assignment, comment, due date, scheduled and webhook. The listed triggers are missing. | P1 |
-| AU-02 | Actions for add label and update project details | Partial | Current actions cover status, priority, due date, assign, notify, create task and webhook or Slack. The listed actions are missing. | P1 |
+| AU-01 | Triggers for form submitted, approval granted and overdue | Done | Workflow rules now support FORM_SUBMITTED, APPROVAL_GRANTED and OVERDUE triggers. Form submissions queue the trigger on the created task or ticket. Approved project/task requests, document approvals, time entries and timesheets queue the trigger on the approved item. The new `run_overdue_automations` command alerts on past-deadline work once per repeat window, and the scheduler runs it every 15 minutes. The Automation UI lists the three triggers and new target entities for approvals. | P1 |
+| AU-02 | Actions for add label and update project details | Done | Workflow actions now include `add_label` and `update_project`. Add Label adds a company label by id or name to a task, ticket or document and refuses labels from another company. Update Project Details updates the project of the task or the project target itself: name, description, status, health and end date, with value checks. The Automation UI lists both actions with label, name, status, health, end date and description controls. | P1 |
 | AU-03 | Retry handling for all workflow actions | Partial | Webhooks have retries. General workflow action retry is limited. | P1 |
 
 ## H. Dashboards and reporting
@@ -99,7 +99,7 @@ Priority values:
 
 | ID | Feature | Status | Evidence and gap | Priority |
 |---|---|---|---|---|
-| SE-01 | Saved board, list and table filters | Partial | Saved views exist for search and Jira mapping. Board and list filters are not saved. | P1 |
+| SE-01 | Saved board, list and table filters | Done | Covered by VW-01. Board, list and table views now have a saved views bar with save, shared, default, reset and delete controls. Saved views restore board grouping, search, priority, type and assignee filters plus table search, status, priority and sort settings. Search and Jira saved views still work with company isolation. | P1 |
 | SE-02 | Unified favourites list | Partial | Project star, wiki pin, task and project watch exist. No single favourites page. | P1 |
 | SE-03 | More keyboard shortcuts | Partial | Ctrl or Cmd plus K opens search. Few other shortcuts found. | P1 |
 | SE-04 | Quick task creation from command palette | Partial | AI workspace can propose task creation. No direct quick-create control in the command palette. | P1 |
@@ -150,14 +150,14 @@ Priority values:
 - [x] PR-02 Cross-project portfolio reporting
 - [x] TK-01 Full rich-text task description
 - [x] TK-02 Bulk edit more task fields
-- [ ] TK-03 Single-task archive and unarchive
-- [ ] VW-01 Saved board, list and table filters
+- [x] TK-03 Single-task archive and unarchive
+- [x] VW-01 Saved board, list and table filters
 - [x] KN-01 Document version history UI
 - [x] KN-02 Rich-text documents with tables and embeds
 - [x] KN-03 Document templates
 - [x] KN-05 Document linking UI
-- [ ] AU-01 Form, approval and overdue triggers
-- [ ] AU-02 Add label and project update actions
+- [x] AU-01 Form, approval and overdue triggers
+- [x] AU-02 Add label and project update actions
 - [ ] AU-03 Workflow action retries
 - [ ] DA-01 Custom dashboard widgets
 - [ ] DA-02 Personal, team and executive dashboards
@@ -165,7 +165,7 @@ Priority values:
 - [ ] TR-02 Over-allocation warnings
 - [ ] FM-02 Form submission approval
 - [ ] FM-03 Form request categories
-- [ ] SE-01 Saved filters
+- [x] SE-01 Saved filters
 - [ ] SE-02 Favourites page
 - [ ] SE-03 More keyboard shortcuts
 - [ ] SE-04 Quick task creation
@@ -214,3 +214,8 @@ Add one line for each feature when it is finished. Include the commit and the ch
 | 2026-12-22 | TK-01 | Added full block editor for task descriptions, rich rendering in task views and file embeds in task editors | ec92cbc | Frontend build passes, browser check done |
 | 2026-12-23 | TK-02 | Added bulk field edit for priority, assignee, due date and labels with bulk bar field panel | 31ccf86 | Backend tests pass, frontend build passes, browser check done |
 | 2026-12-23 | WS-03 | Added workspace archive and restore API, archived list, archived state banners and owner controls | 31ccf86 | Backend tests pass, frontend build passes, browser check done |
+| 2026-12-23 | TK-03 | Added single-task archive and unarchive API and task detail controls, hid archived tasks from lists and added board archived tasks panel | uncommitted | Backend tests pass, frontend build passes, browser check done |
+| 2026-12-23 | VW-01 | Added project saved views bar for board, list and table views with save, shared, default, reset and delete controls, table filter state and saved views view_type filter | uncommitted | Backend tests pass, frontend build passes, browser check done |
+| 2026-12-23 | SE-01 | Marked done with VW-01 saved views for board, list and table filters | uncommitted | Covered by VW-01 checks |
+| 2026-12-23 | AU-01 | Added form submitted, approval granted and overdue triggers with event wiring, overdue scan command, scheduler job and Automation UI options | uncommitted | Backend tests pass, frontend build passes, browser check done |
+| 2026-12-23 | AU-02 | Added add label and update project details workflow actions with company checks, project field validation and Automation UI controls | uncommitted | Backend tests pass, frontend build passes, browser check done |

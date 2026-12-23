@@ -10,6 +10,7 @@ class WorkflowRule(models.Model):
         STATUS_CHANGE = 'STATUS_CHANGE', 'Status Changed'
         ASSIGNMENT = 'ASSIGNMENT', 'Item Assigned'
         DUE_DATE_APPROACHING = 'DUE_DATE_APPROACHING', 'Due Date Approaching'
+        OVERDUE = 'OVERDUE', 'Overdue'
         CREATED = 'CREATED', 'Item Created'
         UPDATED = 'UPDATED', 'Item Updated'
         COMMENT_ADDED = 'COMMENT_ADDED', 'Comment Added'
@@ -17,6 +18,8 @@ class WorkflowRule(models.Model):
         DUE_DATE_CHANGED = 'DUE_DATE_CHANGED', 'Due Date Changed'
         SCHEDULED = 'SCHEDULED', 'Scheduled Time'
         WEBHOOK = 'WEBHOOK', 'Webhook Triggered'
+        FORM_SUBMITTED = 'FORM_SUBMITTED', 'Form Submitted'
+        APPROVAL_GRANTED = 'APPROVAL_GRANTED', 'Approval Granted'
     
     name = models.CharField(max_length=255)
     description = models.TextField(blank=True)

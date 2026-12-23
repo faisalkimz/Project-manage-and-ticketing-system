@@ -1,6 +1,6 @@
 import TaskTableView from '../../components/TaskTableView';
 
-export function TableView({ showToast, project, tasks, setSelectedTask, setIsTaskModalOpen, allUsers, handleUpdateTask, handleDeleteCard, handleDuplicateTask, columns }) {
+export function TableView({ showToast, project, tasks, setSelectedTask, setIsTaskModalOpen, allUsers, handleUpdateTask, handleDeleteCard, handleDuplicateTask, columns, tableFilters, setTableFilters }) {
     return (
         <>
 <TaskTableView
@@ -13,6 +13,8 @@ export function TableView({ showToast, project, tasks, setSelectedTask, setIsTas
                             onDuplicateTask={handleDuplicateTask}
                             onDeleteTask={handleDeleteCard}
                             onOpenCreateModal={() => setIsTaskModalOpen(true)}
+                            filters={tableFilters}
+                            setFilters={setTableFilters}
                             showToast={showToast}
                         />
         </>
