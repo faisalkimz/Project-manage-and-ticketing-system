@@ -534,11 +534,81 @@ class TaskTemplateSerializer(serializers.ModelSerializer):
         read_only_fields = ['created_by', 'created_at']
 
 
+DASHBOARD_PRESET_WIDGETS = {
+    'task_status', 'sla_health', 'project_counts', 'time_summary',
+}
+DASHBOARD_METRICS = {
+    'tasks_by_status', 'tasks_by_priority', 'tasks_by_assignee',
+    'tickets_by_status', 'projects_by_status',
+    'task_completion', 'open_tickets', 'logged_hours',
+}
+DASHBOARD_CHART_TYPES = {'number', 'bar', 'donut'}
+DASHBOARD_COLORS = {'indigo', 'emerald', 'amber', 'rose', 'sky'}
+
+
 class ReportSerializer(serializers.ModelSerializer):
     class Meta:
         model = Report
         fields = '__all__'
         read_only_fields = ['created_by', 'created_at']
+
+    def validate(self, attrs):
+        report_type = attrs.get(
+            'report_type', getattr(self.instance, 'report_type', ''),
+        )
+        config = attrs.get('config', getattr(self.instance, 'config', {}))
+        if report_type != 'DASHBOARD':
+            return attrs
+        if not isinstance(config, dict):
+            raise serializers.ValidationError(
+                {'config': 'Dashboard config must be an object.'}
+            )
+        widgets = config.get('widgets', [])
+        if not isinstance(widgets, list) or any(
+            not isinstance(widget, str) or widget not in DASHBOARD_PRESET_WIDGETS
+            for widget in widgets
+        ):
+            raise serializers.ValidationError(
+                {'config': 'Dashboard widgets must be known preset IDs.'}
+            )
+        custom_widgets = config.get('custom_widgets', [])
+        if not isinstance(custom_widgets, list):
+            raise serializers.ValidationError(
+                {'config': 'custom_widgets must be a list.'}
+            )
+        if len(custom_widgets) > 20:
+            raise serializers.ValidationError(
+                {'config': 'A dashboard can have at most 20 custom widgets.'}
+            )
+        for widget in custom_widgets:
+            if not isinstance(widget, dict):
+                raise serializers.ValidationError(
+                    {'config': 'Each custom widget must be an object.'}
+                )
+            title = widget.get('title')
+            if (
+                not isinstance(title, str) or not title.strip()
+                or len(title.strip()) > 120
+            ):
+                raise serializers.ValidationError(
+                    {'config': 'Each custom widget needs a title of 1 to 120 characters.'}
+                )
+            metric = widget.get('metric')
+            if metric not in DASHBOARD_METRICS:
+                raise serializers.ValidationError(
+                    {'config': f'Unknown dashboard metric: {metric}'}
+                )
+            chart_type = widget.get('chart_type', 'bar')
+            if chart_type not in DASHBOARD_CHART_TYPES:
+                raise serializers.ValidationError(
+                    {'config': f'Unknown chart type: {chart_type}'}
+                )
+            color = widget.get('color', 'indigo')
+            if color not in DASHBOARD_COLORS:
+                raise serializers.ValidationError(
+                    {'config': f'Unknown chart color: {color}'}
+                )
+        return attrs
 
 
 class ScheduledReportSerializer(serializers.ModelSerializer):

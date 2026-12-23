@@ -171,6 +171,33 @@ def rule_owner_can_act(rule, target_object):
     return user_role_in(owner, ('ADMIN', 'MANAGER', 'PROJECT_MANAGER'))
 
 
+def _run_action_with_retries(action_type, action_config, target_object):
+    """Run one action and retry only unexpected exceptions.
+
+    A returned ``success: False`` is a validation or setup error, so it runs
+    once and is not retried. Retries have no sleep, so the scheduler is not
+    blocked. Webhook actions already retry inside ``send_webhook``, so they
+    also run once here. Returns ``(result, attempts)``.
+    """
+    max_attempts = _limit('AUTOMATION_ACTION_MAX_ATTEMPTS', 3)
+    if action_type == 'trigger_webhook':
+        max_attempts = 1
+    for attempt in range(1, max_attempts + 1):
+        try:
+            return execute_action(action_type, action_config, target_object), attempt
+        except Exception as exc:
+            logger.exception(
+                'Automation action %s failed on attempt %s', action_type, attempt,
+            )
+            if attempt == max_attempts:
+                return {'success': False, 'error': str(exc)}, attempt
+            logger.warning(
+                'Automation action %s failed on attempt %s: %s. Retrying.',
+                action_type, attempt, str(exc).rstrip('.'),
+            )
+    return {'success': False, 'error': 'Action did not run.'}, max_attempts
+
+
 def execute_workflow_rule(rule, target_object, triggered_by=None):
     """
     Execute a workflow rule on a target object
@@ -255,20 +282,38 @@ def execute_workflow_rule(rule, target_object, triggered_by=None):
         else:
             # Execute each action. The depth guard stops a save made by one of
             # the actions from triggering the rules again.
+            succeeded = 0
+            failed = 0
             _guard.depth = _action_depth() + 1
             try:
-                for action_config in rule.actions:
+                for action_config in rule.actions or []:
                     action_type = action_config.get('type')
-                    action_result = execute_action(action_type, action_config, target_object)
-
+                    action_result, attempts = _run_action_with_retries(
+                        action_type, action_config, target_object,
+                    )
                     actions_executed.append({
                         'type': action_type,
                         'config': action_config,
-                        'result': action_result
+                        'result': action_result,
+                        'attempts': attempts,
                     })
-                    execution_log.append(f"Executed action: {action_type}")
+                    if action_result.get('success'):
+                        succeeded += 1
+                        suffix = f' after {attempts} attempts' if attempts > 1 else ''
+                        execution_log.append(
+                            f"Executed action: {action_type}{suffix}"
+                        )
+                    else:
+                        failed += 1
+                        error = action_result.get('error') or 'Unknown error'
+                        suffix = f' after {attempts} attempts' if attempts > 1 else ''
+                        execution_log.append(
+                            f"Action failed: {action_type}{suffix}: {error}"
+                        )
             finally:
                 _guard.depth = _action_depth() - 1
+            if failed:
+                status = 'FAILED' if succeeded == 0 else 'PARTIAL'
         
         # Update rule stats
         rule.execution_count += 1
@@ -781,7 +826,13 @@ def execute_action(action_type, action_config, target_object):
                 'object_id': target_object.id if hasattr(target_object, 'id') else None,
                 'timestamp': timezone.now().isoformat(),
             }
-            send_webhook(webhook, payload)
+            response = send_webhook(webhook, payload)
+            if response is None or not is_success_status(response.status_code):
+                status_code = getattr(response, 'status_code', None)
+                return {
+                    'success': False,
+                    'error': f'Webhook delivery failed (status {status_code}).',
+                }
             return {'success': True, 'webhook_triggered': True}
 
     return {'success': False, 'error': f'Unknown action type: {action_type}'}

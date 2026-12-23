@@ -24,6 +24,13 @@ import { Skeleton } from '../components/Skeleton';
 import { SkeletonList } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
 
+const executionStatusClass = (status) => {
+    if (status === 'SUCCESS') return 'bg-emerald-100 text-emerald-800';
+    if (status === 'PARTIAL') return 'bg-amber-100 text-amber-800';
+    if (status === 'SKIPPED') return 'bg-slate-100 text-slate-700';
+    return 'bg-red-100 text-red-800';
+};
+
 const blankRule = () => ({
     name: '',
     description: '',
@@ -539,13 +546,13 @@ const Automation = () => {
                                     <div className="space-y-1">
                                         <div className="flex items-center gap-2">
                                             <span className={`px-2 py-0.5 rounded font-medium uppercase text-[10px] ${
-                                                exec.status === 'SUCCESS' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'
+                                                executionStatusClass(exec.status)
                                             }`}>
                                                 {exec.status}
                                             </span>
                                             <span className="font-medium text-[#1B1F27]">{exec.rule_name || `Rule #${exec.rule}`}</span>
                                         </div>
-                                        <p className="text-[#697180] font-mono">{exec.execution_log || 'Action executed successfully.'}</p>
+                                        <p className="text-[#697180] font-mono whitespace-pre-line">{exec.execution_log || 'Action executed successfully.'}</p>
                                     </div>
                                     <div className="text-right text-[#697180]">
                                         <div>{new Date(exec.executed_at).toLocaleTimeString()}</div>

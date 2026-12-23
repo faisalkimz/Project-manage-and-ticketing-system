@@ -71,13 +71,13 @@ Priority values:
 |---|---|---|---|---|
 | AU-01 | Triggers for form submitted, approval granted and overdue | Done | Workflow rules now support FORM_SUBMITTED, APPROVAL_GRANTED and OVERDUE triggers. Form submissions queue the trigger on the created task or ticket. Approved project/task requests, document approvals, time entries and timesheets queue the trigger on the approved item. The new `run_overdue_automations` command alerts on past-deadline work once per repeat window, and the scheduler runs it every 15 minutes. The Automation UI lists the three triggers and new target entities for approvals. | P1 |
 | AU-02 | Actions for add label and update project details | Done | Workflow actions now include `add_label` and `update_project`. Add Label adds a company label by id or name to a task, ticket or document and refuses labels from another company. Update Project Details updates the project of the task or the project target itself: name, description, status, health and end date, with value checks. The Automation UI lists both actions with label, name, status, health, end date and description controls. | P1 |
-| AU-03 | Retry handling for all workflow actions | Partial | Webhooks have retries. General workflow action retry is limited. | P1 |
+| AU-03 | Retry handling for all workflow actions | Done | Workflow actions retry only unexpected exceptions up to `AUTOMATION_ACTION_MAX_ATTEMPTS` (default 3). Validation and setup errors return at once and are not retried. Retries have no sleep, so they do not block the scheduler. Each action result records its attempt count, and the execution log lists retried successes and final failures. A rule marks the run FAILED when every action fails and PARTIAL when some actions succeed. Webhook actions keep their own retry settings and are not doubled. The execution log page shows clear status colors and keeps log line breaks. | P1 |
 
 ## H. Dashboards and reporting
 
 | ID | Feature | Status | Evidence and gap | Priority |
 |---|---|---|---|---|
-| DA-01 | Arbitrary custom dashboard widgets and chart setup | Partial | `CustomDashboard.jsx` has 4 fixed widget IDs and saves the selected widgets. No full widget builder or chart configuration. | P1 |
+| DA-01 | Arbitrary custom dashboard widgets and chart setup | Done | The dashboard builder can create, edit and remove custom widgets with a title, metric (tasks by status, priority or assignee, tickets by status, projects by status, task completion, open tickets, logged hours), chart type (big number, bar chart, donut chart) and chart color. Presets remain available. Layouts save preset IDs and custom widget setup in `Report.config`, and loading a saved layout restores both. The report API validates dashboard preset IDs, metrics, chart types, colors, titles and the custom widget limit. | P1 |
 | DA-02 | Separate personal, team and executive dashboards | Partial | Global Dashboard, Reports and CustomDashboard exist. Distinct role-based executive and team dashboard pages are limited. | P1 |
 
 ## I. Time and resources
@@ -158,8 +158,8 @@ Priority values:
 - [x] KN-05 Document linking UI
 - [x] AU-01 Form, approval and overdue triggers
 - [x] AU-02 Add label and project update actions
-- [ ] AU-03 Workflow action retries
-- [ ] DA-01 Custom dashboard widgets
+- [x] AU-03 Workflow action retries
+- [x] DA-01 Custom dashboard widgets
 - [ ] DA-02 Personal, team and executive dashboards
 - [ ] TR-01 Holidays in workload calculations
 - [ ] TR-02 Over-allocation warnings
@@ -214,8 +214,10 @@ Add one line for each feature when it is finished. Include the commit and the ch
 | 2026-12-22 | TK-01 | Added full block editor for task descriptions, rich rendering in task views and file embeds in task editors | ec92cbc | Frontend build passes, browser check done |
 | 2026-12-23 | TK-02 | Added bulk field edit for priority, assignee, due date and labels with bulk bar field panel | 31ccf86 | Backend tests pass, frontend build passes, browser check done |
 | 2026-12-23 | WS-03 | Added workspace archive and restore API, archived list, archived state banners and owner controls | 31ccf86 | Backend tests pass, frontend build passes, browser check done |
-| 2026-12-23 | TK-03 | Added single-task archive and unarchive API and task detail controls, hid archived tasks from lists and added board archived tasks panel | uncommitted | Backend tests pass, frontend build passes, browser check done |
-| 2026-12-23 | VW-01 | Added project saved views bar for board, list and table views with save, shared, default, reset and delete controls, table filter state and saved views view_type filter | uncommitted | Backend tests pass, frontend build passes, browser check done |
-| 2026-12-23 | SE-01 | Marked done with VW-01 saved views for board, list and table filters | uncommitted | Covered by VW-01 checks |
-| 2026-12-23 | AU-01 | Added form submitted, approval granted and overdue triggers with event wiring, overdue scan command, scheduler job and Automation UI options | uncommitted | Backend tests pass, frontend build passes, browser check done |
-| 2026-12-23 | AU-02 | Added add label and update project details workflow actions with company checks, project field validation and Automation UI controls | uncommitted | Backend tests pass, frontend build passes, browser check done |
+| 2026-12-23 | TK-03 | Added single-task archive and unarchive API and task detail controls, hid archived tasks from lists and added board archived tasks panel | 07fc795 | Backend tests pass, frontend build passes, browser check done |
+| 2026-12-23 | VW-01 | Added project saved views bar for board, list and table views with save, shared, default, reset and delete controls, table filter state and saved views view_type filter | 07fc795 | Backend tests pass, frontend build passes, browser check done |
+| 2026-12-23 | SE-01 | Marked done with VW-01 saved views for board, list and table filters | 07fc795 | Covered by VW-01 checks |
+| 2026-12-23 | AU-01 | Added form submitted, approval granted and overdue triggers with event wiring, overdue scan command, scheduler job and Automation UI options | 07fc795 | Backend tests pass, frontend build passes, browser check done |
+| 2026-12-23 | AU-02 | Added add label and update project details workflow actions with company checks, project field validation and Automation UI controls | 07fc795 | Backend tests pass, frontend build passes, browser check done |
+| 2026-12-23 | AU-03 | Added bounded retries for workflow actions with attempt tracking, clearer failure and partial status, and readable execution log UI; validation errors run once and retries do not block the scheduler | uncommitted | Backend tests pass, frontend build passes, browser check done |
+| 2026-12-23 | DA-01 | Added custom dashboard widget builder with metrics, bar, donut and number charts, color setup, saved layout load and backend config validation | uncommitted | Backend tests pass, frontend build passes, browser check done |
