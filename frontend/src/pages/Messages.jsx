@@ -4,6 +4,7 @@ import api from '../services/api';
 import useAuthStore from '../store/authStore';
 import { usePresence, typingText } from '../components/PresenceProvider';
 import ChannelGuide from '../components/ChannelGuide';
+import Breadcrumbs from '../components/Breadcrumbs';
 
 const Messages = () => {
     const { user } = useAuthStore();
@@ -269,6 +270,9 @@ const Messages = () => {
 
             {/* Chat Panel */}
             <div className="flex-1 flex flex-col">
+                <div className="px-6 pt-3">
+                    <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: 'Messages' }]} />
+                </div>
                 <div className="px-6 py-4 border-b border-[#E3E6EB] flex items-start gap-3">
                     <div className="w-9 h-9 rounded-lg bg-[#F0F3FE] text-[#3B54D6] flex items-center justify-center shrink-0">
                         {mode === 'workspace' ? <Hash size={18} /> : <Lock size={16} />}

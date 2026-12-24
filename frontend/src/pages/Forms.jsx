@@ -7,6 +7,7 @@ import api from '../services/api';
 import { SkeletonList } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
 import { useConfirm } from '../components/ConfirmModal';
+import Breadcrumbs from '../components/Breadcrumbs';
 
 const FIELD_TYPES = [
     { value: 'text', label: 'Short text' },
@@ -346,6 +347,7 @@ const Forms = () => {
 
     return (
         <div className="min-h-screen bg-[#FBFBFC] p-4 md:p-6 pb-24">
+            <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: 'Forms' }]} />
             <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
                 <div>
                     <div className="flex items-center gap-2 mb-1">

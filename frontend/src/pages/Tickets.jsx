@@ -10,6 +10,7 @@ import { Skeleton } from '../components/Skeleton';
 import { subscribeRealtime } from '../services/realtime';
 import useAuthStore from '../store/authStore';
 import { useToast } from '../components/Toast';
+import Breadcrumbs from '../components/Breadcrumbs';
 
 const Tickets = () => {
     const navigate = useNavigate();
@@ -217,6 +218,7 @@ const Tickets = () => {
 
     return (
         <div className="page">
+            <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: 'Tickets' }]} />
             {/* Header */}
             <header className="flex flex-wrap items-end justify-between gap-4 mb-5">
                 <div>

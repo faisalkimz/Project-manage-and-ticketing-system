@@ -15,6 +15,7 @@ import {
 import { Skeleton } from '../components/Skeleton';
 import { apiUrl, mediaUrl } from '../services/urls';
 import { useToast } from '../components/Toast';
+import Breadcrumbs from '../components/Breadcrumbs';
 
 const Settings = () => {
     const { user, updateProfile, checkAuth } = useAuthStore();
@@ -753,6 +754,7 @@ const Settings = () => {
     return (
         <div className="min-h-screen bg-[#FBFBFC]">
             <div className="mx-auto max-w-6xl px-4 md:px-7 py-5 md:py-6 pb-24 md:pb-8">
+                <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: 'Settings' }]} />
                 <header className="mb-6">
                     <p className="eyebrow mb-1">Account</p>
                     <h1 className="page-title">Settings</h1>

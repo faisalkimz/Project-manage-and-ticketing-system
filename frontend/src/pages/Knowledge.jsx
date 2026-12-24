@@ -35,6 +35,7 @@ import RichTextEditor from '../components/RichTextEditor';
 import { SkeletonList } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
 import { useConfirm } from '../components/ConfirmModal';
+import Breadcrumbs from '../components/Breadcrumbs';
 
 const DOCUMENT_CATEGORIES = [
     { value: 'PROJECT_DOC', label: 'Project Document' },
@@ -727,6 +728,7 @@ const Knowledge = () => {
 
     return (
         <div className="p-8 max-w-7xl mx-auto space-y-8">
+            <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: 'Knowledge' }]} />
             {/* Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-3">

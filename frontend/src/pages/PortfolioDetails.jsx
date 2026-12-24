@@ -1,13 +1,14 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
-    Layers, ArrowLeft, Calendar, User, Activity,
+    Layers, Calendar, User, Activity,
     PieChart, MoreHorizontal, Target, CheckCircle2, ChevronRight,
     X, Search, Check, Plus
 } from 'lucide-react';
 import api from '../services/api';
 import { SkeletonBoard } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
+import Breadcrumbs from '../components/Breadcrumbs';
 
 const PortfolioDetails = () => {
     const { id } = useParams();
@@ -113,12 +114,7 @@ const PortfolioDetails = () => {
         <div className="min-h-screen bg-[#FBFBFC] p-6 lg:p-10 font-sans pb-24">
             {/* Header */}
             <div className="max-w-7xl mx-auto mb-8">
-                <button
-                    onClick={() => navigate('/portfolios')}
-                    className="flex items-center gap-2 text-[#697180] hover:text-[#1B1F27] mb-4 text-sm font-medium transition-colors"
-                >
-                    <ArrowLeft size={16} /> Back to Portfolios
-                </button>
+                <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: 'Portfolios', to: '/portfolios' }, { label: portfolio.name }]} />
 
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div className="flex items-start gap-4">

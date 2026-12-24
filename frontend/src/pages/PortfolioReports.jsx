@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import api from '../services/api';
 import { Skeleton } from '../components/Skeleton';
+import Breadcrumbs from '../components/Breadcrumbs';
 
 const HEALTH = {
     HEALTHY: { label: 'On track', cls: 'bg-green-100 text-green-700' },
@@ -116,6 +117,7 @@ const PortfolioReports = () => {
 
     return (
         <div className="max-w-6xl mx-auto px-4 md:px-8 py-8">
+            <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: 'Portfolio reports' }]} />
             <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
                 <div>
                     <h1 className="text-[22px] font-semibold text-[#1B1F27] flex items-center gap-2">

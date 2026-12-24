@@ -5,6 +5,7 @@ import {
     RefreshCw, Search, X
 } from 'lucide-react';
 import api from '../services/api';
+import Breadcrumbs from '../components/Breadcrumbs';
 
 const STATUS_STYLE = {
     TODO: 'bg-[#EEF0F4] text-[#4B5563]',
@@ -255,6 +256,7 @@ const MyTasks = () => {
 
     return (
         <div className="page">
+            <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: 'My Tasks' }]} />
             <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
                 <div>
                     <p className="eyebrow mb-1">Your work</p>

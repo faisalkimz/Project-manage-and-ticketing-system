@@ -23,6 +23,7 @@ import api from '../services/api';
 import { Skeleton } from '../components/Skeleton';
 import { SkeletonList } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
+import Breadcrumbs from '../components/Breadcrumbs';
 
 const executionStatusClass = (status) => {
     if (status === 'SUCCESS') return 'bg-emerald-100 text-emerald-800';
@@ -305,6 +306,7 @@ const Automation = () => {
 
     return (
         <div className="px-4 md:px-7 py-5 md:py-6 pb-24 md:pb-8 max-w-6xl mx-auto space-y-5">
+            <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: 'Automation' }]} />
             {/* Header */}
             <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div>

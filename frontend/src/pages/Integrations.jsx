@@ -33,6 +33,7 @@ import { useToast } from '../components/Toast';
 import { useConfirm } from '../components/ConfirmModal';
 import IntegrationsSync from '../components/IntegrationsSync';
 import CalendarSync from '../components/CalendarSync';
+import Breadcrumbs from '../components/Breadcrumbs';
 
 const EVENT_CHOICES = [
     { value: 'TASK_CREATED', label: 'Task Created', color: 'bg-blue-50 text-blue-700 border-blue-200' },
@@ -431,6 +432,7 @@ const Integrations = () => {
 
     return (
         <div className="p-4 md:p-8 max-w-6xl mx-auto space-y-8 pb-24 md:pb-8">
+            <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: 'Integrations' }]} />
             {/* Header */}
             <div>
                 <h1 className="text-[22px] font-semibold text-[#1B1F27]">Integrations & Ecosystem</h1>

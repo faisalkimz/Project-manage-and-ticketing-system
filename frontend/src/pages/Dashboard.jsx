@@ -8,6 +8,7 @@ import api from '../services/api';
 import useAuthStore from '../store/authStore';
 import TimerWidget from '../components/TimerWidget';
 import RemindersCard from '../components/RemindersCard';
+import Breadcrumbs from '../components/Breadcrumbs';
 
 const defaultSections = {
     tasks: true,
@@ -223,6 +224,7 @@ const Dashboard = () => {
 
     return (
         <div className="page">
+            <Breadcrumbs items={[{ label: 'Home' }]} />
             <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
                 <div>
                     <p className="eyebrow mb-1">{today}</p>

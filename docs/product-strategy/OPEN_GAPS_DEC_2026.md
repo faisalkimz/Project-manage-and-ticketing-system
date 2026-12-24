@@ -103,7 +103,7 @@ Priority values:
 | SE-02 | Unified favourites list | Done | Added a Favourites page in the sidebar and `/api/projects/favourites/`. It lists visible starred projects, watched projects, watched tasks and pinned wiki pages in one place, with section filters and links to each item. Archived items and items outside the caller's company or project access stay hidden. Wiki links open the selected page in Knowledge. | P1 |
 | SE-03 | More keyboard shortcuts | Done | Added `/` to open search, `?` and a top bar button to show a shortcuts help dialog, and `G` then a letter shortcuts for Home, Projects, Tickets, My tasks, Favourites, Approvals, Reports and Knowledge. Shortcuts do not run while typing in a field or while search or help is open. | P1 |
 | SE-04 | Quick task creation from command palette | Done | The command palette has a Quick create task control. It opens a form with the search text as the task title, a project picker limited to projects where the user can create tasks, and a priority picker. Creating the task uses the task API, closes the palette and opens the new task. | P1 |
-| SE-05 | Breadcrumbs on all main pages | Partial | Some headers show path text. Not consistent across all pages. | P2 |
+| SE-05 | Breadcrumbs on all main pages | Done | Added a shared Breadcrumbs component with a `nav` landmark and `aria-current` on the last item. Main pages show Home then the page trail: work pages, projects, tickets, portfolios, approvals, workspaces, team, reports, automation, forms, integrations, knowledge, messages, meetings, trash, settings and the AI assistant. Dashboards show Home > Dashboards > page. Detail pages show the real item name: project with the current view, ticket number, portfolio name and workspace name. The project header, portfolio page and workspace settings now use the shared trail in place of one-off path text. | P2 |
 
 ## L. Integrations and extensibility
 
@@ -179,7 +179,7 @@ Priority values:
 - [x] TK-04 Cross-project task relationships
 - [x] CL-02 Clearer communication channels
 - [x] KN-04 Collaborative document editing
-- [ ] SE-05 Breadcrumbs
+- [x] SE-05 Breadcrumbs
 - [ ] IN-01 Bitbucket
 - [ ] IN-02 Full Slack app sync
 - [ ] IN-03 Microsoft Teams
@@ -235,3 +235,4 @@ Add one line for each feature when it is finished. Include the commit and the ch
 | 2026-12-24 | FM-01 | Added form default assignee, per-category assignee routing, saved route assignee snapshots, company checks and Forms UI assignee selectors | dc47240 | Backend tests pass, frontend build passes, browser check done |
 | 2026-12-24 | IN-06 | Made Integrations app cards honest about token-only storage, linked each card to its real sync, import or webhook feature, corrected false integration claims and added OAuth token API tests | c335b49 | Backend tests pass, frontend build passes, browser check done |
 | 2026-12-24 | SQ-01 | Added skip link, landmark and control labels, aria-current links, Escape and focus handling for dialogs and the mobile drawer, a toast live region, WCAG AA text contrast and scrollable tab bars on small screens | 90ff329 | Frontend build passes, axe-core WCAG A/AA check passes on main pages, 375 px mobile overflow check passes |
+| 2026-12-24 | SE-05 | Added a shared Breadcrumbs component and breadcrumb trails on all main pages and detail pages, replacing one-off path text in the project header, portfolio page and workspace settings | uncommitted | Frontend build passes, browser check done |

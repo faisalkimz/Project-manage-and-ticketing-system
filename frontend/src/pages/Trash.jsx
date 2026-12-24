@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import api from '../services/api';
 import { useToast } from '../components/Toast';
+import Breadcrumbs from '../components/Breadcrumbs';
 
 const TYPES = [
     {
@@ -273,6 +274,7 @@ const Trash = () => {
 
     return (
         <div className="page">
+            <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: 'Trash' }]} />
             <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-5">
                 <div>
                     <h1 className="page-title flex items-center gap-2">

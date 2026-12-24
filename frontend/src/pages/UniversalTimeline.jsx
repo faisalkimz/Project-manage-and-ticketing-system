@@ -11,6 +11,7 @@ import {
 import api from '../services/api';
 import { Skeleton } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
+import Breadcrumbs from '../components/Breadcrumbs';
 
 const FILTERS = [
     { id: 'ALL', label: 'All activity' },
@@ -143,6 +144,7 @@ const UniversalTimeline = () => {
         <div className="min-h-screen bg-[#FBFBFC]">
             <div className="mx-auto max-w-5xl px-4 md:px-7 py-5 md:py-6 pb-24 md:pb-8">
 
+                <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: 'Activity' }]} />
                 <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between mb-6">
                     <div>
                         <p className="eyebrow mb-1">Workspace</p>

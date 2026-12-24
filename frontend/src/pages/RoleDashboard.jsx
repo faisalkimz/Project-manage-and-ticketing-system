@@ -6,6 +6,7 @@ import {
 import api from '../services/api';
 import { Skeleton } from '../components/Skeleton';
 import useAuthStore from '../store/authStore';
+import Breadcrumbs from '../components/Breadcrumbs';
 
 const MANAGER_ROLES = ['ADMIN', 'MANAGER', 'PROJECT_MANAGER'];
 
@@ -223,6 +224,7 @@ const RoleDashboard = ({ mode }) => {
 
     return (
         <div className="max-w-6xl mx-auto px-4 md:px-8 py-8 space-y-6">
+            <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: 'Dashboards' }, { label: isExecutive ? 'Executive dashboard' : 'Team dashboard' }]} />
             <div className="flex flex-col gap-4">
                 <div>
                     <h1 className="text-[22px] font-semibold text-[#1B1F27] flex items-center gap-2">

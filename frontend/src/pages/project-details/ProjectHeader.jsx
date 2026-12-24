@@ -1,13 +1,9 @@
-const ProjectHeader = ({ AlertCircle, ChevronDown, Kanban, MoreHorizontal, Plus, Share2, Sparkles, Star, changeBackground, columns, copyBoardLink, handleAnalyzeProjectRisk, handleGenerateProjectSummary, handleOpenAiSuggest, handleToggleStar, id, isGeneratingProjectSummary, navigate, openSettings, printBoard, project, setImportFile, setImportResult, setIsTaskModalOpen, setShowImportModal, setShowMembersModal, setShowMoreMenu, setShowShareModal, setViewMode, showMoreMenu, tasks, user, viewMode }) => (
+import Breadcrumbs from '../../components/Breadcrumbs';
+
+const ProjectHeader = ({ AlertCircle, Kanban, MoreHorizontal, Plus, Share2, Sparkles, Star, changeBackground, columns, copyBoardLink, handleAnalyzeProjectRisk, handleGenerateProjectSummary, handleOpenAiSuggest, handleToggleStar, id, isGeneratingProjectSummary, openSettings, printBoard, project, setImportFile, setImportResult, setIsTaskModalOpen, setShowImportModal, setShowMembersModal, setShowMoreMenu, setShowShareModal, setViewMode, showMoreMenu, tasks, user, viewMode }) => (
     <>
 <header className="px-4 md:px-6 pt-3 flex flex-col shrink-0 border-b border-[#E3E6EB] bg-white" style={{ borderTop: `3px solid ${project?.background_color || '#3B54D6'}` }}>
-                <div className="flex items-center gap-1.5 text-[12px] text-[#697180] mb-2">
-                    <span className="hover:text-[#3B54D6] cursor-pointer" onClick={() => navigate('/projects')}>Projects</span>
-                    <ChevronDown size={14} className="rotate-[-90deg]" />
-                    <span className="text-[#1B1F27] font-medium">{project.name}</span>
-                    <ChevronDown size={14} className="rotate-[-90deg]" />
-                    <span className="text-[#1B1F27] font-bold capitalize">{viewMode}</span>
-                </div>
+                <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: 'Projects', to: '/projects' }, { label: project.name, to: `/projects/${id}` }, { label: viewMode }]} />
 
                 <div className="flex items-center justify-between pb-4">
                     {/* Left: Project Identity */}

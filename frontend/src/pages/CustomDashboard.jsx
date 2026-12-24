@@ -4,6 +4,7 @@ import {
     Save, X, Pencil
 } from 'lucide-react';
 import api from '../services/api';
+import Breadcrumbs from '../components/Breadcrumbs';
 
 const PRESET_WIDGETS = [
     { id: 'task_status', title: 'Task Completion Overview', icon: CheckCircle2 },
@@ -335,6 +336,7 @@ const CustomDashboard = () => {
 
     return (
         <div className="p-6 max-w-7xl mx-auto space-y-6 font-sans text-[#1B1F27]">
+            <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: 'Dashboard builder' }]} />
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div>
                     <h1 className="text-[20px] font-semibold flex items-center gap-2">

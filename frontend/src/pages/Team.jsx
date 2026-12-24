@@ -9,6 +9,7 @@ import api from '../services/api';
 import useAuthStore from '../store/authStore';
 import { useToast } from '../components/Toast';
 import { useConfirm } from '../components/ConfirmModal';
+import Breadcrumbs from '../components/Breadcrumbs';
 
 const Team = () => {
     const navigate = useNavigate();
@@ -186,6 +187,7 @@ const Team = () => {
         <div className="min-h-screen bg-[#F8F9FA] p-4 md:p-6 font-sans text-[#1B1F27] pb-24 md:pb-6">
             {/* Professional Header */}
             <div className="max-w-7xl mx-auto">
+                <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: 'Team' }]} />
                 <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 md:gap-6 mb-8">
                     <div>
                         <div className="flex items-center gap-2 text-[#697180] mb-1">

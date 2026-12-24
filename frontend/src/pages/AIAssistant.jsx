@@ -7,6 +7,7 @@ import {
 import api from '../services/api';
 import { useToast } from '../components/Toast';
 import { SkeletonList } from '../components/Skeleton';
+import Breadcrumbs from '../components/Breadcrumbs';
 
 const listOf = (data) => (Array.isArray(data) ? data : (data?.results || []));
 const errorText = (err, fallback) => {
@@ -123,6 +124,7 @@ const AIAssistant = () => {
 
     return (
         <div className="p-4 md:p-8 max-w-5xl mx-auto space-y-6 pb-24 md:pb-8">
+            <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: 'AI Assistant' }]} />
             <div className="flex items-start gap-3">
                 <div className="p-2.5 rounded-lg bg-[#EEF0FB] text-[#3B54D6]">
                     <Sparkles size={22} />

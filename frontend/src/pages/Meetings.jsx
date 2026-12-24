@@ -8,6 +8,7 @@ import { SkeletonList } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
 import { useConfirm } from '../components/ConfirmModal';
 import useAuthStore from '../store/authStore';
+import Breadcrumbs from '../components/Breadcrumbs';
 
 const unwrap = (res) => {
     const data = res?.data;
@@ -294,6 +295,7 @@ const Meetings = () => {
 
     return (
         <div className="p-8 max-w-7xl mx-auto space-y-6">
+            <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: 'Meetings & Check-ins' }]} />
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                     <h1 className="text-[22px] font-semibold text-[#1B1F27] flex items-center gap-2">

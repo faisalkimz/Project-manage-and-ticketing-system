@@ -7,6 +7,7 @@ import {
 import api from '../services/api';
 import { SkeletonList } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
+import Breadcrumbs from '../components/Breadcrumbs';
 
 const STATUS_COLORS = {
     TODO:        { bg: 'bg-slate-100',   text: 'text-slate-600',   label: 'To Do'       },
@@ -203,6 +204,7 @@ const Epics = () => {
 
     return (
         <div className="min-h-screen bg-[#FBFBFC] p-4 md:p-6 pb-24">
+            <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: 'Epics' }]} />
             {/* Header */}
             <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
                 <div>

@@ -10,6 +10,7 @@ import { recordRecent } from '../services/recent';
 import { SkeletonList } from '../components/Skeleton';
 import { subscribeRealtime } from '../services/realtime';
 import useAuthStore from '../store/authStore';
+import Breadcrumbs from '../components/Breadcrumbs';
 
 const TicketDetails = () => {
     const { id } = useParams();
@@ -182,6 +183,7 @@ const TicketDetails = () => {
                 {/* Main Thread */}
                 <div className="flex-1 overflow-y-auto custom-scrollbar p-8">
                     <div className="max-w-3xl mx-auto space-y-8">
+                        <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: 'Tickets', to: '/tickets' }, { label: ticket.ticket_number }]} />
                         {/* Description Card */}
                         <div className="bg-white rounded-lg shadow-sm border border-[#E3E6EB] overflow-hidden">
                             <div className="p-4 bg-[#F6F7F9] border-b border-[#E3E6EB] flex justify-between items-center">

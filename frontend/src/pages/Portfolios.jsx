@@ -7,6 +7,7 @@ import {
 import api from '../services/api';
 import { Link, useNavigate } from 'react-router-dom';
 import { useToast } from '../components/Toast';
+import Breadcrumbs from '../components/Breadcrumbs';
 
 const Portfolios = () => {
     const { showToast } = useToast();
@@ -82,6 +83,7 @@ const Portfolios = () => {
             <header className="max-w-7xl mx-auto mb-8">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div>
+                        <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: 'Portfolios' }]} />
                         <div className="flex items-center gap-2 text-[#697180] mb-1">
                             <Briefcase size={16} />
                             <span className="text-sm font-semibold uppercase tracking-wider">Strategy</span>

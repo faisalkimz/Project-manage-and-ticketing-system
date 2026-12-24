@@ -7,6 +7,7 @@ import {
 import api from '../services/api';
 import useAuthStore from '../store/authStore';
 import { useToast } from '../components/Toast';
+import Breadcrumbs from '../components/Breadcrumbs';
 
 const VISIBILITY = {
     PRIVATE: { icon: Shield, label: 'Private' },
@@ -289,6 +290,7 @@ const Projects = () => {
 
     return (
         <div className="page">
+            <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: 'Projects' }]} />
             <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
                 <div>
                     <h1 className="page-title">Projects</h1>

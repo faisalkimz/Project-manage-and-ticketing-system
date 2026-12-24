@@ -12,6 +12,7 @@ import { Link } from 'react-router-dom';
 import { useToast } from '../components/Toast';
 import { useConfirm } from '../components/ConfirmModal';
 import useAuthStore from '../store/authStore';
+import Breadcrumbs from '../components/Breadcrumbs';
 
 const Jira = () => {
     const { showToast } = useToast();
@@ -272,6 +273,9 @@ const Jira = () => {
 
     return (
         <div className="min-h-screen bg-white flex flex-col font-sans">
+            <div className="px-4 md:px-6 pt-3">
+                <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: 'Jira import' }]} />
+            </div>
             {/* Jira Header */}
             <header className="px-4 md:px-6 py-4 border-b border-[#E3E6EB] flex items-center justify-between bg-white sticky top-0 z-10">
                 <div className="flex items-center gap-4 md:gap-6">

@@ -4,6 +4,7 @@ import {
     AlertCircle, Bell, CheckSquare, ChevronRight, Pin, RefreshCw, Star,
 } from 'lucide-react';
 import api from '../services/api';
+import Breadcrumbs from '../components/Breadcrumbs';
 
 const EMPTY = {
     starred_projects: [],
@@ -124,6 +125,7 @@ const Favourites = () => {
 
     return (
         <div className="page">
+            <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: 'Favourites' }]} />
             <header className="mb-6">
                 <p className="eyebrow mb-1">My work</p>
                 <h1 className="page-title">Favourites</h1>

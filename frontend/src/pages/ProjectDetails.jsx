@@ -1826,7 +1826,6 @@ const ProjectDetails = () => {
             {/* Jira Style Header */}
             <ProjectHeader
                 AlertCircle={AlertCircle}
-                ChevronDown={ChevronDown}
                 Kanban={Kanban}
                 MoreHorizontal={MoreHorizontal}
                 Plus={Plus}
@@ -1842,7 +1841,6 @@ const ProjectDetails = () => {
                 handleToggleStar={handleToggleStar}
                 id={id}
                 isGeneratingProjectSummary={isGeneratingProjectSummary}
-                navigate={navigate}
                 openSettings={openSettings}
                 printBoard={printBoard}
                 project={project}

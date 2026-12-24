@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import api from '../services/api';
 import { Skeleton } from '../components/Skeleton';
+import Breadcrumbs from '../components/Breadcrumbs';
 
 const Reports = () => {
     const { showToast } = useToast();
@@ -414,6 +415,7 @@ const Reports = () => {
 
     return (
         <div className="p-4 md:p-8 max-w-7xl mx-auto space-y-6">
+            <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: 'Reports' }]} />
             {/* Top Header */}
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200/80 pb-6">
                 <div>

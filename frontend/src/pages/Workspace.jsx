@@ -5,6 +5,7 @@ import api from '../services/api';
 import { SkeletonBoard } from '../components/Skeleton';
 import useWorkspaceStore from '../store/workspaceStore';
 import { useToast } from '../components/Toast';
+import Breadcrumbs from '../components/Breadcrumbs';
 
 const Workspace = () => {
     const { id } = useParams();
@@ -76,7 +77,8 @@ const Workspace = () => {
             <div className={`h-32 ${style.banner} w-full`} />
 
             <div className="bg-white border-b border-[#E3E6EB] -mt-12">
-                <div className="max-w-6xl mx-auto px-6 pb-6">
+                <div className="max-w-6xl mx-auto px-6 pt-4 pb-6">
+                    <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: 'Workspaces', to: '/workspaces' }, { label: workspace.name }]} />
                     <div className="flex items-end gap-6 relative">
                         <div
                             className="w-24 h-24 rounded-lg flex items-center justify-center text-4xl font-bold text-white shadow-xl border-4 border-white shrink-0 mb-[-12px]"

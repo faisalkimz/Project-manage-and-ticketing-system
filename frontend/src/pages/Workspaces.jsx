@@ -5,6 +5,7 @@ import api from '../services/api';
 import useWorkspaceStore from '../store/workspaceStore';
 import { useToast } from '../components/Toast';
 import { useConfirm } from '../components/ConfirmModal';
+import Breadcrumbs from '../components/Breadcrumbs';
 
 const Workspaces = () => {
     const navigate = useNavigate();
@@ -93,6 +94,7 @@ const Workspaces = () => {
 
     return (
         <div className="max-w-5xl mx-auto px-4 md:px-8 py-8">
+            <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: 'Workspaces' }]} />
             <div className="flex items-center justify-between gap-4 mb-6">
                 <div>
                     <h1 className="text-[22px] font-semibold text-[#1B1F27]">Workspaces</h1>

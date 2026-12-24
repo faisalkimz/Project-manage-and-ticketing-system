@@ -9,6 +9,7 @@ import EditTimeEntryModal from '../components/EditTimeEntryModal';
 import { useToast } from '../components/Toast';
 import { useConfirm } from '../components/ConfirmModal';
 import useAuthStore from '../store/authStore';
+import Breadcrumbs from '../components/Breadcrumbs';
 
 const APPROVAL_STATUS_STYLE = {
     PENDING: 'bg-[#FBF6E7] text-[#8A6218]',
@@ -1401,6 +1402,7 @@ const Approvals = () => {
 
     return (
         <div className="page">
+            <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: 'Approvals' }]} />
             <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
                 <div>
                     <p className="eyebrow mb-1">Review</p>

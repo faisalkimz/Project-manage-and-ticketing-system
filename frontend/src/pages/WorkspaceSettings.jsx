@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Archive, Building2, Settings, UserPlus, Trash2, ArrowLeft, RotateCcw } from 'lucide-react';
+import { Archive, Building2, Settings, UserPlus, Trash2, RotateCcw } from 'lucide-react';
 import api from '../services/api';
 import useWorkspaceStore from '../store/workspaceStore';
 import { useToast } from '../components/Toast';
 import { useConfirm } from '../components/ConfirmModal';
+import Breadcrumbs from '../components/Breadcrumbs';
 
 const WorkspaceSettings = () => {
     const { showToast } = useToast();
@@ -214,11 +215,7 @@ const WorkspaceSettings = () => {
         <div className="max-w-4xl mx-auto px-4 md:px-8 py-8">
             <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
                 <div>
-                    <div className="flex items-center gap-2 text-xs text-[#697180] mb-2">
-                        <Link to="/workspaces" className="hover:text-[#3B54D6] inline-flex items-center gap-1">
-                            <ArrowLeft size={13} /> Workspaces
-                        </Link>
-                    </div>
+                    <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: 'Workspaces', to: '/workspaces' }, { label: 'Settings' }]} />
                     <h1 className="text-[22px] font-semibold text-[#1B1F27] flex items-center gap-2">
                         <Settings size={20} className="text-[#697180]" />
                         Workspace settings
