@@ -130,7 +130,7 @@ Priority values:
 | ID | Feature | Status | Evidence and gap | Priority |
 |---|---|---|---|---|
 | SQ-01 | Full responsive and accessibility audit | Partial | Mobile nav and responsive classes exist. No full accessibility or device audit done. | P0 |
-| SQ-02 | Security verification for CSRF, XSS and injection | Partial | React escaping and Django ORM usage are present. No dedicated security scan done. | P1 |
+| SQ-02 | Security verification for CSRF, XSS and injection | Done | Added automated security tests and source scans for CSRF, XSS and injection. Tests confirm CSRF middleware, token-only API auth, JSON/React escaping and safe ORM query handling with company isolation. Search now rejects a non-integer `project_id` with 400. Results and deployment check notes are in `docs/SECURITY_VERIFICATION_DEC_2026.md`. | P1 |
 | SQ-03 | Native mobile application | Missing | Responsive web and mobile navigation exist. No native app found. | P2 |
 
 ---
@@ -170,7 +170,7 @@ Priority values:
 - [x] SE-03 More keyboard shortcuts
 - [x] SE-04 Quick task creation
 - [x] AI-04 Clear AI fallback mode
-- [ ] SQ-02 Security verification
+- [x] SQ-02 Security verification
 
 ### P2 later
 - [x] WS-03 Workspace archive and recovery
@@ -230,3 +230,4 @@ Add one line for each feature when it is finished. Include the commit and the ch
 | 2026-12-24 | SE-03 | Added global keyboard shortcuts for search, shortcuts help and G then letter page navigation, with a shortcuts dialog and top bar help button | defd066 | Frontend build passes, browser check done |
 | 2026-12-24 | SE-04 | Added Quick create task form to the command palette with prefilled title, writable project picker and priority picker | 491fb1b | Frontend build passes, browser check done |
 | 2026-12-24 | AI-04 | Added AI status endpoint, AI assistant fallback notice and top bar AI off badge | 1d42bc1 | Backend tests pass, frontend build passes, browser check done |
+| 2026-12-24 | SQ-02 | Added CSRF, XSS and injection security tests, source sink scans, search project_id validation and verification notes | uncommitted | Security and search tests pass |

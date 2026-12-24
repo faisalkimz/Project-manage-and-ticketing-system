@@ -242,6 +242,11 @@ class SearchViewSet(viewsets.ViewSet):
         query = request.query_params.get('q', '').strip()
         search_type = request.query_params.get('type', 'all')
         project_id = request.query_params.get('project_id')
+        if project_id:
+            try:
+                project_id = int(project_id)
+            except (TypeError, ValueError):
+                return Response({'detail': 'project_id must be an integer.'}, status=400)
 
         try:
             conditions, match = _parse_conditions(request)
