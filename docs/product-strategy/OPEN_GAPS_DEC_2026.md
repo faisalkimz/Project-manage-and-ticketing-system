@@ -231,4 +231,4 @@ Add one line for each feature when it is finished. Include the commit and the ch
 | 2026-12-24 | SE-04 | Added Quick create task form to the command palette with prefilled title, writable project picker and priority picker | 491fb1b | Frontend build passes, browser check done |
 | 2026-12-24 | AI-04 | Added AI status endpoint, AI assistant fallback notice and top bar AI off badge | 1d42bc1 | Backend tests pass, frontend build passes, browser check done |
 | 2026-12-24 | SQ-02 | Added CSRF, XSS and injection security tests, source sink scans, search project_id validation and verification notes | 0097e51 | Security and search tests pass |
-| 2026-12-24 | CL-01 | Added web push subscription endpoints, VAPID delivery worker, scheduler job, service worker, Settings push controls and logout cleanup | uncommitted | Backend tests pass, frontend build passes, real Chrome web push delivered |
+| 2026-12-24 | CL-01 | Added web push subscription endpoints, VAPID delivery worker, scheduler job, service worker, Settings push controls and logout cleanup | 2b7700c | Backend tests pass, frontend build passes, real Chrome web push delivered |
