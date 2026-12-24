@@ -3,6 +3,7 @@ from rest_framework.exceptions import PermissionDenied
 
 from core_api.media import media_url
 from projects.access import can_access_project, can_write_project_tasks
+from projects.models import Project
 from .access import can_decide_form_submission
 from .models import Form, FormSubmission
 from .services import FIELD_TYPES
@@ -19,8 +20,8 @@ class FormSerializer(serializers.ModelSerializer):
         model = Form
         fields = [
             'id', 'name', 'description', 'target_type', 'project', 'project_name',
-            'priority', 'requires_approval', 'fields', 'is_active', 'public_token',
-            'created_by', 'created_by_username', 'submission_count',
+            'priority', 'categories', 'requires_approval', 'fields', 'is_active',
+            'public_token', 'created_by', 'created_by_username', 'submission_count',
             'created_at', 'updated_at',
         ]
         read_only_fields = [
@@ -135,6 +136,87 @@ class FormSerializer(serializers.ModelSerializer):
             )
         return cleaned
 
+    def _clean_categories(self, raw, default_target, default_priority, auth_user):
+        if not raw:
+            return []
+        if not isinstance(raw, list):
+            raise serializers.ValidationError(
+                {'categories': 'Send request categories as a list.'}
+            )
+        if len(raw) > 25:
+            raise serializers.ValidationError(
+                {'categories': 'Add no more than 25 request categories.'}
+            )
+
+        cleaned = []
+        seen_labels = set()
+        seen_ids = set()
+        for index, item in enumerate(raw):
+            if not isinstance(item, dict):
+                raise serializers.ValidationError(
+                    {'categories': f'Category {index + 1}: send an object.'}
+                )
+            label = str(item.get('label') or '').strip()
+            if not label:
+                raise serializers.ValidationError(
+                    {'categories': f'Category {index + 1}: enter a label.'}
+                )
+            if len(label) > 120:
+                raise serializers.ValidationError(
+                    {'categories': f'Category "{label}": the label is too long.'}
+                )
+            if label.lower() in seen_labels:
+                raise serializers.ValidationError(
+                    {'categories': f'Category "{label}": use a different label.'}
+                )
+
+            target = item.get('target_type') or default_target
+            if target not in Form.TargetType.values:
+                raise serializers.ValidationError(
+                    {'categories': f'Category "{label}": choose Task or Ticket.'}
+                )
+            priority = item.get('priority') or default_priority
+            if priority not in PRIORITIES:
+                raise serializers.ValidationError(
+                    {'categories': f'Category "{label}": choose a valid priority.'}
+                )
+
+            project = None
+            if target == Form.TargetType.TASK:
+                if not item.get('project'):
+                    raise serializers.ValidationError(
+                        {'categories': f'Category "{label}": choose a project for tasks.'}
+                    )
+                project = Project.objects.filter(pk=item.get('project')).first()
+                if project is None:
+                    raise serializers.ValidationError(
+                        {'categories': f'Category "{label}": choose a valid project.'}
+                    )
+                if auth_user is not None:
+                    if not can_access_project(auth_user, project):
+                        raise PermissionDenied('You do not have access to that project.')
+                    if not can_write_project_tasks(auth_user, project):
+                        raise serializers.ValidationError(
+                            {'categories': f'Category "{label}": you only have read access to that project.'}
+                        )
+
+            cid = str(item.get('id') or f'category_{index + 1}').strip()[:40]
+            cid = cid or f'category_{index + 1}'
+            if cid in seen_ids:
+                cid = f'category_{index + 1}'
+                while cid in seen_ids:
+                    cid = f'{cid}_x'
+            seen_labels.add(label.lower())
+            seen_ids.add(cid)
+            cleaned.append({
+                'id': cid,
+                'label': label,
+                'target_type': target,
+                'project': project.id if project else None,
+                'priority': priority,
+            })
+        return cleaned
+
     def validate(self, attrs):
         instance = self.instance
         target = attrs.get(
@@ -167,6 +249,12 @@ class FormSerializer(serializers.ModelSerializer):
         else:
             attrs['project'] = None
 
+        raw_categories = attrs.get(
+            'categories', getattr(instance, 'categories', []),
+        )
+        attrs['categories'] = self._clean_categories(
+            raw_categories, target, priority, auth_user,
+        )
         return attrs
 
 
@@ -191,7 +279,7 @@ class FormSubmissionSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'form', 'form_name', 'form_requires_approval',
             'submitted_by', 'submitted_by_username', 'submitter_name',
-            'submitter_email', 'data', 'task', 'task_title', 'ticket',
+            'submitter_email', 'data', 'category', 'task', 'task_title', 'ticket',
             'ticket_number', 'status', 'decided_by', 'decided_by_username',
             'decided_at', 'decision_note', 'can_decide', 'uploads', 'created_at',
         ]

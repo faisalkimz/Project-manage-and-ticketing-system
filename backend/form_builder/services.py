@@ -8,7 +8,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from core_api.upload_types import check_uploaded_file
 from projects.access import can_write_project_tasks
-from projects.models import Task, TaskHistory, new_card_status
+from projects.models import Project, Task, TaskHistory, new_card_status
 from tickets.emails import send_ticket_created_email
 from tickets.models import Ticket
 
@@ -200,15 +200,48 @@ def submitter_details(form, cleaned):
     return name[:150], email
 
 
-def create_deliverable(form, cleaned, user=None):
+def find_form_category(form, category_id=None, label=None):
+    """Find one routing category on a form by its id or saved label."""
+    for category in form.categories or []:
+        if not isinstance(category, dict):
+            continue
+        if category_id is not None and str(category.get('id')) == str(category_id):
+            return category
+        if label and category.get('label') == label:
+            return category
+    return None
+
+
+def build_route(form, category=None):
+    """Return the routing snapshot for a category or the form default route."""
+    chosen = category or {}
+    target_type = chosen.get('target_type') or form.target_type
+    project_id = None
+    if target_type == Form.TargetType.TASK:
+        project_id = chosen.get('project') or form.project_id
+    return {
+        'target_type': target_type,
+        'priority': chosen.get('priority') or form.priority,
+        'project': project_id,
+    }
+
+
+def create_deliverable(form, cleaned, user=None, route=None):
     """Create the task or ticket a form submission asks for."""
     authenticated = bool(getattr(user, 'is_authenticated', False))
     actor = user if authenticated else form.created_by
     name, email = submitter_details(form, cleaned)
     title, description = build_content(form, cleaned)
+    route = route or build_route(form)
+    target_type = route.get('target_type') or form.target_type
+    priority = route.get('priority') or form.priority
 
-    if form.target_type == Form.TargetType.TASK:
-        project = form.project
+    if target_type == Form.TargetType.TASK:
+        project = None
+        if route.get('project'):
+            project = Project.objects.filter(pk=route.get('project')).first()
+        else:
+            project = form.project
         if project is None:
             raise ValidationError({'detail': 'This form has no project to add tasks to.'})
         if not can_write_project_tasks(form.created_by, project):
@@ -219,7 +252,7 @@ def create_deliverable(form, cleaned, user=None):
             project=project,
             title=title,
             description=description,
-            priority=form.priority,
+            priority=priority,
             status=new_card_status(project),
             issue_type=Task.IssueType.TASK,
         )
@@ -234,7 +267,7 @@ def create_deliverable(form, cleaned, user=None):
     ticket = Ticket.objects.create(
         title=title,
         description=description,
-        priority=form.priority,
+        priority=priority,
         submitted_by=actor,
         guest_name='' if authenticated else name,
         guest_email=email if email else '',
@@ -247,7 +280,16 @@ def create_deliverable(form, cleaned, user=None):
 
 def deliver_submission(submission, user=None):
     """Create and link the task or ticket for an approved submission."""
-    delivered = create_deliverable(submission.form, submission.data, user)
+    route = submission.route or None
+    if not route:
+        category = (
+            find_form_category(submission.form, label=submission.category)
+            if submission.category else None
+        )
+        route = build_route(submission.form, category)
+    delivered = create_deliverable(
+        submission.form, submission.data, user, route=route,
+    )
     if isinstance(delivered, Task):
         submission.task = delivered
     else:
@@ -259,11 +301,13 @@ def deliver_submission(submission, user=None):
     return delivered
 
 
-def create_submission(form, cleaned, user=None, uploads=None):
+def create_submission(form, cleaned, user=None, uploads=None, category=None):
     """Create the submission, and its task or ticket unless it needs approval."""
     authenticated = bool(getattr(user, 'is_authenticated', False))
     name, email = submitter_details(form, cleaned)
     needs_approval = bool(form.requires_approval)
+    category_label = (category or {}).get('label') or ''
+    route = build_route(form, category)
 
     with transaction.atomic():
         submission = FormSubmission.objects.create(
@@ -272,6 +316,8 @@ def create_submission(form, cleaned, user=None, uploads=None):
             submitter_name=name,
             submitter_email=email,
             data=cleaned,
+            category=category_label[:120],
+            route=route,
             status=(
                 FormSubmission.Status.PENDING if needs_approval
                 else FormSubmission.Status.APPROVED

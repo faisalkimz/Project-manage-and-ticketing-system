@@ -25,6 +25,8 @@ class Form(models.Model):
         related_name='intake_forms',
     )
     priority = models.CharField(max_length=20, default='MEDIUM')
+    # Optional routing choices: {id, label, target_type, project, priority}.
+    categories = models.JSONField(default=list, blank=True)
     requires_approval = models.BooleanField(default=False)
     # Each entry: {id, label, type, required, options?}
     # The first field is the title of the created task or ticket.
@@ -63,6 +65,9 @@ class FormSubmission(models.Model):
     submitter_name = models.CharField(max_length=150, blank=True)
     submitter_email = models.EmailField(blank=True)
     data = models.JSONField(default=dict, blank=True)
+    category = models.CharField(max_length=120, blank=True)
+    # Saved route at submit time: {target_type, project, priority}.
+    route = models.JSONField(default=dict, blank=True)
     task = models.ForeignKey(
         'projects.Task', on_delete=models.SET_NULL, null=True, blank=True,
         related_name='form_submissions',

@@ -33,7 +33,7 @@ const errorMessage = (error, fallback = 'Something went wrong. Try again.') => {
     if (typeof data === 'string') return data;
     if (Array.isArray(data)) return data.join(' ');
     if (typeof data.detail === 'string') return data.detail;
-    for (const key of ['fields', 'name', 'project', 'priority', 'data']) {
+    for (const key of ['fields', 'name', 'project', 'priority', 'categories', 'category', 'data']) {
         const value = data[key];
         if (Array.isArray(value)) return value.join(' ');
         if (typeof value === 'string') return value;
@@ -52,6 +52,7 @@ const emptyForm = () => ({
     target_type: 'TICKET',
     project: '',
     priority: 'MEDIUM',
+    categories: [],
     requires_approval: false,
     is_active: true,
     fields: [{ id: 'field_1', label: 'Title', type: 'text', required: true, options: [] }],
@@ -121,6 +122,13 @@ const Forms = () => {
             target_type: item.target_type || 'TICKET',
             project: item.project ? String(item.project) : '',
             priority: item.priority || 'MEDIUM',
+            categories: (item.categories || []).map((category, index) => ({
+                id: category.id || `category_${index + 1}`,
+                label: category.label || '',
+                target_type: category.target_type || 'TASK',
+                project: category.project ? String(category.project) : '',
+                priority: category.priority || 'MEDIUM',
+            })),
             requires_approval: Boolean(item.requires_approval),
             is_active: item.is_active !== false,
             fields: (item.fields || []).map((f) => ({
@@ -174,6 +182,38 @@ const Forms = () => {
         });
     };
 
+    const addCategory = () => {
+        setForm((prev) => ({
+            ...prev,
+            categories: [
+                ...(prev.categories || []),
+                {
+                    id: `category_${Date.now().toString(36)}_${(prev.categories || []).length + 1}`,
+                    label: '',
+                    target_type: prev.target_type,
+                    project: prev.project,
+                    priority: prev.priority,
+                },
+            ],
+        }));
+    };
+
+    const updateCategory = (index, changes) => {
+        setForm((prev) => ({
+            ...prev,
+            categories: (prev.categories || []).map((category, i) => (
+                i === index ? { ...category, ...changes } : category
+            )),
+        }));
+    };
+
+    const removeCategory = (index) => {
+        setForm((prev) => ({
+            ...prev,
+            categories: (prev.categories || []).filter((_, i) => i !== index),
+        }));
+    };
+
     const saveForm = async (e) => {
         e.preventDefault();
         setFormError('');
@@ -185,6 +225,15 @@ const Forms = () => {
             priority: form.priority,
             requires_approval: form.requires_approval,
             is_active: form.is_active,
+            categories: (form.categories || []).map((category, index) => ({
+                id: category.id || `category_${index + 1}`,
+                label: (category.label || '').trim(),
+                target_type: category.target_type || 'TASK',
+                priority: category.priority || 'MEDIUM',
+                project: category.target_type === 'TASK' && category.project
+                    ? Number(category.project)
+                    : null,
+            })),
             fields: form.fields.map((f) => {
                 const item = {
                     id: f.id,
@@ -354,6 +403,9 @@ const Forms = () => {
                                 )}
                                 <span>Priority: {item.priority}</span>
                                 <span>{(item.fields || []).length} field{(item.fields || []).length === 1 ? '' : 's'}</span>
+                                {(item.categories || []).length > 0 && (
+                                    <span>{(item.categories || []).length} categor{(item.categories || []).length === 1 ? 'y' : 'ies'}</span>
+                                )}
                                 <span>{item.submission_count || 0} submission{item.submission_count === 1 ? '' : 's'}</span>
                                 {item.requires_approval && (
                                     <span className="text-purple-700 font-semibold">Needs approval</span>
@@ -506,6 +558,96 @@ const Forms = () => {
                                     </p>
                                 </div>
                             )}
+
+                            <div className="border-t border-[#EEF0F4] pt-4">
+                                <div className="flex items-center justify-between mb-1">
+                                    <h4 className="text-xs font-bold text-[#697180] uppercase">Request categories</h4>
+                                    <button
+                                        type="button"
+                                        onClick={addCategory}
+                                        className="h-7 px-2 text-[12px] font-semibold text-[#3B54D6] border border-[#3B54D6]/30 rounded hover:bg-[#EAEDFB] flex items-center gap-1"
+                                    >
+                                        <Plus size={12} /> Add category
+                                    </button>
+                                </div>
+                                <p className="text-[11px] text-[#9AA2B1] mb-2">
+                                    Optional. The submitter picks one category. Each category can route to its own task project, ticket or priority.
+                                </p>
+                                {(form.categories || []).length === 0 ? (
+                                    <p className="text-[12px] text-[#697180]">
+                                        No categories. Every submission uses the route above.
+                                    </p>
+                                ) : (
+                                    <div className="space-y-2">
+                                        {(form.categories || []).map((category, index) => (
+                                            <div key={category.id} className="p-2.5 rounded border border-[#E3E6EB] bg-[#FBFBFC]">
+                                                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                                                    <div className="sm:col-span-3">
+                                                        <label className="block text-[11px] font-semibold text-[#697180] mb-0.5">Label *</label>
+                                                        <input
+                                                            type="text"
+                                                            required
+                                                            value={category.label}
+                                                            onChange={(e) => updateCategory(index, { label: e.target.value })}
+                                                            placeholder="e.g. Bug report"
+                                                            className="w-full px-2 py-1.5 border border-[#E3E6EB] rounded text-sm focus:border-[#3B54D6] outline-none bg-white"
+                                                        />
+                                                    </div>
+                                                    <div className="sm:col-span-2">
+                                                        <label className="block text-[11px] font-semibold text-[#697180] mb-0.5">Creates</label>
+                                                        <select
+                                                            value={category.target_type}
+                                                            onChange={(e) => updateCategory(index, { target_type: e.target.value })}
+                                                            className="w-full px-2 py-1.5 border border-[#E3E6EB] rounded text-sm focus:border-[#3B54D6] outline-none bg-white"
+                                                        >
+                                                            <option value="TASK">Task</option>
+                                                            <option value="TICKET">Ticket</option>
+                                                        </select>
+                                                    </div>
+                                                    {category.target_type === 'TASK' && (
+                                                        <div className="sm:col-span-3">
+                                                            <label className="block text-[11px] font-semibold text-[#697180] mb-0.5">Project *</label>
+                                                            <select
+                                                                required
+                                                                value={category.project || ''}
+                                                                onChange={(e) => updateCategory(index, { project: e.target.value })}
+                                                                className="w-full px-2 py-1.5 border border-[#E3E6EB] rounded text-sm focus:border-[#3B54D6] outline-none bg-white"
+                                                            >
+                                                                <option value="">Select project...</option>
+                                                                {projects.map((p) => (
+                                                                    <option key={p.id} value={String(p.id)}>{p.name}</option>
+                                                                ))}
+                                                            </select>
+                                                        </div>
+                                                    )}
+                                                    <div className="sm:col-span-2">
+                                                        <label className="block text-[11px] font-semibold text-[#697180] mb-0.5">Priority</label>
+                                                        <select
+                                                            value={category.priority}
+                                                            onChange={(e) => updateCategory(index, { priority: e.target.value })}
+                                                            className="w-full px-2 py-1.5 border border-[#E3E6EB] rounded text-sm focus:border-[#3B54D6] outline-none bg-white"
+                                                        >
+                                                            {PRIORITIES.map((p) => (
+                                                                <option key={p.value} value={p.value}>{p.label}</option>
+                                                            ))}
+                                                        </select>
+                                                    </div>
+                                                    <div className="sm:col-span-2 flex justify-end">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => removeCategory(index)}
+                                                            className="p-1.5 rounded text-[#9AA2B1] hover:text-[#C0442E] hover:bg-red-50"
+                                                            title="Remove category"
+                                                        >
+                                                            <Trash2 size={14} />
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
 
                             <label className="flex items-center gap-2 text-sm text-[#4B5563]">
                                 <input
@@ -764,6 +906,7 @@ const Forms = () => {
                                             <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                                                 <span className="text-[11.5px] text-[#697180]">
                                                     {new Date(sub.created_at).toLocaleString()}
+                                                    {sub.category && ` · Category: ${sub.category}`}
                                                 </span>
                                                 <span className={`text-[11.5px] font-semibold ${
                                                     sub.status === 'PENDING' ? 'text-amber-700' :

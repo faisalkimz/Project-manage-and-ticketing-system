@@ -1313,6 +1313,11 @@ const FormApprovals = () => {
                                         <span className="block text-[11px] text-[#9AA2B1]">{formatDate(item.created_at)}</span>
                                     </td>
                                     <td className="px-4 py-3 max-w-[260px]">
+                                        {item.category && (
+                                            <span className="block text-[11px] font-medium text-[#1B1F27]">
+                                                {item.category}
+                                            </span>
+                                        )}
                                         <span className="text-[12px] text-[#697180]">
                                             {Object.values(item.data || {}).find(Boolean) || '—'}
                                         </span>

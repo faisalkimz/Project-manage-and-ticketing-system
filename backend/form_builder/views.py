@@ -5,7 +5,9 @@ from django.db.models import Q
 from django.utils import timezone
 from rest_framework import viewsets, permissions, status, mixins
 from rest_framework.decorators import action
-from rest_framework.exceptions import AuthenticationFailed, NotFound, PermissionDenied
+from rest_framework.exceptions import (
+    AuthenticationFailed, NotFound, PermissionDenied, ValidationError,
+)
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -16,7 +18,9 @@ from users.utils import user_has_role
 from .access import can_decide_form_submission, forms_for
 from .models import Form, FormSubmission
 from .serializers import FormSerializer, FormSubmissionSerializer
-from .services import clean_answers, create_submission, deliver_submission
+from .services import (
+    clean_answers, create_submission, deliver_submission, find_form_category,
+)
 from .throttles import PublicFormThrottle
 
 
@@ -155,6 +159,11 @@ class PublicFormView(APIView):
             'description': form.description,
             'target_type': form.target_type,
             'requires_approval': form.requires_approval,
+            'categories': [
+                {'id': category.get('id'), 'label': category.get('label')}
+                for category in (form.categories or [])
+                if isinstance(category, dict)
+            ],
             'fields': form.fields,
         })
 
@@ -177,8 +186,16 @@ class PublicFormView(APIView):
         form = self._get_form(token)
         answers = self._answers(request)
         cleaned, uploads = clean_answers(form, answers, request.FILES)
+        category = None
+        if form.categories:
+            category_id = request.data.get('category') if hasattr(request.data, 'get') else None
+            category = find_form_category(form, category_id=category_id)
+            if category is None:
+                raise ValidationError({'category': ['Choose a request category.']})
         user = request.user if getattr(request.user, 'is_authenticated', False) else None
-        submission = create_submission(form, cleaned, user, uploads=uploads)
+        submission = create_submission(
+            form, cleaned, user, uploads=uploads, category=category,
+        )
 
         payload = {
             'id': submission.id,

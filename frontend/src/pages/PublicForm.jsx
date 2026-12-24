@@ -11,6 +11,8 @@ const errorMessage = (error, fallback = 'Your response was not sent. Try again.'
     if (typeof data.detail === 'string') return data.detail;
     if (Array.isArray(data.data)) return data.data.join(' ');
     if (typeof data.data === 'string') return data.data;
+    if (Array.isArray(data.category)) return data.category.join(' ');
+    if (typeof data.category === 'string') return data.category;
     return fallback;
 };
 
@@ -45,6 +47,7 @@ const PublicForm = () => {
     const [loadError, setLoadError] = useState('');
     const [answers, setAnswers] = useState({});
     const [files, setFiles] = useState({});
+    const [category, setCategory] = useState('');
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState('');
     const [result, setResult] = useState(null);
@@ -82,13 +85,18 @@ const PublicForm = () => {
                 ([id, file]) => file && visibleIds.has(id),
             );
             let res;
+            const hasCategories = (form?.categories || []).length > 0;
             if (activeFiles.length > 0) {
                 const payload = new FormData();
                 payload.append('data', JSON.stringify(answers));
+                if (hasCategories) payload.append('category', category);
                 activeFiles.forEach(([id, file]) => payload.append(id, file));
                 res = await publicApi.post(`/forms/public/${token}/`, payload);
             } else {
-                res = await publicApi.post(`/forms/public/${token}/`, { data: answers });
+                res = await publicApi.post(`/forms/public/${token}/`, {
+                    data: answers,
+                    ...(hasCategories ? { category } : {}),
+                });
             }
             setResult(res.data);
         } catch (err) {
@@ -143,7 +151,12 @@ const PublicForm = () => {
                         </p>
                     )}
                     <button
-                        onClick={() => { setResult(null); setAnswers({}); setFiles({}); }}
+                        onClick={() => {
+                            setResult(null);
+                            setAnswers({});
+                            setFiles({});
+                            setCategory('');
+                        }}
                         className="mt-5 px-4 py-2 border border-[#E3E6EB] rounded text-sm font-bold text-[#4B5563] hover:bg-[#F6F7F9]"
                     >
                         Submit another response
@@ -176,6 +189,25 @@ const PublicForm = () => {
                 </div>
 
                 <form onSubmit={handleSubmit} className="p-6 space-y-4">
+                    {(form.categories || []).length > 0 && (
+                        <div>
+                            <label htmlFor="request-category" className="block text-xs font-bold text-[#697180] uppercase mb-1">
+                                Request category<span className="text-red-500"> *</span>
+                            </label>
+                            <select
+                                id="request-category"
+                                required
+                                value={category}
+                                onChange={(e) => setCategory(e.target.value)}
+                                className="w-full px-3 py-2 border border-[#E3E6EB] rounded text-sm focus:border-[#3B54D6] outline-none bg-white"
+                            >
+                                <option value="">Select a category...</option>
+                                {(form.categories || []).map((item) => (
+                                    <option key={item.id} value={item.id}>{item.label}</option>
+                                ))}
+                            </select>
+                        </div>
+                    )}
                     {form.requires_approval && (
                         <div className="px-3 py-2 rounded border border-[#E3E6EB] bg-[#FBFBFC] text-xs text-[#697180]">
                             This form is reviewed before a task or ticket is created.

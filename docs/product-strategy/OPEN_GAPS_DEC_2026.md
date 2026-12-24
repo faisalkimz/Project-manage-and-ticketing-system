@@ -93,7 +93,7 @@ Priority values:
 |---|---|---|---|---|
 | FM-01 | Form assignment and routing rules | Missing | Form has project and priority only. No assignee or routing rule field found. | P0 |
 | FM-02 | Approval step for form submissions | Done | Forms can require approval before creating a task or ticket. Public submissions wait as pending without creating work. Form owners, company managers and admins can approve or reject pending submissions from Approvals or the form submissions list, with a decision note. Approval creates and links the task or ticket, rejects create no work, and submitters cannot decide their own submission. | P1 |
-| FM-03 | Form request categories and routing | Partial | Target type task or ticket and project selection exist. No dedicated request category routing. | P1 |
+| FM-03 | Form request categories and routing | Done | Forms can define optional request categories. Each category sets a task or ticket target, task project and priority. Submitters pick a category on the public form, and each submission routes to that category's target, project and priority. Pending submissions save the chosen route at submit time, so later form edits do not change it. Forms without categories keep the existing route. Company project access checks apply to task categories. | P1 |
 
 ## K. Search, filtering and navigation
 
@@ -164,7 +164,7 @@ Priority values:
 - [x] TR-01 Holidays in workload calculations
 - [x] TR-02 Over-allocation warnings
 - [x] FM-02 Form submission approval
-- [ ] FM-03 Form request categories
+- [x] FM-03 Form request categories
 - [x] SE-01 Saved filters
 - [ ] SE-02 Favourites page
 - [ ] SE-03 More keyboard shortcuts
@@ -225,3 +225,4 @@ Add one line for each feature when it is finished. Include the commit and the ch
 | 2026-12-23 | TR-01 | Added schedule and holiday capacity helper, holiday-adjusted timesheet checks, workload API and CSV capacity fields, all project members in project workload results, and holiday-aware workload UI | ee635b8 | Backend tests pass, frontend build passes, browser check done |
 | 2026-12-23 | TR-02 | Added logged hours, utilization and over-allocation flag to workload rows, plus clear over-allocation warnings in project workload cards and Reports workload view | 631526b | Backend tests pass, frontend build passes, browser check done |
 | 2026-12-23 | FM-02 | Added optional approval step for forms, pending submissions, submitter and manager decisions, form approval API and Approvals and Forms UI | ae53874 | Backend tests pass, frontend build passes, browser check done |
+| 2026-12-24 | FM-03 | Added optional form request categories with per-category task or ticket target, project and priority routing, public category selection, submission category display and saved route snapshots for pending approvals | uncommitted | Backend tests pass, frontend build passes, browser check done |
