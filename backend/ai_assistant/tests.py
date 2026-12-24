@@ -1,8 +1,39 @@
+import os
+from unittest.mock import patch
+
 from rest_framework.test import APITestCase
 from rest_framework import status
 from users.models import User
 from projects.models import Project, Task, Sprint
 from .services import AIService
+
+
+class AIStatusTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username='ai_status_user', email='ai_status@test.com',
+            password='Password123!', role='ADMIN',
+        )
+        self.client.force_authenticate(user=self.user)
+
+    @patch.dict(os.environ, {'OPENAI_API_KEY': '', 'GEMINI_API_KEY': ''})
+    def test_status_reports_fallback_when_no_key_is_set(self):
+        res = self.client.get('/api/ai/status/')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertFalse(res.data['configured'])
+        self.assertEqual(res.data['mode'], 'FALLBACK')
+        self.assertEqual(res.data['provider'], '')
+        self.assertIn('built-in rules', res.data['message'])
+
+    @patch.dict(os.environ, {'OPENAI_API_KEY': 'sk-test'})
+    @patch('ai_assistant.services.AIService._get_openai_client')
+    def test_status_reports_live_ai_when_key_is_set(self, mock_client):
+        mock_client.return_value = object()
+        res = self.client.get('/api/ai/status/')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertTrue(res.data['configured'])
+        self.assertEqual(res.data['mode'], 'AI')
+        self.assertEqual(res.data['provider'], 'OpenAI')
 
 
 class AIServiceTests(APITestCase):

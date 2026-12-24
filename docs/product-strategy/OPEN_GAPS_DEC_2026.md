@@ -123,7 +123,7 @@ Priority values:
 | AI-01 | AI project plan from a project description | Partial | Suggest-tasks exists. No dedicated full project-plan generator found. | P2 |
 | AI-02 | AI meeting action-item extraction | Missing | Meeting notes exist, but no AI extraction endpoint found. | P2 |
 | AI-03 | AI automation rule suggestions | Missing | No AI automation suggestion feature found. | P2 |
-| AI-04 | Clear fallback mode when no AI key is set | Partial | `AIService` falls back to rule-based output if OpenAI is not configured. UI should clearly show when real AI is off. | P1 |
+| AI-04 | Clear fallback mode when no AI key is set | Done | Added `/api/ai/status/` to report whether a live AI provider is configured. The AI assistant page shows a rule-based mode badge and an amber notice when no AI key is set. The top bar shows an `AI off · rule-based` badge that links to the assistant page. Answer labels also say when built-in rules were used. | P1 |
 
 ## N. Security, quality and administration
 
@@ -169,7 +169,7 @@ Priority values:
 - [x] SE-02 Favourites page
 - [x] SE-03 More keyboard shortcuts
 - [x] SE-04 Quick task creation
-- [ ] AI-04 Clear AI fallback mode
+- [x] AI-04 Clear AI fallback mode
 - [ ] SQ-02 Security verification
 
 ### P2 later
@@ -229,3 +229,4 @@ Add one line for each feature when it is finished. Include the commit and the ch
 | 2026-12-24 | SE-02 | Added unified favourites API and page for starred projects, watched projects and tasks, and pinned wiki pages with visibility checks and wiki deep links | 538dd54 | Backend tests pass, frontend build passes, browser check done |
 | 2026-12-24 | SE-03 | Added global keyboard shortcuts for search, shortcuts help and G then letter page navigation, with a shortcuts dialog and top bar help button | defd066 | Frontend build passes, browser check done |
 | 2026-12-24 | SE-04 | Added Quick create task form to the command palette with prefilled title, writable project picker and priority picker | 491fb1b | Frontend build passes, browser check done |
+| 2026-12-24 | AI-04 | Added AI status endpoint, AI assistant fallback notice and top bar AI off badge | uncommitted | Backend tests pass, frontend build passes, browser check done |

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Search, Bell, ChevronDown, Settings, LogOut, HelpCircle, Keyboard } from 'lucide-react';
+import { Search, Bell, ChevronDown, Settings, LogOut, HelpCircle, Keyboard, AlertTriangle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import useAuthStore from '../store/authStore';
 import api from '../services/api';
@@ -18,6 +18,7 @@ const TopBar = ({ onOpenSearch, onOpenShortcuts }) => {
     const { onlineUsers } = usePresence();
     const activeWorkspaceId = useWorkspaceStore(s => s.activeWorkspaceId);
     const [unread, setUnread] = useState(0);
+    const [aiFallback, setAiFallback] = useState(false);
     const [menuOpen, setMenuOpen] = useState(false);
     const menuRef = useRef(null);
 
@@ -30,6 +31,9 @@ const TopBar = ({ onOpenSearch, onOpenShortcuts }) => {
             } catch { /* offline is not an error worth surfacing */ }
         };
         fetchUnread();
+        api.get('/ai/status/')
+            .then(res => setAiFallback(res.data?.configured === false))
+            .catch(() => setAiFallback(false));
         const interval = setInterval(fetchUnread, 45000);
         return () => clearInterval(interval);
     }, []);
@@ -58,6 +62,16 @@ const TopBar = ({ onOpenSearch, onOpenShortcuts }) => {
             </button>
 
             <div className="ml-auto flex items-center gap-0.5">
+                {aiFallback && (
+                    <Link
+                        to="/assistant"
+                        title="Real AI is off: no AI provider key is set. AI features use built-in rules."
+                        className="hidden md:flex items-center gap-1.5 h-7 mr-2 px-2 rounded border border-amber-200 bg-amber-50 text-amber-800 text-[11px] font-semibold whitespace-nowrap hover:bg-amber-100"
+                    >
+                        <AlertTriangle size={13} />
+                        AI off · rule-based
+                    </Link>
+                )}
                 {onlineUsers.length > 0 && (
                     <div
                         className="hidden md:flex items-center gap-1.5 mr-2 pr-2.5 border-r border-[#E3E6EB]"

@@ -43,6 +43,7 @@ const AIAssistant = () => {
     const [pending, setPending] = useState([]);
     const [loadingPending, setLoadingPending] = useState(true);
     const [workingId, setWorkingId] = useState(null);
+    const [aiStatus, setAiStatus] = useState(null);
 
     const fetchPending = async () => {
         try {
@@ -57,6 +58,9 @@ const AIAssistant = () => {
 
     useEffect(() => {
         fetchPending();
+        api.get('/ai/status/')
+            .then(res => setAiStatus(res.data))
+            .catch(() => setAiStatus(null));
     }, []);
 
     const ask = async (e) => {
@@ -115,6 +119,7 @@ const AIAssistant = () => {
     const activeProposal = result?.proposed_action?.status === 'PENDING'
         ? result.proposed_action
         : null;
+    const fallbackMode = Boolean(aiStatus && !aiStatus.configured);
 
     return (
         <div className="p-4 md:p-8 max-w-5xl mx-auto space-y-6 pb-24 md:pb-8">
@@ -123,13 +128,38 @@ const AIAssistant = () => {
                     <Sparkles size={22} />
                 </div>
                 <div>
-                    <h1 className="text-[22px] font-semibold text-[#1B1F27]">AI workspace assistant</h1>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <h1 className="text-[22px] font-semibold text-[#1B1F27]">AI workspace assistant</h1>
+                        {aiStatus && (
+                            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-semibold ${
+                                fallbackMode
+                                    ? 'border-amber-200 bg-amber-50 text-amber-800'
+                                    : 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                            }`}>
+                                {fallbackMode
+                                    ? 'Rule-based mode · AI key not set'
+                                    : `Live AI${aiStatus.provider ? ` · ${aiStatus.provider}` : ''}`}
+                            </span>
+                        )}
+                    </div>
                     <p className="text-[#697180] mt-1 text-sm">
                         Ask about real projects, tasks, tickets, risks and knowledge. Any change to data waits for
                         your confirmation before it runs.
                     </p>
                 </div>
             </div>
+
+            {fallbackMode && (
+                <div role="status" className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900">
+                    <AlertTriangle size={17} className="mt-0.5 shrink-0 text-amber-700" />
+                    <div>
+                        <p className="text-sm font-semibold">Real AI is off. Built-in rules are used instead.</p>
+                        <p className="text-xs text-amber-800 mt-0.5">
+                            No AI provider key is set on the server. Answers, summaries and suggestions use fixed rules, not a live AI model.
+                        </p>
+                    </div>
+                </div>
+            )}
 
             <form onSubmit={ask} className="bg-white p-4 rounded-lg border border-[#E3E6EB] shadow-sm">
                 <label htmlFor="ai-question" className="sr-only">Question</label>
@@ -175,7 +205,11 @@ const AIAssistant = () => {
                 <div className="bg-white p-5 rounded-lg border border-[#E3E6EB] shadow-sm space-y-4">
                     <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-[#697180]">
                         <Sparkles size={14} className="text-[#3B54D6]" />
-                        Answer {result.used_ai ? '· AI model' : '· workspace data'}
+                        Answer {result.used_ai
+                            ? `· AI model${aiStatus?.provider ? ` (${aiStatus.provider})` : ''}`
+                            : fallbackMode
+                                ? '· built-in rules (AI key not set)'
+                                : '· workspace data'}
                     </div>
                     <p className="text-sm text-[#1B1F27] whitespace-pre-line leading-relaxed">{result.answer}</p>
 

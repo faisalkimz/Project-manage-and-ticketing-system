@@ -1,6 +1,7 @@
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from .views import (
+    AIStatusView,
     SummarizeView,
     SuggestTasksView,
     BreakdownTaskView,
@@ -20,6 +21,7 @@ router.register(r'templates', AIPromptTemplateViewSet, basename='ai-template')
 router.register(r'actions', AIProposedActionViewSet, basename='ai-action')
 
 urlpatterns = [
+    path('status/', AIStatusView.as_view(), name='ai-status'),
     path('summarize/', SummarizeView.as_view(), name='ai-summarize'),
     path('suggest-tasks/', SuggestTasksView.as_view(), name='ai-suggest-tasks'),
     path('breakdown/', BreakdownTaskView.as_view(), name='ai-breakdown'),

@@ -27,6 +27,28 @@ class AIService:
             return None
 
     @classmethod
+    def get_status(cls):
+        """Report whether a live AI provider is configured."""
+        if os.getenv('OPENAI_API_KEY'):
+            provider = 'OpenAI'
+        elif os.getenv('GEMINI_API_KEY'):
+            provider = 'Gemini'
+        else:
+            provider = ''
+        configured = bool(provider) and cls._get_openai_client() is not None
+        return {
+            'configured': configured,
+            'mode': 'AI' if configured else 'FALLBACK',
+            'provider': provider if configured else '',
+            'model': os.getenv('AI_MODEL', 'gpt-4o-mini') if configured else '',
+            'message': (
+                'Live AI is on.'
+                if configured else
+                'No AI provider key is set. AI features use built-in rules.'
+            ),
+        }
+
+    @classmethod
     def generate_summary(cls, text, user=None, max_length=150):
         """
         Generate a concise summary of tasks, tickets, or project discussions.

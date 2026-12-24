@@ -31,6 +31,13 @@ class AIProposedActionSerializer(serializers.ModelSerializer):
             'created_at', 'expires_at', 'resolved_at',
         ]
 
+class AIStatusView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        return Response(AIService.get_status())
+
+
 class SummarizeView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
