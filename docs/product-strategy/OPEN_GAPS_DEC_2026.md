@@ -52,7 +52,7 @@ Priority values:
 
 | ID | Feature | Status | Evidence and gap | Priority |
 |---|---|---|---|---|
-| CL-01 | Real push notification delivery | Partial | Preference and device models exist. Frontend test uses the browser Notification API. Full web push delivery is not confirmed. | P0 |
+| CL-01 | Real push notification delivery | Done | Web push now uses browser service worker subscriptions stored on `UserDeviceToken`. The Settings notification tab shows push status, enables or turns off push for the browser and sends a test push. The scheduler runs `send_queued_push` every minute to deliver pending pushes with VAPID keys, skips users who turned push off and deactivates expired subscriptions. Logout clears the browser subscription. Push stays off with a clear notice until `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` are set. | P0 |
 | CL-02 | Clearer split between chat, DMs, comments and announcements | Done | Added a shared channel guide and clearer labels. Messages separates team chat from private DMs and lets users start a DM with any teammate. Project communication explains team chat vs announcements, task detail labels task comments, and notifications explain that they are personal alerts. | P2 |
 
 ## F. Documents and knowledge
@@ -139,7 +139,7 @@ Priority values:
 
 ### P0 first
 - [x] WS-01 Multiple workspace switcher and workspace list
-- [ ] CL-01 Real push notification delivery
+- [x] CL-01 Real push notification delivery
 - [ ] FM-01 Form assignment and routing rules
 - [ ] IN-06 Honest integration status on app cards
 - [ ] SQ-01 Full responsive and accessibility audit
@@ -231,3 +231,4 @@ Add one line for each feature when it is finished. Include the commit and the ch
 | 2026-12-24 | SE-04 | Added Quick create task form to the command palette with prefilled title, writable project picker and priority picker | 491fb1b | Frontend build passes, browser check done |
 | 2026-12-24 | AI-04 | Added AI status endpoint, AI assistant fallback notice and top bar AI off badge | 1d42bc1 | Backend tests pass, frontend build passes, browser check done |
 | 2026-12-24 | SQ-02 | Added CSRF, XSS and injection security tests, source sink scans, search project_id validation and verification notes | 0097e51 | Security and search tests pass |
+| 2026-12-24 | CL-01 | Added web push subscription endpoints, VAPID delivery worker, scheduler job, service worker, Settings push controls and logout cleanup | uncommitted | Backend tests pass, frontend build passes, real Chrome web push delivered |

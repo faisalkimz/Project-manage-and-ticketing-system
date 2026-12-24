@@ -273,6 +273,12 @@ EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '')
 EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
 DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'noreply@kimz-pms.local')
 
+# Web Push (VAPID). Generate one key pair for the deployment. The private key
+# is a base64url raw key; the public key goes to the browser subscription.
+VAPID_PUBLIC_KEY = os.getenv('VAPID_PUBLIC_KEY', '').strip()
+VAPID_PRIVATE_KEY = os.getenv('VAPID_PRIVATE_KEY', '').strip()
+VAPID_SUBJECT = os.getenv('VAPID_SUBJECT', '').strip() or f'mailto:{DEFAULT_FROM_EMAIL}'
+
 # Derived flag used by the startup check and the Settings UI to warn when email
 # delivery is not actually configured for production use.
 EMAIL_USES_CONSOLE = EMAIL_BACKEND == 'django.core.mail.backends.console.EmailBackend'

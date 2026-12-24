@@ -222,15 +222,17 @@ class ActivityAlert(models.Model):
         return f"{self.activity_type} for {self.user.username}"
 
 class UserDeviceToken(models.Model):
-    """Store user device tokens for push notifications"""
+    """Store browser push subscriptions and device tokens for push notifications."""
     class Platform(models.TextChoices):
         WEB = 'WEB', 'Web'
         ANDROID = 'ANDROID', 'Android'
         IOS = 'IOS', 'iOS'
     
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='device_tokens')
-    token = models.CharField(max_length=500, unique=True)
-    platform = models.CharField(max_length=20, choices=Platform.choices)
+    token = models.CharField(max_length=2000, unique=True, help_text='Web Push endpoint URL or device token')
+    platform = models.CharField(max_length=20, choices=Platform.choices, default=Platform.WEB)
+    p256dh = models.CharField(max_length=255, blank=True, default='')
+    auth = models.CharField(max_length=255, blank=True, default='')
     
     is_active = models.BooleanField(default=True)
     last_used = models.DateTimeField(auto_now=True)

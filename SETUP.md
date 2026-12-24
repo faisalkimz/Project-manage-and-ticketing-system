@@ -171,6 +171,7 @@ The app has no separate worker. A small scheduler runs the recurring jobs:
 - `check_sla_breaches` (every 15 minutes)
 - `prune_inbound_emails` (daily)
 - `send_queued_mail` (every minute) — drains the mail queue, including ticket alerts and agent replies
+- `send_queued_push` (every minute) — sends queued web push notifications to active browser subscriptions
 - `run_due_date_automations` (every 15 minutes)
 - `send_scheduled_reports` (every 15 minutes) — sends due scheduled reports
 - `run_automation_jobs` (every 30 seconds) — runs queued automation rule events
@@ -227,6 +228,26 @@ EMAIL_TIMEOUT=10
 
 When `DEBUG=False`, the app uses the SMTP backend by default. Do not copy a `EMAIL_BACKEND=...console...` line from a development `.env` to production: it overrides the default and mail never leaves the server. Without SMTP credentials, mail stays in the queue. Development (`DEBUG=True`) still prints mail to the console unless `EMAIL_BACKEND` is set.
 
+### Web push settings
+
+Web push needs a VAPID key pair. Generate one pair for the deployment:
+
+```powershell
+cd backend
+.\venv\Scripts\Activate.ps1
+python -c "import base64; from py_vapid import Vapid; from cryptography.hazmat.primitives import serialization; v=Vapid(); v.generate_keys(); b=lambda x: base64.urlsafe_b64encode(x).rstrip(b'=').decode(); print('VAPID_PUBLIC_KEY=' + b(v.public_key.public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint))); print('VAPID_PRIVATE_KEY=' + b(v.private_key.private_numbers().private_value.to_bytes(32, 'big')))"
+```
+
+Add these lines to `backend/.env`:
+
+```env
+VAPID_PUBLIC_KEY=<public key from the command>
+VAPID_PRIVATE_KEY=<private key from the command>
+VAPID_SUBJECT=mailto:you@your-domain.com
+```
+
+When the keys are empty, the Settings notification tab says push is not configured and sends nothing. Users enable push per browser in Settings, Notifications, and the app delivers queued alerts through the scheduler. The browser subscription is removed when the user logs out.
+
 ### Backups
 
 `backup_data` writes a zip file with the database rows, uploaded media and a manifest:
@@ -250,7 +271,7 @@ To restore a backup:
 
 ### Migrations
 
-After pulling new code, run `python manage.py migrate`. This applies the mail-queue tables (`notifications.0002`, `notifications.0003`) and the project role and status tables.
+After pulling new code, run `python manage.py migrate`. This applies the mail-queue tables (`notifications.0002`, `notifications.0003`), the web push fields (`notifications.0004`) and the project role and status tables.
 
 ## CI/CD Pipeline
 

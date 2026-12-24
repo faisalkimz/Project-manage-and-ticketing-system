@@ -1,14 +1,20 @@
+import json
 from unittest import mock
 
 from django.contrib.contenttypes.models import ContentType
 from django.core import mail
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.utils import timezone
+from rest_framework import status
+from rest_framework.test import APITestCase
+from pywebpush import WebPushException
 
 from activity.models import Comment
 from notifications.mail_queue import MAX_ATTEMPTS, enqueue
-from notifications.models import EmailAlert, OutboundEmail
+from notifications.models import (
+    EmailAlert, OutboundEmail, PushNotification, UserDeviceToken,
+)
 from notifications.utils import create_notification
 from tickets.email_inbound import add_reply
 from tickets.models import Ticket
@@ -246,3 +252,246 @@ class MailQueueTests(TestCase):
         row = OutboundEmail.objects.get()
         self.assertEqual(row.status, OutboundEmail.Status.FAILED)
         self.assertEqual(row.attempts, MAX_ATTEMPTS)
+
+
+VAPID_PUBLIC_KEY = 'test-vapid-public-key'
+VAPID_PRIVATE_KEY = 'test-vapid-private-key'
+SUB_ENDPOINT = 'https://push.example.test/sub/abc'
+SUB_KEYS = {'p256dh': 'p256dh-key', 'auth': 'auth-key'}
+
+
+@override_settings(
+    VAPID_PUBLIC_KEY=VAPID_PUBLIC_KEY,
+    VAPID_PRIVATE_KEY=VAPID_PRIVATE_KEY,
+    VAPID_SUBJECT='mailto:push@security.test',
+)
+class WebPushApiTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username='push_user', email='push@security.test',
+            password='Password123!', role='MEMBER',
+        )
+        self.other = User.objects.create_user(
+            username='push_other', email='push2@security.test',
+            password='Password123!', role='MEMBER',
+        )
+        self.client.force_authenticate(user=self.user)
+
+    def _subscribe(self, endpoint=SUB_ENDPOINT, keys=SUB_KEYS):
+        return self.client.post(
+            '/api/notifications/push/subscribe/',
+            {'endpoint': endpoint, 'keys': keys},
+            format='json',
+        )
+
+    def test_config_reports_enabled_key_and_subscribed_state(self):
+        res = self.client.get('/api/notifications/push/config/')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data['enabled'], True)
+        self.assertEqual(res.data['public_key'], VAPID_PUBLIC_KEY)
+        self.assertEqual(res.data['subscribed'], False)
+
+        self._subscribe()
+
+        res = self.client.get('/api/notifications/push/config/')
+        self.assertEqual(res.data['subscribed'], True)
+
+    def test_config_reports_disabled_when_keys_are_missing(self):
+        with override_settings(VAPID_PUBLIC_KEY='', VAPID_PRIVATE_KEY=''):
+            res = self.client.get('/api/notifications/push/config/')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertFalse(res.data['enabled'])
+        self.assertEqual(res.data['public_key'], '')
+        self.assertIn('VAPID', res.data['message'])
+
+    def test_subscribe_rejects_bad_payloads(self):
+        bad_payloads = [
+            {},
+            {'endpoint': SUB_ENDPOINT, 'keys': {}},
+            {'endpoint': 'http://push.example.test/sub', 'keys': SUB_KEYS},
+            {'endpoint': SUB_ENDPOINT + 'x' * 2000, 'keys': SUB_KEYS},
+        ]
+        for payload in bad_payloads:
+            res = self.client.post(
+                '/api/notifications/push/subscribe/', payload, format='json',
+            )
+            self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST, payload)
+        self.assertFalse(UserDeviceToken.objects.exists())
+
+    def test_subscribe_reassigns_an_endpoint_to_the_current_user(self):
+        self.assertEqual(self._subscribe().status_code, status.HTTP_201_CREATED)
+        self.client.force_authenticate(user=self.other)
+        self.assertEqual(self._subscribe().status_code, status.HTTP_201_CREATED)
+
+        row = UserDeviceToken.objects.get(token=SUB_ENDPOINT)
+        self.assertEqual(row.user_id, self.other.id)
+        self.assertEqual(UserDeviceToken.objects.count(), 1)
+
+    def test_unsubscribe_only_removes_the_callers_subscription(self):
+        self._subscribe()
+        self.client.force_authenticate(user=self.other)
+
+        res = self.client.post(
+            '/api/notifications/push/unsubscribe/',
+            {'endpoint': SUB_ENDPOINT}, format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data['removed'], 0)
+        self.assertTrue(UserDeviceToken.objects.filter(token=SUB_ENDPOINT).exists())
+
+        self.client.force_authenticate(user=self.user)
+        res = self.client.post(
+            '/api/notifications/push/unsubscribe/',
+            {'endpoint': SUB_ENDPOINT}, format='json',
+        )
+        self.assertEqual(res.data['removed'], 1)
+        self.assertFalse(UserDeviceToken.objects.exists())
+
+    @mock.patch('notifications.web_push.webpush')
+    def test_test_endpoint_sends_to_the_callers_subscription(self, fake_webpush):
+        self._subscribe()
+        res = self.client.post('/api/notifications/push/test/')
+
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        self.assertEqual(res.data['sent'], 1)
+        fake_webpush.assert_called_once()
+        kwargs = fake_webpush.call_args.kwargs
+        self.assertEqual(
+            kwargs['subscription_info'],
+            {'endpoint': SUB_ENDPOINT, 'keys': SUB_KEYS},
+        )
+        self.assertEqual(kwargs['vapid_private_key'], VAPID_PRIVATE_KEY)
+        payload = json.loads(kwargs['data'])
+        self.assertIn('title', payload)
+        self.assertTrue(payload['url'].endswith('/notifications'))
+        notification = PushNotification.objects.get()
+        self.assertEqual(notification.status, PushNotification.Status.SENT)
+        self.assertIsNotNone(notification.sent_at)
+
+    def test_test_endpoint_needs_configuration_and_subscription(self):
+        with override_settings(VAPID_PUBLIC_KEY='', VAPID_PRIVATE_KEY=''):
+            res = self.client.post('/api/notifications/push/test/')
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+
+        res = self.client.post('/api/notifications/push/test/')
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('No active browser subscription', res.data['detail'])
+
+    def test_push_endpoints_require_authentication(self):
+        self.client.force_authenticate(user=None)
+        res = self.client.get('/api/notifications/push/config/')
+        self.assertIn(res.status_code, (status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN))
+        for url in [
+            '/api/notifications/push/subscribe/',
+            '/api/notifications/push/unsubscribe/',
+            '/api/notifications/push/test/',
+        ]:
+            res = self.client.post(url, {}, format='json')
+            self.assertIn(
+                res.status_code,
+                (status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN),
+                url,
+            )
+
+
+@override_settings(
+    VAPID_PUBLIC_KEY=VAPID_PUBLIC_KEY,
+    VAPID_PRIVATE_KEY=VAPID_PRIVATE_KEY,
+    VAPID_SUBJECT='mailto:push@security.test',
+)
+class WebPushDeliveryTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username='push_worker', email='worker@security.test',
+            password='Password123!', role='MEMBER',
+        )
+        self.subscription = UserDeviceToken.objects.create(
+            user=self.user,
+            token=SUB_ENDPOINT,
+            platform=UserDeviceToken.Platform.WEB,
+            p256dh=SUB_KEYS['p256dh'],
+            auth=SUB_KEYS['auth'],
+        )
+
+    @mock.patch('notifications.web_push.webpush')
+    def test_worker_sends_pending_push_and_marks_it_sent(self, fake_webpush):
+        notification = PushNotification.objects.create(
+            recipient=self.user, title='Task assigned', body='Please review',
+        )
+
+        call_command('send_queued_push')
+
+        notification.refresh_from_db()
+        self.assertEqual(notification.status, PushNotification.Status.SENT)
+        self.assertIsNotNone(notification.sent_at)
+        fake_webpush.assert_called_once()
+
+    @mock.patch('notifications.web_push.webpush')
+    def test_push_channel_creates_pending_row_and_worker_delivers(self, fake_webpush):
+        create_notification(
+            recipient=self.user, event='TASK_ASSIGNED', title='Task',
+            body='Body', notify_force=['PUSH'],
+        )
+        row = PushNotification.objects.get()
+        self.assertEqual(row.status, PushNotification.Status.PENDING)
+
+        call_command('send_queued_push')
+
+        row.refresh_from_db()
+        self.assertEqual(row.status, PushNotification.Status.SENT)
+        fake_webpush.assert_called_once()
+
+    def test_default_notification_queues_push_for_subscribed_user(self):
+        create_notification(
+            recipient=self.user, event='TASK_ASSIGNED', title='Task', body='Body',
+        )
+        self.assertTrue(PushNotification.objects.filter(recipient=self.user).exists())
+
+    def test_default_notification_skips_push_without_subscription(self):
+        self.subscription.delete()
+        create_notification(
+            recipient=self.user, event='TASK_ASSIGNED', title='Task', body='Body',
+        )
+        self.assertFalse(PushNotification.objects.filter(recipient=self.user).exists())
+
+    @mock.patch('notifications.web_push.webpush')
+    def test_worker_skips_push_when_user_turned_preference_off(self, fake_webpush):
+        self.user.push_notifications = False
+        self.user.save(update_fields=['push_notifications'])
+        notification = PushNotification.objects.create(
+            recipient=self.user, title='Hi', body='Body',
+        )
+
+        call_command('send_queued_push')
+
+        notification.refresh_from_db()
+        self.assertEqual(notification.status, PushNotification.Status.FAILED)
+        fake_webpush.assert_not_called()
+
+    @mock.patch('notifications.web_push.webpush')
+    def test_push_without_subscription_is_marked_failed(self, fake_webpush):
+        self.subscription.delete()
+        notification = PushNotification.objects.create(
+            recipient=self.user, title='Hi', body='Body',
+        )
+
+        call_command('send_queued_push')
+
+        notification.refresh_from_db()
+        self.assertEqual(notification.status, PushNotification.Status.FAILED)
+        fake_webpush.assert_not_called()
+
+    @mock.patch('notifications.web_push.webpush')
+    def test_expired_subscription_is_deactivated(self, fake_webpush):
+        response = mock.Mock(status_code=410)
+        fake_webpush.side_effect = WebPushException('gone', response=response)
+        notification = PushNotification.objects.create(
+            recipient=self.user, title='Hi', body='Body',
+        )
+
+        call_command('send_queued_push')
+
+        notification.refresh_from_db()
+        self.subscription.refresh_from_db()
+        self.assertEqual(notification.status, PushNotification.Status.FAILED)
+        self.assertFalse(self.subscription.is_active)

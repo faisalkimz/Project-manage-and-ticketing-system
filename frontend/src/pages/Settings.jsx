@@ -8,6 +8,10 @@ import {
 } from 'lucide-react';
 import useAuthStore from '../store/authStore';
 import api from '../services/api';
+import {
+    disablePush, enablePush, getPermission, getPushSubscription,
+    isPushSupported,
+} from '../services/pushNotifications';
 import { Skeleton } from '../components/Skeleton';
 import { apiUrl, mediaUrl } from '../services/urls';
 import { useToast } from '../components/Toast';
@@ -95,7 +99,11 @@ const Settings = () => {
     const [scimUsers, setScimUsers] = useState([]);
     const [scimLoading, setScimLoading] = useState(false);
     const [newScimUser, setNewScimUser] = useState({ userName: '', email: '', givenName: '', familyName: '' });
-    const [pushPerm, setPushPerm] = useState(typeof Notification !== 'undefined' ? Notification.permission : 'unsupported');
+    const [pushPerm, setPushPerm] = useState(getPermission());
+    const [pushConfig, setPushConfig] = useState(null);
+    const [pushSubscribed, setPushSubscribed] = useState(false);
+    const [pushBusy, setPushBusy] = useState(false);
+    const [pushSupported] = useState(() => isPushSupported());
 
     // Billing / Subscription Plans State
     const [plans, setPlans] = useState([]);
@@ -138,6 +146,9 @@ const Settings = () => {
         if (activeTab === 'scim') {
             fetchScimUsers();
             fetchEnterprise();
+        }
+        if (activeTab === 'notifications') {
+            fetchPushStatus();
         }
     }, [activeTab]);
 
@@ -184,28 +195,79 @@ const Settings = () => {
         }
     };
 
-    const handleRequestPushPermission = async () => {
-        if (typeof Notification === 'undefined') {
-            showToast('Browser notifications not supported in this environment', 'error');
-            return;
-        }
-        const perm = await Notification.requestPermission();
-        setPushPerm(perm);
-        if (perm === 'granted') {
-            new Notification('Kimz PMS Push Enabled', { body: 'You will now receive real-time browser alerts.' });
-            setNotifData(prev => ({ ...prev, push_notifications: true }));
-            showToast('Browser push notifications enabled!', 'success');
-        } else {
-            showToast(`Notification permission: ${perm}`, 'info');
+    const fetchPushStatus = async () => {
+        setPushPerm(getPermission());
+        try {
+            const [configRes, localSub] = await Promise.all([
+                api.get('/notifications/push/config/'),
+                getPushSubscription(),
+            ]);
+            setPushConfig(configRes.data);
+            setPushSubscribed(!!localSub && !!configRes.data.subscribed);
+        } catch (e) {
+            setPushConfig({ enabled: false, message: 'Could not load push status.' });
+            setPushSubscribed(false);
         }
     };
 
-    const handleTestPushNotification = () => {
-        if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-            new Notification('Kimz PMS Test Alert', { body: 'Browser push notifications are active and working.' });
-            showToast('Test push alert dispatched!', 'success');
-        } else {
-            handleRequestPushPermission();
+    const pushStatusLabel = () => {
+        if (!pushSupported) return 'Not supported';
+        if (!pushConfig) return 'Checking…';
+        if (!pushConfig.enabled) return 'Not configured';
+        if (pushPerm === 'denied') return 'Blocked in browser';
+        if (pushSubscribed) return 'On for this browser';
+        return 'Off';
+    };
+
+    const handleEnablePush = async () => {
+        if (!pushConfig?.enabled) return;
+        setPushBusy(true);
+        try {
+            const subscription = await enablePush(pushConfig.public_key);
+            await api.post('/notifications/push/subscribe/', subscription);
+            await updateProfile({ push_notifications: true });
+            setNotifData(prev => ({ ...prev, push_notifications: true }));
+            setPushPerm(getPermission());
+            setPushSubscribed(true);
+            showToast('Push notifications are on for this browser.', 'success');
+        } catch (e) {
+            setPushPerm(getPermission());
+            showToast(e.response?.data?.detail || e.message || 'Could not enable push notifications.', 'error');
+        } finally {
+            setPushBusy(false);
+        }
+    };
+
+    const handleDisablePush = async () => {
+        setPushBusy(true);
+        try {
+            const endpoint = await disablePush();
+            if (endpoint) {
+                await api.post('/notifications/push/unsubscribe/', { endpoint });
+            }
+            setPushPerm(getPermission());
+            setPushSubscribed(false);
+            showToast('Push notifications are off for this browser.', 'info');
+        } catch (e) {
+            showToast(e.response?.data?.detail || 'Could not turn off push notifications.', 'error');
+        } finally {
+            setPushBusy(false);
+        }
+    };
+
+    const handleTestPushNotification = async () => {
+        if (!pushSubscribed) {
+            showToast('Enable push on this browser first.', 'info');
+            return;
+        }
+        setPushBusy(true);
+        try {
+            const res = await api.post('/notifications/push/test/');
+            showToast(res.data?.detail || 'Test push notification sent.', 'success');
+        } catch (e) {
+            showToast(e.response?.data?.detail || 'Test push notification failed.', 'error');
+        } finally {
+            setPushBusy(false);
         }
     };
 
@@ -937,28 +999,56 @@ const Settings = () => {
 
                                     <div className="w-full h-px bg-[#E3E6EB]"></div>
 
-                                    <div className="flex items-center justify-between">
+                                    <div className="flex items-start justify-between gap-4">
                                         <div>
-                                            <h4 className="text-sm font-semibold text-[#1B1F27]">Push Notifications</h4>
-                                            <p className="text-xs text-[#697180]">
-                                                Get real-time alerts in your browser (Status: <span className="font-mono font-semibold">{pushPerm}</span>).
-                                            </p>
-                                            <div className="flex gap-2 mt-2">
-                                                <button
-                                                    type="button"
-                                                    onClick={handleRequestPushPermission}
-                                                    className="px-2.5 py-1 bg-[#EEF0F4] hover:bg-[#E3E6EB] text-[#1B1F27] rounded text-[11px] font-semibold"
-                                                >
-                                                    Request Browser Permission
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    onClick={handleTestPushNotification}
-                                                    className="px-2.5 py-1 bg-[#EAEDFB] hover:bg-[#C5CFF5] text-[#3B54D6] rounded text-[11px] font-semibold"
-                                                >
-                                                    Send Test Alert
-                                                </button>
+                                            <div className="flex items-center gap-2">
+                                                <h4 className="text-sm font-semibold text-[#1B1F27]">Push Notifications</h4>
+                                                <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${pushSubscribed ? 'bg-emerald-50 text-emerald-700' : 'bg-[#EEF0F4] text-[#697180]'}`}>
+                                                    {pushStatusLabel()}
+                                                </span>
                                             </div>
+                                            <p className="text-xs text-[#697180] mt-1">
+                                                Web push alerts reach this browser through a service worker, even when the tab is closed.
+                                            </p>
+                                            {pushConfig && !pushConfig.enabled && (
+                                                <p className="text-xs text-amber-700 mt-1">{pushConfig.message}</p>
+                                            )}
+                                            {pushSupported && pushPerm === 'denied' && (
+                                                <p className="text-xs text-amber-700 mt-1">Notifications are blocked in your browser site settings.</p>
+                                            )}
+                                            {pushSupported && pushConfig?.enabled && pushPerm !== 'denied' && (
+                                                <div className="flex flex-wrap gap-2 mt-2">
+                                                    {pushSubscribed ? (
+                                                        <>
+                                                            <button
+                                                                type="button"
+                                                                onClick={handleTestPushNotification}
+                                                                disabled={pushBusy}
+                                                                className="px-2.5 py-1 bg-[#EAEDFB] hover:bg-[#C5CFF5] text-[#3B54D6] rounded text-[11px] font-semibold disabled:opacity-50"
+                                                            >
+                                                                Send test push
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                onClick={handleDisablePush}
+                                                                disabled={pushBusy}
+                                                                className="px-2.5 py-1 bg-[#EEF0F4] hover:bg-[#E3E6EB] text-[#1B1F27] rounded text-[11px] font-semibold disabled:opacity-50"
+                                                            >
+                                                                Turn off on this browser
+                                                            </button>
+                                                        </>
+                                                    ) : (
+                                                        <button
+                                                            type="button"
+                                                            onClick={handleEnablePush}
+                                                            disabled={pushBusy}
+                                                            className="px-2.5 py-1 bg-[#EAEDFB] hover:bg-[#C5CFF5] text-[#3B54D6] rounded text-[11px] font-semibold disabled:opacity-50"
+                                                        >
+                                                            Enable push on this browser
+                                                        </button>
+                                                    )}
+                                                </div>
+                                            )}
                                         </div>
                                         <label className="relative inline-flex items-center cursor-pointer">
                                             <input

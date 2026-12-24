@@ -17,6 +17,7 @@ logger = logging.getLogger(__name__)
 SLA_EVERY = timedelta(minutes=15)
 PRUNE_EVERY = timedelta(days=1)
 MAIL_EVERY = timedelta(minutes=1)
+PUSH_EVERY = timedelta(minutes=1)
 DUE_EVERY = timedelta(minutes=15)
 REPORTS_EVERY = timedelta(minutes=15)
 CHECKINS_EVERY = timedelta(minutes=15)
@@ -26,7 +27,8 @@ RECURRING_EVERY = timedelta(minutes=15)
 
 class Command(BaseCommand):
     help = (
-        'Run check_sla_breaches every 15 minutes, send_queued_mail every minute, '
+        'Run check_sla_breaches every 15 minutes, send_queued_mail and '
+        'send_queued_push every minute, '
         'run_automation_jobs every 30 seconds, run_due_date_automations and '
         'run_overdue_automations every 15 minutes, run_recurring_tasks every 15 '
         'minutes, send_scheduled_reports '
@@ -53,6 +55,7 @@ class Command(BaseCommand):
             self.run_job('check_sla_breaches')
             self.run_job('prune_inbound_emails')
             self.run_job('send_queued_mail')
+            self.run_job('send_queued_push')
             self.run_job('run_due_date_automations')
             self.run_job('run_overdue_automations')
             self.run_job('send_scheduled_reports')
@@ -64,6 +67,7 @@ class Command(BaseCommand):
         next_sla = timezone.now()
         next_prune = timezone.now()
         next_mail = timezone.now()
+        next_push = timezone.now()
         next_due = timezone.now()
         next_reports = timezone.now()
         next_checkins = timezone.now()
@@ -83,6 +87,9 @@ class Command(BaseCommand):
                 if now >= next_mail:
                     self.run_job('send_queued_mail')
                     next_mail = now + MAIL_EVERY
+                if now >= next_push:
+                    self.run_job('send_queued_push')
+                    next_push = now + PUSH_EVERY
                 if now >= next_due:
                     self.run_job('run_due_date_automations')
                     self.run_job('run_overdue_automations')
