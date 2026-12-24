@@ -1,7 +1,9 @@
 import json
 
+from django.db import transaction
 from django.db.models import Q
-from rest_framework import viewsets, permissions, status
+from django.utils import timezone
+from rest_framework import viewsets, permissions, status, mixins
 from rest_framework.decorators import action
 from rest_framework.exceptions import AuthenticationFailed, NotFound, PermissionDenied
 from rest_framework.response import Response
@@ -11,10 +13,10 @@ from users.authentication import IPAllowlistJWTAuthentication
 from users.permissions import is_guest
 from users.utils import user_has_role
 
-from .access import forms_for
-from .models import Form
+from .access import can_decide_form_submission, forms_for
+from .models import Form, FormSubmission
 from .serializers import FormSerializer, FormSubmissionSerializer
-from .services import clean_answers, create_submission
+from .services import clean_answers, create_submission, deliver_submission
 from .throttles import PublicFormThrottle
 
 
@@ -56,11 +58,69 @@ class FormViewSet(viewsets.ModelViewSet):
     def submissions(self, request, pk=None):
         form = self.get_object()
         submissions = form.submissions.select_related(
-            'task', 'ticket', 'submitted_by',
+            'form', 'task', 'ticket', 'submitted_by', 'decided_by',
         ).prefetch_related('uploads')
         return Response(FormSubmissionSerializer(
             submissions, many=True, context={'request': request},
         ).data)
+
+
+class FormSubmissionViewSet(
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    viewsets.GenericViewSet,
+):
+    """Form submissions and approval decisions for a user's forms."""
+
+    serializer_class = FormSubmissionSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        queryset = FormSubmission.objects.filter(
+            form__in=forms_for(self.request.user),
+        ).select_related(
+            'form', 'task', 'ticket', 'submitted_by', 'decided_by',
+        ).prefetch_related('uploads')
+        state = self.request.query_params.get('status')
+        if state:
+            queryset = queryset.filter(status=state.upper())
+        form_id = self.request.query_params.get('form')
+        if form_id:
+            queryset = queryset.filter(form_id=form_id)
+        return queryset
+
+    def _decide(self, request, pk, decision):
+        submission = self.get_object()
+        if submission.status != FormSubmission.Status.PENDING:
+            return Response(
+                {'error': 'This submission is already closed.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if not can_decide_form_submission(request.user, submission):
+            raise PermissionDenied(
+                'Only the form owner, a manager or an admin can decide a pending form submission. Submitters cannot decide their own submission.'
+            )
+
+        note = str(request.data.get('note', '') or '').strip()
+        with transaction.atomic():
+            if decision == FormSubmission.Status.APPROVED:
+                deliver_submission(submission, submission.submitted_by)
+            submission.status = decision
+            submission.decided_by = request.user
+            submission.decided_at = timezone.now()
+            submission.decision_note = note
+            submission.save(update_fields=[
+                'status', 'decided_by', 'decided_at', 'decision_note',
+            ])
+        return Response(self.get_serializer(submission).data)
+
+    @action(detail=True, methods=['post'])
+    def approve(self, request, pk=None):
+        return self._decide(request, pk, FormSubmission.Status.APPROVED)
+
+    @action(detail=True, methods=['post'])
+    def reject(self, request, pk=None):
+        return self._decide(request, pk, FormSubmission.Status.REJECTED)
 
 
 class OptionalJWTAuthentication(IPAllowlistJWTAuthentication):
@@ -94,6 +154,7 @@ class PublicFormView(APIView):
             'name': form.name,
             'description': form.description,
             'target_type': form.target_type,
+            'requires_approval': form.requires_approval,
             'fields': form.fields,
         })
 
@@ -119,7 +180,11 @@ class PublicFormView(APIView):
         user = request.user if getattr(request.user, 'is_authenticated', False) else None
         submission = create_submission(form, cleaned, user, uploads=uploads)
 
-        payload = {'id': submission.id, 'created_at': submission.created_at}
+        payload = {
+            'id': submission.id,
+            'created_at': submission.created_at,
+            'status': submission.status,
+        }
         if submission.task_id:
             payload.update({'kind': 'TASK', 'task_id': submission.task_id})
         if submission.ticket_id:

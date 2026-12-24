@@ -25,6 +25,7 @@ class Form(models.Model):
         related_name='intake_forms',
     )
     priority = models.CharField(max_length=20, default='MEDIUM')
+    requires_approval = models.BooleanField(default=False)
     # Each entry: {id, label, type, required, options?}
     # The first field is the title of the created task or ticket.
     fields = models.JSONField(default=list, blank=True)
@@ -49,6 +50,11 @@ class Form(models.Model):
 class FormSubmission(models.Model):
     """One set of answers, with the task or ticket it created."""
 
+    class Status(models.TextChoices):
+        PENDING = 'PENDING', 'Pending'
+        APPROVED = 'APPROVED', 'Approved'
+        REJECTED = 'REJECTED', 'Rejected'
+
     form = models.ForeignKey(Form, on_delete=models.CASCADE, related_name='submissions')
     submitted_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
@@ -65,6 +71,15 @@ class FormSubmission(models.Model):
         'tickets.Ticket', on_delete=models.SET_NULL, null=True, blank=True,
         related_name='form_submissions',
     )
+    status = models.CharField(
+        max_length=20, choices=Status.choices, default=Status.APPROVED,
+    )
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='decided_form_submissions',
+    )
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decision_note = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

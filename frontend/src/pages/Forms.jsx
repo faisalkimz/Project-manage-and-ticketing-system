@@ -52,6 +52,7 @@ const emptyForm = () => ({
     target_type: 'TICKET',
     project: '',
     priority: 'MEDIUM',
+    requires_approval: false,
     is_active: true,
     fields: [{ id: 'field_1', label: 'Title', type: 'text', required: true, options: [] }],
 });
@@ -71,6 +72,8 @@ const Forms = () => {
     const [submissions, setSubmissions] = useState([]);
     const [submissionsLoading, setSubmissionsLoading] = useState(false);
     const [answerLabels, setAnswerLabels] = useState({});
+    const [decisionNotes, setDecisionNotes] = useState({});
+    const [decidingId, setDecidingId] = useState(null);
 
     const fetchForms = async () => {
         setLoading(true);
@@ -118,6 +121,7 @@ const Forms = () => {
             target_type: item.target_type || 'TICKET',
             project: item.project ? String(item.project) : '',
             priority: item.priority || 'MEDIUM',
+            requires_approval: Boolean(item.requires_approval),
             is_active: item.is_active !== false,
             fields: (item.fields || []).map((f) => ({
                 ...f,
@@ -179,6 +183,7 @@ const Forms = () => {
             description: form.description,
             target_type: form.target_type,
             priority: form.priority,
+            requires_approval: form.requires_approval,
             is_active: form.is_active,
             fields: form.fields.map((f) => {
                 const item = {
@@ -260,6 +265,26 @@ const Forms = () => {
         }
     };
 
+    const decideSubmission = async (sub, action) => {
+        setDecidingId(sub.id);
+        try {
+            await api.post(`/forms/submissions/${sub.id}/${action}/`, {
+                note: (decisionNotes[sub.id] || '').trim(),
+            });
+            showToast(
+                action === 'approve' ? 'Submission approved' : 'Submission rejected',
+                'success',
+            );
+            setDecisionNotes((prev) => ({ ...prev, [sub.id]: '' }));
+            await openSubmissions(submissionsFor);
+            fetchForms();
+        } catch (error) {
+            showToast(errorMessage(error, 'Could not save the decision.'), 'error');
+        } finally {
+            setDecidingId(null);
+        }
+    };
+
     return (
         <div className="min-h-screen bg-[#FBFBFC] p-4 md:p-6 pb-24">
             <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
@@ -330,6 +355,9 @@ const Forms = () => {
                                 <span>Priority: {item.priority}</span>
                                 <span>{(item.fields || []).length} field{(item.fields || []).length === 1 ? '' : 's'}</span>
                                 <span>{item.submission_count || 0} submission{item.submission_count === 1 ? '' : 's'}</span>
+                                {item.requires_approval && (
+                                    <span className="text-purple-700 font-semibold">Needs approval</span>
+                                )}
                                 {item.is_active === false && (
                                     <span className="text-red-600 font-semibold">Closed</span>
                                 )}
@@ -478,6 +506,15 @@ const Forms = () => {
                                     </p>
                                 </div>
                             )}
+
+                            <label className="flex items-center gap-2 text-sm text-[#4B5563]">
+                                <input
+                                    type="checkbox"
+                                    checked={form.requires_approval}
+                                    onChange={(e) => setForm({ ...form, requires_approval: e.target.checked })}
+                                />
+                                Require approval before creating a task or ticket
+                            </label>
 
                             <label className="flex items-center gap-2 text-sm text-[#4B5563]">
                                 <input
@@ -728,8 +765,14 @@ const Forms = () => {
                                                 <span className="text-[11.5px] text-[#697180]">
                                                     {new Date(sub.created_at).toLocaleString()}
                                                 </span>
-                                                <span className="text-[11.5px] font-semibold text-[#3B54D6]">
-                                                    {sub.task ? `Task: ${sub.task_title}` : sub.ticket ? `Ticket: ${sub.ticket_number}` : ''}
+                                                <span className={`text-[11.5px] font-semibold ${
+                                                    sub.status === 'PENDING' ? 'text-amber-700' :
+                                                    sub.status === 'REJECTED' ? 'text-rose-700' : 'text-[#3B54D6]'
+                                                }`}>
+                                                    {sub.status === 'PENDING' ? 'Pending approval' :
+                                                        sub.status === 'REJECTED' ? 'Rejected' :
+                                                        sub.task ? `Task: ${sub.task_title}` :
+                                                        sub.ticket ? `Ticket: ${sub.ticket_number}` : 'Approved'}
                                                 </span>
                                             </div>
                                             <div className="space-y-1">
@@ -769,6 +812,38 @@ const Forms = () => {
                                                 <p className="text-[11.5px] text-[#697180] mt-2">
                                                     {[sub.submitter_name, sub.submitter_email].filter(Boolean).join(' · ')}
                                                 </p>
+                                            )}
+                                            {sub.decision_note && (
+                                                <p className="text-[11.5px] text-[#697180] mt-2">
+                                                    Decision: {sub.decision_note}
+                                                </p>
+                                            )}
+                                            {sub.status === 'PENDING' && sub.can_decide && (
+                                                <div className="mt-3 pt-2 border-t border-[#EEF0F4] flex flex-wrap items-center gap-2">
+                                                    <input
+                                                        type="text"
+                                                        value={decisionNotes[sub.id] || ''}
+                                                        onChange={(e) => setDecisionNotes((prev) => ({
+                                                            ...prev, [sub.id]: e.target.value,
+                                                        }))}
+                                                        placeholder="Decision note (optional)"
+                                                        className="flex-1 min-w-[140px] h-8 px-2 text-[12px] border border-[#E3E6EB] rounded outline-none focus:border-[#3B54D6]"
+                                                    />
+                                                    <button
+                                                        onClick={() => decideSubmission(sub, 'approve')}
+                                                        disabled={decidingId === sub.id}
+                                                        className="h-8 px-2.5 text-[12px] font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded disabled:opacity-50"
+                                                    >
+                                                        Approve
+                                                    </button>
+                                                    <button
+                                                        onClick={() => decideSubmission(sub, 'reject')}
+                                                        disabled={decidingId === sub.id}
+                                                        className="h-8 px-2.5 text-[12px] font-semibold bg-rose-600 hover:bg-rose-700 text-white rounded disabled:opacity-50"
+                                                    >
+                                                        Reject
+                                                    </button>
+                                                </div>
                                             )}
                                         </div>
                                     ))}

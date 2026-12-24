@@ -3,6 +3,7 @@ from rest_framework.exceptions import PermissionDenied
 
 from core_api.media import media_url
 from projects.access import can_access_project, can_write_project_tasks
+from .access import can_decide_form_submission
 from .models import Form, FormSubmission
 from .services import FIELD_TYPES
 
@@ -18,8 +19,9 @@ class FormSerializer(serializers.ModelSerializer):
         model = Form
         fields = [
             'id', 'name', 'description', 'target_type', 'project', 'project_name',
-            'priority', 'fields', 'is_active', 'public_token', 'created_by',
-            'created_by_username', 'submission_count', 'created_at', 'updated_at',
+            'priority', 'requires_approval', 'fields', 'is_active', 'public_token',
+            'created_by', 'created_by_username', 'submission_count',
+            'created_at', 'updated_at',
         ]
         read_only_fields = [
             'id', 'public_token', 'created_by', 'created_at', 'updated_at',
@@ -169,21 +171,36 @@ class FormSerializer(serializers.ModelSerializer):
 
 
 class FormSubmissionSerializer(serializers.ModelSerializer):
+    form_name = serializers.CharField(source='form.name', read_only=True)
+    form_requires_approval = serializers.BooleanField(
+        source='form.requires_approval', read_only=True,
+    )
     task_title = serializers.CharField(source='task.title', read_only=True)
     ticket_number = serializers.CharField(source='ticket.ticket_number', read_only=True)
     submitted_by_username = serializers.CharField(
         source='submitted_by.username', read_only=True,
     )
+    decided_by_username = serializers.CharField(
+        source='decided_by.username', read_only=True,
+    )
+    can_decide = serializers.SerializerMethodField()
     uploads = serializers.SerializerMethodField()
 
     class Meta:
         model = FormSubmission
         fields = [
-            'id', 'form', 'submitted_by', 'submitted_by_username',
-            'submitter_name', 'submitter_email', 'data', 'task', 'task_title',
-            'ticket', 'ticket_number', 'uploads', 'created_at',
+            'id', 'form', 'form_name', 'form_requires_approval',
+            'submitted_by', 'submitted_by_username', 'submitter_name',
+            'submitter_email', 'data', 'task', 'task_title', 'ticket',
+            'ticket_number', 'status', 'decided_by', 'decided_by_username',
+            'decided_at', 'decision_note', 'can_decide', 'uploads', 'created_at',
         ]
         read_only_fields = fields
+
+    def get_can_decide(self, obj):
+        request = self.context.get('request')
+        user = getattr(request, 'user', None)
+        return bool(user and can_decide_form_submission(user, obj))
 
     def get_uploads(self, obj):
         request = self.context.get('request')

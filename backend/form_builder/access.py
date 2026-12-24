@@ -1,19 +1,39 @@
 """Visibility rules for intake forms and their uploaded files."""
 from django.db.models import Q
 
-from users.utils import user_has_role
+from users.utils import user_role_in
+
+APPROVER_ROLES = ('ADMIN', 'MANAGER', 'PROJECT_MANAGER')
 
 
 def forms_for(user):
-    """Forms a user may read: their own, plus their company's for admins."""
+    """Forms a user may read: their own, plus their company's for managers."""
     from .models import Form
 
     if user.is_superuser:
         return Form.objects.all()
     scope = Q(created_by=user)
-    if user_has_role(user, 'ADMIN') and user.enterprise_id:
+    if user_role_in(user, APPROVER_ROLES) and user.enterprise_id:
         scope |= Q(enterprise_id=user.enterprise_id)
     return Form.objects.filter(scope).distinct()
+
+
+def can_decide_form_submission(user, submission):
+    """The form owner, a company manager or an admin may decide a pending submission."""
+    from .models import FormSubmission
+
+    if user is None or not getattr(user, 'is_authenticated', False):
+        return False
+    if submission.status != FormSubmission.Status.PENDING:
+        return False
+    if submission.submitted_by_id == user.id:
+        return False
+    form = submission.form
+    if user.is_superuser:
+        return True
+    if form.enterprise_id and form.enterprise_id != user.enterprise_id:
+        return False
+    return form.created_by_id == user.id or user_role_in(user, APPROVER_ROLES)
 
 
 def visible_form_uploads(user):

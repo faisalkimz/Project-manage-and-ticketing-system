@@ -200,59 +200,82 @@ def submitter_details(form, cleaned):
     return name[:150], email
 
 
-def create_submission(form, cleaned, user=None, uploads=None):
-    """Create the submission and the task or ticket it asks for."""
+def create_deliverable(form, cleaned, user=None):
+    """Create the task or ticket a form submission asks for."""
     authenticated = bool(getattr(user, 'is_authenticated', False))
     actor = user if authenticated else form.created_by
     name, email = submitter_details(form, cleaned)
     title, description = build_content(form, cleaned)
 
-    with transaction.atomic():
-        task = None
-        ticket = None
-        if form.target_type == Form.TargetType.TASK:
-            project = form.project
-            if project is None:
-                raise ValidationError({'detail': 'This form has no project to add tasks to.'})
-            if not can_write_project_tasks(form.created_by, project):
-                raise PermissionDenied('The form owner cannot add tasks to this project.')
-            if actor is not form.created_by and not can_write_project_tasks(actor, project):
-                raise PermissionDenied('You do not have write access to this project.')
-            task = Task.objects.create(
-                project=project,
-                title=title,
-                description=description,
-                priority=form.priority,
-                status=new_card_status(project),
-                issue_type=Task.IssueType.TASK,
-            )
-            TaskHistory.objects.create(
-                task=task,
-                status=task.status,
-                story_points=task.story_points,
-                changed_by=actor,
-            )
-        else:
-            ticket = Ticket.objects.create(
-                title=title,
-                description=description,
-                priority=form.priority,
-                submitted_by=actor,
-                guest_name='' if authenticated else name,
-                guest_email=email if email else '',
-                is_public=bool(not authenticated and email),
-            )
-            if ticket.guest_email or authenticated:
-                transaction.on_commit(lambda: send_ticket_created_email(ticket))
+    if form.target_type == Form.TargetType.TASK:
+        project = form.project
+        if project is None:
+            raise ValidationError({'detail': 'This form has no project to add tasks to.'})
+        if not can_write_project_tasks(form.created_by, project):
+            raise PermissionDenied('The form owner cannot add tasks to this project.')
+        if actor is not form.created_by and not can_write_project_tasks(actor, project):
+            raise PermissionDenied('You do not have write access to this project.')
+        task = Task.objects.create(
+            project=project,
+            title=title,
+            description=description,
+            priority=form.priority,
+            status=new_card_status(project),
+            issue_type=Task.IssueType.TASK,
+        )
+        TaskHistory.objects.create(
+            task=task,
+            status=task.status,
+            story_points=task.story_points,
+            changed_by=actor,
+        )
+        return task
 
+    ticket = Ticket.objects.create(
+        title=title,
+        description=description,
+        priority=form.priority,
+        submitted_by=actor,
+        guest_name='' if authenticated else name,
+        guest_email=email if email else '',
+        is_public=bool(not authenticated and email),
+    )
+    if ticket.guest_email or authenticated:
+        transaction.on_commit(lambda: send_ticket_created_email(ticket))
+    return ticket
+
+
+def deliver_submission(submission, user=None):
+    """Create and link the task or ticket for an approved submission."""
+    delivered = create_deliverable(submission.form, submission.data, user)
+    if isinstance(delivered, Task):
+        submission.task = delivered
+    else:
+        submission.ticket = delivered
+    submission.save(update_fields=['task', 'ticket'])
+    from automation.queue import fire_automation_trigger
+
+    fire_automation_trigger(delivered, 'FORM_SUBMITTED')
+    return delivered
+
+
+def create_submission(form, cleaned, user=None, uploads=None):
+    """Create the submission, and its task or ticket unless it needs approval."""
+    authenticated = bool(getattr(user, 'is_authenticated', False))
+    name, email = submitter_details(form, cleaned)
+    needs_approval = bool(form.requires_approval)
+
+    with transaction.atomic():
         submission = FormSubmission.objects.create(
             form=form,
             submitted_by=user if authenticated else None,
             submitter_name=name,
             submitter_email=email,
             data=cleaned,
-            task=task,
-            ticket=ticket,
+            status=(
+                FormSubmission.Status.PENDING if needs_approval
+                else FormSubmission.Status.APPROVED
+            ),
         )
         for field_id, file_obj in (uploads or {}).items():
             original_name = os.path.basename(
@@ -267,9 +290,6 @@ def create_submission(form, cleaned, user=None, uploads=None):
                 file_size=getattr(file_obj, 'size', 0) or 0,
                 content_type=(getattr(file_obj, 'content_type', '') or '')[:100],
             )
-        delivered = task or ticket
-        if delivered is not None:
-            from automation.queue import fire_automation_trigger
-
-            fire_automation_trigger(delivered, 'FORM_SUBMITTED')
+        if not needs_approval:
+            deliver_submission(submission, user)
         return submission

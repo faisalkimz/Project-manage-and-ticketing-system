@@ -127,7 +127,16 @@ const PublicForm = () => {
             <div className="min-h-screen bg-[#F6F7F9] flex items-center justify-center p-4">
                 <div className="w-full max-w-md bg-white border border-[#E3E6EB] rounded-lg p-8 text-center">
                     <CheckCircle2 size={34} className="mx-auto mb-3 text-emerald-600" />
-                    <h1 className="text-[17px] font-semibold text-[#1B1F27]">Thank you — your response was sent.</h1>
+                    <h1 className="text-[17px] font-semibold text-[#1B1F27]">
+                        {result.status === 'PENDING'
+                            ? 'Thank you — your response was sent for approval.'
+                            : 'Thank you — your response was sent.'}
+                    </h1>
+                    {result.status === 'PENDING' && (
+                        <p className="text-sm text-[#697180] mt-2">
+                            The team will create the {form?.target_type === 'TASK' ? 'task' : 'ticket'} after it is approved.
+                        </p>
+                    )}
                     {result.kind === 'TICKET' && result.ticket_number && (
                         <p className="text-sm text-[#697180] mt-2">
                             Ticket number: <span className="font-semibold text-[#1B1F27]">{result.ticket_number}</span>
@@ -167,6 +176,11 @@ const PublicForm = () => {
                 </div>
 
                 <form onSubmit={handleSubmit} className="p-6 space-y-4">
+                    {form.requires_approval && (
+                        <div className="px-3 py-2 rounded border border-[#E3E6EB] bg-[#FBFBFC] text-xs text-[#697180]">
+                            This form is reviewed before a task or ticket is created.
+                        </div>
+                    )}
                     {error && (
                         <div className="px-3 py-2 rounded border border-red-200 bg-red-50 text-red-700 text-xs">
                             {error}
@@ -291,10 +305,12 @@ const PublicForm = () => {
                         disabled={submitting}
                         className="w-full px-4 py-2.5 bg-[#3B54D6] hover:bg-[#3248b8] text-white rounded text-sm font-bold disabled:opacity-50"
                     >
-                        {submitting ? 'Sending...' : 'Submit'}
+                        {submitting ? 'Sending...' : form.requires_approval ? 'Submit for approval' : 'Submit'}
                     </button>
                     <p className="text-[11px] text-[#9AA2B1] text-center">
-                        Your answer creates a {form.target_type === 'TASK' ? 'task' : 'ticket'} for the team.
+                        {form.requires_approval
+                            ? 'Your answer goes to a reviewer first.'
+                            : `Your answer creates a ${form.target_type === 'TASK' ? 'task' : 'ticket'} for the team.`}
                     </p>
                 </form>
             </div>

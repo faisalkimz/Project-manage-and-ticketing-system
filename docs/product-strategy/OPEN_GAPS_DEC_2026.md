@@ -92,7 +92,7 @@ Priority values:
 | ID | Feature | Status | Evidence and gap | Priority |
 |---|---|---|---|---|
 | FM-01 | Form assignment and routing rules | Missing | Form has project and priority only. No assignee or routing rule field found. | P0 |
-| FM-02 | Approval step for form submissions | Partial | General Approvals exist for tasks, projects, documents and timesheets. No form-submission approval path found. | P1 |
+| FM-02 | Approval step for form submissions | Done | Forms can require approval before creating a task or ticket. Public submissions wait as pending without creating work. Form owners, company managers and admins can approve or reject pending submissions from Approvals or the form submissions list, with a decision note. Approval creates and links the task or ticket, rejects create no work, and submitters cannot decide their own submission. | P1 |
 | FM-03 | Form request categories and routing | Partial | Target type task or ticket and project selection exist. No dedicated request category routing. | P1 |
 
 ## K. Search, filtering and navigation
@@ -163,7 +163,7 @@ Priority values:
 - [x] DA-02 Personal, team and executive dashboards
 - [x] TR-01 Holidays in workload calculations
 - [x] TR-02 Over-allocation warnings
-- [ ] FM-02 Form submission approval
+- [x] FM-02 Form submission approval
 - [ ] FM-03 Form request categories
 - [x] SE-01 Saved filters
 - [ ] SE-02 Favourites page
@@ -223,4 +223,5 @@ Add one line for each feature when it is finished. Include the commit and the ch
 | 2026-12-23 | DA-01 | Added custom dashboard widget builder with metrics, bar, donut and number charts, color setup, saved layout load and backend config validation | f8b6be2 | Backend tests pass, frontend build passes, browser check done |
 | 2026-12-23 | DA-02 | Added separate personal, team and executive dashboard pages, scoped team and executive APIs, sidebar dashboard group and dashboard tabs | 520a5a5 | Backend tests pass, frontend build passes, browser check done |
 | 2026-12-23 | TR-01 | Added schedule and holiday capacity helper, holiday-adjusted timesheet checks, workload API and CSV capacity fields, all project members in project workload results, and holiday-aware workload UI | ee635b8 | Backend tests pass, frontend build passes, browser check done |
-| 2026-12-23 | TR-02 | Added logged hours, utilization and over-allocation flag to workload rows, plus clear over-allocation warnings in project workload cards and Reports workload view | uncommitted | Backend tests pass, frontend build passes, browser check done |
+| 2026-12-23 | TR-02 | Added logged hours, utilization and over-allocation flag to workload rows, plus clear over-allocation warnings in project workload cards and Reports workload view | 631526b | Backend tests pass, frontend build passes, browser check done |
+| 2026-12-23 | FM-02 | Added optional approval step for forms, pending submissions, submitter and manager decisions, form approval API and Approvals and Forms UI | uncommitted | Backend tests pass, frontend build passes, browser check done |
