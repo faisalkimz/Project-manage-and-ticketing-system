@@ -91,7 +91,7 @@ Priority values:
 
 | ID | Feature | Status | Evidence and gap | Priority |
 |---|---|---|---|---|
-| FM-01 | Form assignment and routing rules | Missing | Form has project and priority only. No assignee or routing rule field found. | P0 |
+| FM-01 | Form assignment and routing rules | Done | Forms now have a default assignee for new tasks and tickets. Request categories can route to their own assignee along with target, project and priority. The selected assignee is saved in the submission route snapshot, so pending approvals keep it after form edits. Assignees must be active users in the form owner's company. The form builder has assignee selectors, form cards show the assignee, and public form links do not reveal internal assignees. | P0 |
 | FM-02 | Approval step for form submissions | Done | Forms can require approval before creating a task or ticket. Public submissions wait as pending without creating work. Form owners, company managers and admins can approve or reject pending submissions from Approvals or the form submissions list, with a decision note. Approval creates and links the task or ticket, rejects create no work, and submitters cannot decide their own submission. | P1 |
 | FM-03 | Form request categories and routing | Done | Forms can define optional request categories. Each category sets a task or ticket target, task project and priority. Submitters pick a category on the public form, and each submission routes to that category's target, project and priority. Pending submissions save the chosen route at submit time, so later form edits do not change it. Forms without categories keep the existing route. Company project access checks apply to task categories. | P1 |
 
@@ -140,7 +140,7 @@ Priority values:
 ### P0 first
 - [x] WS-01 Multiple workspace switcher and workspace list
 - [x] CL-01 Real push notification delivery
-- [ ] FM-01 Form assignment and routing rules
+- [x] FM-01 Form assignment and routing rules
 - [ ] IN-06 Honest integration status on app cards
 - [ ] SQ-01 Full responsive and accessibility audit
 
@@ -232,3 +232,4 @@ Add one line for each feature when it is finished. Include the commit and the ch
 | 2026-12-24 | AI-04 | Added AI status endpoint, AI assistant fallback notice and top bar AI off badge | 1d42bc1 | Backend tests pass, frontend build passes, browser check done |
 | 2026-12-24 | SQ-02 | Added CSRF, XSS and injection security tests, source sink scans, search project_id validation and verification notes | 0097e51 | Security and search tests pass |
 | 2026-12-24 | CL-01 | Added web push subscription endpoints, VAPID delivery worker, scheduler job, service worker, Settings push controls and logout cleanup | 2b7700c | Backend tests pass, frontend build passes, real Chrome web push delivered |
+| 2026-12-24 | FM-01 | Added form default assignee, per-category assignee routing, saved route assignee snapshots, company checks and Forms UI assignee selectors | uncommitted | Backend tests pass, frontend build passes, browser check done |

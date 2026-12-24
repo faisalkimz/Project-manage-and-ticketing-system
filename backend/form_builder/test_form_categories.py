@@ -170,6 +170,7 @@ class FormCategoryRoutingTests(APITestCase):
             'target_type': 'TASK',
             'project': self.project.id,
             'priority': 'HIGH',
+            'assignee': None,
         })
         self.assertFalse(Task.objects.exists())
 

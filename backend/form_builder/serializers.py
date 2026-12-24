@@ -4,6 +4,8 @@ from rest_framework.exceptions import PermissionDenied
 from core_api.media import media_url
 from projects.access import can_access_project, can_write_project_tasks
 from projects.models import Project
+from users.directory import can_reach_user
+from users.models import User
 from .access import can_decide_form_submission
 from .models import Form, FormSubmission
 from .services import FIELD_TYPES
@@ -13,6 +15,7 @@ PRIORITIES = ('LOW', 'MEDIUM', 'HIGH', 'CRITICAL')
 
 class FormSerializer(serializers.ModelSerializer):
     project_name = serializers.CharField(source='project.name', read_only=True)
+    assignee_username = serializers.SerializerMethodField()
     created_by_username = serializers.CharField(source='created_by.username', read_only=True)
     submission_count = serializers.SerializerMethodField()
 
@@ -20,17 +23,40 @@ class FormSerializer(serializers.ModelSerializer):
         model = Form
         fields = [
             'id', 'name', 'description', 'target_type', 'project', 'project_name',
+            'assignee', 'assignee_username',
             'priority', 'categories', 'requires_approval', 'fields', 'is_active',
             'public_token', 'created_by', 'created_by_username', 'submission_count',
             'created_at', 'updated_at',
         ]
         read_only_fields = [
             'id', 'public_token', 'created_by', 'created_at', 'updated_at',
-            'submission_count',
+            'submission_count', 'assignee_username',
         ]
 
     def get_submission_count(self, obj):
         return obj.submissions.count()
+
+    def get_assignee_username(self, obj):
+        return obj.assignee.username if obj.assignee else ''
+
+    def _resolve_assignee(self, raw, auth_user):
+        """Return an active user from the caller's company, or None."""
+        if raw in (None, ''):
+            return None
+        if isinstance(raw, User):
+            user = raw
+            if not user.is_active:
+                raise ValueError('Choose an active assignee.')
+        else:
+            try:
+                user = User.objects.filter(pk=int(raw), is_active=True).first()
+            except (TypeError, ValueError):
+                user = None
+            if user is None:
+                raise ValueError('Choose a valid assignee.')
+        if auth_user is not None and not can_reach_user(auth_user, user):
+            raise ValueError('Choose a person from your company.')
+        return user
 
     def validate_name(self, value):
         value = (value or '').strip()
@@ -200,6 +226,15 @@ class FormSerializer(serializers.ModelSerializer):
                             {'categories': f'Category "{label}": you only have read access to that project.'}
                         )
 
+            assignee = None
+            if item.get('assignee') not in (None, ''):
+                try:
+                    assignee = self._resolve_assignee(item.get('assignee'), auth_user)
+                except ValueError as error:
+                    raise serializers.ValidationError(
+                        {'categories': f'Category "{label}": {error}'}
+                    )
+
             cid = str(item.get('id') or f'category_{index + 1}').strip()[:40]
             cid = cid or f'category_{index + 1}'
             if cid in seen_ids:
@@ -214,6 +249,7 @@ class FormSerializer(serializers.ModelSerializer):
                 'target_type': target,
                 'project': project.id if project else None,
                 'priority': priority,
+                'assignee': assignee.id if assignee else None,
             })
         return cleaned
 
@@ -248,6 +284,12 @@ class FormSerializer(serializers.ModelSerializer):
                     )
         else:
             attrs['project'] = None
+
+        if 'assignee' in attrs:
+            try:
+                attrs['assignee'] = self._resolve_assignee(attrs['assignee'], auth_user)
+            except ValueError as error:
+                raise serializers.ValidationError({'assignee': str(error)})
 
         raw_categories = attrs.get(
             'categories', getattr(instance, 'categories', []),

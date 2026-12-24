@@ -11,6 +11,7 @@ from projects.access import can_write_project_tasks
 from projects.models import Project, Task, TaskHistory, new_card_status
 from tickets.emails import send_ticket_created_email
 from tickets.models import Ticket
+from users.directory import people_you_can_reach
 
 from .models import Form, FormSubmission, FormUpload
 
@@ -223,6 +224,7 @@ def build_route(form, category=None):
         'target_type': target_type,
         'priority': chosen.get('priority') or form.priority,
         'project': project_id,
+        'assignee': chosen.get('assignee') or form.assignee_id,
     }
 
 
@@ -235,6 +237,11 @@ def create_deliverable(form, cleaned, user=None, route=None):
     route = route or build_route(form)
     target_type = route.get('target_type') or form.target_type
     priority = route.get('priority') or form.priority
+    assignee = None
+    if route.get('assignee'):
+        assignee = people_you_can_reach(form.created_by).filter(
+            pk=route['assignee'], is_active=True,
+        ).first()
 
     if target_type == Form.TargetType.TASK:
         project = None
@@ -255,6 +262,7 @@ def create_deliverable(form, cleaned, user=None, route=None):
             priority=priority,
             status=new_card_status(project),
             issue_type=Task.IssueType.TASK,
+            assigned_to=assignee,
         )
         TaskHistory.objects.create(
             task=task,
@@ -269,6 +277,7 @@ def create_deliverable(form, cleaned, user=None, route=None):
         description=description,
         priority=priority,
         submitted_by=actor,
+        assigned_to=assignee,
         guest_name='' if authenticated else name,
         guest_email=email if email else '',
         is_public=bool(not authenticated and email),

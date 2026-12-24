@@ -33,7 +33,7 @@ const errorMessage = (error, fallback = 'Something went wrong. Try again.') => {
     if (typeof data === 'string') return data;
     if (Array.isArray(data)) return data.join(' ');
     if (typeof data.detail === 'string') return data.detail;
-    for (const key of ['fields', 'name', 'project', 'priority', 'categories', 'category', 'data']) {
+    for (const key of ['fields', 'name', 'project', 'assignee', 'priority', 'categories', 'category', 'data']) {
         const value = data[key];
         if (Array.isArray(value)) return value.join(' ');
         if (typeof value === 'string') return value;
@@ -51,6 +51,7 @@ const emptyForm = () => ({
     description: '',
     target_type: 'TICKET',
     project: '',
+    assignee: '',
     priority: 'MEDIUM',
     categories: [],
     requires_approval: false,
@@ -63,6 +64,7 @@ const Forms = () => {
     const { confirm } = useConfirm();
     const [forms, setForms] = useState([]);
     const [projects, setProjects] = useState([]);
+    const [users, setUsers] = useState([]);
     const [loading, setLoading] = useState(true);
     const [modalOpen, setModalOpen] = useState(false);
     const [editing, setEditing] = useState(null);
@@ -93,6 +95,9 @@ const Forms = () => {
         api.get('/projects/projects/')
             .then((res) => setProjects((res.data || []).filter((p) => !p.is_template && !p.is_archived)))
             .catch(() => {});
+        api.get('/users/list/')
+            .then((res) => setUsers(res.data?.results || res.data || []))
+            .catch(() => {});
     }, []);
 
     const publicLink = (token) => `${window.location.origin}/f/${token}`;
@@ -121,12 +126,14 @@ const Forms = () => {
             description: item.description || '',
             target_type: item.target_type || 'TICKET',
             project: item.project ? String(item.project) : '',
+            assignee: item.assignee ? String(item.assignee) : '',
             priority: item.priority || 'MEDIUM',
             categories: (item.categories || []).map((category, index) => ({
                 id: category.id || `category_${index + 1}`,
                 label: category.label || '',
                 target_type: category.target_type || 'TASK',
                 project: category.project ? String(category.project) : '',
+                assignee: category.assignee ? String(category.assignee) : '',
                 priority: category.priority || 'MEDIUM',
             })),
             requires_approval: Boolean(item.requires_approval),
@@ -192,6 +199,7 @@ const Forms = () => {
                     label: '',
                     target_type: prev.target_type,
                     project: prev.project,
+                    assignee: '',
                     priority: prev.priority,
                 },
             ],
@@ -225,6 +233,7 @@ const Forms = () => {
             priority: form.priority,
             requires_approval: form.requires_approval,
             is_active: form.is_active,
+            assignee: form.assignee ? Number(form.assignee) : null,
             categories: (form.categories || []).map((category, index) => ({
                 id: category.id || `category_${index + 1}`,
                 label: (category.label || '').trim(),
@@ -233,6 +242,7 @@ const Forms = () => {
                 project: category.target_type === 'TASK' && category.project
                     ? Number(category.project)
                     : null,
+                assignee: category.assignee ? Number(category.assignee) : null,
             })),
             fields: form.fields.map((f) => {
                 const item = {
@@ -402,6 +412,7 @@ const Forms = () => {
                                     <span>Project: {item.project_name || 'Not set'}</span>
                                 )}
                                 <span>Priority: {item.priority}</span>
+                                <span>Assignee: {item.assignee_username || 'Unassigned'}</span>
                                 <span>{(item.fields || []).length} field{(item.fields || []).length === 1 ? '' : 's'}</span>
                                 {(item.categories || []).length > 0 && (
                                     <span>{(item.categories || []).length} categor{(item.categories || []).length === 1 ? 'y' : 'ies'}</span>
@@ -559,6 +570,23 @@ const Forms = () => {
                                 </div>
                             )}
 
+                            <div>
+                                <label className="block text-xs font-bold text-[#697180] uppercase mb-1">Default assignee</label>
+                                <select
+                                    value={form.assignee}
+                                    onChange={(e) => setForm({ ...form, assignee: e.target.value })}
+                                    className="w-full px-3 py-2 border border-[#E3E6EB] rounded text-sm focus:border-[#3B54D6] outline-none bg-white"
+                                >
+                                    <option value="">Unassigned</option>
+                                    {users.map((u) => (
+                                        <option key={u.id} value={String(u.id)}>{u.username}</option>
+                                    ))}
+                                </select>
+                                <p className="text-[11px] text-[#9AA2B1] mt-1">
+                                    New tasks and tickets go to this person unless a category assigns someone else.
+                                </p>
+                            </div>
+
                             <div className="border-t border-[#EEF0F4] pt-4">
                                 <div className="flex items-center justify-between mb-1">
                                     <h4 className="text-xs font-bold text-[#697180] uppercase">Request categories</h4>
@@ -571,7 +599,7 @@ const Forms = () => {
                                     </button>
                                 </div>
                                 <p className="text-[11px] text-[#9AA2B1] mb-2">
-                                    Optional. The submitter picks one category. Each category can route to its own task project, ticket or priority.
+                                    Optional. The submitter picks one category. Each category can route to its own task project, ticket, priority or assignee.
                                 </p>
                                 {(form.categories || []).length === 0 ? (
                                     <p className="text-[12px] text-[#697180]">
@@ -581,8 +609,8 @@ const Forms = () => {
                                     <div className="space-y-2">
                                         {(form.categories || []).map((category, index) => (
                                             <div key={category.id} className="p-2.5 rounded border border-[#E3E6EB] bg-[#FBFBFC]">
-                                                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
-                                                    <div className="sm:col-span-3">
+                                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 items-end">
+                                                    <div>
                                                         <label className="block text-[11px] font-semibold text-[#697180] mb-0.5">Label *</label>
                                                         <input
                                                             type="text"
@@ -593,7 +621,7 @@ const Forms = () => {
                                                             className="w-full px-2 py-1.5 border border-[#E3E6EB] rounded text-sm focus:border-[#3B54D6] outline-none bg-white"
                                                         />
                                                     </div>
-                                                    <div className="sm:col-span-2">
+                                                    <div>
                                                         <label className="block text-[11px] font-semibold text-[#697180] mb-0.5">Creates</label>
                                                         <select
                                                             value={category.target_type}
@@ -605,7 +633,7 @@ const Forms = () => {
                                                         </select>
                                                     </div>
                                                     {category.target_type === 'TASK' && (
-                                                        <div className="sm:col-span-3">
+                                                        <div>
                                                             <label className="block text-[11px] font-semibold text-[#697180] mb-0.5">Project *</label>
                                                             <select
                                                                 required
@@ -620,7 +648,20 @@ const Forms = () => {
                                                             </select>
                                                         </div>
                                                     )}
-                                                    <div className="sm:col-span-2">
+                                                    <div>
+                                                        <label className="block text-[11px] font-semibold text-[#697180] mb-0.5">Assignee</label>
+                                                        <select
+                                                            value={category.assignee || ''}
+                                                            onChange={(e) => updateCategory(index, { assignee: e.target.value })}
+                                                            className="w-full px-2 py-1.5 border border-[#E3E6EB] rounded text-sm focus:border-[#3B54D6] outline-none bg-white"
+                                                        >
+                                                            <option value="">Use form default</option>
+                                                            {users.map((u) => (
+                                                                <option key={u.id} value={String(u.id)}>{u.username}</option>
+                                                            ))}
+                                                        </select>
+                                                    </div>
+                                                    <div>
                                                         <label className="block text-[11px] font-semibold text-[#697180] mb-0.5">Priority</label>
                                                         <select
                                                             value={category.priority}
@@ -632,7 +673,7 @@ const Forms = () => {
                                                             ))}
                                                         </select>
                                                     </div>
-                                                    <div className="sm:col-span-2 flex justify-end">
+                                                    <div className="flex justify-end">
                                                         <button
                                                             type="button"
                                                             onClick={() => removeCategory(index)}
