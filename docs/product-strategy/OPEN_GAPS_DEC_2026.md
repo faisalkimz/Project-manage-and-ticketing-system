@@ -111,7 +111,7 @@ Priority values:
 |---|---|---|---|---|
 | IN-01 | Bitbucket integration | Blocked | Bitbucket Cloud removed its native issue tracker and Issues API on 20 Aug 2026 (CHANGE-3071). The issue-sync provider was removed; Bitbucket no longer appears in the connect form or Integrations page. Use Jira for issue tracking. | P2 |
 | IN-02 | Full Slack app sync | Partial | Incoming webhook sending remains. A saved Slack app token can now send messages to a channel through chat.postMessage, with backend and UI paths and tests. Full OAuth app sync (channels, events, refresh) is still missing. | P2 |
-| IN-03 | Microsoft Teams integration | Missing | No backend provider found. | P2 |
+| IN-03 | Microsoft Teams integration | Partial | Added a Teams incoming webhook delivery endpoint and UI form using an Adaptive Card payload. Full Teams app sync is not built. | P2 |
 | IN-04 | Google Drive integration | Missing | No backend provider found. | P2 |
 | IN-05 | Dropbox integration | Missing | No backend provider found. | P2 |
 | IN-06 | Honest integration status on app cards | Done | The Integrations tab is now App Tokens. GitHub, GitLab, Slack and Jira cards state that they save a token only and do not start a sync, import or message send. Cards show a Token saved or No token saved badge, and link to the real feature: GitHub and GitLab issue sync or Jira CSV import in Code Sync & Import, and the Slack incoming webhook section. The false claims of bi-directional Jira sync, encrypted OAuth credentials and automatic pipeline sync were removed. The OAuth API stores tokens and never returns them, with tests for token hiding, ownership and removal. | P0 |
@@ -238,3 +238,4 @@ Add one line for each feature when it is finished. Include the commit and the ch
 | 2026-12-24 | SE-05 | Added a shared Breadcrumbs component and breadcrumb trails on all main pages and detail pages, replacing one-off path text in the project header, portfolio page and workspace settings | 93a7a24 | Frontend build passes, browser check done |
 | 2026-12-24 | IN-01 | Removed Bitbucket issue-sync provider after confirming Bitbucket Cloud issue endpoints return 410 (CHANGE-3071); kept connection model for compatibility but sync now reports removal | 1eb486b | Backend tests pass, frontend build passes |
 | 2026-12-24 | IN-02 | Added Slack app token message delivery through chat.postMessage on the send-slack endpoint and in the Integrations UI, with saved-token and missing-token tests | 8355280 | Backend tests pass, frontend build passes |
+| 2026-12-24 | IN-03 | Added Microsoft Teams incoming webhook delivery endpoint and UI form using an Adaptive Card payload, with URL validation tests | 762c324 | Backend tests pass, frontend build passes |
