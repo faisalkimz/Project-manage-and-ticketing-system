@@ -41,6 +41,7 @@ const Sidebar = ({ isOpen, onClose, isMobile, onOpenSearch }) => {
             items: [
                 { name: 'Home', path: '/', icon: Home },
                 { name: 'My Tasks', path: '/my-tasks', icon: CheckSquare },
+                { name: 'Favourites', path: '/favourites', icon: Star },
                 { name: 'Inbox', path: '/notifications', icon: Inbox, badge: notifications.filter(n => !n.is_read).length },
                 { name: 'Projects', path: '/projects', icon: Briefcase },
                 { name: 'Tickets', path: '/tickets', icon: MessageSquare },

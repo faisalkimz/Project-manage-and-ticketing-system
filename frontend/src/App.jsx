@@ -35,6 +35,7 @@ import PublicPortal from './pages/PublicPortal';
 import Messages from './pages/Messages';
 import CustomDashboard from './pages/CustomDashboard';
 import Approvals from './pages/Approvals';
+import Favourites from './pages/Favourites';
 import Meetings from './pages/Meetings';
 import Epics from './pages/Epics';
 import InviteAccept from './pages/InviteAccept';
@@ -201,6 +202,7 @@ function App() {
             <Route path="dashboard/team" element={<ProtectedRoute><RoleDashboard mode="team" /></ProtectedRoute>} />
             <Route path="dashboard/executive" element={<ProtectedRoute><RoleDashboard mode="executive" /></ProtectedRoute>} />
             <Route path="my-tasks" element={<ProtectedRoute><MyTasks /></ProtectedRoute>} />
+            <Route path="favourites" element={<ProtectedRoute><Favourites /></ProtectedRoute>} />
             <Route path="projects" element={<ProtectedRoute><Projects /></ProtectedRoute>} />
             <Route path="projects/:id" element={<ProtectedRoute><ProjectDetails /></ProtectedRoute>} />
             <Route path="projects/:id/tasks/:taskId" element={<ProtectedRoute><ProjectDetails /></ProtectedRoute>} />

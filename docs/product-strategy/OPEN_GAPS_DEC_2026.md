@@ -100,7 +100,7 @@ Priority values:
 | ID | Feature | Status | Evidence and gap | Priority |
 |---|---|---|---|---|
 | SE-01 | Saved board, list and table filters | Done | Covered by VW-01. Board, list and table views now have a saved views bar with save, shared, default, reset and delete controls. Saved views restore board grouping, search, priority, type and assignee filters plus table search, status, priority and sort settings. Search and Jira saved views still work with company isolation. | P1 |
-| SE-02 | Unified favourites list | Partial | Project star, wiki pin, task and project watch exist. No single favourites page. | P1 |
+| SE-02 | Unified favourites list | Done | Added a Favourites page in the sidebar and `/api/projects/favourites/`. It lists visible starred projects, watched projects, watched tasks and pinned wiki pages in one place, with section filters and links to each item. Archived items and items outside the caller's company or project access stay hidden. Wiki links open the selected page in Knowledge. | P1 |
 | SE-03 | More keyboard shortcuts | Partial | Ctrl or Cmd plus K opens search. Few other shortcuts found. | P1 |
 | SE-04 | Quick task creation from command palette | Partial | AI workspace can propose task creation. No direct quick-create control in the command palette. | P1 |
 | SE-05 | Breadcrumbs on all main pages | Partial | Some headers show path text. Not consistent across all pages. | P2 |
@@ -166,7 +166,7 @@ Priority values:
 - [x] FM-02 Form submission approval
 - [x] FM-03 Form request categories
 - [x] SE-01 Saved filters
-- [ ] SE-02 Favourites page
+- [x] SE-02 Favourites page
 - [ ] SE-03 More keyboard shortcuts
 - [ ] SE-04 Quick task creation
 - [ ] AI-04 Clear AI fallback mode
@@ -226,3 +226,4 @@ Add one line for each feature when it is finished. Include the commit and the ch
 | 2026-12-23 | TR-02 | Added logged hours, utilization and over-allocation flag to workload rows, plus clear over-allocation warnings in project workload cards and Reports workload view | 631526b | Backend tests pass, frontend build passes, browser check done |
 | 2026-12-23 | FM-02 | Added optional approval step for forms, pending submissions, submitter and manager decisions, form approval API and Approvals and Forms UI | ae53874 | Backend tests pass, frontend build passes, browser check done |
 | 2026-12-24 | FM-03 | Added optional form request categories with per-category task or ticket target, project and priority routing, public category selection, submission category display and saved route snapshots for pending approvals | c7b2f36 | Backend tests pass, frontend build passes, browser check done |
+| 2026-12-24 | SE-02 | Added unified favourites API and page for starred projects, watched projects and tasks, and pinned wiki pages with visibility checks and wiki deep links | uncommitted | Backend tests pass, frontend build passes, browser check done |

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { 
     BookOpen, 
     FileText, 
@@ -46,6 +47,8 @@ const DOCUMENT_CATEGORIES = [
 const Knowledge = () => {
     const { showToast } = useToast();
     const { confirm } = useConfirm();
+    const [searchParams] = useSearchParams();
+    const requestedWikiSlug = searchParams.get('wiki');
     const [activeTab, setActiveTab] = useState('wiki'); // 'wiki' or 'documents'
     
     // Wiki states
@@ -120,7 +123,12 @@ const Knowledge = () => {
             const res = await api.get('/knowledge/wiki/');
             const pages = res.data.results || res.data || [];
             setWikiPages(pages);
-            if (pages.length > 0 && !selectedPage) {
+            const requested = requestedWikiSlug
+                ? pages.find((page) => page.slug === requestedWikiSlug)
+                : null;
+            if (requested) {
+                setSelectedPage(requested);
+            } else if (pages.length > 0 && !selectedPage) {
                 setSelectedPage(pages[0]);
             }
         } catch (err) {

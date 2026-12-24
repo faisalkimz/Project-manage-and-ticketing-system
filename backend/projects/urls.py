@@ -1,5 +1,6 @@
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
+from .favourites import FavouritesView
 from .views import (
     ProjectViewSet, TaskViewSet, TaskChecklistItemViewSet, TagViewSet, MilestoneViewSet,
     ProjectCategoryViewSet, PortfolioViewSet, ProgramViewSet,
@@ -37,5 +38,6 @@ router.register(r'scheduled-reports', ScheduledReportViewSet)
 
 
 urlpatterns = [
+    path('favourites/', FavouritesView.as_view(), name='favourites'),
     path('', include(router.urls)),
 ]
