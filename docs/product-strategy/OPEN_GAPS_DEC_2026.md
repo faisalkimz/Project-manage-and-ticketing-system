@@ -229,4 +229,4 @@ Add one line for each feature when it is finished. Include the commit and the ch
 | 2026-12-24 | SE-02 | Added unified favourites API and page for starred projects, watched projects and tasks, and pinned wiki pages with visibility checks and wiki deep links | 538dd54 | Backend tests pass, frontend build passes, browser check done |
 | 2026-12-24 | SE-03 | Added global keyboard shortcuts for search, shortcuts help and G then letter page navigation, with a shortcuts dialog and top bar help button | defd066 | Frontend build passes, browser check done |
 | 2026-12-24 | SE-04 | Added Quick create task form to the command palette with prefilled title, writable project picker and priority picker | 491fb1b | Frontend build passes, browser check done |
-| 2026-12-24 | AI-04 | Added AI status endpoint, AI assistant fallback notice and top bar AI off badge | uncommitted | Backend tests pass, frontend build passes, browser check done |
+| 2026-12-24 | AI-04 | Added AI status endpoint, AI assistant fallback notice and top bar AI off badge | 1d42bc1 | Backend tests pass, frontend build passes, browser check done |
