@@ -53,6 +53,51 @@ const getEventBadge = (eventValue) => {
     return found;
 };
 
+const ISSUE_SYNC_REAL = 'Connect a repository to a project in Code Sync & Import. Issues become tasks, and done state flows back to the issue.';
+
+const APP_TOOLS = [
+    {
+        id: 'github',
+        name: 'GitHub',
+        icon: <Github size={24} className="text-gray-900" />,
+        desc: 'Saves a GitHub access token on your account. This card does not start a sync.',
+        realLabel: 'Real issue sync',
+        real: ISSUE_SYNC_REAL,
+        tab: 'sync',
+        docUrl: 'https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app',
+    },
+    {
+        id: 'gitlab',
+        name: 'GitLab',
+        icon: <Gitlab size={24} className="text-orange-600" />,
+        desc: 'Saves a GitLab access token on your account. This card does not start a sync.',
+        realLabel: 'Real issue sync',
+        real: ISSUE_SYNC_REAL,
+        tab: 'sync',
+        docUrl: 'https://docs.gitlab.com/ee/integration/oauth_provider.html',
+    },
+    {
+        id: 'slack',
+        name: 'Slack',
+        icon: <Slack size={24} className="text-emerald-600" />,
+        desc: 'Saves a Slack token on your account. This card does not send messages.',
+        realLabel: 'Real message delivery',
+        real: 'Use a Slack incoming webhook in the Slack section below.',
+        anchor: 'slack-webhook',
+        docUrl: 'https://api.slack.com/authentication/oauth-v2',
+    },
+    {
+        id: 'jira',
+        name: 'Jira Software',
+        icon: <Trello size={24} className="text-blue-600" />,
+        desc: 'Saves a Jira token on your account. This card does not run an import or sync.',
+        realLabel: 'Real Jira support',
+        real: 'Jira CSV import in Code Sync & Import. It is import only, not two-way sync.',
+        tab: 'sync',
+        docUrl: 'https://developer.atlassian.com/cloud/jira/platform/oauth-2-3lo-apps/',
+    },
+];
+
 const Integrations = () => {
     const { showToast } = useToast();
     const { confirm } = useConfirm();
@@ -104,37 +149,6 @@ const Integrations = () => {
     const [newTokenName, setNewTokenName] = useState('');
     const [createdToken, setCreatedToken] = useState('');
     const [creatingToken, setCreatingToken] = useState(false);
-
-    const tools = [
-        { 
-            id: 'github', 
-            name: 'GitHub', 
-            icon: <Github size={24} className="text-gray-900" />, 
-            desc: 'Sync issues, pull requests, commit mentions, and branch deployments with tasks.',
-            docUrl: 'https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app'
-        },
-        { 
-            id: 'gitlab', 
-            name: 'GitLab', 
-            icon: <Gitlab size={24} className="text-orange-600" />, 
-            desc: 'DevOps CI/CD pipelines and issue tracker integration.',
-            docUrl: 'https://docs.gitlab.com/ee/integration/oauth_provider.html'
-        },
-        { 
-            id: 'slack', 
-            name: 'Slack', 
-            icon: <Slack size={24} className="text-emerald-600" />, 
-            desc: 'Send real-time alerts for sprint retros, SLA breaches, and tickets.',
-            docUrl: 'https://api.slack.com/authentication/oauth-v2'
-        },
-        { 
-            id: 'jira', 
-            name: 'Jira Software', 
-            icon: <Trello size={24} className="text-blue-600" />, 
-            desc: 'Bi-directional sync with Atlassian Jira projects and boards.',
-            docUrl: 'https://developer.atlassian.com/cloud/jira/platform/oauth-2-3lo-apps/'
-        },
-    ];
 
     useEffect(() => {
         fetchWebhooks();
@@ -222,12 +236,12 @@ const Integrations = () => {
                 access_token: connectToken.trim(),
                 scopes: 'read,write',
             });
-            showToast(`${connectAppModal.name} connected successfully!`, 'success');
+            showToast(`${connectAppModal.name} token saved. No sync started.`, 'success');
             setConnectAppModal(null);
             setConnectToken('');
             fetchConnectedApps();
         } catch (err) {
-            showToast(`Failed to connect ${connectAppModal.name}`, 'error');
+            showToast(`Failed to save ${connectAppModal.name} token`, 'error');
         } finally {
             setConnectingApp(false);
         }
@@ -235,20 +249,25 @@ const Integrations = () => {
 
     const handleDisconnectApp = async (tool) => {
         const confirmed = await confirm({
-            title: `Disconnect ${tool.name}`,
-            message: `Are you sure you want to disconnect ${tool.name}? Active credential tokens will be cleared.`,
-            confirmText: 'Disconnect',
+            title: `Remove ${tool.name} token`,
+            message: `Remove the saved ${tool.name} token from your account? Real sync and Slack webhook settings keep their own tokens and do not change.`,
+            confirmText: 'Remove token',
             cancelText: 'Cancel',
             isDanger: true,
         });
         if (!confirmed) return;
         try {
             await api.delete('/users/oauth/', { params: { provider: tool.id } });
-            showToast(`${tool.name} disconnected.`, 'info');
+            showToast(`${tool.name} token removed.`, 'info');
             fetchConnectedApps();
         } catch (err) {
-            showToast(`Failed to disconnect ${tool.name}`, 'error');
+            showToast(`Failed to remove ${tool.name} token`, 'error');
         }
+    };
+
+    const openRealTool = (tool) => {
+        if (tool.tab) return setActiveTab(tool.tab);
+        document.getElementById(tool.anchor)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     };
 
     const fetchWebhooks = async () => {
@@ -448,11 +467,11 @@ const Integrations = () => {
                     }`}
                 >
                     <Layers size={18} />
-                    <span>Connected Apps</span>
+                    <span>App Tokens</span>
                     <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
                         connectedApps.length > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'
                     }`}>
-                        {connectedApps.length > 0 ? `${connectedApps.length} Connected` : 'Configurable'}
+                        {connectedApps.length > 0 ? `${connectedApps.length} saved` : 'Token storage'}
                     </span>
                 </button>
 
@@ -683,21 +702,23 @@ const Integrations = () => {
                 </div>
             )}
 
-            {/* TAB 2: CONNECTED APPS */}
+            {/* TAB 2: APP TOKEN STORAGE */}
             {activeTab === 'apps' && (
                 <div className="space-y-6">
                     <div className="p-4 bg-blue-50 rounded-lg border border-blue-200 text-blue-900 flex items-start gap-3">
                         <Info size={20} className="text-[#3B54D6] shrink-0 mt-0.5" />
                         <div>
-                            <h3 className="font-bold text-sm">Direct OAuth & Personal Access Token Connections</h3>
+                            <h3 className="font-bold text-sm">App cards save a token only</h3>
                             <p className="text-xs text-blue-800 mt-1 leading-relaxed">
-                                Connect your organization's external tools with secure credentials. Credentials are encrypted and tied to your user account for automated pipeline sync and notifications.
+                                GitHub, GitLab, Slack and Jira cards below store an access token on your account. They do not start a sync, import or message send.
+                                Real issue sync and Jira CSV import are in Code Sync & Import. Real Slack messages use the incoming webhook below.
+                                Tokens are stored on the server and are not returned by the API.
                             </p>
                         </div>
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        {tools.map(tool => {
+                        {APP_TOOLS.map(tool => {
                             const connection = connectedApps.find(c => c.provider?.toLowerCase() === tool.id.toLowerCase());
                             const isConnected = Boolean(connection);
 
@@ -712,18 +733,28 @@ const Integrations = () => {
                                                 <h3 className="font-bold text-[#1B1F27] text-lg">{tool.name}</h3>
                                                 {isConnected ? (
                                                     <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 flex items-center gap-1">
-                                                        <CheckCircle2 size={11} /> Connected
+                                                        <CheckCircle2 size={11} /> Token saved
                                                     </span>
                                                 ) : (
                                                     <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
-                                                        Not Connected
+                                                        No token saved
                                                     </span>
                                                 )}
                                             </div>
                                             <p className="text-sm text-[#697180] mt-1.5 leading-relaxed">{tool.desc}</p>
+                                            <p className="text-xs text-[#4B5563] mt-2 leading-relaxed">
+                                                <span className="font-semibold text-[#1B1F27]">{tool.realLabel}:</span> {tool.real}
+                                            </p>
+                                            <button
+                                                type="button"
+                                                onClick={() => openRealTool(tool)}
+                                                className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[#3B54D6] hover:underline"
+                                            >
+                                                {tool.tab ? 'Open Code Sync & Import' : 'Go to Slack webhook'} <ExternalLink size={12} />
+                                            </button>
                                             {isConnected && connection.created_at && (
                                                 <p className="text-[11px] text-[#697180] mt-2 flex items-center gap-1">
-                                                    <Clock size={12} /> Connected on {new Date(connection.created_at).toLocaleDateString()}
+                                                    <Clock size={12} /> Token saved on {new Date(connection.created_at).toLocaleDateString()}
                                                 </p>
                                             )}
                                         </div>
@@ -744,14 +775,14 @@ const Integrations = () => {
                                                 onClick={() => handleDisconnectApp(tool)}
                                                 className="px-3.5 py-1.5 bg-white text-rose-600 hover:bg-rose-50 border border-rose-200 rounded-lg text-xs font-bold transition flex items-center gap-1.5"
                                             >
-                                                <Trash2 size={13} /> Disconnect
+                                                <Trash2 size={13} /> Remove token
                                             </button>
                                         ) : (
                                             <button
                                                 onClick={() => { setConnectAppModal(tool); setConnectToken(''); }}
                                                 className="px-3.5 py-1.5 bg-[#3B54D6] hover:bg-[#2E42B4] text-white rounded-lg text-xs font-bold transition flex items-center gap-1.5"
                                             >
-                                                <Plus size={13} /> Connect App
+                                                <Plus size={13} /> Save token
                                             </button>
                                         )}
                                     </div>
@@ -761,14 +792,21 @@ const Integrations = () => {
                     </div>
 
                     {/* Slack Notification Delivery Dispatcher */}
-                    <div className="bg-white p-6 rounded-lg border border-[#E3E6EB] shadow-sm space-y-4">
+                    <div id="slack-webhook" className="bg-white p-6 rounded-lg border border-[#E3E6EB] shadow-sm space-y-4">
                         <div className="flex items-center gap-3">
                             <div className="w-10 h-10 bg-emerald-50 text-emerald-600 rounded-lg flex items-center justify-center shrink-0">
                                 <Slack size={20} />
                             </div>
                             <div>
-                                <h3 className="font-bold text-[#1B1F27] text-sm">Slack Outbound Notification Delivery</h3>
-                                <p className="text-xs text-[#697180]">Send live messages to a Slack channel via Incoming Webhook URL.</p>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <h3 className="font-bold text-[#1B1F27] text-sm">Slack Outbound Notification Delivery</h3>
+                                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-700">
+                                        Working — sends real messages
+                                    </span>
+                                </div>
+                                <p className="text-xs text-[#697180] mt-0.5">
+                                    Send live messages to a Slack channel with an Incoming Webhook URL. This is the real Slack path. The Slack token card above does not send messages.
+                                </p>
                             </div>
                         </div>
                         <form
@@ -1242,8 +1280,8 @@ const Integrations = () => {
                             <div className="flex items-center gap-2">
                                 <div className="w-8 h-8 rounded-lg bg-[#F6F7F9] flex items-center justify-center">{connectAppModal.icon}</div>
                                 <div>
-                                    <h3 className="font-bold text-[#1B1F27] text-sm">Connect {connectAppModal.name}</h3>
-                                    <p className="text-[11px] text-[#697180]">{connectAppModal.category}</p>
+                                    <h3 className="font-bold text-[#1B1F27] text-sm">Save {connectAppModal.name} token</h3>
+                                    <p className="text-[11px] text-[#697180]">Token storage only — no sync starts</p>
                                 </div>
                             </div>
                             <button onClick={() => setConnectAppModal(null)} className="p-1 hover:bg-[#EEF0F4] rounded text-[#697180]">
@@ -1252,7 +1290,10 @@ const Integrations = () => {
                         </div>
                         <form onSubmit={handleConnectApp} className="p-6 space-y-4">
                             <p className="text-xs text-[#697180] leading-relaxed">
-                                Enter your Personal Access Token or OAuth API Key for <strong>{connectAppModal.name}</strong>. Credentials are encrypted and securely stored with your profile.
+                                This saves a personal access token for <strong>{connectAppModal.name}</strong> on your account. It does not start a sync, import or message send. The token is stored on the server and hidden from API responses.
+                            </p>
+                            <p className="text-xs text-[#4B5563] leading-relaxed">
+                                <strong>{connectAppModal.realLabel}:</strong> {connectAppModal.real}
                             </p>
                             <div>
                                 <label className="block text-xs font-bold text-[#697180] uppercase mb-1">
@@ -1281,7 +1322,7 @@ const Integrations = () => {
                                     disabled={connectingApp || !connectToken.trim()}
                                     className="px-4 py-2 bg-[#3B54D6] hover:bg-[#2E42B4] text-white rounded text-xs font-bold transition disabled:opacity-50"
                                 >
-                                    {connectingApp ? 'Connecting...' : 'Save & Connect'}
+                                    {connectingApp ? 'Saving...' : 'Save token'}
                                 </button>
                             </div>
                         </form>

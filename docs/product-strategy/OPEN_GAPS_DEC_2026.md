@@ -114,7 +114,7 @@ Priority values:
 | IN-03 | Microsoft Teams integration | Missing | No backend provider found. | P2 |
 | IN-04 | Google Drive integration | Missing | No backend provider found. | P2 |
 | IN-05 | Dropbox integration | Missing | No backend provider found. | P2 |
-| IN-06 | Honest integration status on app cards | Partial | GitHub, GitLab, Slack and Jira cards connect by storing an OAuth token. Real sync uses separate calendar and repository panels. Jira is import only, not bi-directional. | P0 |
+| IN-06 | Honest integration status on app cards | Done | The Integrations tab is now App Tokens. GitHub, GitLab, Slack and Jira cards state that they save a token only and do not start a sync, import or message send. Cards show a Token saved or No token saved badge, and link to the real feature: GitHub and GitLab issue sync or Jira CSV import in Code Sync & Import, and the Slack incoming webhook section. The false claims of bi-directional Jira sync, encrypted OAuth credentials and automatic pipeline sync were removed. The OAuth API stores tokens and never returns them, with tests for token hiding, ownership and removal. | P0 |
 
 ## M. AI capabilities
 
@@ -141,7 +141,7 @@ Priority values:
 - [x] WS-01 Multiple workspace switcher and workspace list
 - [x] CL-01 Real push notification delivery
 - [x] FM-01 Form assignment and routing rules
-- [ ] IN-06 Honest integration status on app cards
+- [x] IN-06 Honest integration status on app cards
 - [ ] SQ-01 Full responsive and accessibility audit
 
 ### P1 next
@@ -233,3 +233,4 @@ Add one line for each feature when it is finished. Include the commit and the ch
 | 2026-12-24 | SQ-02 | Added CSRF, XSS and injection security tests, source sink scans, search project_id validation and verification notes | 0097e51 | Security and search tests pass |
 | 2026-12-24 | CL-01 | Added web push subscription endpoints, VAPID delivery worker, scheduler job, service worker, Settings push controls and logout cleanup | 2b7700c | Backend tests pass, frontend build passes, real Chrome web push delivered |
 | 2026-12-24 | FM-01 | Added form default assignee, per-category assignee routing, saved route assignee snapshots, company checks and Forms UI assignee selectors | dc47240 | Backend tests pass, frontend build passes, browser check done |
+| 2026-12-24 | IN-06 | Made Integrations app cards honest about token-only storage, linked each card to its real sync, import or webhook feature, corrected false integration claims and added OAuth token API tests | uncommitted | Backend tests pass, frontend build passes, browser check done |

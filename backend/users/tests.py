@@ -694,3 +694,63 @@ class EnterpriseSettingsPermissionTests(APITestCase):
         self.assertEqual(self.org.name, 'Renamed Co')
         self.assertEqual(self.org.primary_color, '#222222')
         self.assertIn('sso_metadata', res.data)
+
+
+class OAuthTokenStorageTests(APITestCase):
+    """App cards store a token only; the API never returns the token."""
+
+    def setUp(self):
+        self.org = Enterprise.objects.create(name='Token Org', domain='token-org.test')
+        self.user = User.objects.create_user(
+            username='token_owner', email='owner@token-org.test',
+            password='Password123!', role='MEMBER', enterprise=self.org,
+        )
+        self.other = User.objects.create_user(
+            username='token_other', email='other@token-org.test',
+            password='Password123!', role='MEMBER', enterprise=self.org,
+        )
+
+    def test_saved_token_is_stored_but_never_returned(self):
+        self.client.force_authenticate(user=self.user)
+        res = self.client.post('/api/users/oauth/', {
+            'provider': 'GitHub',
+            'access_token': 'secret-gh-token',
+            'scopes': 'read,write',
+        }, format='json')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertNotIn('access_token', res.data)
+        self.assertNotIn('secret-gh-token', str(res.data))
+
+        connection = OAuthConnection.objects.get(user=self.user, provider='github')
+        self.assertEqual(connection.access_token, 'secret-gh-token')
+
+        listed = self.client.get('/api/users/oauth/')
+        self.assertEqual(len(listed.data), 1)
+        self.assertNotIn('access_token', listed.data[0])
+        self.assertNotIn('secret-gh-token', str(listed.data))
+
+    def test_other_users_cannot_see_or_remove_the_token(self):
+        OAuthConnection.objects.create(
+            user=self.user, provider='github', provider_user_id='github_1',
+            access_token='secret-gh-token', scopes='read',
+        )
+        self.client.force_authenticate(user=self.other)
+        self.assertEqual(self.client.get('/api/users/oauth/').data, [])
+        res = self.client.delete('/api/users/oauth/?provider=github')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertTrue(
+            OAuthConnection.objects.filter(user=self.user, provider='github').exists()
+        )
+
+    def test_remove_token_deletes_the_saved_row(self):
+        OAuthConnection.objects.create(
+            user=self.user, provider='jira', provider_user_id='jira_1',
+            access_token='secret-jira-token', scopes='read',
+        )
+        self.client.force_authenticate(user=self.user)
+        res = self.client.delete('/api/users/oauth/?provider=jira')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertTrue(res.data['deleted'])
+        self.assertFalse(
+            OAuthConnection.objects.filter(user=self.user, provider='jira').exists()
+        )
