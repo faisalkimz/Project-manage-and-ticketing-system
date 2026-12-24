@@ -345,7 +345,7 @@ const Trash = () => {
                     </div>
                 ) : errors[activeKey] ? (
                     <div className="empty-state">
-                        <p className="text-[13px] font-medium text-[#CF4E42]">
+                        <p className="text-[13px] font-medium text-[#B43E34]">
                             {errors[activeKey]}
                         </p>
                         <button
@@ -386,7 +386,7 @@ const Trash = () => {
                                         <p className="text-[13px] font-medium text-[#1B1F27] truncate">
                                             {activeType.title(item) || '(untitled)'}
                                         </p>
-                                        <p className="text-[11.5px] text-[#9AA2B1] truncate mt-0.5">
+                                        <p className="text-[11.5px] text-[#697180] truncate mt-0.5">
                                             {detail || 'No extra details'}
                                             {deletedFor && (
                                                 <>

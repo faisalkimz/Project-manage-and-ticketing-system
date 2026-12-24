@@ -25,7 +25,7 @@ export function MindMapView({ project, tasks, setSelectedTask }) {
                                                     </div>
                                                 ))}
                                                 {tasks.filter(t => t.status === statusKey).length === 0 && (
-                                                    <p className="text-[11px] text-[#9AA2B1] text-center py-2">No tasks</p>
+                                                    <p className="text-[11px] text-[#697180] text-center py-2">No tasks</p>
                                                 )}
                                             </div>
                                         </div>

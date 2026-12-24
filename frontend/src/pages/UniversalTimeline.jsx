@@ -281,7 +281,7 @@ const UniversalTimeline = () => {
                                                             <dl className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
                                                                 {Object.entries(event.details).map(([key, value]) => (
                                                                     <div key={key} className="flex gap-1 text-[11.5px] min-w-0">
-                                                                        <dt className="text-[#9AA2B1]">{key.replace(/_/g, ' ')}</dt>
+                                                                        <dt className="text-[#697180]">{key.replace(/_/g, ' ')}</dt>
                                                                         <dd className="text-[#697180] truncate max-w-[260px]">
                                                                             {detailValue(value)}
                                                                         </dd>

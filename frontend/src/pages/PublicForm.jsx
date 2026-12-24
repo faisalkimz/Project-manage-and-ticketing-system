@@ -226,7 +226,7 @@ const PublicForm = () => {
                                 {field.label}
                                 {field.required && <span className="text-red-500"> *</span>}
                                 {index === 0 && (
-                                    <span className="ml-1 normal-case font-normal text-[#9AA2B1]">
+                                    <span className="ml-1 normal-case font-normal text-[#697180]">
                                         (title)
                                     </span>
                                 )}
@@ -254,7 +254,7 @@ const PublicForm = () => {
                                         }}
                                         className="w-full px-3 py-2 border border-[#E3E6EB] rounded text-sm focus:border-[#3B54D6] outline-none bg-white file:mr-3 file:py-1 file:px-2 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-[#EAEDFB] file:text-[#3B54D6]"
                                     />
-                                    <p className="text-[11px] text-[#9AA2B1] mt-1">
+                                    <p className="text-[11px] text-[#697180] mt-1">
                                         One file, up to 50 MB. Documents, images, archives or text.
                                     </p>
                                 </div>
@@ -339,7 +339,7 @@ const PublicForm = () => {
                     >
                         {submitting ? 'Sending...' : form.requires_approval ? 'Submit for approval' : 'Submit'}
                     </button>
-                    <p className="text-[11px] text-[#9AA2B1] text-center">
+                    <p className="text-[11px] text-[#697180] text-center">
                         {form.requires_approval
                             ? 'Your answer goes to a reviewer first.'
                             : `Your answer creates a ${form.target_type === 'TASK' ? 'task' : 'ticket'} for the team.`}

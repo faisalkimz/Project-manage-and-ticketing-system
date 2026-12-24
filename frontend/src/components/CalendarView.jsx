@@ -101,9 +101,9 @@ const CalendarView = ({ tasks, onTaskClick }) => {
                         {currentDate.toLocaleDateString('default', { month: 'long', year: 'numeric' })}
                     </h2>
                     <div className="flex items-center bg-[#EEF0F4] h-8 rounded-sm p-0.5">
-                        <button onClick={prevMonth} className="px-2 h-full hover:bg-white rounded-sm text-[#4B5563] transition-colors"><ChevronLeft size={16} /></button>
+                        <button type="button" onClick={prevMonth} aria-label="Previous month" className="px-2 h-full hover:bg-white rounded-sm text-[#4B5563] transition-colors"><ChevronLeft size={16} /></button>
                         <button onClick={goToToday} className="px-3 h-full hover:bg-white rounded-sm text-xs font-bold text-[#4B5563] transition-colors mx-0.5">Today</button>
-                        <button onClick={nextMonth} className="px-2 h-full hover:bg-white rounded-sm text-[#4B5563] transition-colors"><ChevronRight size={16} /></button>
+                        <button type="button" onClick={nextMonth} aria-label="Next month" className="px-2 h-full hover:bg-white rounded-sm text-[#4B5563] transition-colors"><ChevronRight size={16} /></button>
                     </div>
                 </div>
                 <div className="flex items-center gap-4">

@@ -1,7 +1,7 @@
 const ProjectHeader = ({ AlertCircle, ChevronDown, Kanban, MoreHorizontal, Plus, Share2, Sparkles, Star, changeBackground, columns, copyBoardLink, handleAnalyzeProjectRisk, handleGenerateProjectSummary, handleOpenAiSuggest, handleToggleStar, id, isGeneratingProjectSummary, navigate, openSettings, printBoard, project, setImportFile, setImportResult, setIsTaskModalOpen, setShowImportModal, setShowMembersModal, setShowMoreMenu, setShowShareModal, setViewMode, showMoreMenu, tasks, user, viewMode }) => (
     <>
 <header className="px-4 md:px-6 pt-3 flex flex-col shrink-0 border-b border-[#E3E6EB] bg-white" style={{ borderTop: `3px solid ${project?.background_color || '#3B54D6'}` }}>
-                <div className="flex items-center gap-1.5 text-[12px] text-[#9AA2B1] mb-2">
+                <div className="flex items-center gap-1.5 text-[12px] text-[#697180] mb-2">
                     <span className="hover:text-[#3B54D6] cursor-pointer" onClick={() => navigate('/projects')}>Projects</span>
                     <ChevronDown size={14} className="rotate-[-90deg]" />
                     <span className="text-[#1B1F27] font-medium">{project.name}</span>
@@ -35,7 +35,7 @@ const ProjectHeader = ({ AlertCircle, ChevronDown, Kanban, MoreHorizontal, Plus,
                                     <Sparkles size={13} className="text-[#697180]" /> Plan sprint
                                 </button>
                             </div>
-                            <p className="text-[11px] text-[#9AA2B1]">Software project</p>
+                            <p className="text-[11px] text-[#697180]">Software project</p>
                         </div>
                     </div>
 
@@ -47,13 +47,13 @@ const ProjectHeader = ({ AlertCircle, ChevronDown, Kanban, MoreHorizontal, Plus,
                                 const count = tasks.filter(t => t.status === col.id).length;
                                 return (
                                     <div key={col.id} className="flex flex-col items-start whitespace-nowrap">
-                                        <span className="text-[10px] font-medium text-[#9AA2B1] leading-none mb-1">{col.title}</span>
+                                        <span className="text-[10px] font-medium text-[#697180] leading-none mb-1">{col.title}</span>
                                         <span className={`text-[13px] font-semibold tabular leading-none ${count > 0 ? 'text-[#1B1F27]' : 'text-[#C9CFD9]'}`}>{count}</span>
                                     </div>
                                 );
                             })}
                             <div className="flex flex-col items-start pl-4 border-l border-[#E3E6EB] whitespace-nowrap">
-                                <span className="text-[10px] font-medium text-[#9AA2B1] leading-none mb-1">Total</span>
+                                <span className="text-[10px] font-medium text-[#697180] leading-none mb-1">Total</span>
                                 <span className="text-[13px] font-semibold tabular text-[#1B1F27] leading-none">{tasks.length}</span>
                             </div>
                         </div>

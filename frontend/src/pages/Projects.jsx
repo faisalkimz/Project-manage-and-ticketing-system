@@ -44,7 +44,7 @@ const ProjectCard = ({ project, muted = false, allProjects, onToggleStar, onTogg
                     <h3 className="text-[13.5px] font-semibold text-[#1B1F27] truncate leading-tight group-hover:text-[#3B54D6] transition-colors">
                         {project.name}
                     </h3>
-                    <p className="text-[11.5px] text-[#9AA2B1] truncate mt-0.5 flex items-center gap-1">
+                    <p className="text-[11.5px] text-[#697180] truncate mt-0.5 flex items-center gap-1">
                         <VisIcon size={10} className="shrink-0" />
                         <span>{visible.label}</span>
                         {project.category_details && <><span>·</span><span className="truncate">{project.category_details.name}</span></>}
@@ -108,7 +108,7 @@ const ProjectCard = ({ project, muted = false, allProjects, onToggleStar, onTogg
                         </span>
                     ))}
                     {(project.members_details?.length || 0) > 3 && (
-                        <span className="w-5 h-5 rounded-full bg-[#F6F7F9] border-2 border-white text-[8px] font-semibold text-[#9AA2B1] flex items-center justify-center tabular">
+                        <span className="w-5 h-5 rounded-full bg-[#F6F7F9] border-2 border-white text-[8px] font-semibold text-[#697180] flex items-center justify-center tabular">
                             +{project.members_details.length - 3}
                         </span>
                     )}
@@ -309,7 +309,7 @@ const Projects = () => {
             {/* Toolbar */}
             <div className="flex flex-col lg:flex-row lg:items-center gap-3 mb-6">
                 <div className="relative w-full lg:max-w-xs">
-                    <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#9AA2B1]" />
+                    <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#697180]" />
                     <input
                         type="text"
                         placeholder="Filter by name or key"
@@ -341,6 +341,7 @@ const Projects = () => {
 
                 <div className="flex items-center gap-1.5 lg:ml-auto">
                     <select
+                        aria-label="Filter by visibility"
                         value={filterVisibility}
                         onChange={e => setFilterVisibility(e.target.value)}
                         className="h-6 pl-2 pr-6 text-[12px] font-medium text-[#4B5563] border border-[#E3E6EB] rounded bg-white focus:border-[#3B54D6]"
@@ -391,7 +392,7 @@ const Projects = () => {
                 <section className="mb-8">
                     <div className="flex items-center gap-2 mb-3">
                         <h2 className="text-[13px] font-semibold text-[#4B5563]">Templates</h2>
-                        <span className="text-[11px] text-[#9AA2B1] tabular">{templates.length}</span>
+                        <span className="text-[11px] text-[#697180] tabular">{templates.length}</span>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
                         {templates.map(tpl => (
@@ -413,9 +414,9 @@ const Projects = () => {
             {archived.length > 0 && (
                 <section>
                     <div className="flex items-center gap-2 mb-3">
-                        <Archive size={13} className="text-[#9AA2B1]" />
+                        <Archive size={13} className="text-[#697180]" />
                         <h2 className="text-[13px] font-semibold text-[#4B5563]">Archived</h2>
-                        <span className="text-[11px] text-[#9AA2B1] tabular">{archived.length}</span>
+                        <span className="text-[11px] text-[#697180] tabular">{archived.length}</span>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
                         {archived.map(project => (
@@ -442,7 +443,7 @@ const Projects = () => {
                             <div className="px-5 h-12 border-b border-[#E3E6EB] flex items-center justify-between">
                                 <div>
                                     <h3 className="text-[14px] font-semibold">New project</h3>
-                                    <p className="text-[11px] text-[#9AA2B1] -mt-0.5">You can change everything later in settings.</p>
+                                    <p className="text-[11px] text-[#697180] -mt-0.5">You can change everything later in settings.</p>
                                 </div>
                                 <button type="button" onClick={closeCreateModal}
                                     className="p-1 rounded hover:bg-[#F6F7F9] text-[#697180]">

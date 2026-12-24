@@ -238,7 +238,7 @@ const PortfolioReports = () => {
                             <p className="text-xs text-[#697180]">Tasks ({report.completed_tasks} done)</p>
                         </div>
                         <div className="bg-white border border-[#E3E6EB] rounded-lg p-4 shadow-sm">
-                            <Clock size={17} className="text-[#CF4E42] mb-2" />
+                            <Clock size={17} className="text-[#B43E34] mb-2" />
                             <p className="text-2xl font-bold text-[#1B1F27]">{report.overdue_tasks}</p>
                             <p className="text-xs text-[#697180]">Overdue</p>
                         </div>
@@ -322,7 +322,7 @@ const PortfolioReports = () => {
                                                                     {project.name}
                                                                 </p>
                                                                 {project.program_name && (
-                                                                    <p className="text-[11px] text-[#9AA2B1] truncate">{project.program_name}</p>
+                                                                    <p className="text-[11px] text-[#697180] truncate">{project.program_name}</p>
                                                                 )}
                                                             </div>
                                                         </Link>
@@ -347,11 +347,11 @@ const PortfolioReports = () => {
                                                                 {project.completion_rate || 0}%
                                                             </span>
                                                         </div>
-                                                        <p className="text-[10px] text-[#9AA2B1] mt-1">
+                                                        <p className="text-[10px] text-[#697180] mt-1">
                                                             {project.done_count} of {project.task_count} tasks
                                                         </p>
                                                     </td>
-                                                    <td className="px-5 py-3 text-sm font-semibold tabular text-[#CF4E42]">
+                                                    <td className="px-5 py-3 text-sm font-semibold tabular text-[#B43E34]">
                                                         {project.overdue_count}
                                                     </td>
                                                     <td className="px-5 py-3 text-sm text-[#697180] tabular">

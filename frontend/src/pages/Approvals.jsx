@@ -308,7 +308,7 @@ const WorkApprovals = ({ canCreate }) => {
 
             <div className="panel p-3 flex flex-wrap items-center gap-2">
                 <div className="relative w-full sm:w-64">
-                    <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#9AA2B1]" />
+                    <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#697180]" />
                     <input
                         type="text"
                         placeholder="Search approvals"
@@ -346,7 +346,7 @@ const WorkApprovals = ({ canCreate }) => {
                 </div>
             ) : error ? (
                 <div className="panel empty-state">
-                    <AlertCircle size={24} className="text-[#CF4E42] mb-2" />
+                    <AlertCircle size={24} className="text-[#B43E34] mb-2" />
                     <p className="text-[13px] font-medium text-[#1B1F27]">Approvals could not be loaded</p>
                     <p className="meta mt-1">{error}</p>
                     <button onClick={() => loadData(true)} className="btn btn-secondary mt-4">
@@ -414,7 +414,7 @@ const WorkApprovals = ({ canCreate }) => {
                                             {approval.kind === 'TASK' ? 'Task' : 'Project'}
                                         </span>
                                         {approval.task_key && (
-                                            <p className="text-[11px] text-[#9AA2B1] mt-1 tabular">{approval.task_key}</p>
+                                            <p className="text-[11px] text-[#697180] mt-1 tabular">{approval.task_key}</p>
                                         )}
                                     </td>
                                     <td className="px-4 py-3">
@@ -439,7 +439,7 @@ const WorkApprovals = ({ canCreate }) => {
                                                 <span className="text-[#1B1F27] font-medium">
                                                     {approval.decided_by_details.username}
                                                 </span>
-                                                <span className="block text-[11px] text-[#9AA2B1]">
+                                                <span className="block text-[11px] text-[#697180]">
                                                     {formatDate(approval.decided_at)}
                                                 </span>
                                                 {approval.decision_note && (
@@ -482,7 +482,7 @@ const WorkApprovals = ({ canCreate }) => {
                                                 </button>
                                             )}
                                             {!approval.can_decide && !approval.can_cancel && (
-                                                <span className="text-[11px] text-[#9AA2B1]">No action</span>
+                                                <span className="text-[11px] text-[#697180]">No action</span>
                                             )}
                                         </div>
                                     </td>
@@ -503,7 +503,7 @@ const WorkApprovals = ({ canCreate }) => {
                             <div className="px-5 h-12 border-b border-[#E3E6EB] flex items-center justify-between">
                                 <div>
                                     <h3 className="text-[14px] font-semibold">New approval request</h3>
-                                    <p className="text-[11px] text-[#9AA2B1] -mt-0.5">Ask a project manager or admin to review this item.</p>
+                                    <p className="text-[11px] text-[#697180] -mt-0.5">Ask a project manager or admin to review this item.</p>
                                 </div>
                                 <button type="button" onClick={() => setShowCreate(false)} className="p-1 rounded hover:bg-[#F6F7F9] text-[#697180]">
                                     <X size={16} />
@@ -602,7 +602,7 @@ const WorkApprovals = ({ canCreate }) => {
                                 <div className="flex items-start gap-2.5">
                                     {decision.action === 'approve'
                                         ? <CheckCircle2 size={18} className="text-[#2F9E63] mt-0.5 shrink-0" />
-                                        : <XCircle size={18} className="text-[#CF4E42] mt-0.5 shrink-0" />}
+                                        : <XCircle size={18} className="text-[#B43E34] mt-0.5 shrink-0" />}
                                     <div>
                                         <p className="text-[13px] font-medium text-[#1B1F27]">{decision.approval.title}</p>
                                         <p className="text-[11.5px] text-[#697180] mt-0.5">
@@ -765,7 +765,7 @@ const WeeklyTimesheets = () => {
                 </div>
             ) : error ? (
                 <div className="panel empty-state">
-                    <AlertCircle size={24} className="text-[#CF4E42] mb-2" />
+                    <AlertCircle size={24} className="text-[#B43E34] mb-2" />
                     <p className="text-[13px] font-medium text-[#1B1F27]">Timesheets could not be loaded</p>
                     <p className="meta mt-1">{error}</p>
                     <button onClick={() => load(true)} className="btn btn-secondary mt-4">
@@ -797,14 +797,14 @@ const WeeklyTimesheets = () => {
                                 <tr key={sheet.id} className="align-top hover:bg-[#FBFBFC]">
                                     <td className="px-4 py-3 whitespace-nowrap">
                                         <span className="font-medium text-[#1B1F27]">{formatWeek(sheet.week_start)}</span>
-                                        <span className="block text-[11px] text-[#9AA2B1]">to {formatWeek(sheet.week_end)}</span>
+                                        <span className="block text-[11px] text-[#697180]">to {formatWeek(sheet.week_end)}</span>
                                     </td>
                                     <td className="px-4 py-3 whitespace-nowrap">
                                         {sheet.user_details?.username || '—'}
                                     </td>
                                     <td className="px-4 py-3 whitespace-nowrap tabular">
                                         {((sheet.total_minutes || 0) / 60).toFixed(2)} h
-                                        <span className="block text-[11px] text-[#9AA2B1]">{sheet.entry_count} entries</span>
+                                        <span className="block text-[11px] text-[#697180]">{sheet.entry_count} entries</span>
                                     </td>
                                     <td className="px-4 py-3">
                                         <span className={`badge ${SHEET_STATUS_STYLE[sheet.status] || SHEET_STATUS_STYLE.DRAFT}`}>
@@ -820,7 +820,7 @@ const WeeklyTimesheets = () => {
                                                 <span className="text-[#1B1F27] font-medium">
                                                     {sheet.reviewed_by_details.username}
                                                 </span>
-                                                <span className="block text-[11px] text-[#9AA2B1]">
+                                                <span className="block text-[11px] text-[#697180]">
                                                     {formatDate(sheet.reviewed_at)}
                                                 </span>
                                                 {sheet.rejection_reason && (
@@ -849,7 +849,7 @@ const WeeklyTimesheets = () => {
                                                     </button>
                                                 </>
                                             ) : (
-                                                <span className="text-[11px] text-[#9AA2B1]">No action</span>
+                                                <span className="text-[11px] text-[#697180]">No action</span>
                                             )}
                                         </div>
                                     </td>
@@ -1023,7 +1023,7 @@ const DocumentApprovals = ({ canCreate }) => {
                 <div className="panel p-4"><SkeletonList items={3} /></div>
             ) : error ? (
                 <div className="panel empty-state">
-                    <AlertCircle size={24} className="text-[#CF4E42] mb-2" />
+                    <AlertCircle size={24} className="text-[#B43E34] mb-2" />
                     <p className="text-[13px] font-medium text-[#1B1F27]">Document approvals could not be loaded</p>
                     <p className="meta mt-1">{error}</p>
                     <button onClick={load} className="btn btn-secondary mt-4">
@@ -1054,7 +1054,7 @@ const DocumentApprovals = ({ canCreate }) => {
                                 <tr key={item.id} className="align-top hover:bg-[#FBFBFC]">
                                     <td className="px-4 py-3">
                                         <span className="font-medium text-[#1B1F27]">{item.document_title}</span>
-                                        <span className="block text-[11px] text-[#9AA2B1]">
+                                        <span className="block text-[11px] text-[#697180]">
                                             v{item.document_version || 1} · {item.document_category || 'Document'}
                                         </span>
                                         {item.document_file_url && (
@@ -1070,7 +1070,7 @@ const DocumentApprovals = ({ canCreate }) => {
                                     </td>
                                     <td className="px-4 py-3 whitespace-nowrap">
                                         {item.requested_by_details?.username || '—'}
-                                        <span className="block text-[11px] text-[#9AA2B1]">{formatDate(item.created_at)}</span>
+                                        <span className="block text-[11px] text-[#697180]">{formatDate(item.created_at)}</span>
                                     </td>
                                     <td className="px-4 py-3 text-[#697180] max-w-[200px]">{item.note || '—'}</td>
                                     <td className="px-4 py-3">
@@ -1084,7 +1084,7 @@ const DocumentApprovals = ({ canCreate }) => {
                                                 <span className="text-[#1B1F27] font-medium">
                                                     {item.decided_by_details.username}
                                                 </span>
-                                                <span className="block text-[11px] text-[#9AA2B1]">
+                                                <span className="block text-[11px] text-[#697180]">
                                                     {formatDate(item.decided_at)}
                                                 </span>
                                                 {item.decision_note && (
@@ -1134,7 +1134,7 @@ const DocumentApprovals = ({ canCreate }) => {
                                                 </button>
                                             )}
                                             {item.status !== 'PENDING' && (
-                                                <span className="text-[11px] text-[#9AA2B1]">Closed</span>
+                                                <span className="text-[11px] text-[#697180]">Closed</span>
                                             )}
                                         </div>
                                     </td>
@@ -1279,7 +1279,7 @@ const FormApprovals = () => {
                 </div>
             ) : error ? (
                 <div className="panel empty-state">
-                    <AlertCircle size={24} className="text-[#CF4E42] mb-2" />
+                    <AlertCircle size={24} className="text-[#B43E34] mb-2" />
                     <p className="text-[13px] font-medium text-[#1B1F27]">Form submissions could not be loaded</p>
                     <p className="meta mt-1">{error}</p>
                     <button onClick={() => load(true)} className="btn btn-secondary mt-4">
@@ -1310,7 +1310,7 @@ const FormApprovals = () => {
                                 <tr key={item.id} className="align-top hover:bg-[#FBFBFC]">
                                     <td className="px-4 py-3">
                                         <span className="font-medium text-[#1B1F27]">{item.form_name}</span>
-                                        <span className="block text-[11px] text-[#9AA2B1]">{formatDate(item.created_at)}</span>
+                                        <span className="block text-[11px] text-[#697180]">{formatDate(item.created_at)}</span>
                                     </td>
                                     <td className="px-4 py-3 max-w-[260px]">
                                         {item.category && (
@@ -1341,7 +1341,7 @@ const FormApprovals = () => {
                                         {item.decided_by_username ? (
                                             <>
                                                 <span className="text-[#1B1F27] font-medium">{item.decided_by_username}</span>
-                                                <span className="block text-[11px] text-[#9AA2B1]">{formatDate(item.decided_at)}</span>
+                                                <span className="block text-[11px] text-[#697180]">{formatDate(item.decided_at)}</span>
                                                 {item.decision_note && (
                                                     <span className="block mt-0.5">{item.decision_note}</span>
                                                 )}
@@ -1380,7 +1380,7 @@ const FormApprovals = () => {
                                                 </>
                                             )}
                                             {item.status === 'PENDING' && !item.can_decide && (
-                                                <span className="text-[11px] text-[#9AA2B1]">Waiting for reviewer</span>
+                                                <span className="text-[11px] text-[#697180]">Waiting for reviewer</span>
                                             )}
                                         </div>
                                     </td>
@@ -1409,10 +1409,10 @@ const Approvals = () => {
                 </div>
             </header>
 
-            <div className="flex gap-6 border-b border-[#E3E6EB] mb-5">
+            <div className="flex gap-6 border-b border-[#E3E6EB] mb-5 overflow-x-auto scrollbar-hide">
                 <button
                     onClick={() => setTab('work')}
-                    className={`pb-3 text-sm font-medium border-b-2 transition-colors ${
+                    className={`pb-3 text-sm font-medium border-b-2 transition-colors shrink-0 whitespace-nowrap ${
                         tab === 'work'
                             ? 'border-[#3B54D6] text-[#3B54D6]'
                             : 'border-transparent text-[#697180] hover:text-[#1B1F27]'
@@ -1422,7 +1422,7 @@ const Approvals = () => {
                 </button>
                 <button
                     onClick={() => setTab('timesheets')}
-                    className={`pb-3 text-sm font-medium border-b-2 transition-colors ${
+                    className={`pb-3 text-sm font-medium border-b-2 transition-colors shrink-0 whitespace-nowrap ${
                         tab === 'timesheets'
                             ? 'border-[#3B54D6] text-[#3B54D6]'
                             : 'border-transparent text-[#697180] hover:text-[#1B1F27]'
@@ -1434,7 +1434,7 @@ const Approvals = () => {
                 </button>
                 <button
                     onClick={() => setTab('documents')}
-                    className={`pb-3 text-sm font-medium border-b-2 transition-colors ${
+                    className={`pb-3 text-sm font-medium border-b-2 transition-colors shrink-0 whitespace-nowrap ${
                         tab === 'documents'
                             ? 'border-[#3B54D6] text-[#3B54D6]'
                             : 'border-transparent text-[#697180] hover:text-[#1B1F27]'
@@ -1446,7 +1446,7 @@ const Approvals = () => {
                 </button>
                 <button
                     onClick={() => setTab('forms')}
-                    className={`pb-3 text-sm font-medium border-b-2 transition-colors ${
+                    className={`pb-3 text-sm font-medium border-b-2 transition-colors shrink-0 whitespace-nowrap ${
                         tab === 'forms'
                             ? 'border-[#3B54D6] text-[#3B54D6]'
                             : 'border-transparent text-[#697180] hover:text-[#1B1F27]'
@@ -1459,7 +1459,7 @@ const Approvals = () => {
                 {canApproveTime && (
                     <button
                         onClick={() => setTab('time')}
-                        className={`pb-3 text-sm font-medium border-b-2 transition-colors ${
+                        className={`pb-3 text-sm font-medium border-b-2 transition-colors shrink-0 whitespace-nowrap ${
                             tab === 'time'
                                 ? 'border-[#3B54D6] text-[#3B54D6]'
                                 : 'border-transparent text-[#697180] hover:text-[#1B1F27]'

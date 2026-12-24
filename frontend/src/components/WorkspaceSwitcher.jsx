@@ -38,12 +38,12 @@ const WorkspaceSwitcher = () => {
                 <span className="text-[12.5px] font-medium truncate">
                     {active ? active.name : 'Workspaces'}
                 </span>
-                <ChevronDown size={13} className="shrink-0 text-[#9AA2B1]" />
+                <ChevronDown size={13} className="shrink-0 text-[#697180]" />
             </button>
 
             {open && (
                 <div className="absolute left-0 top-9 w-64 py-1 bg-white border border-[#E3E6EB] rounded shadow-[0_12px_28px_-8px_rgba(20,24,29,0.18)] z-50 animate-scale-in">
-                    <p className="px-3 pt-1 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.09em] text-[#9AA2B1]">
+                    <p className="px-3 pt-1 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.09em] text-[#697180]">
                         Your workspaces
                     </p>
                     {workspaces.length === 0 ? (

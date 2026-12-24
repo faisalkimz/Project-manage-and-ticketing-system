@@ -76,7 +76,7 @@ const ShortcutsModal = ({ onClose }) => (
                                         {item.keys.map((key, index) => (
                                             <span key={`${item.label}-${key}`} className="flex items-center gap-1">
                                                 {index > 0 && group.then && (
-                                                    <span className="text-[10px] text-[#9AA2B1]">then</span>
+                                                    <span className="text-[10px] text-[#697180]">then</span>
                                                 )}
                                                 <kbd className="kbd">{key}</kbd>
                                             </span>
@@ -87,7 +87,7 @@ const ShortcutsModal = ({ onClose }) => (
                         </div>
                     </section>
                 ))}
-                <p className="text-[11.5px] text-[#9AA2B1] border-t border-[#EEF0F4] pt-3">
+                <p className="text-[11.5px] text-[#697180] border-t border-[#EEF0F4] pt-3">
                     Shortcuts do not run while you type in a field.
                 </p>
             </div>

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useRef } from 'react';
+import React, { createContext, useContext, useState, useRef, useEffect } from 'react';
 import { AlertTriangle, Info, Trash2, X } from 'lucide-react';
 
 const ConfirmContext = createContext(null);
@@ -14,6 +14,20 @@ export const ConfirmProvider = ({ children }) => {
     });
 
     const resolverRef = useRef(null);
+    const previousFocusRef = useRef(null);
+
+    useEffect(() => {
+        if (!dialogState.isOpen) return undefined;
+        previousFocusRef.current = document.activeElement;
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape') handleCancel();
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => {
+            window.removeEventListener('keydown', onKeyDown);
+            if (previousFocusRef.current instanceof HTMLElement) previousFocusRef.current.focus();
+        };
+    }, [dialogState.isOpen]);
 
     const confirm = ({
         title = 'Are you sure?',
@@ -55,6 +69,8 @@ export const ConfirmProvider = ({ children }) => {
                         className="bg-white rounded-lg shadow-2xl border border-slate-200/90 max-w-md w-full p-6 space-y-4 animate-scale-in"
                         role="dialog"
                         aria-modal="true"
+                        aria-labelledby="confirm-dialog-title"
+                        aria-describedby="confirm-dialog-message"
                     >
                         <div className="flex items-start gap-3">
                             <div
@@ -71,16 +87,18 @@ export const ConfirmProvider = ({ children }) => {
                                 )}
                             </div>
                             <div className="flex-1 min-w-0">
-                                <h3 className="text-[15px] font-semibold text-slate-900 leading-snug">
+                                <h3 id="confirm-dialog-title" className="text-[15px] font-semibold text-slate-900 leading-snug">
                                     {dialogState.title}
                                 </h3>
-                                <p className="text-sm text-slate-500 mt-1.5 leading-relaxed">
+                                <p id="confirm-dialog-message" className="text-sm text-slate-500 mt-1.5 leading-relaxed">
                                     {dialogState.message}
                                 </p>
                             </div>
                             <button
+                                type="button"
                                 onClick={handleCancel}
-                                className="p-1 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition"
+                                aria-label="Close dialog"
+                                className="p-1 text-slate-500 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition"
                             >
                                 <X className="w-5 h-5" />
                             </button>

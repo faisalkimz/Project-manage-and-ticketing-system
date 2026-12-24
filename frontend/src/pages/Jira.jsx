@@ -550,7 +550,7 @@ const Jira = () => {
                                         {activeDropdown === col.id && (
                                             <div className="absolute right-0 top-full mt-1 bg-white border border-[#E3E6EB] shadow-xl rounded-sm py-1 z-50 w-40">
                                                 <button onClick={() => { handleRenameColumn(col.id); setActiveDropdown(null); }} className="w-full text-left px-3 py-2 text-sm text-[#1B1F27] hover:bg-[#F6F7F9]">Rename</button>
-                                                <button onClick={() => { handleDeleteColumn(col.id); setActiveDropdown(null); }} className="w-full text-left px-3 py-2 text-sm text-[#CF4E42] hover:bg-[#FBEAE7]">Delete</button>
+                                                <button onClick={() => { handleDeleteColumn(col.id); setActiveDropdown(null); }} className="w-full text-left px-3 py-2 text-sm text-[#B43E34] hover:bg-[#FBEAE7]">Delete</button>
                                             </div>
                                         )}
                                     </div>
@@ -754,7 +754,7 @@ const Jira = () => {
                                 <span>MB-{selectedTask.id}</span>
                             </div>
                             <div className="flex items-center gap-2">
-                                <button onClick={() => handleDeleteTask(selectedTask.id)} className="p-2 text-[#697180] hover:text-[#CF4E42] hover:bg-[#FBEAE7] rounded-sm transition-colors" title="Delete Issue">
+                                <button onClick={() => handleDeleteTask(selectedTask.id)} className="p-2 text-[#697180] hover:text-[#B43E34] hover:bg-[#FBEAE7] rounded-sm transition-colors" title="Delete Issue">
                                     <Trash2 size={18} />
                                 </button>
                                 <button onClick={() => setSelectedTask(null)} className="p-2 text-[#697180] hover:text-[#1B1F27] hover:bg-[#F6F7F9] rounded-sm transition-colors text-[#697180] hover:bg-[#F6F7F9]">

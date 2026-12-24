@@ -277,8 +277,8 @@ export function CollaborationView({ id, navigate, user, project, announcements, 
                                                             </div>
                                                         </div>
                                                         <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                                            <button className="p-1.5 hover:bg-[#EEF0F4] rounded text-[#697180]"><Edit2 size={14} /></button>
-                                                            <button className="p-1.5 hover:bg-[#FBEAE7] rounded text-[#C0442E]"><Trash2 size={14} /></button>
+                                                            <button type="button" aria-label="Edit comment" className="p-1.5 hover:bg-[#EEF0F4] rounded text-[#697180]"><Edit2 size={14} /></button>
+                                                            <button type="button" aria-label="Delete comment" className="p-1.5 hover:bg-[#FBEAE7] rounded text-[#C0442E]"><Trash2 size={14} /></button>
                                                         </div>
                                                     </div>
                                                     <div className="text-sm text-[#4B5563] leading-relaxed whitespace-pre-wrap">

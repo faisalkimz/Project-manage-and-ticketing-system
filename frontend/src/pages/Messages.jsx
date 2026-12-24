@@ -183,7 +183,7 @@ const Messages = () => {
                 <div className="px-4 pt-3 pb-1 text-[11px] font-bold uppercase text-[#697180] flex items-center gap-1">
                     <Hash size={12} /> Team chat
                 </div>
-                <p className="px-4 pb-1 text-[10px] text-[#9AA2B1]">Shared room for everyone in the workspace</p>
+                <p className="px-4 pb-1 text-[10px] text-[#697180]">Shared room for everyone in the workspace</p>
                 <div className="p-2 pt-1">
                     <button
                         onClick={() => { setMode('workspace'); setSelectedPeer(null); }}
@@ -206,12 +206,12 @@ const Messages = () => {
                         <Plus size={13} />
                     </button>
                 </div>
-                <p className="px-4 pb-1 text-[10px] text-[#9AA2B1]">Private 1:1 chats</p>
+                <p className="px-4 pb-1 text-[10px] text-[#697180]">Private 1:1 chats</p>
 
                 {showNewDm && (
                     <div className="mx-2 mb-2 p-2 bg-white border border-[#E3E6EB] rounded-lg shrink-0">
                         <div className="flex items-center gap-1.5 px-2 py-1.5 border border-[#E3E6EB] rounded mb-1.5">
-                            <Search size={12} className="text-[#9AA2B1] shrink-0" />
+                            <Search size={12} className="text-[#697180] shrink-0" />
                             <input
                                 autoFocus
                                 value={peopleSearch}
@@ -234,7 +234,7 @@ const Messages = () => {
                                     <span className="truncate">{person.username}</span>
                                 </button>
                             )) : (
-                                <p className="px-2 py-2 text-[11px] text-[#9AA2B1]">No teammates found.</p>
+                                <p className="px-2 py-2 text-[11px] text-[#697180]">No teammates found.</p>
                             )}
                         </div>
                     </div>
@@ -242,7 +242,7 @@ const Messages = () => {
 
                 <div className="flex-1 overflow-y-auto p-2 pt-1 space-y-1">
                     {users.length === 0 && (
-                        <p className="px-2 py-1 text-[11px] text-[#9AA2B1]">
+                        <p className="px-2 py-1 text-[11px] text-[#697180]">
                             No conversations yet. Click + to message a teammate.
                         </p>
                     )}

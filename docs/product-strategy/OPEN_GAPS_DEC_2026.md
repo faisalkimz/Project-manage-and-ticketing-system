@@ -129,7 +129,7 @@ Priority values:
 
 | ID | Feature | Status | Evidence and gap | Priority |
 |---|---|---|---|---|
-| SQ-01 | Full responsive and accessibility audit | Partial | Mobile nav and responsive classes exist. No full accessibility or device audit done. | P0 |
+| SQ-01 | Full responsive and accessibility audit | Done | Accessibility fixes: skip to main content link, labelled landmarks and navigation, `aria-current` on active links, `aria-label` on icon-only buttons and form controls, `aria-label` on the main toggle switches and unlabelled selects, named and described confirm dialog with Escape close and focus restore, toast live region, mobile drawer closes with Escape, and a darker text palette that passes WCAG AA contrast. Responsive fixes: Reports and Approvals tab bars scroll on small screens. Checked with axe-core (WCAG A/AA, no violations on the main pages at desktop width) and at 375 px width (no horizontal page overflow on the main pages). | P0 |
 | SQ-02 | Security verification for CSRF, XSS and injection | Done | Added automated security tests and source scans for CSRF, XSS and injection. Tests confirm CSRF middleware, token-only API auth, JSON/React escaping and safe ORM query handling with company isolation. Search now rejects a non-integer `project_id` with 400. Results and deployment check notes are in `docs/SECURITY_VERIFICATION_DEC_2026.md`. | P1 |
 | SQ-03 | Native mobile application | Missing | Responsive web and mobile navigation exist. No native app found. | P2 |
 
@@ -142,7 +142,7 @@ Priority values:
 - [x] CL-01 Real push notification delivery
 - [x] FM-01 Form assignment and routing rules
 - [x] IN-06 Honest integration status on app cards
-- [ ] SQ-01 Full responsive and accessibility audit
+- [x] SQ-01 Full responsive and accessibility audit
 
 ### P1 next
 - [x] WS-02 Workspace settings page
@@ -234,3 +234,4 @@ Add one line for each feature when it is finished. Include the commit and the ch
 | 2026-12-24 | CL-01 | Added web push subscription endpoints, VAPID delivery worker, scheduler job, service worker, Settings push controls and logout cleanup | 2b7700c | Backend tests pass, frontend build passes, real Chrome web push delivered |
 | 2026-12-24 | FM-01 | Added form default assignee, per-category assignee routing, saved route assignee snapshots, company checks and Forms UI assignee selectors | dc47240 | Backend tests pass, frontend build passes, browser check done |
 | 2026-12-24 | IN-06 | Made Integrations app cards honest about token-only storage, linked each card to its real sync, import or webhook feature, corrected false integration claims and added OAuth token API tests | c335b49 | Backend tests pass, frontend build passes, browser check done |
+| 2026-12-24 | SQ-01 | Added skip link, landmark and control labels, aria-current links, Escape and focus handling for dialogs and the mobile drawer, a toast live region, WCAG AA text contrast and scrollable tab bars on small screens | uncommitted | Frontend build passes, axe-core WCAG A/AA check passes on main pages, 375 px mobile overflow check passes |

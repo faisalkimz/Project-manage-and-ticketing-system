@@ -932,7 +932,7 @@ const Knowledge = () => {
                                             </button>
                                             <button
                                                 onClick={() => handleDeleteWiki(selectedPage.slug)}
-                                                className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg"
+                                                className="p-2 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg"
                                                 title="Delete article"
                                             >
                                                 <Trash2 size={16} />
@@ -1059,7 +1059,7 @@ const Knowledge = () => {
                                                 <ExternalLink size={11} className="shrink-0" />
                                             </a>
                                         ) : (
-                                            <p className="text-[11px] text-[#9AA2B1]">Not linked to a project or task.</p>
+                                            <p className="text-[11px] text-[#697180]">Not linked to a project or task.</p>
                                         )}
                                     </div>
 
@@ -1074,7 +1074,7 @@ const Knowledge = () => {
                                                 <Download size={14} /> Download
                                             </a>
                                         ) : (
-                                            <button disabled className="flex-1 py-2 bg-slate-50 text-slate-400 rounded-lg text-xs font-medium cursor-not-allowed">
+                                            <button disabled className="flex-1 py-2 bg-slate-50 text-slate-500 rounded-lg text-xs font-medium cursor-not-allowed">
                                                 No Attachment
                                             </button>
                                         )}
@@ -1127,7 +1127,7 @@ const Knowledge = () => {
                                         <button
                                             onClick={() => handleDeleteDoc(doc.id)}
                                             title="Delete document"
-                                            className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                                            className="p-2 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                                         >
                                             <Trash2 size={14} />
                                         </button>
@@ -1645,7 +1645,7 @@ const Knowledge = () => {
                                                             <Download size={13} /> Download
                                                         </a>
                                                     ) : (
-                                                        <span className="text-[11px] text-[#9AA2B1]">No file</span>
+                                                        <span className="text-[11px] text-[#697180]">No file</span>
                                                     )}
                                                     {!version.is_latest && version.file_url && (
                                                         <button
@@ -1939,7 +1939,7 @@ const Knowledge = () => {
                             <h3 className="text-sm font-bold text-[#1B1F27] flex items-center gap-2">
                                 <Shield size={16} className="text-[#3B54D6]" /> Permissions: {permDoc.title}
                             </h3>
-                            <button onClick={() => setPermDoc(null)} className="text-slate-400 hover:text-slate-600"><X size={18} /></button>
+                            <button onClick={() => setPermDoc(null)} className="text-slate-500 hover:text-slate-600"><X size={18} /></button>
                         </div>
 
                         <label className="flex items-center gap-2 cursor-pointer p-3 bg-slate-50 rounded-lg border">

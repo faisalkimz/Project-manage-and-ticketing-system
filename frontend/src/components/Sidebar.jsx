@@ -35,6 +35,15 @@ const Sidebar = ({ isOpen, onClose, isMobile, onOpenSearch }) => {
         document.documentElement.style.setProperty('--sidebar-width', collapsed ? '3.5rem' : '15rem');
     }, [collapsed]);
 
+    useEffect(() => {
+        if (!isMobile || !isOpen) return undefined;
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape') onClose();
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [isMobile, isOpen, onClose]);
+
     const groups = [
         {
             label: null,
@@ -189,16 +198,17 @@ const Sidebar = ({ isOpen, onClose, isMobile, onOpenSearch }) => {
         `group relative flex items-center gap-2.5 h-8 rounded px-2 text-[13px] transition-colors ${
             active
                 ? 'bg-white/[0.09] text-white'
-                : 'text-white/60 hover:bg-white/[0.055] hover:text-white/90'
+                : 'text-white/75 hover:bg-white/[0.055] hover:text-white/90'
         }`;
 
     return (
         <>
             {isMobile && isOpen && (
-                <div className="fixed inset-0 bg-[#14181D]/50 z-[90]" onClick={onClose} />
+                <div className="fixed inset-0 bg-[#14181D]/50 z-[90]" onClick={onClose} aria-hidden="true" />
             )}
 
             <aside
+                aria-label="Sidebar navigation"
                 className={[
                     'fixed left-0 top-0 bottom-0 z-[100] flex flex-col bg-[#14181D]',
                     'transition-[transform,width] duration-200',
@@ -221,7 +231,7 @@ const Sidebar = ({ isOpen, onClose, isMobile, onOpenSearch }) => {
                     {!collapsed && (
                         <button
                             onClick={isMobile ? onClose : () => setIsCollapsed(true)}
-                            className="ml-auto p-1 rounded text-white/40 hover:text-white hover:bg-white/10 transition-colors"
+                            className="ml-auto p-1 rounded text-white/65 hover:text-white hover:bg-white/10 transition-colors"
                             aria-label={isMobile ? 'Close menu' : 'Collapse sidebar'}
                         >
                             {isMobile ? <X size={15} /> : <Menu size={15} />}
@@ -232,7 +242,7 @@ const Sidebar = ({ isOpen, onClose, isMobile, onOpenSearch }) => {
                 {collapsed && (
                     <button
                         onClick={() => setIsCollapsed(false)}
-                        className="mx-auto mb-2 p-1 rounded text-white/40 hover:text-white hover:bg-white/10"
+                        className="mx-auto mb-2 p-1 rounded text-white/65 hover:text-white hover:bg-white/10"
                         aria-label="Expand sidebar"
                     >
                         <Menu size={15} />
@@ -243,7 +253,8 @@ const Sidebar = ({ isOpen, onClose, isMobile, onOpenSearch }) => {
                 <div className={collapsed ? 'px-1.5 pb-3' : 'px-2 pb-3'}>
                     <button
                         onClick={onOpenSearch}
-                        className={`flex items-center gap-2 h-8 rounded border border-white/[0.08] bg-white/[0.04] text-white/45 hover:bg-white/[0.08] hover:text-white/80 transition-colors ${
+                        aria-label={collapsed ? 'Search' : undefined}
+                        className={`flex items-center gap-2 h-8 rounded border border-white/[0.08] bg-white/[0.04] text-white/70 hover:bg-white/[0.08] hover:text-white/80 transition-colors ${
                             collapsed ? 'w-full justify-center' : 'w-full px-2'
                         }`}
                         title="Search (Ctrl K)"
@@ -252,7 +263,7 @@ const Sidebar = ({ isOpen, onClose, isMobile, onOpenSearch }) => {
                         {!collapsed && (
                             <>
                                 <span className="text-[12.5px]">Search</span>
-                                <span className="ml-auto text-[10px] font-medium text-white/30 tracking-wide">⌘K</span>
+                                <span className="ml-auto text-[10px] font-medium text-white/75 tracking-wide">⌘K</span>
                             </>
                         )}
                     </button>
@@ -265,12 +276,12 @@ const Sidebar = ({ isOpen, onClose, isMobile, onOpenSearch }) => {
                         return (
                             <div key={group.label || gi} className={gi > 0 ? 'mt-4' : ''}>
                                 {group.label && !collapsed && (
-                                    <p className="px-2 mb-1 text-[10px] font-semibold uppercase tracking-[0.09em] text-white/30">
+                                    <p className="px-2 mb-1 text-[10px] font-semibold uppercase tracking-[0.09em] text-white/75">
                                         {group.label}
                                     </p>
                                 )}
                                 {group.label && collapsed && <div className="mx-1.5 my-2 h-px bg-white/[0.08]" />}
-                                <nav className="space-y-px">
+                                <nav aria-label={group.label || 'Main'} className="space-y-px">
                                     {items.map((item) => {
                                         const active = isActive(item.path);
                                         return (
@@ -278,6 +289,8 @@ const Sidebar = ({ isOpen, onClose, isMobile, onOpenSearch }) => {
                                                 key={item.path}
                                                 to={item.path}
                                                 onClick={() => isMobile && onClose()}
+                                                aria-current={active ? 'page' : undefined}
+                                                aria-label={collapsed ? item.name : undefined}
                                                 className={`${linkClass(active)} ${collapsed ? 'justify-center px-0' : ''}`}
                                                 title={collapsed ? item.name : undefined}
                                             >
@@ -302,7 +315,7 @@ const Sidebar = ({ isOpen, onClose, isMobile, onOpenSearch }) => {
                     {/* Project context */}
                     {projectId && !collapsed && (
                         <div className="mt-4">
-                            <p className="px-2 mb-1 text-[10px] font-semibold uppercase tracking-[0.09em] text-white/30">
+                            <p className="px-2 mb-1 text-[10px] font-semibold uppercase tracking-[0.09em] text-white/75">
                                 Current project
                             </p>
                             <nav className="space-y-px">
@@ -313,7 +326,7 @@ const Sidebar = ({ isOpen, onClose, isMobile, onOpenSearch }) => {
                                         className={`flex items-center h-7 rounded px-2 pl-7 text-[12.5px] transition-colors ${
                                             projectTab === item.tab
                                                 ? 'text-white bg-white/[0.06]'
-                                                : 'text-white/45 hover:text-white/85 hover:bg-white/[0.04]'
+                                                : 'text-white/70 hover:text-white/85 hover:bg-white/[0.04]'
                                         }`}
                                     >
                                         {item.name}
@@ -326,7 +339,7 @@ const Sidebar = ({ isOpen, onClose, isMobile, onOpenSearch }) => {
                     {/* Favourites */}
                     {!collapsed && starredProjects.length > 0 && (
                         <div className="mt-4">
-                            <p className="px-2 mb-1 text-[10px] font-semibold uppercase tracking-[0.09em] text-white/30">
+                            <p className="px-2 mb-1 text-[10px] font-semibold uppercase tracking-[0.09em] text-white/75">
                                 Starred
                             </p>
                             <nav className="space-y-px">
@@ -334,7 +347,7 @@ const Sidebar = ({ isOpen, onClose, isMobile, onOpenSearch }) => {
                                     <Link
                                         key={proj.id}
                                         to={`/projects/${proj.id}`}
-                                        className="flex items-center gap-2 h-7 rounded px-2 text-[12.5px] text-white/50 hover:text-white/90 hover:bg-white/[0.04] transition-colors group"
+                                        className="flex items-center gap-2 h-7 rounded px-2 text-[12.5px] text-white/70 hover:text-white/90 hover:bg-white/[0.04] transition-colors group"
                                     >
                                         <span className="w-1.5 h-1.5 rounded-full bg-[#E8B33A]/70 shrink-0" />
                                         <span className="truncate">{proj.name}</span>
@@ -348,7 +361,7 @@ const Sidebar = ({ isOpen, onClose, isMobile, onOpenSearch }) => {
                     {/* Teams */}
                     {!collapsed && teams.length > 0 && (
                         <div className="mt-4">
-                            <p className="px-2 mb-1 text-[10px] font-semibold uppercase tracking-[0.09em] text-white/30">
+                            <p className="px-2 mb-1 text-[10px] font-semibold uppercase tracking-[0.09em] text-white/75">
                                 Teams
                             </p>
                             <nav className="space-y-px">
@@ -356,9 +369,9 @@ const Sidebar = ({ isOpen, onClose, isMobile, onOpenSearch }) => {
                                     <Link
                                         key={team.id}
                                         to={`/team`}
-                                        className="flex items-center gap-2 h-7 rounded px-2 text-[12.5px] text-white/50 hover:text-white/90 hover:bg-white/[0.04] transition-colors"
+                                        className="flex items-center gap-2 h-7 rounded px-2 text-[12.5px] text-white/70 hover:text-white/90 hover:bg-white/[0.04] transition-colors"
                                     >
-                                        <span className="w-4 h-4 rounded-[3px] bg-white/[0.07] text-white/50 text-[9px] font-semibold flex items-center justify-center shrink-0">
+                                        <span className="w-4 h-4 rounded-[3px] bg-white/[0.07] text-white/70 text-[9px] font-semibold flex items-center justify-center shrink-0">
                                             {team.name?.[0]?.toUpperCase()}
                                         </span>
                                         <span className="truncate">{team.name}</span>
@@ -374,6 +387,8 @@ const Sidebar = ({ isOpen, onClose, isMobile, onOpenSearch }) => {
                     <Link
                         to="/settings"
                         onClick={() => isMobile && onClose()}
+                        aria-current={isActive('/settings') ? 'page' : undefined}
+                        aria-label={collapsed ? 'Settings' : undefined}
                         className={`${linkClass(isActive('/settings'))} ${collapsed ? 'justify-center px-0' : ''} mb-1`}
                         title="Settings"
                     >
@@ -399,13 +414,14 @@ const Sidebar = ({ isOpen, onClose, isMobile, onOpenSearch }) => {
                                     <p className="text-[12.5px] font-medium text-white/90 truncate leading-tight">
                                         {user?.username || 'User'}
                                     </p>
-                                    <p className="text-[10.5px] text-white/35 truncate leading-tight">
+                                    <p className="text-[10.5px] text-white/65 truncate leading-tight">
                                         {user?.role?.replace(/_/g, ' ').toLowerCase() || 'viewer'}
                                     </p>
                                 </div>
                                 <button
                                     onClick={logout}
-                                    className="p-1 rounded text-white/35 hover:text-white hover:bg-white/10 transition-colors"
+                                    aria-label="Log out"
+                                    className="p-1 rounded text-white/65 hover:text-white hover:bg-white/10 transition-colors"
                                     title="Log out"
                                 >
                                     <LogOut size={14} />

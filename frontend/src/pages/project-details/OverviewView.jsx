@@ -192,7 +192,7 @@ export function OverviewView({ id, navigate, showToast, project, setProject, set
                                         <section>
                                             <div className="flex items-center justify-between mb-4">
                                                 <h3 className="text-xs font-bold text-[#697180] uppercase tracking-widest">Details</h3>
-                                                <button onClick={openSettings} className="p-1 hover:bg-[#F6F7F9] rounded text-[#697180]"><Edit2 size={14} /></button>
+                                                <button type="button" onClick={openSettings} aria-label="Edit project description" className="p-1 hover:bg-[#F6F7F9] rounded text-[#697180]"><Edit2 size={14} /></button>
                                             </div>
                                             <div className="space-y-4 text-sm bg-[#FBFBFC] border border-[#E3E6EB] p-4 rounded-sm">
                                                 <div className="flex justify-between items-center">

@@ -38,7 +38,7 @@ const StatCard = ({ label, value, hint, icon: Icon }) => (
             <Icon size={15} className="text-[#3B54D6] shrink-0" />
         </div>
         <p className="text-2xl font-semibold mt-2 tabular">{value}</p>
-        {hint && <p className="text-[11px] text-[#9AA2B1] mt-1">{hint}</p>}
+        {hint && <p className="text-[11px] text-[#697180] mt-1">{hint}</p>}
     </div>
 );
 
@@ -93,7 +93,7 @@ const WorkloadList = ({ rows }) => {
                                 style={{ width: `${Math.round((open / max) * 100)}%` }}
                             />
                         </div>
-                        <p className="text-[11px] text-[#9AA2B1] mt-1">
+                        <p className="text-[11px] text-[#697180] mt-1">
                             {row.total_points || 0} story points
                         </p>
                     </div>
@@ -134,7 +134,7 @@ const ProjectHealthList = ({ rows, emptyText = 'No projects in view.' }) => {
                                 {row.progress || 0}%
                             </span>
                         </div>
-                        <p className="text-[11px] text-[#9AA2B1] mt-1">
+                        <p className="text-[11px] text-[#697180] mt-1">
                             {row.completed_tasks || 0}/{row.total_tasks || 0} tasks · {row.overdue_tasks || 0} overdue
                         </p>
                     </Link>
@@ -294,7 +294,7 @@ const RoleDashboard = ({ mode }) => {
                                                     <p className="text-sm font-medium truncate">{risk.title}</p>
                                                     <p className="text-[11px] text-[#697180] truncate">{risk.project_name}</p>
                                                 </div>
-                                                <span className="text-xs font-semibold text-[#CF4E42] shrink-0">
+                                                <span className="text-xs font-semibold text-[#B43E34] shrink-0">
                                                     Score {risk.score}
                                                 </span>
                                             </Link>

@@ -49,7 +49,7 @@ const FavouriteRow = ({ to, icon: Icon, iconClass = 'text-[#697180]', dotColor, 
             <p className="text-[13px] font-medium text-[#1B1F27] truncate group-hover:text-[#3B54D6]">
                 {title}
             </p>
-            <p className="text-[11px] text-[#9AA2B1] truncate">{subtitle}</p>
+            <p className="text-[11px] text-[#697180] truncate">{subtitle}</p>
         </div>
         <ChevronRight size={14} className="text-[#C9CFD9] group-hover:text-[#697180] shrink-0" />
     </Link>
@@ -103,7 +103,7 @@ const Favourites = () => {
                 icon={CheckSquare}
                 title={(
                     <>
-                        {task.key && <span className="text-[#9AA2B1] mr-1.5">{task.key}</span>}
+                        {task.key && <span className="text-[#697180] mr-1.5">{task.key}</span>}
                         {task.title}
                     </>
                 )}
@@ -138,7 +138,7 @@ const Favourites = () => {
                 </div>
             ) : error ? (
                 <div className="panel empty-state">
-                    <AlertCircle size={24} className="text-[#CF4E42] mb-2" />
+                    <AlertCircle size={24} className="text-[#B43E34] mb-2" />
                     <p className="text-[13px] font-medium text-[#1B1F27]">Favourites could not be loaded</p>
                     <p className="meta mt-1">{error}</p>
                     <button onClick={load} className="btn btn-secondary mt-4">
@@ -180,7 +180,7 @@ const Favourites = () => {
                                     <h2 className="text-[12px] font-bold uppercase tracking-wide text-[#697180]">
                                         {item.label}
                                     </h2>
-                                    <span className="ml-auto text-[11px] font-semibold text-[#9AA2B1]">
+                                    <span className="ml-auto text-[11px] font-semibold text-[#697180]">
                                         {items.length}
                                     </span>
                                 </div>

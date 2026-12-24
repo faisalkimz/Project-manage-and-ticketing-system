@@ -63,7 +63,7 @@ const Signup = () => {
 
             {error && (
                 <div className="mt-5 flex items-start gap-2 rounded border border-[#F0C9C4] bg-[#FBEAE7] px-3 py-2.5">
-                    <AlertCircle size={14} className="text-[#CF4E42] mt-0.5 shrink-0" />
+                    <AlertCircle size={14} className="text-[#B43E34] mt-0.5 shrink-0" />
                     <p className="text-[12.5px] text-[#8F3A31]">{error}</p>
                 </div>
             )}
@@ -111,7 +111,7 @@ const Signup = () => {
                         <button
                             type="button"
                             onClick={() => setShowPassword(v => !v)}
-                            className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[#9AA2B1] hover:text-[#4B5563]"
+                            className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[#697180] hover:text-[#4B5563]"
                             aria-label={showPassword ? 'Hide password' : 'Show password'}
                         >
                             {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
@@ -147,7 +147,7 @@ const Signup = () => {
 
             <div className="my-5 flex items-center gap-3">
                 <div className="h-px flex-1 bg-[#E3E6EB]" />
-                <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#9AA2B1]">or</span>
+                <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#697180]">or</span>
                 <div className="h-px flex-1 bg-[#E3E6EB]" />
             </div>
 

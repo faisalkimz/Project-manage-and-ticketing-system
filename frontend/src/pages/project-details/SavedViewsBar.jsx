@@ -31,7 +31,7 @@ export default function SavedViewsBar() {
 
     return (
         <div className="px-4 md:px-6 py-2 bg-white border-b border-[#E3E6EB] flex flex-wrap items-center gap-2 text-xs">
-            <span className="flex items-center gap-1 text-[11px] font-medium text-[#9AA2B1]">
+            <span className="flex items-center gap-1 text-[11px] font-medium text-[#697180]">
                 <Bookmark size={12} /> Views
             </span>
             <select

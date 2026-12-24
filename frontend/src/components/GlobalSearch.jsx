@@ -196,12 +196,12 @@ const QuickTaskForm = ({ initialTitle, onCancel, onCreated }) => {
             <div className="flex items-center justify-between">
                 <div>
                     <h3 className="text-[13px] font-semibold text-[#1B1F27]">Quick create task</h3>
-                    <p className="text-[11.5px] text-[#9AA2B1]">Add a task without leaving the command palette.</p>
+                    <p className="text-[11.5px] text-[#697180]">Add a task without leaving the command palette.</p>
                 </div>
                 <button
                     type="button"
                     onClick={onCancel}
-                    className="p-1 rounded text-[#9AA2B1] hover:text-[#1B1F27] hover:bg-[#F6F7F9]"
+                    className="p-1 rounded text-[#697180] hover:text-[#1B1F27] hover:bg-[#F6F7F9]"
                     aria-label="Close quick create"
                 >
                     <X size={14} />
@@ -497,27 +497,36 @@ const GlobalSearch = ({ onClose }) => {
             <div className="fixed inset-0 bg-[#14181D]/45" onClick={onClose}></div>
 
             {/* Modal Dialog */}
-            <div className="relative w-full max-w-xl bg-white rounded-lg shadow-[0_24px_48px_-12px_rgba(20,24,29,0.28)] border border-[#E3E6EB] overflow-hidden flex flex-col max-h-[76vh] animate-scale-in">
+            <div
+                role="dialog"
+                aria-modal="true"
+                aria-label="Search workspace"
+                className="relative w-full max-w-xl bg-white rounded-lg shadow-[0_24px_48px_-12px_rgba(20,24,29,0.28)] border border-[#E3E6EB] overflow-hidden flex flex-col max-h-[76vh] animate-scale-in"
+            >
                 {/* Search Bar */}
                 <div className="flex items-center px-3.5 h-12 border-b border-[#E3E6EB] gap-2.5">
-                    <Search className="text-[#9AA2B1] shrink-0" size={16} />
+                    <Search className="text-[#697180] shrink-0" size={16} />
                     <input
                         ref={inputRef}
                         type="text"
+                        aria-label="Search projects, tasks, tickets, docs and people"
                         placeholder="Search projects, tasks, tickets, docs and people"
-                        className="flex-1 text-[#1B1F27] placeholder-[#9AA2B1] outline-none text-[14px] bg-transparent"
+                        className="flex-1 text-[#1B1F27] placeholder-[#697180] outline-none text-[14px] bg-transparent"
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
                     />
                     {loading && <Skeleton className="w-[15px] h-[15px] rounded-full shrink-0" />}
                     {supportsFilters && (
                         <button
+                            type="button"
                             onClick={() => setShowFilters(v => !v)}
+                            aria-label="Filter builder"
+                            aria-expanded={showFilters}
                             title="Filter builder"
                             className={`relative flex items-center gap-1 px-1.5 py-1 rounded text-[11px] font-medium transition-colors ${
                                 showFilters || activeConditions.length > 0
                                     ? 'bg-[#EAEDFB] text-[#3B54D6]'
-                                    : 'text-[#9AA2B1] hover:text-[#1B1F27] hover:bg-[#F6F7F9]'
+                                    : 'text-[#697180] hover:text-[#1B1F27] hover:bg-[#F6F7F9]'
                             }`}
                         >
                             <SlidersHorizontal size={13} />
@@ -528,17 +537,21 @@ const GlobalSearch = ({ onClose }) => {
                     )}
                     {showResultArea && (
                         <button
+                            type="button"
                             onClick={handleSaveSearch}
+                            aria-label="Save this search"
                             title="Save this search"
-                            className="p-1 text-[#9AA2B1] hover:text-[#1B1F27] rounded hover:bg-[#F6F7F9] transition-colors"
+                            className="p-1 text-[#697180] hover:text-[#1B1F27] rounded hover:bg-[#F6F7F9] transition-colors"
                         >
                             <Bookmark size={14} />
                         </button>
                     )}
                     {query && (
                         <button
+                            type="button"
                             onClick={() => setQuery('')}
-                            className="p-1 text-[#9AA2B1] hover:text-[#4B5563] rounded hover:bg-[#F6F7F9] transition-colors"
+                            aria-label="Clear search text"
+                            className="p-1 text-[#697180] hover:text-[#4B5563] rounded hover:bg-[#F6F7F9] transition-colors"
                         >
                             <X size={14} />
                         </button>
@@ -583,7 +596,7 @@ const GlobalSearch = ({ onClose }) => {
                                 {conditions.length > 0 && (
                                     <button
                                         onClick={() => setConditions([])}
-                                        className="text-[11px] text-[#9AA2B1] hover:text-[#4B5563] px-1"
+                                        className="text-[11px] text-[#697180] hover:text-[#4B5563] px-1"
                                     >
                                         Clear
                                     </button>
@@ -591,7 +604,7 @@ const GlobalSearch = ({ onClose }) => {
                             </div>
                         </div>
                         {conditions.length === 0 ? (
-                            <p className="text-[11.5px] text-[#9AA2B1]">
+                            <p className="text-[11.5px] text-[#697180]">
                                 Add a condition to filter {category === 'projects' ? 'projects' : category === 'tickets' ? 'tickets' : 'tasks'} with or without a search word.
                             </p>
                         ) : conditions.map((condition, index) => {
@@ -639,9 +652,11 @@ const GlobalSearch = ({ onClose }) => {
                                         />
                                     ))}
                                     <button
+                                        type="button"
                                         onClick={() => removeCondition(index)}
+                                        aria-label="Remove condition"
                                         title="Remove condition"
-                                        className="p-1 text-[#9AA2B1] hover:text-[#C0442E] rounded hover:bg-white"
+                                        className="p-1 text-[#697180] hover:text-[#C0442E] rounded hover:bg-white"
                                     >
                                         <X size={12} />
                                     </button>
@@ -673,7 +688,7 @@ const GlobalSearch = ({ onClose }) => {
                         </span>
                         <span className="min-w-0 flex-1">
                             <span className="block text-[12.5px] font-medium text-[#1B1F27]">Quick create task</span>
-                            <span className="block text-[11px] text-[#9AA2B1] truncate">
+                            <span className="block text-[11px] text-[#697180] truncate">
                                 {query.trim() ? `Use “${query.trim()}” as the task title` : 'Create a task without leaving the palette'}
                             </span>
                         </span>
@@ -684,12 +699,12 @@ const GlobalSearch = ({ onClose }) => {
                             {recentItems.length > 0 && (
                                 <div>
                                     <div className="flex items-center justify-between mb-2">
-                                        <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                                        <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
                                             Recent items
                                         </span>
                                         <button
                                             onClick={handleClearRecentItems}
-                                            className="text-[11px] text-slate-400 hover:text-slate-600"
+                                            className="text-[11px] text-slate-500 hover:text-slate-600"
                                         >
                                             Clear
                                         </button>
@@ -705,7 +720,7 @@ const GlobalSearch = ({ onClose }) => {
                                                     {getTypeIcon(item.item_type)}
                                                 </div>
                                                 <span className="text-[12.5px] text-[#1B1F27] truncate flex-1">{item.title}</span>
-                                                <span className="text-[10px] font-medium uppercase tracking-[0.06em] text-[#9AA2B1]">
+                                                <span className="text-[10px] font-medium uppercase tracking-[0.06em] text-[#697180]">
                                                     {item.item_type}
                                                 </span>
                                             </button>
@@ -715,7 +730,7 @@ const GlobalSearch = ({ onClose }) => {
                             )}
                             {savedSearches.length > 0 && (
                                 <div>
-                                    <span className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-2">
+                                    <span className="text-xs font-bold uppercase tracking-wider text-slate-500 block mb-2">
                                         Saved Searches
                                     </span>
                                     <div className="flex flex-wrap gap-2">
@@ -740,7 +755,7 @@ const GlobalSearch = ({ onClose }) => {
                             {recentSearches.length > 0 ? (
                                 <div>
                                     <div className="flex items-center justify-between mb-2">
-                                        <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                                        <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
                                             Recent Searches
                                         </span>
                                         <button
@@ -748,7 +763,7 @@ const GlobalSearch = ({ onClose }) => {
                                                 localStorage.removeItem('kimz_recent_searches');
                                                 setRecentSearches([]);
                                             }}
-                                            className="text-[11px] text-slate-400 hover:text-slate-600"
+                                            className="text-[11px] text-slate-500 hover:text-slate-600"
                                         >
                                             Clear
                                         </button>
@@ -760,7 +775,7 @@ const GlobalSearch = ({ onClose }) => {
                                                 onClick={() => setQuery(term)}
                                                 className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-xs font-medium rounded-lg transition"
                                             >
-                                                <Clock size={12} className="text-slate-400" />
+                                                <Clock size={12} className="text-slate-500" />
                                                 <span>{term}</span>
                                             </button>
                                         ))}
@@ -772,7 +787,7 @@ const GlobalSearch = ({ onClose }) => {
                                     <p className="text-[12.5px] text-[#697180]">
                                         Type at least two characters to search the workspace.
                                     </p>
-                                    <p className="text-[11.5px] text-[#9AA2B1] mt-1">
+                                    <p className="text-[11.5px] text-[#697180] mt-1">
                                         Or open the filter builder to search without a word.
                                     </p>
                                 </div>
@@ -802,18 +817,18 @@ const GlobalSearch = ({ onClose }) => {
                                             <h4 className="text-[13px] font-medium truncate text-[#1B1F27]">
                                                 {item.title}
                                             </h4>
-                                            <span className="text-[10px] font-medium uppercase tracking-[0.06em] text-[#9AA2B1]">
+                                            <span className="text-[10px] font-medium uppercase tracking-[0.06em] text-[#697180]">
                                                 {item.type}
                                             </span>
                                         </div>
                                         {item.preview && (
-                                            <p className="text-[11.5px] text-[#9AA2B1] truncate">
+                                            <p className="text-[11.5px] text-[#697180] truncate">
                                                 {item.preview}
                                             </p>
                                         )}
                                     </div>
                                     {activeIndex === index && (
-                                        <ArrowRight size={14} className="text-[#9AA2B1] shrink-0" />
+                                        <ArrowRight size={14} className="text-[#697180] shrink-0" />
                                     )}
                                 </button>
                             ))}
@@ -826,7 +841,7 @@ const GlobalSearch = ({ onClose }) => {
                             <p className="text-[12.5px] text-[#4B5563]">
                                 {query.trim().length >= 2 ? `No results for “${query}”` : 'No results for these filters'}
                             </p>
-                            <p className="text-[11.5px] text-[#9AA2B1] mt-0.5">Try another category or a shorter term.</p>
+                            <p className="text-[11.5px] text-[#697180] mt-0.5">Try another category or a shorter term.</p>
                         </div>
                     )}
                         </>
@@ -834,7 +849,7 @@ const GlobalSearch = ({ onClose }) => {
                 </div>
 
                 {/* Footer with Keyboard Hints */}
-                <div className="px-3.5 h-9 bg-[#FBFBFC] border-t border-[#E3E6EB] flex items-center justify-between text-[11px] text-[#9AA2B1]">
+                <div className="px-3.5 h-9 bg-[#FBFBFC] border-t border-[#E3E6EB] flex items-center justify-between text-[11px] text-[#697180]">
                     <div className="flex items-center gap-3">
                         <span className="flex items-center gap-1"><kbd className="kbd">↑↓</kbd> Navigate</span>
                         <span className="flex items-center gap-1"><kbd className="kbd">↵</kbd> Open</span>

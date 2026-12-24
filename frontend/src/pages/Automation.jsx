@@ -436,7 +436,7 @@ const Automation = () => {
                                     <div
                                         key={rule.id}
                                         className={`bg-white p-5 rounded border transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 ${
-                                            rule.is_active ? 'border-[#E3E6EB]' : 'border-slate-200 opacity-60 bg-slate-50'
+                                            rule.is_active ? 'border-[#E3E6EB]' : 'border-slate-200 bg-slate-50'
                                         }`}
                                     >
                                         <div className="space-y-2 flex-1 min-w-0">
@@ -480,8 +480,10 @@ const Automation = () => {
                                                 {rule.is_active ? 'Active' : 'Disabled'}
                                             </button>
                                             <button
+                                                type="button"
                                                 onClick={() => handleDeleteRule(rule.id)}
-                                                className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
+                                                aria-label={`Delete rule ${rule.name}`}
+                                                className="p-2 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
                                                 title="Delete rule"
                                             >
                                                 <Trash2 size={16} />

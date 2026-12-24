@@ -183,7 +183,7 @@ const WorkspaceSettings = () => {
             <div className="max-w-3xl mx-auto px-4 md:px-8 py-8">
                 <h1 className="text-[22px] font-semibold text-[#1B1F27]">Workspace settings</h1>
                 <div className="bg-white border border-[#E3E6EB] rounded p-12 text-center mt-6">
-                    <Building2 size={40} className="mx-auto mb-3 text-[#9AA2B1]" />
+                    <Building2 size={40} className="mx-auto mb-3 text-[#697180]" />
                     <h2 className="text-base font-semibold text-[#1B1F27]">No workspaces yet</h2>
                     <p className="text-sm text-[#697180] mt-1 mb-5">
                         Create a workspace first to change its settings.
@@ -299,7 +299,7 @@ const WorkspaceSettings = () => {
                                 maxLength={255}
                                 className="w-full h-9 px-3 rounded border border-[#D5D9E0] text-sm text-[#1B1F27] disabled:bg-[#F6F7F9] disabled:text-[#697180] focus:outline-none focus:border-[#3B54D6]"
                             />
-                            <span className="block text-[11px] text-[#9AA2B1] mt-1">
+                            <span className="block text-[11px] text-[#697180] mt-1">
                                 Lowercase letters, numbers and hyphens.
                             </span>
                         </label>
@@ -392,7 +392,7 @@ const WorkspaceSettings = () => {
                                         type="button"
                                         onClick={() => handleRemoveMember(member.id)}
                                         disabled={memberBusy}
-                                        className="p-1.5 rounded text-[#697180] hover:text-[#CF4E42] hover:bg-[#F6F7F9] disabled:opacity-40"
+                                        className="p-1.5 rounded text-[#697180] hover:text-[#B43E34] hover:bg-[#F6F7F9] disabled:opacity-40"
                                         title={`Remove ${member.username}`}
                                         aria-label={`Remove ${member.username}`}
                                     >

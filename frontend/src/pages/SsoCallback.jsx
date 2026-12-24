@@ -39,7 +39,7 @@ const SsoCallback = () => {
             {error ? (
                 <>
                     <div className="mt-5 flex items-start gap-2 rounded border border-[#F0C9C4] bg-[#FBEAE7] px-3 py-2.5">
-                        <AlertCircle size={14} className="text-[#CF4E42] mt-0.5 shrink-0" />
+                        <AlertCircle size={14} className="text-[#B43E34] mt-0.5 shrink-0" />
                         <p className="text-[12.5px] text-[#8F3A31]">{error}</p>
                     </div>
                     <Link to="/login" className="mt-5 inline-block text-[13px] font-medium text-[#3B54D6] hover:underline">

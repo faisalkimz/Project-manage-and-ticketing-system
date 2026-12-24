@@ -81,13 +81,13 @@ const Login = () => {
 
             {error && (
                 <div className="mt-5 flex items-start gap-2 rounded border border-[#F0C9C4] bg-[#FBEAE7] px-3 py-2.5">
-                    <AlertCircle size={14} className="text-[#CF4E42] mt-0.5 shrink-0" />
+                    <AlertCircle size={14} className="text-[#B43E34] mt-0.5 shrink-0" />
                     <p className="text-[12.5px] text-[#8F3A31]">{error}</p>
                 </div>
             )}
             {!error && ssoError && (
                 <div className="mt-5 flex items-start gap-2 rounded border border-[#F0C9C4] bg-[#FBEAE7] px-3 py-2.5">
-                    <AlertCircle size={14} className="text-[#CF4E42] mt-0.5 shrink-0" />
+                    <AlertCircle size={14} className="text-[#B43E34] mt-0.5 shrink-0" />
                     <p className="text-[12.5px] text-[#8F3A31]">{ssoError}</p>
                 </div>
             )}
@@ -164,12 +164,12 @@ const Login = () => {
                 <>
                     <div className="my-5 flex items-center gap-3">
                         <div className="h-px flex-1 bg-[#E3E6EB]" />
-                        <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#9AA2B1]">or</span>
+                        <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#697180]">or</span>
                         <div className="h-px flex-1 bg-[#E3E6EB]" />
                     </div>
 
                     <form onSubmit={handleSso} className="space-y-2">
-                        <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#9AA2B1]">Company single sign-on</p>
+                        <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#697180]">Company single sign-on</p>
                         <div className="flex gap-2">
                             <input
                                 id="sso-email"
@@ -190,7 +190,7 @@ const Login = () => {
 
                     <div className="my-4 flex items-center gap-3">
                         <div className="h-px flex-1 bg-[#E3E6EB]" />
-                        <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#9AA2B1]">or</span>
+                        <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#697180]">or</span>
                         <div className="h-px flex-1 bg-[#E3E6EB]" />
                     </div>
 

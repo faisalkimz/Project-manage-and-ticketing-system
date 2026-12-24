@@ -739,11 +739,11 @@ const TaskDetailModal = ({ BookmarkPlus, Check, CheckSquare, Clock, Copy, Flag, 
                                     {/* Dependencies and cross-project links */}
                                     <div>
                                         <h4 className="text-xs font-semibold text-[#697180] uppercase mb-1">Dependencies &amp; linked tasks</h4>
-                                        <p className="text-[10px] text-[#9AA2B1] mb-2">Link tasks in this board or in another project you can access.</p>
+                                        <p className="text-[10px] text-[#697180] mb-2">Link tasks in this board or in another project you can access.</p>
                                         <div className="space-y-2 mb-3">
                                             {selectedTask.dependencies_details?.map(dep => (
                                                 <div key={dep.id} className="flex items-center gap-3 p-2 bg-white border border-[#E3E6EB] rounded text-sm group hover:border-[#CF4E42] transition-colors">
-                                                    <GitMerge size={14} className="text-[#CF4E42] shrink-0" />
+                                                    <GitMerge size={14} className="text-[#B43E34] shrink-0" />
                                                     <div className="flex-1 min-w-0">
                                                         <p className="font-medium text-[#1B1F27] truncate">{dep.title}</p>
                                                         <p className="text-[10px] text-[#697180] uppercase truncate">
@@ -763,7 +763,7 @@ const TaskDetailModal = ({ BookmarkPlus, Check, CheckSquare, Clock, Copy, Flag, 
                                                     )}
                                                     <button
                                                         onClick={() => handleRemoveDependency(dep.id)}
-                                                        className="opacity-0 group-hover:opacity-100 p-1 hover:bg-red-50 text-[#697180] hover:text-[#CF4E42] rounded transition-all shrink-0"
+                                                        className="opacity-0 group-hover:opacity-100 p-1 hover:bg-red-50 text-[#697180] hover:text-[#B43E34] rounded transition-all shrink-0"
                                                         title="Remove link"
                                                     >
                                                         <X size={14} />
@@ -858,7 +858,7 @@ const TaskDetailModal = ({ BookmarkPlus, Check, CheckSquare, Clock, Copy, Flag, 
                                     {/* Task comments and activity */}
                                     <div>
                                         <h4 className="text-xs font-semibold text-[#697180] uppercase mb-1">Task comments &amp; activity</h4>
-                                        <p className="text-[10px] text-[#9AA2B1] mb-3">Comments stay with this task. Use project chat for team talk.</p>
+                                        <p className="text-[10px] text-[#697180] mb-3">Comments stay with this task. Use project chat for team talk.</p>
                                         <div className="flex gap-2 mb-3">
                                             <div className="w-8 h-8 rounded-full bg-[#E3E6EB] flex items-center justify-center text-xs font-semibold shrink-0">
                                                 {user.username[0].toUpperCase()}

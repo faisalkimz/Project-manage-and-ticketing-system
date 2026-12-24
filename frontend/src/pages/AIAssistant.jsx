@@ -215,7 +215,7 @@ const AIAssistant = () => {
 
                     {result.sources?.length > 0 && (
                         <div>
-                            <p className="text-[11px] font-bold uppercase tracking-wide text-[#9AA2B1] mb-2">
+                            <p className="text-[11px] font-bold uppercase tracking-wide text-[#697180] mb-2">
                                 Sources
                             </p>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">

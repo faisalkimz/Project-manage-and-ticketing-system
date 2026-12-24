@@ -16,7 +16,7 @@
     --ink-strong: #14181D;
     --ink-muted: #4B5563;
     --ink-subtle: #697180;
-    --ink-faint: #9AA2B1;
+    --ink-faint: #697180;
 
     --surface: #FFFFFF;
     --surface-sunken: #FBFBFC;
@@ -156,7 +156,7 @@
   /* ---- Forms ------------------------------------------------------------ */
   .trello-input,
   .field {
-    @apply w-full h-9 px-2.5 bg-white border border-[#D5D9E0] rounded text-[13px] text-[#1B1F27] placeholder:text-[#9AA2B1] transition-colors;
+    @apply w-full h-9 px-2.5 bg-white border border-[#D5D9E0] rounded text-[13px] text-[#1B1F27] placeholder:text-[#697180] transition-colors;
   }
   .trello-input:focus,
   .field:focus {
@@ -195,7 +195,7 @@
   .meta { @apply text-[12px] text-[#697180]; }
 
   .eyebrow {
-    @apply text-[11px] font-semibold uppercase tracking-[0.08em] text-[#9AA2B1];
+    @apply text-[11px] font-semibold uppercase tracking-[0.08em] text-[#697180];
   }
 
   .page {

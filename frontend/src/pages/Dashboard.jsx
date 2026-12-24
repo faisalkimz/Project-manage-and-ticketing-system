@@ -56,13 +56,13 @@ const dueLabel = (dateStr) => {
     const due = startOfDay(new Date(dateStr));
     const today = startOfDay(new Date());
     const diff = Math.round((due - today) / 86400000);
-    if (diff < 0) return { text: `${Math.abs(diff)}d overdue`, tone: 'text-[#CF4E42]' };
+    if (diff < 0) return { text: `${Math.abs(diff)}d overdue`, tone: 'text-[#B43E34]' };
     if (diff === 0) return { text: 'Today', tone: 'text-[#8A6218]' };
     if (diff === 1) return { text: 'Tomorrow', tone: 'text-[#697180]' };
     if (diff <= 7) return { text: `${diff}d`, tone: 'text-[#697180]' };
     return {
         text: due.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
-        tone: 'text-[#9AA2B1]',
+        tone: 'text-[#697180]',
     };
 };
 
@@ -77,13 +77,13 @@ const TaskRow = ({ task, project }) => {
                 ? <Circle size={13} className="text-[#3B54D6] shrink-0" fill="#3B54D6" fillOpacity={0.15} />
                 : <Circle size={13} className="text-[#C9CFD9] shrink-0" />}
             <span className="text-[13px] text-[#1B1F27] truncate flex-1 group-hover:text-[#3B54D6] transition-colors">
-                {task.key && <span className="text-[11px] text-[#9AA2B1] mr-1.5 tabular">{task.key}</span>}
+                {task.key && <span className="text-[11px] text-[#697180] mr-1.5 tabular">{task.key}</span>}
                 {task.title}
             </span>
             <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${PRIORITY_DOT[task.priority] || PRIORITY_DOT.MEDIUM}`}
                 title={`${(task.priority || 'MEDIUM').toLowerCase()} priority`} />
             {project && (
-                <span className="hidden sm:inline text-[11px] text-[#9AA2B1] tabular shrink-0 w-14 text-right truncate">
+                <span className="hidden sm:inline text-[11px] text-[#697180] tabular shrink-0 w-14 text-right truncate">
                     {project.key}
                 </span>
             )}
@@ -101,7 +101,7 @@ const TaskGroup = ({ title, list, tone, projectsById }) => {
         <div>
             <div className="flex items-center gap-2 px-4 h-8 bg-[#FBFBFC] border-y border-[#E3E6EB] first:border-t-0">
                 <span className={`text-[11px] font-semibold uppercase tracking-[0.06em] ${tone}`}>{title}</span>
-                <span className="text-[11px] text-[#9AA2B1] tabular">{list.length}</span>
+                <span className="text-[11px] text-[#697180] tabular">{list.length}</span>
             </div>
             {list.map(task => (
                 <TaskRow key={task.id} task={task} project={projectsById[task.project]} />
@@ -288,10 +288,10 @@ const Dashboard = () => {
                                 </div>
                             ) : (
                                 <div className="divide-y divide-transparent">
-                                    <TaskGroup title="Overdue" list={groups.overdue} tone="text-[#CF4E42]" projectsById={projectById} />
+                                    <TaskGroup title="Overdue" list={groups.overdue} tone="text-[#B43E34]" projectsById={projectById} />
                                     <TaskGroup title="Today" list={groups.today} tone="text-[#8A6218]" projectsById={projectById} />
                                     <TaskGroup title="Next 7 days" list={groups.week} tone="text-[#697180]" projectsById={projectById} />
-                                    <TaskGroup title="Later" list={groups.later.slice(0, 8)} tone="text-[#9AA2B1]" projectsById={projectById} />
+                                    <TaskGroup title="Later" list={groups.later.slice(0, 8)} tone="text-[#697180]" projectsById={projectById} />
                                 </div>
                             )}
                         </section>
@@ -324,7 +324,7 @@ const Dashboard = () => {
                                                 className="flex items-center gap-3 h-10 px-4 hover:bg-[#F6F7F9] transition-colors"
                                             >
                                                 <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${atRisk ? 'bg-[#CF4E42]' : 'bg-[#9AA2B1]'}`} />
-                                                <span className="text-[11px] text-[#9AA2B1] tabular w-20 shrink-0">
+                                                <span className="text-[11px] text-[#697180] tabular w-20 shrink-0">
                                                     {ticket.ticket_number || `#${ticket.id}`}
                                                 </span>
                                                 <span className="text-[13px] text-[#1B1F27] truncate flex-1">{ticket.title}</span>
@@ -366,7 +366,7 @@ const Dashboard = () => {
                                                     {' '}{actionLabel(log.action)}
                                                     {log.details?.title && <span className="text-[#1B1F27]"> · {log.details.title}</span>}
                                                 </p>
-                                                <span className="text-[11px] text-[#9AA2B1]">
+                                                <span className="text-[11px] text-[#697180]">
                                                     {log.timestamp ? new Date(log.timestamp).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}
                                                 </span>
                                             </div>
@@ -407,13 +407,13 @@ const Dashboard = () => {
                                                     <span className="text-[12.5px] font-medium text-[#1B1F27] truncate flex-1">
                                                         {project.name}
                                                     </span>
-                                                    <span className="text-[11px] text-[#9AA2B1] tabular shrink-0">{pct}%</span>
+                                                    <span className="text-[11px] text-[#697180] tabular shrink-0">{pct}%</span>
                                                 </div>
                                                 <div className="progress-track">
                                                     <div className="progress-fill" style={{ width: `${pct}%` }} />
                                                 </div>
                                                 <div className="flex items-center justify-between mt-1.5">
-                                                    <span className="text-[11px] text-[#9AA2B1] tabular">
+                                                    <span className="text-[11px] text-[#697180] tabular">
                                                         {stats.done || 0}/{stats.total || 0} tasks
                                                     </span>
                                                     <span className="flex -space-x-1">
@@ -446,7 +446,7 @@ const Dashboard = () => {
                         </section>
                     )}
 
-                    <div className="flex items-center gap-2 px-1 text-[11.5px] text-[#9AA2B1]">
+                    <div className="flex items-center gap-2 px-1 text-[11.5px] text-[#697180]">
                         <CalendarClock size={13} />
                         <span>Deadlines are based on each task's due date.</span>
                     </div>
@@ -481,7 +481,7 @@ const Dashboard = () => {
                                     />
                                     <span>
                                         <span className="block text-[12.5px] font-medium text-[#1B1F27]">{item.label}</span>
-                                        <span className="block text-[11.5px] text-[#9AA2B1]">{item.desc}</span>
+                                        <span className="block text-[11.5px] text-[#697180]">{item.desc}</span>
                                     </span>
                                 </label>
                             ))}

@@ -399,7 +399,7 @@ const Team = () => {
                                                                 <div className="p-2">
                                                                     <button
                                                                         onClick={() => handleToggleUserStatus(user.id, user.is_active)}
-                                                                        className="w-full text-left px-2 py-1.5 text-xs text-[#CF4E42] hover:bg-[#FAF0D3] rounded-[3px] font-medium"
+                                                                        className="w-full text-left px-2 py-1.5 text-xs text-[#B43E34] hover:bg-[#FAF0D3] rounded-[3px] font-medium"
                                                                     >
                                                                         {user.is_active ? 'Deactivate User' : 'Activate User'}
                                                                     </button>

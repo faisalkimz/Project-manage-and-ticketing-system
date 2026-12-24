@@ -536,7 +536,7 @@ const Integrations = () => {
                         </div>
                     ) : webhooks.length === 0 ? (
                         <div className="bg-white p-12 rounded-lg border-2 border-dashed border-[#E3E6EB] text-center">
-                            <WebhookIcon size={44} className="mx-auto mb-3 text-slate-400" />
+                            <WebhookIcon size={44} className="mx-auto mb-3 text-slate-500" />
                             <h3 className="text-[15px] font-semibold text-[#1B1F27]">No active webhooks configured</h3>
                             <p className="text-sm text-[#697180] mt-1 max-w-md mx-auto">
                                 Register an endpoint URL to receive real-time JSON payloads for tasks, tickets, and automated workflow triggers.
@@ -592,7 +592,7 @@ const Integrations = () => {
                                                             <button
                                                                 type="button"
                                                                 onClick={() => handleCopyUrl(wh.url, wh.id)}
-                                                                className="p-1 text-slate-400 hover:text-slate-700 transition-colors"
+                                                                className="p-1 text-slate-500 hover:text-slate-700 transition-colors"
                                                                 title="Copy endpoint URL"
                                                             >
                                                                 {copiedUrlId === wh.id ? <Check size={14} className="text-emerald-600" /> : <Copy size={14} />}
@@ -1056,7 +1056,7 @@ const Integrations = () => {
                             {/* Secret Token */}
                             <div>
                                 <label className="block text-xs font-bold text-[#697180] uppercase tracking-wider mb-1">
-                                    Secret Token <span className="text-slate-400 font-normal lowercase">(optional)</span>
+                                    Secret Token <span className="text-slate-500 font-normal lowercase">(optional)</span>
                                 </label>
                                 <div className="relative">
                                     <input
@@ -1069,7 +1069,7 @@ const Integrations = () => {
                                     <button
                                         type="button"
                                         onClick={() => setShowSecret(!showSecret)}
-                                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
+                                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-600 p-1"
                                     >
                                         {showSecret ? <EyeOff size={15} /> : <Eye size={15} />}
                                     </button>

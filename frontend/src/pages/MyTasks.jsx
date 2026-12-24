@@ -43,23 +43,23 @@ const unwrapList = (response) => {
 };
 
 const dueLabel = (dateStr, done) => {
-    if (!dateStr) return { text: 'No due date', tone: 'text-[#9AA2B1]' };
+    if (!dateStr) return { text: 'No due date', tone: 'text-[#697180]' };
     const due = startOfDay(dateStr);
     const today = startOfDay(new Date());
     const diff = Math.round((due - today) / 86400000);
     if (done) {
         return {
             text: due.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
-            tone: 'text-[#9AA2B1]',
+            tone: 'text-[#697180]',
         };
     }
-    if (diff < 0) return { text: `${Math.abs(diff)}d overdue`, tone: 'text-[#CF4E42]' };
+    if (diff < 0) return { text: `${Math.abs(diff)}d overdue`, tone: 'text-[#B43E34]' };
     if (diff === 0) return { text: 'Today', tone: 'text-[#8A6218]' };
     if (diff === 1) return { text: 'Tomorrow', tone: 'text-[#697180]' };
     if (diff <= 7) return { text: `${diff}d`, tone: 'text-[#697180]' };
     return {
         text: due.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
-        tone: 'text-[#9AA2B1]',
+        tone: 'text-[#697180]',
     };
 };
 
@@ -83,20 +83,20 @@ const TaskRow = ({ row }) => {
             <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 min-w-0">
                     {task.key && (
-                        <span className="text-[11px] text-[#9AA2B1] tabular shrink-0">{task.key}</span>
+                        <span className="text-[11px] text-[#697180] tabular shrink-0">{task.key}</span>
                     )}
                     <span className={`text-[13px] truncate group-hover:text-[#3B54D6] transition-colors ${
-                        done ? 'line-through text-[#9AA2B1]' : 'text-[#1B1F27]'
+                        done ? 'line-through text-[#697180]' : 'text-[#1B1F27]'
                     }`}>
                         {task.title}
                     </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
-                    <span className="text-[11px] text-[#9AA2B1] truncate">
+                    <span className="text-[11px] text-[#697180] truncate">
                         {project?.name || 'Project unavailable'}
                     </span>
                     {task.issue_type && task.issue_type !== 'TASK' && (
-                        <span className="text-[10px] font-semibold uppercase tracking-[0.04em] text-[#9AA2B1]">
+                        <span className="text-[10px] font-semibold uppercase tracking-[0.04em] text-[#697180]">
                             {task.issue_type.toLowerCase()}
                         </span>
                     )}
@@ -236,11 +236,11 @@ const MyTasks = () => {
             else buckets.later.push(row);
         });
         return [
-            { key: 'overdue', title: 'Overdue', tone: 'text-[#CF4E42]', rows: buckets.overdue },
+            { key: 'overdue', title: 'Overdue', tone: 'text-[#B43E34]', rows: buckets.overdue },
             { key: 'today', title: 'Today', tone: 'text-[#8A6218]', rows: buckets.today },
             { key: 'week', title: 'Next 7 days', tone: 'text-[#3B54D6]', rows: buckets.week },
             { key: 'later', title: 'Later', tone: 'text-[#697180]', rows: buckets.later },
-            { key: 'nodue', title: 'No due date', tone: 'text-[#9AA2B1]', rows: buckets.nodue },
+            { key: 'nodue', title: 'No due date', tone: 'text-[#697180]', rows: buckets.nodue },
             { key: 'done', title: 'Completed', tone: 'text-[#1F6B4A]', rows: buckets.done },
         ].filter(group => group.rows.length);
     }, [filtered, activeFilter]);
@@ -301,7 +301,7 @@ const MyTasks = () => {
             <section className="panel mb-4">
                 <div className="p-3 border-b border-[#E3E6EB] flex flex-wrap items-center gap-2">
                     <div className="relative w-full sm:w-64">
-                        <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#9AA2B1]" />
+                        <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#697180]" />
                         <input
                             type="text"
                             placeholder="Search your tasks"
@@ -368,7 +368,7 @@ const MyTasks = () => {
                 </section>
             ) : error ? (
                 <section className="panel empty-state">
-                    <AlertCircle size={24} className="text-[#CF4E42] mb-2" />
+                    <AlertCircle size={24} className="text-[#B43E34] mb-2" />
                     <p className="text-[13px] font-medium text-[#1B1F27]">Tasks could not be loaded</p>
                     <p className="meta mt-1">{error}</p>
                     <button
@@ -410,7 +410,7 @@ const MyTasks = () => {
                                 <span className={`text-[11px] font-semibold uppercase tracking-[0.06em] ${group.tone}`}>
                                     {group.title}
                                 </span>
-                                <span className="text-[11px] text-[#9AA2B1] tabular">{group.rows.length}</span>
+                                <span className="text-[11px] text-[#697180] tabular">{group.rows.length}</span>
                             </div>
                             <div className="divide-y divide-[#E3E6EB]">
                                 {group.rows.map(row => (

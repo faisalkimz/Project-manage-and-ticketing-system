@@ -137,8 +137,9 @@ const MainLayoutInner = () => {
       <Link
         key={to}
         to={to}
+        aria-current={active ? 'page' : undefined}
         className={`flex flex-col items-center justify-center gap-0.5 flex-1 h-full text-[10px] font-medium transition-colors ${
-          active ? 'text-[#3B54D6]' : 'text-[#9AA2B1] hover:text-[#4B5563]'
+          active ? 'text-[#3B54D6]' : 'text-[#697180] hover:text-[#4B5563]'
         }`}
       >
         {createElement(Icon, { size: 18, strokeWidth: active ? 2.2 : 1.9 })}
@@ -150,6 +151,14 @@ const MainLayoutInner = () => {
   return (
     <div className="min-h-screen bg-[#FBFBFC]">
       {isAuthenticated && (
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[200] focus:px-3 focus:py-2 focus:bg-white focus:text-[#1B1F27] focus:border focus:border-[#3B54D6] focus:rounded text-sm font-semibold"
+        >
+          Skip to main content
+        </a>
+      )}
+      {isAuthenticated && (
         <Sidebar
           isOpen={isSidebarOpen}
           onClose={() => setIsSidebarOpen(false)}
@@ -159,20 +168,23 @@ const MainLayoutInner = () => {
       )}
 
       {isAuthenticated && isMobile && (
-        <nav className="fixed bottom-0 left-0 right-0 h-14 bg-white border-t border-[#E3E6EB] z-[70] flex items-stretch pb-[env(safe-area-inset-bottom)]">
+        <nav aria-label="Main navigation" className="fixed bottom-0 left-0 right-0 h-14 bg-white border-t border-[#E3E6EB] z-[70] flex items-stretch pb-[env(safe-area-inset-bottom)]">
           {mobileNavItem('/', 'Home', Home)}
           {mobileNavItem('/projects', 'Projects', Briefcase)}
           <button
+            type="button"
             onClick={() => setIsSearchOpen(true)}
-            className="flex flex-col items-center justify-center gap-0.5 flex-1 h-full text-[10px] font-medium text-[#9AA2B1] hover:text-[#4B5563] transition-colors"
+            className="flex flex-col items-center justify-center gap-0.5 flex-1 h-full text-[10px] font-medium text-[#697180] hover:text-[#4B5563] transition-colors"
           >
             <Search size={18} strokeWidth={1.9} />
             <span>Search</span>
           </button>
           {mobileNavItem('/tickets', 'Tickets', MessageSquare)}
           <button
+            type="button"
             onClick={() => setIsSidebarOpen(true)}
-            className="flex flex-col items-center justify-center gap-0.5 flex-1 h-full text-[10px] font-medium text-[#9AA2B1] hover:text-[#4B5563] transition-colors"
+            aria-label="Open more navigation"
+            className="flex flex-col items-center justify-center gap-0.5 flex-1 h-full text-[10px] font-medium text-[#697180] hover:text-[#4B5563] transition-colors"
           >
             <Menu size={18} strokeWidth={1.9} />
             <span>More</span>
@@ -184,7 +196,9 @@ const MainLayoutInner = () => {
       {isShortcutsOpen && <ShortcutsModal onClose={() => setIsShortcutsOpen(false)} />}
 
       <div
-        className={`min-w-0 transition-[padding] duration-200 ${
+        id="main-content"
+        tabIndex={-1}
+        className={`min-w-0 transition-[padding] duration-200 outline-none ${
           isAuthenticated ? 'lg:pl-[var(--sidebar-width,15rem)]' : ''
         } ${isAuthenticated && isMobile ? 'pb-14' : ''}`}
       >

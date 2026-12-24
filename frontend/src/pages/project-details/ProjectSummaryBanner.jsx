@@ -3,7 +3,7 @@ const ProjectSummaryBanner = ({ Copy, Sparkles, X, projectExecutiveSummary, setP
         {projectExecutiveSummary && (
                 <div className="mx-4 md:mx-6 my-3 p-4 bg-white rounded border border-[#E3E6EB] flex items-start justify-between gap-4 shrink-0">
                     <div className="flex items-start gap-3">
-                        <Sparkles size={15} className="text-[#9AA2B1] shrink-0 mt-0.5" />
+                        <Sparkles size={15} className="text-[#697180] shrink-0 mt-0.5" />
                         <div>
                             <h4 className="font-semibold text-[12.5px] text-[#1B1F27] mb-1">Project summary</h4>
                             <p className="text-[12.5px] text-[#4B5563] leading-relaxed whitespace-pre-wrap">{projectExecutiveSummary}</p>

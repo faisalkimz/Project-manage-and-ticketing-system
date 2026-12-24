@@ -158,7 +158,7 @@ const Workspaces = () => {
                             />
                         </label>
                     </div>
-                    {error && <p className="mt-3 text-xs text-[#CF4E42]">{error}</p>}
+                    {error && <p className="mt-3 text-xs text-[#B43E34]">{error}</p>}
                     <div className="mt-4 flex justify-end gap-2">
                         <button
                             type="button"
@@ -182,7 +182,7 @@ const Workspaces = () => {
                 <p className="text-sm text-[#697180]">Loading workspaces…</p>
             ) : workspaces.length === 0 ? (
                 <div className="bg-white border border-[#E3E6EB] rounded p-12 text-center">
-                    <Building2 size={40} className="mx-auto mb-3 text-[#9AA2B1]" />
+                    <Building2 size={40} className="mx-auto mb-3 text-[#697180]" />
                     <h2 className="text-base font-semibold text-[#1B1F27]">No workspaces yet</h2>
                     <p className="text-sm text-[#697180] mt-1 mb-5">
                         Create your first workspace to get started.

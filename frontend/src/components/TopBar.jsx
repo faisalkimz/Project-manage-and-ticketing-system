@@ -42,16 +42,25 @@ const TopBar = ({ onOpenSearch, onOpenShortcuts }) => {
         const onClick = (e) => {
             if (menuRef.current && !menuRef.current.contains(e.target)) setMenuOpen(false);
         };
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape') setMenuOpen(false);
+        };
         document.addEventListener('mousedown', onClick);
-        return () => document.removeEventListener('mousedown', onClick);
+        document.addEventListener('keydown', onKeyDown);
+        return () => {
+            document.removeEventListener('mousedown', onClick);
+            document.removeEventListener('keydown', onKeyDown);
+        };
     }, []);
 
     return (
         <header className="sticky top-0 z-40 h-11 bg-white/90 backdrop-blur border-b border-[#E3E6EB] flex items-center gap-3 px-4 md:px-7">
             <WorkspaceSwitcher />
             <button
+                type="button"
                 onClick={onOpenSearch}
-                className="group flex items-center gap-2 h-7 w-full max-w-[380px] px-2 rounded border border-transparent hover:border-[#D5D9E0] hover:bg-[#F6F7F9] text-[#9AA2B1] hover:text-[#697180] transition-colors"
+                aria-label="Search projects, tickets, tasks"
+                className="group flex items-center gap-2 h-7 w-full max-w-[380px] px-2 rounded border border-transparent hover:border-[#D5D9E0] hover:bg-[#F6F7F9] text-[#697180] hover:text-[#697180] transition-colors"
             >
                 <Search size={14} className="shrink-0" />
                 <span className="text-[12.5px] truncate">Search projects, tickets, tasks…</span>
@@ -108,6 +117,7 @@ const TopBar = ({ onOpenSearch, onOpenShortcuts }) => {
                 </Link>
 
                 <button
+                    type="button"
                     onClick={onOpenShortcuts}
                     className="p-1.5 rounded text-[#697180] hover:text-[#1B1F27] hover:bg-[#F6F7F9] transition-colors"
                     title="Keyboard shortcuts (?)"
@@ -126,7 +136,9 @@ const TopBar = ({ onOpenSearch, onOpenShortcuts }) => {
 
                 <div className="ml-1 pl-1.5 border-l border-[#E3E6EB] relative" ref={menuRef}>
                     <button
+                        type="button"
                         onClick={() => setMenuOpen(v => !v)}
+                        aria-label="Account menu"
                         className="flex items-center gap-1 p-0.5 rounded hover:bg-[#F6F7F9] transition-colors"
                         aria-haspopup="menu"
                         aria-expanded={menuOpen}
@@ -142,14 +154,14 @@ const TopBar = ({ onOpenSearch, onOpenShortcuts }) => {
                                 {user?.username?.[0]?.toUpperCase() || 'U'}
                             </span>
                         )}
-                        <ChevronDown size={13} className="text-[#9AA2B1]" />
+                        <ChevronDown size={13} className="text-[#697180]" />
                     </button>
 
                     {menuOpen && (
                         <div className="absolute right-0 top-9 w-52 py-1 bg-white border border-[#E3E6EB] rounded shadow-[0_12px_28px_-8px_rgba(20,24,29,0.18)] animate-scale-in">
                             <div className="px-3 py-2 border-b border-[#E3E6EB]">
                                 <p className="text-[12.5px] font-medium text-[#1B1F27] truncate">{user?.username}</p>
-                                <p className="text-[11px] text-[#9AA2B1] truncate">{user?.email}</p>
+                                <p className="text-[11px] text-[#697180] truncate">{user?.email}</p>
                             </div>
                             <Link
                                 to={activeWorkspaceId ? `/workspaces/settings?id=${activeWorkspaceId}` : '/workspaces/settings'}

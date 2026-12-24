@@ -301,7 +301,7 @@ const IntegrationsSync = () => {
                                                 {connection.project_name} · {connection.provider}
                                             </p>
                                             {connection.last_synced_at && (
-                                                <p className="text-[11px] text-[#9AA2B1] mt-1 flex items-center gap-1">
+                                                <p className="text-[11px] text-[#697180] mt-1 flex items-center gap-1">
                                                     <Clock size={11} /> Last sync {new Date(connection.last_synced_at).toLocaleString()}
                                                 </p>
                                             )}
@@ -433,7 +433,7 @@ const IntegrationsSync = () => {
                                     </div>
                                     <div className="text-right shrink-0">
                                         <p className="text-xs font-bold text-[#1B1F27]">{job.summary?.imported || 0} added</p>
-                                        <p className="text-[10px] text-[#9AA2B1]">{new Date(job.created_at).toLocaleDateString()}</p>
+                                        <p className="text-[10px] text-[#697180]">{new Date(job.created_at).toLocaleDateString()}</p>
                                     </div>
                                 </div>
                             ))}

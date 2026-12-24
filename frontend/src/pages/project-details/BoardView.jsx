@@ -5,7 +5,7 @@ export function BoardFilters({ tasks, allUsers, groupBy, setGroupBy, projectSear
         <>
 <div className="px-4 md:px-6 h-11 bg-white border-b border-[#E3E6EB] flex flex-wrap items-center justify-between gap-3 shrink-0">
                         <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-[11px] font-medium text-[#9AA2B1] mr-1">Group</span>
+                            <span className="text-[11px] font-medium text-[#697180] mr-1">Group</span>
                             {['none', 'assignee', 'priority', 'sprint'].map(mode => (
                                 <button
                                     key={mode}
@@ -17,13 +17,13 @@ export function BoardFilters({ tasks, allUsers, groupBy, setGroupBy, projectSear
                                 </button>
                             ))}
                             <div className="relative ml-1">
-                                <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#9AA2B1]" />
+                                <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#697180]" />
                                 <input
                                     type="text"
                                     value={projectSearchQuery}
                                     onChange={(e) => setProjectSearchQuery(e.target.value)}
                                     placeholder="Search tasks"
-                                    className="h-6 pl-7 pr-2 w-40 text-[12px] border border-[#E3E6EB] rounded bg-white outline-none focus:border-[#3B54D6] placeholder:text-[#9AA2B1]"
+                                    className="h-6 pl-7 pr-2 w-40 text-[12px] border border-[#E3E6EB] rounded bg-white outline-none focus:border-[#3B54D6] placeholder:text-[#697180]"
                                 />
                             </div>
                             <select
@@ -69,7 +69,7 @@ export function BoardFilters({ tasks, allUsers, groupBy, setGroupBy, projectSear
                             </button>
                         </div>
                         <div className="flex items-center gap-4">
-                            <span className="text-[11.5px] text-[#9AA2B1] tabular">{filteredProjectTasks.length} of {tasks.length} shown</span>
+                            <span className="text-[11.5px] text-[#697180] tabular">{filteredProjectTasks.length} of {tasks.length} shown</span>
                         </div>
                     </div>
         </>
@@ -84,9 +84,9 @@ export function BoardView({ navigate, project, setSelectedTask, isAddingCard, se
                             <div key={groupName} className="space-y-4">
                                 {groupBy !== 'none' && (
                                     <div className="flex items-center gap-2 pb-2 border-b border-[#E3E6EB]">
-                                        <ChevronDown size={13} className="text-[#9AA2B1]" />
+                                        <ChevronDown size={13} className="text-[#697180]" />
                                         <h2 className="text-[12px] font-semibold text-[#4B5563]">{groupName}</h2>
-                                        <span className="text-[11px] text-[#9AA2B1] tabular">{groupTasks.length}</span>
+                                        <span className="text-[11px] text-[#697180] tabular">{groupTasks.length}</span>
                                     </div>
                                 )}
                                 <div className="flex gap-3 overflow-x-auto pb-2 custom-scrollbar">
@@ -315,7 +315,7 @@ export function BoardView({ navigate, project, setSelectedTask, isAddingCard, se
                                                 ))}
 
                                                 {groupTasks.filter(t => t.status === col.id).length === 0 && (
-                                                    <p className="text-[11px] text-[#9AA2B1] text-center py-4">No cards yet</p>
+                                                    <p className="text-[11px] text-[#697180] text-center py-4">No cards yet</p>
                                                 )}
 
                                             </div>

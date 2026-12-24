@@ -307,10 +307,10 @@ const Reports = () => {
     const renderBurndownChart = () => {
         if (!burndownData || !burndownData.ideal || burndownData.ideal.length === 0) {
             return (
-                <div className="flex flex-col items-center justify-center p-12 text-slate-400 bg-slate-50/50 rounded-lg border border-dashed border-slate-200">
+                <div className="flex flex-col items-center justify-center p-12 text-slate-500 bg-slate-50/50 rounded-lg border border-dashed border-slate-200">
                     <Flame className="w-10 h-10 text-slate-300 mb-3" />
                     <p className="font-medium text-slate-600">No Burndown Data for this Sprint</p>
-                    <p className="text-xs text-slate-400 mt-1">Make sure tasks have story points assigned and sprint has defined dates.</p>
+                    <p className="text-xs text-slate-500 mt-1">Make sure tasks have story points assigned and sprint has defined dates.</p>
                 </div>
             );
         }
@@ -442,7 +442,7 @@ const Reports = () => {
                             aria-label="Report start date"
                             className="text-xs font-semibold bg-white border border-slate-200 rounded-lg px-2.5 py-2 text-slate-700 shadow-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
                         />
-                        <span className="text-xs text-slate-400">to</span>
+                        <span className="text-xs text-slate-500">to</span>
                         <input
                             type="date"
                             value={dateTo}
@@ -466,6 +466,7 @@ const Reports = () => {
                     {/* Project Selector */}
                     <div className="relative">
                         <select
+                            aria-label="Project scope"
                             value={selectedProjectId}
                             onChange={(e) => setSelectedProjectId(e.target.value)}
                             className="text-xs font-semibold bg-white border border-slate-200 rounded-lg px-3 py-2 text-slate-700 shadow-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
@@ -544,7 +545,7 @@ const Reports = () => {
                             {kpis?.task_completion_rate?.value ?? stats?.completion_rate_monthly ?? '0%'}
                             {kpis?.task_completion_rate?.unit && !stats?.completion_rate_monthly ? kpis.task_completion_rate.unit : ''}
                         </div>
-                        <p className="text-xs text-slate-400 mt-1">Based on active cycle tasks</p>
+                        <p className="text-xs text-slate-500 mt-1">Based on active cycle tasks</p>
                     </div>
                     <div className="mt-3 w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
                         <div
@@ -565,7 +566,7 @@ const Reports = () => {
                         <div className="text-[20px] font-semibold text-slate-900">
                             {kpis?.average_velocity?.value ?? 0} <span className="text-xs font-normal text-slate-500">pts / sprint</span>
                         </div>
-                        <p className="text-xs text-slate-400 mt-1">Rolling historical completed story points</p>
+                        <p className="text-xs text-slate-500 mt-1">Rolling historical completed story points</p>
                     </div>
                     <div className="mt-3 flex items-center text-xs text-indigo-600 font-medium">
                         <ArrowUpRight className="w-3.5 h-3.5 mr-1" /> Stable sprint throughput
@@ -583,7 +584,7 @@ const Reports = () => {
                         <div className="text-[20px] font-semibold text-slate-900">
                             {kpis?.on_time_delivery?.value ?? 0}%
                         </div>
-                        <p className="text-xs text-slate-400 mt-1">Tasks resolved within schedule</p>
+                        <p className="text-xs text-slate-500 mt-1">Tasks resolved within schedule</p>
                     </div>
                     <div className="mt-3 w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
                         <div
@@ -604,7 +605,7 @@ const Reports = () => {
                         <div className="text-[20px] font-semibold text-slate-900">
                             {stats?.total_tasks ?? 0} <span className="text-xs font-normal text-slate-500">Tasks</span>
                         </div>
-                        <p className="text-xs text-slate-400 mt-1">
+                        <p className="text-xs text-slate-500 mt-1">
                             {stats?.active_projects ?? 0} Active Projects • {stats?.open_tickets ?? 0} Open Tickets
                         </p>
                     </div>
@@ -615,10 +616,10 @@ const Reports = () => {
             </div>
 
             {/* Navigation Tabs */}
-            <div className="flex items-center gap-2 border-b border-slate-200">
+            <div className="flex items-center gap-2 border-b border-slate-200 overflow-x-auto scrollbar-hide">
                 <button
                     onClick={() => setActiveTab('overview')}
-                    className={`px-4 py-2.5 text-sm font-semibold transition border-b-2 -mb-px flex items-center gap-2 ${
+                    className={`px-4 py-2.5 text-sm font-semibold transition border-b-2 -mb-px flex items-center gap-2 shrink-0 whitespace-nowrap ${
                         activeTab === 'overview'
                             ? 'border-indigo-600 text-indigo-600'
                             : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -629,7 +630,7 @@ const Reports = () => {
                 </button>
                 <button
                     onClick={() => setActiveTab('burndown')}
-                    className={`px-4 py-2.5 text-sm font-semibold transition border-b-2 -mb-px flex items-center gap-2 ${
+                    className={`px-4 py-2.5 text-sm font-semibold transition border-b-2 -mb-px flex items-center gap-2 shrink-0 whitespace-nowrap ${
                         activeTab === 'burndown'
                             ? 'border-indigo-600 text-indigo-600'
                             : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -640,7 +641,7 @@ const Reports = () => {
                 </button>
                 <button
                     onClick={() => setActiveTab('velocity')}
-                    className={`px-4 py-2.5 text-sm font-semibold transition border-b-2 -mb-px flex items-center gap-2 ${
+                    className={`px-4 py-2.5 text-sm font-semibold transition border-b-2 -mb-px flex items-center gap-2 shrink-0 whitespace-nowrap ${
                         activeTab === 'velocity'
                             ? 'border-indigo-600 text-indigo-600'
                             : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -651,7 +652,7 @@ const Reports = () => {
                 </button>
                 <button
                     onClick={() => setActiveTab('workload')}
-                    className={`px-4 py-2.5 text-sm font-semibold transition border-b-2 -mb-px flex items-center gap-2 ${
+                    className={`px-4 py-2.5 text-sm font-semibold transition border-b-2 -mb-px flex items-center gap-2 shrink-0 whitespace-nowrap ${
                         activeTab === 'workload'
                             ? 'border-indigo-600 text-indigo-600'
                             : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -662,7 +663,7 @@ const Reports = () => {
                 </button>
                 <button
                     onClick={() => setActiveTab('risks')}
-                    className={`px-4 py-2.5 text-sm font-semibold transition border-b-2 -mb-px flex items-center gap-2 ${
+                    className={`px-4 py-2.5 text-sm font-semibold transition border-b-2 -mb-px flex items-center gap-2 shrink-0 whitespace-nowrap ${
                         activeTab === 'risks'
                             ? 'border-indigo-600 text-indigo-600'
                             : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -673,7 +674,7 @@ const Reports = () => {
                 </button>
                 <button
                     onClick={() => setActiveTab('time')}
-                    className={`px-4 py-2.5 text-sm font-semibold transition border-b-2 -mb-px flex items-center gap-2 ${
+                    className={`px-4 py-2.5 text-sm font-semibold transition border-b-2 -mb-px flex items-center gap-2 shrink-0 whitespace-nowrap ${
                         activeTab === 'time'
                             ? 'border-indigo-600 text-indigo-600'
                             : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -684,7 +685,7 @@ const Reports = () => {
                 </button>
                 <button
                     onClick={() => setActiveTab('custom')}
-                    className={`px-4 py-2.5 text-sm font-semibold transition border-b-2 -mb-px flex items-center gap-2 ${
+                    className={`px-4 py-2.5 text-sm font-semibold transition border-b-2 -mb-px flex items-center gap-2 shrink-0 whitespace-nowrap ${
                         activeTab === 'custom'
                             ? 'border-indigo-600 text-indigo-600'
                             : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -728,7 +729,7 @@ const Reports = () => {
                                         <div className="flex items-start justify-between gap-3">
                                             <div>
                                                 <h3 className="font-bold text-slate-900 text-sm leading-snug">{proj.name}</h3>
-                                                <p className="text-xs text-slate-400 mt-0.5">{proj.members} team members</p>
+                                                <p className="text-xs text-slate-500 mt-0.5">{proj.members} team members</p>
                                             </div>
                                             <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded border ${badgeColor}`}>
                                                 {proj.health.replace('_', ' ')}
@@ -755,17 +756,17 @@ const Reports = () => {
                                         <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 text-center">
                                             <div className="p-2 bg-slate-50 rounded-lg">
                                                 <div className="text-xs font-bold text-slate-800">{proj.total_tasks}</div>
-                                                <div className="text-[10px] text-slate-400">Total</div>
+                                                <div className="text-[10px] text-slate-500">Total</div>
                                             </div>
                                             <div className="p-2 bg-slate-50 rounded-lg">
                                                 <div className="text-xs font-bold text-emerald-600">{proj.completed_tasks}</div>
-                                                <div className="text-[10px] text-slate-400">Done</div>
+                                                <div className="text-[10px] text-slate-500">Done</div>
                                             </div>
                                             <div className="p-2 bg-slate-50 rounded-lg">
-                                                <div className={`text-xs font-bold ${proj.overdue_tasks > 0 ? 'text-rose-600' : 'text-slate-400'}`}>
+                                                <div className={`text-xs font-bold ${proj.overdue_tasks > 0 ? 'text-rose-600' : 'text-slate-500'}`}>
                                                     {proj.overdue_tasks}
                                                 </div>
-                                                <div className="text-[10px] text-slate-400">Overdue</div>
+                                                <div className="text-[10px] text-slate-500">Overdue</div>
                                             </div>
                                         </div>
                                     </div>
@@ -789,6 +790,7 @@ const Reports = () => {
                         <div className="flex items-center gap-2">
                             <label className="text-xs font-semibold text-slate-500">Select Sprint:</label>
                             <select
+                                aria-label="Select sprint"
                                 value={selectedSprintId}
                                 onChange={(e) => setSelectedSprintId(e.target.value)}
                                 className="text-xs font-semibold bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -809,11 +811,11 @@ const Reports = () => {
                     {/* Burnup summary if available */}
                     {burnupData.length > 0 && (
                         <div className="mt-6 pt-6 border-t border-slate-100">
-                            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Burnup Scope Progression</h3>
+                            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">Burnup Scope Progression</h3>
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                                 {Array.isArray(burnupData) && burnupData.slice(-4).map((b, idx) => (
                                     <div key={idx} className="p-3 bg-slate-50 rounded-lg border border-slate-100 text-center">
-                                        <div className="text-[10px] font-medium text-slate-400">{b.day}</div>
+                                        <div className="text-[10px] font-medium text-slate-500">{b.day}</div>
                                         <div className="text-sm font-bold text-indigo-600 mt-0.5">
                                             {b.completed} / {b.total_scope} pts
                                         </div>
@@ -834,10 +836,10 @@ const Reports = () => {
                     </div>
 
                     {velocityData.length === 0 ? (
-                        <div className="p-12 text-center text-slate-400 bg-slate-50 rounded-lg border border-dashed border-slate-200">
+                        <div className="p-12 text-center text-slate-500 bg-slate-50 rounded-lg border border-dashed border-slate-200">
                             <BarChart3 className="w-10 h-10 mx-auto text-slate-300 mb-2" />
                             <p className="font-semibold text-slate-600">No Completed Sprints Recorded Yet</p>
-                            <p className="text-xs text-slate-400 mt-1">Velocity will calibrate automatically as sprints are marked as COMPLETED.</p>
+                            <p className="text-xs text-slate-500 mt-1">Velocity will calibrate automatically as sprints are marked as COMPLETED.</p>
                         </div>
                     ) : (
                         <div className="space-y-4">
@@ -846,7 +848,7 @@ const Reports = () => {
                                     <div key={i} className="p-4 bg-slate-50 border border-slate-200/80 rounded-lg flex items-center justify-between">
                                         <div>
                                             <div className="text-xs font-semibold text-slate-500">{v.sprint}</div>
-                                            <div className="text-[16px] font-semibold text-slate-900 mt-1">{v.points} <span className="text-xs font-medium text-slate-400">pts</span></div>
+                                            <div className="text-[16px] font-semibold text-slate-900 mt-1">{v.points} <span className="text-xs font-medium text-slate-500">pts</span></div>
                                         </div>
                                         <div className="p-2 bg-indigo-50 text-indigo-600 rounded-lg">
                                             <CheckCircle2 className="w-4 h-4" />
@@ -876,10 +878,10 @@ const Reports = () => {
                     </div>
 
                     {workload.length === 0 ? (
-                        <div className="p-12 text-center text-slate-400 bg-slate-50 rounded-lg border border-dashed border-slate-200">
+                        <div className="p-12 text-center text-slate-500 bg-slate-50 rounded-lg border border-dashed border-slate-200">
                             <Users className="w-10 h-10 mx-auto text-slate-300 mb-2" />
                             <p className="font-semibold text-slate-600">No Assigned Tasks Found</p>
-                            <p className="text-xs text-slate-400 mt-1">Assign tasks to team members to visualize work distribution.</p>
+                            <p className="text-xs text-slate-500 mt-1">Assign tasks to team members to visualize work distribution.</p>
                         </div>
                     ) : (
                         <div className="divide-y divide-slate-100">
@@ -901,7 +903,7 @@ const Reports = () => {
                                             </div>
                                             <div>
                                                 <div className="font-bold text-sm text-slate-900">{w.assigned_to__username}</div>
-                                                <div className="text-xs text-slate-400">
+                                                <div className="text-xs text-slate-500">
                                                     {w.total_points || 0} pts · {userLoggedHrs.toFixed(1)}h / {weeklyCapacityHrs}h ({utilizationPct}% util)
                                                 </div>
                                                 {holidayDays > 0 && (
@@ -1128,14 +1130,14 @@ const Reports = () => {
                             className="space-y-3"
                         >
                             <input name="name" required placeholder="Report Name (e.g. Weekly Velocity)" className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" />
-                            <select name="metric" className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white">
+                            <select name="metric" aria-label="Report metric" className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white">
                                 <option value="velocity">Sprint Velocity</option>
                                 <option value="sla_compliance">Ticket SLA Compliance</option>
                                 <option value="workload">Team Workload</option>
                                 <option value="time_logged">Time Logged</option>
                             </select>
                             <div className="grid grid-cols-2 gap-2">
-                                <select name="frequency" className="px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white">
+                                <select name="frequency" aria-label="Report frequency" className="px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white">
                                     <option value="">No Schedule (Save Only)</option>
                                     <option value="DAILY">Daily Digest</option>
                                     <option value="WEEKLY">Weekly</option>

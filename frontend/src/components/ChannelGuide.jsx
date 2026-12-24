@@ -51,7 +51,7 @@ export default function ChannelGuide({ active = null, className = '' }) {
                         >
                             <Icon
                                 size={12}
-                                className={`mt-0.5 shrink-0 ${isActive ? 'text-[#3B54D6]' : 'text-[#9AA2B1]'}`}
+                                className={`mt-0.5 shrink-0 ${isActive ? 'text-[#3B54D6]' : 'text-[#697180]'}`}
                             />
                             <div className="min-w-0">
                                 <p className={`text-[11px] font-semibold ${isActive ? 'text-[#3B54D6]' : 'text-[#1B1F27]'}`}>

@@ -564,7 +564,7 @@ const Forms = () => {
                                             <option key={p.id} value={String(p.id)}>{p.name}</option>
                                         ))}
                                     </select>
-                                    <p className="text-[11px] text-[#9AA2B1] mt-1">
+                                    <p className="text-[11px] text-[#697180] mt-1">
                                         New cards go on the project's To Do column.
                                     </p>
                                 </div>
@@ -582,7 +582,7 @@ const Forms = () => {
                                         <option key={u.id} value={String(u.id)}>{u.username}</option>
                                     ))}
                                 </select>
-                                <p className="text-[11px] text-[#9AA2B1] mt-1">
+                                <p className="text-[11px] text-[#697180] mt-1">
                                     New tasks and tickets go to this person unless a category assigns someone else.
                                 </p>
                             </div>
@@ -598,7 +598,7 @@ const Forms = () => {
                                         <Plus size={12} /> Add category
                                     </button>
                                 </div>
-                                <p className="text-[11px] text-[#9AA2B1] mb-2">
+                                <p className="text-[11px] text-[#697180] mb-2">
                                     Optional. The submitter picks one category. Each category can route to its own task project, ticket, priority or assignee.
                                 </p>
                                 {(form.categories || []).length === 0 ? (
@@ -677,7 +677,7 @@ const Forms = () => {
                                                         <button
                                                             type="button"
                                                             onClick={() => removeCategory(index)}
-                                                            className="p-1.5 rounded text-[#9AA2B1] hover:text-[#C0442E] hover:bg-red-50"
+                                                            className="p-1.5 rounded text-[#697180] hover:text-[#C0442E] hover:bg-red-50"
                                                             title="Remove category"
                                                         >
                                                             <Trash2 size={14} />
@@ -762,7 +762,7 @@ const Forms = () => {
                                                         type="button"
                                                         onClick={() => moveField(index, -1)}
                                                         disabled={index <= 1}
-                                                        className="p-1 rounded text-[#9AA2B1] hover:text-[#1B1F27] hover:bg-[#EEF0F4] disabled:opacity-30"
+                                                        className="p-1 rounded text-[#697180] hover:text-[#1B1F27] hover:bg-[#EEF0F4] disabled:opacity-30"
                                                         title="Move up"
                                                     >
                                                         <ChevronUp size={14} />
@@ -771,7 +771,7 @@ const Forms = () => {
                                                         type="button"
                                                         onClick={() => moveField(index, 1)}
                                                         disabled={index === 0 || index === form.fields.length - 1}
-                                                        className="p-1 rounded text-[#9AA2B1] hover:text-[#1B1F27] hover:bg-[#EEF0F4] disabled:opacity-30"
+                                                        className="p-1 rounded text-[#697180] hover:text-[#1B1F27] hover:bg-[#EEF0F4] disabled:opacity-30"
                                                         title="Move down"
                                                     >
                                                         <ChevronDown size={14} />
@@ -780,7 +780,7 @@ const Forms = () => {
                                                         type="button"
                                                         onClick={() => removeField(index)}
                                                         disabled={index === 0}
-                                                        className="p-1 rounded text-[#9AA2B1] hover:text-[#C0442E] hover:bg-red-50 disabled:opacity-30"
+                                                        className="p-1 rounded text-[#697180] hover:text-[#C0442E] hover:bg-red-50 disabled:opacity-30"
                                                         title="Remove field"
                                                     >
                                                         <Trash2 size={14} />
@@ -869,7 +869,7 @@ const Forms = () => {
                                                         )}
                                                     </div>
                                                     {conditionField && (
-                                                        <p className="text-[11px] text-[#9AA2B1] mt-1">
+                                                        <p className="text-[11px] text-[#697180] mt-1">
                                                             Use the exact option text, or true / false for a checkbox. Separate multiple values with commas.
                                                         </p>
                                                     )}
@@ -885,7 +885,7 @@ const Forms = () => {
                                                 />
                                                 Required
                                                 {index === 0 && (
-                                                    <span className="text-[11px] text-[#9AA2B1]">
+                                                    <span className="text-[11px] text-[#697180]">
                                                         — the first field is the title of each task or ticket
                                                     </span>
                                                 )}
@@ -984,7 +984,7 @@ const Forms = () => {
                                                                 className="flex items-center gap-1 text-[12px] text-[#3B54D6] hover:underline"
                                                             >
                                                                 {upload.original_name}
-                                                                <span className="text-[#9AA2B1]">
+                                                                <span className="text-[#697180]">
                                                                     ({Math.max(1, Math.round((upload.file_size || 0) / 1024))} KB)
                                                                 </span>
                                                             </a>

@@ -229,7 +229,7 @@ const GanttChart = ({ tasks, criticalPath = null, onTaskClick, onUpdateTask }) =
                         </span>
                     )}
                     <div className="flex items-center bg-[#EEF0F4] h-8 rounded-sm p-0.5">
-                        <button onClick={handlePrev} className="px-2 h-full hover:bg-white rounded-sm text-[#4B5563] transition-colors"><ChevronLeft size={16} /></button>
+                        <button type="button" onClick={handlePrev} aria-label="Previous period" className="px-2 h-full hover:bg-white rounded-sm text-[#4B5563] transition-colors"><ChevronLeft size={16} /></button>
                         <button
                             onClick={() => setCurrentDate(new Date())}
                             className="px-3 h-full hover:bg-white rounded-sm text-[10px] font-bold text-[#4B5563] transition-colors border-x border-[#E3E6EB]/50"
@@ -241,7 +241,7 @@ const GanttChart = ({ tasks, criticalPath = null, onTaskClick, onUpdateTask }) =
                                 viewMode === 'week' ? `Week of ${startDate.toLocaleDateString('default', { month: 'short', day: 'numeric' })}` :
                                     startDate.toLocaleDateString('default', { month: 'short', day: 'numeric', year: 'numeric' })}
                         </span>
-                        <button onClick={handleNext} className="px-2 h-full hover:bg-white rounded-sm text-[#4B5563] transition-colors"><ChevronRight size={16} /></button>
+                        <button type="button" onClick={handleNext} aria-label="Next period" className="px-2 h-full hover:bg-white rounded-sm text-[#4B5563] transition-colors"><ChevronRight size={16} /></button>
                     </div>
                     <div className="flex items-center bg-[#EEF0F4] h-8 rounded-sm p-0.5">
                         {['day', 'week', 'month'].map(m => (

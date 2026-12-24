@@ -252,7 +252,7 @@ const Tickets = () => {
                         <tab.icon size={13} />
                         {tab.label}
                         {tab.count > 0 && (
-                            <span className={`text-[11px] tabular ${tab.alert ? 'text-[#CF4E42]' : 'text-[#9AA2B1]'}`}>{tab.count}</span>
+                            <span className={`text-[11px] tabular ${tab.alert ? 'text-[#B43E34]' : 'text-[#697180]'}`}>{tab.count}</span>
                         )}
                     </button>
                 ))}
@@ -264,7 +264,7 @@ const Tickets = () => {
                     {/* Controls */}
                     <div className="flex flex-col md:flex-row gap-3 mb-5">
                         <div className="relative flex-1 max-w-xs">
-                            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#9AA2B1]" size={14} />
+                            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#697180]" size={14} />
                             <input
                                 type="text"
                                 placeholder="Search tickets"
@@ -304,13 +304,13 @@ const Tickets = () => {
                         <table className="w-full text-left">
                             <thead className="border-b border-[#E3E6EB]">
                                 <tr>
-                                    <th className="px-4 h-9 text-[11px] font-medium text-[#9AA2B1]">Ticket</th>
-                                    <th className="px-4 h-9 text-[11px] font-medium text-[#9AA2B1]">Title</th>
-                                    <th className="px-4 h-9 text-[11px] font-medium text-[#9AA2B1]">Priority</th>
-                                    <th className="px-4 h-9 text-[11px] font-medium text-[#9AA2B1]">Status</th>
-                                    <th className="px-4 h-9 text-[11px] font-medium text-[#9AA2B1]">SLA</th>
-                                    <th className="px-4 h-9 text-[11px] font-medium text-[#9AA2B1]">Category</th>
-                                    <th className="px-4 h-9 text-[11px] font-medium text-[#9AA2B1]">Submitted by</th>
+                                    <th className="px-4 h-9 text-[11px] font-medium text-[#697180]">Ticket</th>
+                                    <th className="px-4 h-9 text-[11px] font-medium text-[#697180]">Title</th>
+                                    <th className="px-4 h-9 text-[11px] font-medium text-[#697180]">Priority</th>
+                                    <th className="px-4 h-9 text-[11px] font-medium text-[#697180]">Status</th>
+                                    <th className="px-4 h-9 text-[11px] font-medium text-[#697180]">SLA</th>
+                                    <th className="px-4 h-9 text-[11px] font-medium text-[#697180]">Category</th>
+                                    <th className="px-4 h-9 text-[11px] font-medium text-[#697180]">Submitted by</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-[#E3E6EB]">

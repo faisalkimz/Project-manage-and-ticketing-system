@@ -17,7 +17,7 @@ const STATUS_COLORS = {
 };
 
 const PRIORITY_COLORS = {
-    LOW:      'text-slate-400',
+    LOW:      'text-slate-500',
     MEDIUM:   'text-blue-500',
     HIGH:     'text-amber-500',
     CRITICAL: 'text-red-600',
@@ -39,7 +39,7 @@ const EpicRow = ({ epic, allTasks }) => {
                     <div className="flex items-center gap-2">
                         <button
                             onClick={() => setExpanded(e => !e)}
-                            className="text-slate-400 hover:text-slate-700 transition-colors shrink-0"
+                            className="text-slate-500 hover:text-slate-700 transition-colors shrink-0"
                         >
                             {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                         </button>
@@ -243,7 +243,7 @@ const Epics = () => {
             {/* Filters */}
             <div className="flex flex-wrap gap-3 mb-5">
                 <div className="relative flex-1 min-w-[200px] max-w-xs">
-                    <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
                     <input
                         type="text"
                         placeholder="Search epics..."
@@ -275,12 +275,12 @@ const Epics = () => {
             {/* Table */}
             <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
                 {loading ? (
-                    <div className="p-12 text-center text-slate-400">
+                    <div className="p-12 text-center text-slate-500">
                         <Layers size={32} className="mx-auto mb-3 text-slate-200 animate-pulse" />
                         <div className="p-4"><SkeletonList items={4} /></div>
                     </div>
                 ) : filtered.length === 0 ? (
-                    <div className="p-12 text-center text-slate-400">
+                    <div className="p-12 text-center text-slate-500">
                         <Layers size={32} className="mx-auto mb-3 text-slate-200" />
                         <p className="font-medium text-slate-600">No epics found</p>
                         <p className="text-sm mt-1">Create your first epic to track large features across projects.</p>

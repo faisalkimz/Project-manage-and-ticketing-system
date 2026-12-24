@@ -98,7 +98,7 @@ const BoardMock = () => {
                     <Mark className="w-5 h-5 !text-[10px]" />
                     <div className="min-w-0">
                         <p className="text-[12px] font-medium text-[#1B1F27] leading-tight truncate">Payments platform</p>
-                        <p className="text-[10px] text-[#9AA2B1] leading-tight">PAY · Sprint 14 · 9 days left</p>
+                        <p className="text-[10px] text-[#697180] leading-tight">PAY · Sprint 14 · 9 days left</p>
                     </div>
                     <div className="ml-auto flex -space-x-1">
                                                     {['KM', 'YS', 'FA'].map((initials) => (
@@ -118,7 +118,7 @@ const BoardMock = () => {
                     {['Board', 'List', 'Timeline', 'Calendar', 'Reports'].map((view, index) => (
                         <span
                             key={view}
-                            className={`relative h-full flex items-center ${index === 0 ? 'text-[#1B1F27] font-medium' : 'text-[#9AA2B1]'}`}
+                            className={`relative h-full flex items-center ${index === 0 ? 'text-[#1B1F27] font-medium' : 'text-[#697180]'}`}
                         >
                             {view}
                             {index === 0 && <span className="absolute bottom-0 inset-x-0 h-[2px] bg-[#1B1F27]" />}
@@ -133,7 +133,7 @@ const BoardMock = () => {
                         <div key={lane.name} className="rounded bg-[#F2F3F6] p-1.5">
                             <div className="flex items-center justify-between px-1 pb-1.5">
                                 <span className="text-[10px] font-medium text-[#697180]">{lane.name}</span>
-                                <span className="text-[10px] text-[#9AA2B1] tabular">{lane.cards.length}</span>
+                                <span className="text-[10px] text-[#697180] tabular">{lane.cards.length}</span>
                             </div>
                             <div className="space-y-1.5">
                                 {lane.cards.map((card) => (
@@ -143,12 +143,12 @@ const BoardMock = () => {
                                             <span className="text-[9px] text-[#697180] bg-[#F6F7F9] border border-[#E3E6EB] rounded-[2px] px-1 py-px">
                                                 {card.tag}
                                             </span>
-                                            <span className="ml-auto text-[9px] text-[#9AA2B1]">{card.due}</span>
+                                            <span className="ml-auto text-[9px] text-[#697180]">{card.due}</span>
                                         </div>
                                         <div className="mt-1.5 flex items-center justify-between border-t border-[#EDEFF3] pt-1">
                                             <span
                                                 className={`text-[9px] ${card.priority === 'High'
-                                                    ? 'text-[#CF4E42]'
+                                                    ? 'text-[#B43E34]'
                                                     : card.priority === 'Medium'
                                                         ? 'text-[#D08A2C]'
                                                         : 'text-[#697180]'
@@ -166,7 +166,7 @@ const BoardMock = () => {
                 </div>
                 </div>
             </div>
-            <figcaption className="mt-2 text-[11px] text-[#9AA2B1]">
+            <figcaption className="mt-2 text-[11px] text-[#697180]">
                 Board view — drag a card to change its status, or switch to list, timeline or calendar on the same tasks.
             </figcaption>
         </figure>
@@ -192,7 +192,7 @@ const QueueMock = () => {
                 </div>
                 <div className="overflow-x-auto">
                 <div className="min-w-[430px]">
-                <div className="grid grid-cols-[64px_1fr_64px_72px_32px] gap-2 px-3 h-8 items-center border-b border-[#E3E6EB] bg-[#FBFBFC] text-[9.5px] uppercase tracking-[0.08em] text-[#9AA2B1]">
+                <div className="grid grid-cols-[64px_1fr_64px_72px_32px] gap-2 px-3 h-8 items-center border-b border-[#E3E6EB] bg-[#FBFBFC] text-[9.5px] uppercase tracking-[0.08em] text-[#697180]">
                     <span>Ref</span>
                     <span>Subject</span>
                     <span>Priority</span>
@@ -206,11 +206,11 @@ const QueueMock = () => {
                             key={row.ref}
                             className={`grid grid-cols-[64px_1fr_64px_72px_32px] gap-2 px-3 h-9 items-center border-b border-[#EDEFF3] last:border-b-0 ${index === 0 ? 'bg-[#FBFBFC]' : ''}`}
                         >
-                            <span className="text-[10px] text-[#9AA2B1] tabular">{row.ref}</span>
+                            <span className="text-[10px] text-[#697180] tabular">{row.ref}</span>
                             <span className="text-[11px] text-[#1B1F27] truncate">{row.subject}</span>
                             <span
                                 className={`text-[10px] ${row.priority === 'Critical'
-                                    ? 'text-[#CF4E42]'
+                                    ? 'text-[#B43E34]'
                                     : row.priority === 'High'
                                         ? 'text-[#D08A2C]'
                                         : 'text-[#697180]'
@@ -218,7 +218,7 @@ const QueueMock = () => {
                             >
                                 {row.priority}
                             </span>
-                            <span className={`text-[10px] tabular ${breached ? 'text-[#CF4E42]' : 'text-[#697180]'}`}>
+                            <span className={`text-[10px] tabular ${breached ? 'text-[#B43E34]' : 'text-[#697180]'}`}>
                                 {row.sla}
                             </span>
                             <Avatar initials={row.owner} />
@@ -228,7 +228,7 @@ const QueueMock = () => {
                 </div>
                 </div>
             </div>
-            <figcaption className="mt-2 text-[11px] text-[#9AA2B1]">
+            <figcaption className="mt-2 text-[11px] text-[#697180]">
                 Ticket queue — every request has an owner, a priority and a clock running against its SLA.
             </figcaption>
         </figure>
@@ -259,7 +259,7 @@ const ListMock = () => {
                 </div>
                 <div className="overflow-x-auto">
                     <div className="min-w-[520px]">
-                        <div className="grid grid-cols-[1fr_88px_64px_88px_52px] gap-3 px-3 h-8 items-center border-b border-[#E3E6EB] bg-[#FBFBFC] text-[9.5px] uppercase tracking-[0.08em] text-[#9AA2B1]">
+                        <div className="grid grid-cols-[1fr_88px_64px_88px_52px] gap-3 px-3 h-8 items-center border-b border-[#E3E6EB] bg-[#FBFBFC] text-[9.5px] uppercase tracking-[0.08em] text-[#697180]">
                             <span>Task</span>
                             <span>Status</span>
                             <span>Priority</span>
@@ -285,13 +285,13 @@ const ListMock = () => {
                                 </span>
                                 <span className="text-[10px] text-[#697180]">{row.priority}</span>
                                 <Avatar initials={row.who} />
-                                <span className="text-[10px] text-[#9AA2B1] tabular text-right">{row.due}</span>
+                                <span className="text-[10px] text-[#697180] tabular text-right">{row.due}</span>
                             </div>
                         ))}
                     </div>
                 </div>
             </div>
-            <figcaption className="mt-2 text-[11px] text-[#9AA2B1]">
+            <figcaption className="mt-2 text-[11px] text-[#697180]">
                 List view — the same tasks, editable inline, with subtasks indented under their parent.
             </figcaption>
         </figure>
@@ -310,7 +310,7 @@ const ReportMock = () => {
             <div className="rounded-md border border-[#E3E6EB] bg-white overflow-hidden">
                 <div className="h-11 px-3 flex items-center justify-between border-b border-[#E3E6EB]">
                     <p className="text-[12px] font-medium text-[#1B1F27]">Delivery report</p>
-                    <span className="text-[10px] text-[#9AA2B1]">Last 30 days</span>
+                    <span className="text-[10px] text-[#697180]">Last 30 days</span>
                 </div>
                 <div className="p-3 space-y-3">
                     {rows.map((row) => {
@@ -336,14 +336,14 @@ const ReportMock = () => {
                             ['Hours logged', '128.5'],
                         ].map(([label, value]) => (
                             <div key={label}>
-                                <p className="text-[9.5px] uppercase tracking-[0.06em] text-[#9AA2B1]">{label}</p>
+                                <p className="text-[9.5px] uppercase tracking-[0.06em] text-[#697180]">{label}</p>
                                 <p className="text-[13px] font-medium text-[#1B1F27] tabular mt-0.5">{value}</p>
                             </div>
                         ))}
                     </div>
                 </div>
             </div>
-            <figcaption className="mt-2 text-[11px] text-[#9AA2B1]">
+            <figcaption className="mt-2 text-[11px] text-[#697180]">
                 Reports — completion rolls up from tasks, so the number leadership reads is the one the board shows.
             </figcaption>
         </figure>
@@ -487,7 +487,7 @@ const Landing = () => {
                                     className="flex items-center justify-between h-11 px-1 text-[15px] text-[#1B1F27] border-b border-[#EDEFF3]"
                                 >
                                     {label}
-                                    <ChevronRight size={15} className="text-[#9AA2B1]" />
+                                    <ChevronRight size={15} className="text-[#697180]" />
                                 </a>
                             ))}
                         </nav>
@@ -666,7 +666,7 @@ const Landing = () => {
                                     key={step.title}
                                     className="grid grid-cols-[40px_minmax(0,1fr)] gap-4 border-t border-[#E3E6EB] py-5 first:border-t-0 first:pt-0 lg:first:pt-5"
                                 >
-                                    <span className="text-[12px] text-[#9AA2B1] tabular pt-0.5">
+                                    <span className="text-[12px] text-[#697180] tabular pt-0.5">
                                         {String(index + 1).padStart(2, '0')}
                                     </span>
                                     <div>
@@ -674,7 +674,7 @@ const Landing = () => {
                                         <p className="mt-1.5 text-[13.5px] leading-relaxed text-[#4B5563] max-w-[62ch]">
                                             {step.body}
                                         </p>
-                                        <p className="mt-2 text-[11.5px] text-[#9AA2B1]">{step.detail}</p>
+                                        <p className="mt-2 text-[11.5px] text-[#697180]">{step.detail}</p>
                                     </div>
                                 </li>
                             ))}
@@ -823,7 +823,7 @@ const Landing = () => {
                                 {area}
                             </span>
                             <span className="text-[13px] text-[#4B5563] leading-relaxed">{detail}</span>
-                            <span className="text-[11.5px] text-[#9AA2B1] sm:text-right">{modules}</span>
+                            <span className="text-[11.5px] text-[#697180] sm:text-right">{modules}</span>
                         </div>
                     ))}
                 </div>
@@ -895,13 +895,13 @@ const Landing = () => {
                 <div className="mx-auto max-w-[1160px] px-5 sm:px-8 py-10 grid grid-cols-2 sm:grid-cols-4 gap-8">
                     <div>
                         <Wordmark />
-                        <p className="mt-3 text-[12px] leading-relaxed text-[#9AA2B1] max-w-[24ch]">
+                        <p className="mt-3 text-[12px] leading-relaxed text-[#697180] max-w-[24ch]">
                             Work management and support desk, built to run on your own infrastructure.
                         </p>
                     </div>
 
                     <div>
-                        <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-[#9AA2B1]">Product</p>
+                        <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-[#697180]">Product</p>
                         <ul className="mt-3 space-y-2 text-[12.5px] text-[#4B5563]">
                             <li><a href="#product" className="hover:text-[#1B1F27]">Boards and views</a></li>
                             <li><a href="#support" className="hover:text-[#1B1F27]">Ticketing and SLA</a></li>
@@ -911,7 +911,7 @@ const Landing = () => {
                     </div>
 
                     <div>
-                        <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-[#9AA2B1]">Account</p>
+                        <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-[#697180]">Account</p>
                         <ul className="mt-3 space-y-2 text-[12.5px] text-[#4B5563]">
                             <li><Link to="/signup" className="hover:text-[#1B1F27]">Create an account</Link></li>
                             <li><Link to="/login" className="hover:text-[#1B1F27]">Log in</Link></li>
@@ -921,7 +921,7 @@ const Landing = () => {
                     </div>
 
                     <div>
-                        <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-[#9AA2B1]">Project</p>
+                        <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-[#697180]">Project</p>
                         <ul className="mt-3 space-y-2 text-[12.5px] text-[#4B5563]">
                             <li>
                                 <a
@@ -948,7 +948,7 @@ const Landing = () => {
                 </div>
 
                 <div className="border-t border-[#E3E6EB]">
-                    <div className="mx-auto max-w-[1160px] px-5 sm:px-8 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-[11.5px] text-[#9AA2B1]">
+                    <div className="mx-auto max-w-[1160px] px-5 sm:px-8 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-[11.5px] text-[#697180]">
                         <p>© {new Date().getFullYear()} Mbabali. Open-source project management and ticketing.</p>
                         <p>Built with Django REST Framework and React.</p>
                     </div>

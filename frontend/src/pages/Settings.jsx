@@ -828,7 +828,7 @@ const Settings = () => {
                                 <tab.icon
                                     size={15}
                                     strokeWidth={1.9}
-                                    className={`shrink-0 ${activeTab === tab.id ? 'text-[#1B1F27]' : 'text-[#9AA2B1]'}`}
+                                    className={`shrink-0 ${activeTab === tab.id ? 'text-[#1B1F27]' : 'text-[#697180]'}`}
                                 />
                                 <span className="truncate">{tab.label}</span>
                             </button>
@@ -898,7 +898,7 @@ const Settings = () => {
                                                         type="button"
                                                         onClick={handleRemoveAvatar}
                                                         disabled={loading}
-                                                        className="btn btn-secondary btn-sm text-[#CF4E42] border-[#E9C9C5]"
+                                                        className="btn btn-secondary btn-sm text-[#B43E34] border-[#E9C9C5]"
                                                     >
                                                         <Trash2 size={13} /> Remove
                                                     </button>
@@ -957,7 +957,7 @@ const Settings = () => {
                                                 </div>
                                             </div>
                                             <label className="relative inline-flex items-center cursor-pointer">
-                                                <input type="checkbox" className="sr-only peer" defaultChecked />
+                                                <input type="checkbox" aria-label="Public Profile" className="sr-only peer" defaultChecked />
                                                 <div className="w-11 h-6 bg-gray-200 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#3B54D6]"></div>
                                             </label>
                                         </div>
@@ -989,6 +989,7 @@ const Settings = () => {
                                         <label className="relative inline-flex items-center cursor-pointer">
                                             <input
                                                 type="checkbox"
+                                                aria-label="Email Notifications"
                                                 className="sr-only peer"
                                                 checked={notifData.email_notifications}
                                                 onChange={() => setNotifData({ ...notifData, email_notifications: !notifData.email_notifications })}
@@ -1053,6 +1054,7 @@ const Settings = () => {
                                         <label className="relative inline-flex items-center cursor-pointer">
                                             <input
                                                 type="checkbox"
+                                                aria-label="Push Notifications"
                                                 className="sr-only peer"
                                                 checked={notifData.push_notifications}
                                                 onChange={() => setNotifData({ ...notifData, push_notifications: !notifData.push_notifications })}
@@ -1071,6 +1073,7 @@ const Settings = () => {
                                         <label className="relative inline-flex items-center cursor-pointer">
                                             <input
                                                 type="checkbox"
+                                                aria-label="Daily Digest Emails"
                                                 className="sr-only peer"
                                                 checked={notifData.digest_enabled}
                                                 onChange={() => setNotifData({ ...notifData, digest_enabled: !notifData.digest_enabled })}

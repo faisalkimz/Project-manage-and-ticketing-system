@@ -18,7 +18,7 @@ const varianceText = (days) => {
 };
 
 const varianceClass = (days) => {
-    if (days === null || days === undefined) return 'text-[#9AA2B1]';
+    if (days === null || days === undefined) return 'text-[#697180]';
     if (days > 0) return 'text-[#C24734]';
     if (days < 0) return 'text-[#2F9E63]';
     return 'text-[#697180]';
@@ -228,7 +228,7 @@ export function BaselinesView({ project }) {
                                                 <p className="text-[11px] text-[#697180] mt-0.5 flex items-center gap-1">
                                                     <Calendar size={11} /> {formatDate(baseline.created_at)}
                                                 </p>
-                                                <p className="text-[11px] text-[#9AA2B1] mt-0.5">
+                                                <p className="text-[11px] text-[#697180] mt-0.5">
                                                     {baseline.task_count} tasks
                                                     {baseline.note ? ` · ${baseline.note}` : ''}
                                                 </p>
@@ -238,7 +238,7 @@ export function BaselinesView({ project }) {
                                                     type="button"
                                                     onClick={() => handleDelete(baseline)}
                                                     disabled={deletingId === baseline.id}
-                                                    className="p-1.5 rounded text-[#9AA2B1] hover:text-[#C24734] hover:bg-[#FBEAE7] shrink-0 disabled:opacity-50"
+                                                    className="p-1.5 rounded text-[#697180] hover:text-[#C24734] hover:bg-[#FBEAE7] shrink-0 disabled:opacity-50"
                                                     title="Delete baseline"
                                                 >
                                                     {deletingId === baseline.id

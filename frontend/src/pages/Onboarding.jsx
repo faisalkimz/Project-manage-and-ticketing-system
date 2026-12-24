@@ -200,7 +200,7 @@ const Onboarding = () => {
                                     Workspace / Team Name
                                 </label>
                                 <div className="flex items-center gap-3 border-2 border-slate-200 rounded-lg px-4 py-3 focus-within:border-indigo-600 transition bg-slate-50 focus-within:bg-white">
-                                    <Briefcase className="text-slate-400 shrink-0" size={20} />
+                                    <Briefcase className="text-slate-500 shrink-0" size={20} />
                                     <input
                                         autoFocus
                                         type="text"
@@ -251,7 +251,7 @@ const Onboarding = () => {
                                     First Board Name
                                 </label>
                                 <div className="flex items-center gap-3 border-2 border-slate-200 rounded-lg px-4 py-2.5 focus-within:border-indigo-600 transition bg-slate-50 focus-within:bg-white">
-                                    <Layout className="text-slate-400 shrink-0" size={18} />
+                                    <Layout className="text-slate-500 shrink-0" size={18} />
                                     <input
                                         type="text"
                                         className="flex-1 outline-none text-slate-900 bg-transparent font-medium text-sm"
@@ -336,7 +336,7 @@ const Onboarding = () => {
                                         Teammate Email Addresses
                                     </label>
                                     <div className="flex items-center gap-1.5">
-                                        <span className="text-xs text-slate-400 font-medium">Default Role:</span>
+                                        <span className="text-xs text-slate-500 font-medium">Default Role:</span>
                                         <select
                                             value={inviteRole}
                                             onChange={(e) => setInviteRole(e.target.value)}
@@ -358,7 +358,7 @@ const Onboarding = () => {
                                         onChange={(e) => setEmails(e.target.value)}
                                     />
                                 </div>
-                                <p className="text-[11px] text-slate-400">Separate multiple emails with commas.</p>
+                                <p className="text-[11px] text-slate-500">Separate multiple emails with commas.</p>
                             </div>
 
                             <div className="space-y-3 pt-2">
@@ -379,7 +379,7 @@ const Onboarding = () => {
                                 <button
                                     onClick={finishOnboarding}
                                     disabled={loading}
-                                    className="w-full text-xs font-semibold text-slate-400 hover:text-slate-600 transition text-center py-1"
+                                    className="w-full text-xs font-semibold text-slate-500 hover:text-slate-600 transition text-center py-1"
                                 >
                                     I'll invite teammates later
                                 </button>
@@ -389,7 +389,7 @@ const Onboarding = () => {
                 </div>
             </div>
 
-            <footer className="py-4 text-center text-xs text-slate-400">
+            <footer className="py-4 text-center text-xs text-slate-500">
                 Kimz-PMS • Open Source Project Management & Ticketing
             </footer>
         </div>
