@@ -120,6 +120,168 @@ const activeConditionsOf = (conditions) => conditions
     .filter(c => NO_VALUE_OPS.includes(c.operator) || String(c.value ?? '').trim() !== '')
     .map(c => ({ field: c.field, operator: c.operator, value: c.value }));
 
+const QUICK_PRIORITIES = [['LOW', 'Low'], ['MEDIUM', 'Medium'], ['HIGH', 'High'], ['CRITICAL', 'Critical']];
+
+const quickTaskError = (error) => {
+    const data = error?.response?.data;
+    if (!data) return 'Could not create the task. Try again.';
+    if (typeof data === 'string') return data;
+    if (Array.isArray(data)) return data.join(' ');
+    if (typeof data.detail === 'string') return data.detail;
+    for (const key of ['title', 'project', 'priority', 'status', 'non_field_errors']) {
+        const value = data[key];
+        if (Array.isArray(value)) return value.join(' ');
+        if (typeof value === 'string') return value;
+    }
+    return 'Could not create the task. Try again.';
+};
+
+const QuickTaskForm = ({ initialTitle, onCancel, onCreated }) => {
+    const [projects, setProjects] = useState([]);
+    const [form, setForm] = useState({ title: initialTitle, project: '', priority: 'MEDIUM' });
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState('');
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        let active = true;
+        api.get('/projects/projects/')
+            .then(res => {
+                if (!active) return;
+                const list = Array.isArray(res.data) ? res.data : (res.data?.results || []);
+                const writable = list.filter(project => (
+                    !project.is_template
+                    && !project.is_archived
+                    && ['ADMIN', 'MANAGER', 'MEMBER'].includes(project.my_role)
+                ));
+                setProjects(writable);
+                if (writable[0]) setForm(prev => ({ ...prev, project: String(writable[0].id) }));
+            })
+            .catch(() => { if (active) setProjects([]); })
+            .finally(() => { if (active) setLoading(false); });
+        return () => { active = false; };
+    }, []);
+
+    const update = (patch) => {
+        setError('');
+        setForm(prev => ({ ...prev, ...patch }));
+    };
+
+    const submit = async (e) => {
+        e.preventDefault();
+        const title = form.title.trim();
+        if (!title || !form.project) return;
+        setSaving(true);
+        setError('');
+        try {
+            const res = await api.post('/projects/tasks/', {
+                project: Number(form.project),
+                title,
+                priority: form.priority,
+                status: 'TODO',
+            });
+            onCreated(form.project, res.data.id);
+        } catch (err) {
+            setError(quickTaskError(err));
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const fieldClass = 'w-full h-9 border border-[#E3E6EB] rounded text-sm focus:border-[#3B54D6] outline-none bg-white';
+    const labelClass = 'block text-[11px] font-semibold uppercase tracking-wide text-[#697180] mb-1';
+
+    return (
+        <div className="p-1 space-y-3">
+            <div className="flex items-center justify-between">
+                <div>
+                    <h3 className="text-[13px] font-semibold text-[#1B1F27]">Quick create task</h3>
+                    <p className="text-[11.5px] text-[#9AA2B1]">Add a task without leaving the command palette.</p>
+                </div>
+                <button
+                    type="button"
+                    onClick={onCancel}
+                    className="p-1 rounded text-[#9AA2B1] hover:text-[#1B1F27] hover:bg-[#F6F7F9]"
+                    aria-label="Close quick create"
+                >
+                    <X size={14} />
+                </button>
+            </div>
+            {loading ? (
+                <p className="text-[12.5px] text-[#697180]">Loading projects...</p>
+            ) : projects.length === 0 ? (
+                <p className="text-[12.5px] text-[#697180]">
+                    You need a project where you can create tasks.
+                </p>
+            ) : (
+                <form onSubmit={submit} className="space-y-3">
+                    <div>
+                        <label htmlFor="quick-task-title" className={labelClass}>Task title *</label>
+                        <input
+                            id="quick-task-title"
+                            type="text"
+                            required
+                            autoFocus
+                            maxLength={255}
+                            value={form.title}
+                            onChange={(e) => update({ title: e.target.value })}
+                            placeholder="What needs to be done?"
+                            className={`${fieldClass} px-2.5`}
+                        />
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label htmlFor="quick-task-project" className={labelClass}>Project *</label>
+                            <select
+                                id="quick-task-project"
+                                required
+                                value={form.project}
+                                onChange={(e) => update({ project: e.target.value })}
+                                className={`${fieldClass} px-2`}
+                            >
+                                <option value="">Select project...</option>
+                                {projects.map(project => (
+                                    <option key={project.id} value={String(project.id)}>{project.name}</option>
+                                ))}
+                            </select>
+                        </div>
+                        <div>
+                            <label htmlFor="quick-task-priority" className={labelClass}>Priority</label>
+                            <select
+                                id="quick-task-priority"
+                                value={form.priority}
+                                onChange={(e) => update({ priority: e.target.value })}
+                                className={`${fieldClass} px-2`}
+                            >
+                                {QUICK_PRIORITIES.map(([value, label]) => (
+                                    <option key={value} value={value}>{label}</option>
+                                ))}
+                            </select>
+                        </div>
+                    </div>
+                    {error && <p className="text-[12px] text-rose-700">{error}</p>}
+                    <div className="flex justify-end gap-2">
+                        <button
+                            type="button"
+                            onClick={onCancel}
+                            className="h-8 px-3 rounded border border-[#E3E6EB] text-[12px] font-semibold text-[#4B5563] hover:bg-[#F6F7F9]"
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            type="submit"
+                            disabled={saving || !form.title.trim() || !form.project}
+                            className="h-8 px-3 rounded bg-[#3B54D6] hover:bg-[#3248b8] text-white text-[12px] font-semibold disabled:opacity-50"
+                        >
+                            {saving ? 'Creating...' : 'Create task'}
+                        </button>
+                    </div>
+                </form>
+            )}
+        </div>
+    );
+};
+
 const GlobalSearch = ({ onClose }) => {
     const [query, setQuery] = useState('');
     const [category, setCategory] = useState('all');
@@ -138,6 +300,7 @@ const GlobalSearch = ({ onClose }) => {
     const [showFilters, setShowFilters] = useState(false);
     const [matchMode, setMatchMode] = useState('all');
     const [conditions, setConditions] = useState([]);
+    const [quickOpen, setQuickOpen] = useState(false);
     const navigate = useNavigate();
     const inputRef = useRef(null);
 
@@ -163,7 +326,7 @@ const GlobalSearch = ({ onClose }) => {
     useEffect(() => {
         const text = query.trim();
         const active = activeConditionsOf(conditions);
-        if (text.length < 2 && active.length === 0) {
+        if (quickOpen || (text.length < 2 && active.length === 0)) {
             setResults([]);
             setLoading(false);
             return undefined;
@@ -192,7 +355,7 @@ const GlobalSearch = ({ onClose }) => {
 
         const timer = setTimeout(fetchResults, 250);
         return () => { cancelled = true; clearTimeout(timer); };
-    }, [query, category, conditions, matchMode]);
+    }, [query, category, conditions, matchMode, quickOpen]);
 
     const saveRecentSearch = (text) => {
         try {
@@ -278,6 +441,11 @@ const GlobalSearch = ({ onClose }) => {
     };
 
     const handleKeyDown = (e) => {
+        if (e.key === 'Escape' && quickOpen) {
+            e.preventDefault();
+            setQuickOpen(false);
+            return;
+        }
         if (e.target?.tagName === 'INPUT' || e.target?.tagName === 'SELECT' || e.target?.tagName === 'TEXTAREA') {
             if (e.key === 'Escape') onClose();
             return;
@@ -485,6 +653,31 @@ const GlobalSearch = ({ onClose }) => {
 
                 {/* Content Area */}
                 <div className="overflow-y-auto p-2 bg-white flex-1 min-h-[220px]">
+                    {quickOpen ? (
+                        <QuickTaskForm
+                            initialTitle={query.trim()}
+                            onCancel={() => setQuickOpen(false)}
+                            onCreated={(projectId, taskId) => {
+                                onClose();
+                                navigate(`/projects/${projectId}/tasks/${taskId}`);
+                            }}
+                        />
+                    ) : (
+                        <>
+                    <button
+                        onClick={() => setQuickOpen(true)}
+                        className="w-full flex items-center gap-2 px-2.5 py-2 mb-2 rounded border border-dashed border-[#D5D9E0] hover:border-[#3B54D6] hover:bg-[#F6F7F9] text-left transition-colors"
+                    >
+                        <span className="w-6 h-6 rounded bg-[#EAEDFB] text-[#3B54D6] flex items-center justify-center shrink-0">
+                            <Plus size={14} />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                            <span className="block text-[12.5px] font-medium text-[#1B1F27]">Quick create task</span>
+                            <span className="block text-[11px] text-[#9AA2B1] truncate">
+                                {query.trim() ? `Use “${query.trim()}” as the task title` : 'Create a task without leaving the palette'}
+                            </span>
+                        </span>
+                    </button>
                     {/* Empty Query: Recent Items, Saved & Recent Searches */}
                     {!showResultArea && (
                         <div className="p-2 space-y-4">
@@ -635,6 +828,8 @@ const GlobalSearch = ({ onClose }) => {
                             </p>
                             <p className="text-[11.5px] text-[#9AA2B1] mt-0.5">Try another category or a shorter term.</p>
                         </div>
+                    )}
+                        </>
                     )}
                 </div>
 

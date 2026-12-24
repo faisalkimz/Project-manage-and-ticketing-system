@@ -102,7 +102,7 @@ Priority values:
 | SE-01 | Saved board, list and table filters | Done | Covered by VW-01. Board, list and table views now have a saved views bar with save, shared, default, reset and delete controls. Saved views restore board grouping, search, priority, type and assignee filters plus table search, status, priority and sort settings. Search and Jira saved views still work with company isolation. | P1 |
 | SE-02 | Unified favourites list | Done | Added a Favourites page in the sidebar and `/api/projects/favourites/`. It lists visible starred projects, watched projects, watched tasks and pinned wiki pages in one place, with section filters and links to each item. Archived items and items outside the caller's company or project access stay hidden. Wiki links open the selected page in Knowledge. | P1 |
 | SE-03 | More keyboard shortcuts | Done | Added `/` to open search, `?` and a top bar button to show a shortcuts help dialog, and `G` then a letter shortcuts for Home, Projects, Tickets, My tasks, Favourites, Approvals, Reports and Knowledge. Shortcuts do not run while typing in a field or while search or help is open. | P1 |
-| SE-04 | Quick task creation from command palette | Partial | AI workspace can propose task creation. No direct quick-create control in the command palette. | P1 |
+| SE-04 | Quick task creation from command palette | Done | The command palette has a Quick create task control. It opens a form with the search text as the task title, a project picker limited to projects where the user can create tasks, and a priority picker. Creating the task uses the task API, closes the palette and opens the new task. | P1 |
 | SE-05 | Breadcrumbs on all main pages | Partial | Some headers show path text. Not consistent across all pages. | P2 |
 
 ## L. Integrations and extensibility
@@ -168,7 +168,7 @@ Priority values:
 - [x] SE-01 Saved filters
 - [x] SE-02 Favourites page
 - [x] SE-03 More keyboard shortcuts
-- [ ] SE-04 Quick task creation
+- [x] SE-04 Quick task creation
 - [ ] AI-04 Clear AI fallback mode
 - [ ] SQ-02 Security verification
 
@@ -228,3 +228,4 @@ Add one line for each feature when it is finished. Include the commit and the ch
 | 2026-12-24 | FM-03 | Added optional form request categories with per-category task or ticket target, project and priority routing, public category selection, submission category display and saved route snapshots for pending approvals | c7b2f36 | Backend tests pass, frontend build passes, browser check done |
 | 2026-12-24 | SE-02 | Added unified favourites API and page for starred projects, watched projects and tasks, and pinned wiki pages with visibility checks and wiki deep links | 538dd54 | Backend tests pass, frontend build passes, browser check done |
 | 2026-12-24 | SE-03 | Added global keyboard shortcuts for search, shortcuts help and G then letter page navigation, with a shortcuts dialog and top bar help button | defd066 | Frontend build passes, browser check done |
+| 2026-12-24 | SE-04 | Added Quick create task form to the command palette with prefilled title, writable project picker and priority picker | uncommitted | Frontend build passes, browser check done |
