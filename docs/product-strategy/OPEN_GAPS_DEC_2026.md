@@ -110,7 +110,7 @@ Priority values:
 | ID | Feature | Status | Evidence and gap | Priority |
 |---|---|---|---|---|
 | IN-01 | Bitbucket integration | Blocked | Bitbucket Cloud removed its native issue tracker and Issues API on 20 Aug 2026 (CHANGE-3071). The issue-sync provider was removed; Bitbucket no longer appears in the connect form or Integrations page. Use Jira for issue tracking. | P2 |
-| IN-02 | Full Slack app sync | Partial | Incoming webhook sending and test endpoint exist. No full Slack OAuth app sync. | P2 |
+| IN-02 | Full Slack app sync | Partial | Incoming webhook sending remains. A saved Slack app token can now send messages to a channel through chat.postMessage, with backend and UI paths and tests. Full OAuth app sync (channels, events, refresh) is still missing. | P2 |
 | IN-03 | Microsoft Teams integration | Missing | No backend provider found. | P2 |
 | IN-04 | Google Drive integration | Missing | No backend provider found. | P2 |
 | IN-05 | Dropbox integration | Missing | No backend provider found. | P2 |
@@ -237,3 +237,4 @@ Add one line for each feature when it is finished. Include the commit and the ch
 | 2026-12-24 | SQ-01 | Added skip link, landmark and control labels, aria-current links, Escape and focus handling for dialogs and the mobile drawer, a toast live region, WCAG AA text contrast and scrollable tab bars on small screens | 90ff329 | Frontend build passes, axe-core WCAG A/AA check passes on main pages, 375 px mobile overflow check passes |
 | 2026-12-24 | SE-05 | Added a shared Breadcrumbs component and breadcrumb trails on all main pages and detail pages, replacing one-off path text in the project header, portfolio page and workspace settings | 93a7a24 | Frontend build passes, browser check done |
 | 2026-12-24 | IN-01 | Removed Bitbucket issue-sync provider after confirming Bitbucket Cloud issue endpoints return 410 (CHANGE-3071); kept connection model for compatibility but sync now reports removal | 1eb486b | Backend tests pass, frontend build passes |
+| 2026-12-24 | IN-02 | Added Slack app token message delivery through chat.postMessage on the send-slack endpoint and in the Integrations UI, with saved-token and missing-token tests | 8355280 | Backend tests pass, frontend build passes |
