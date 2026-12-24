@@ -1,8 +1,9 @@
-import { useState, useEffect, createElement } from 'react';
-import { BrowserRouter as Router, Routes, Route, Outlet, Link } from 'react-router-dom';
+import { useState, useEffect, useRef, createElement } from 'react';
+import { BrowserRouter as Router, Routes, Route, Outlet, Link, useNavigate } from 'react-router-dom';
 import { Menu, Home, Briefcase, MessageSquare, Search, Inbox } from 'lucide-react';
 import Sidebar from './components/Sidebar';
 import TopBar from './components/TopBar';
+import ShortcutsModal, { SHORTCUT_TARGETS } from './components/ShortcutsModal';
 import Dashboard from './pages/Dashboard';
 import RoleDashboard from './pages/RoleDashboard';
 import Projects from './pages/Projects';
@@ -51,10 +52,17 @@ import { ToastProvider } from './components/Toast';
 import { ConfirmProvider } from './components/ConfirmModal';
 import { PresenceProvider } from './components/PresenceProvider';
 
+const isTypingTarget = (target) => target instanceof HTMLElement && (
+  ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable
+);
+
 const MainLayoutInner = () => {
   const { isAuthenticated } = useAuthStore();
+  const navigate = useNavigate();
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const gPressedAt = useRef(0);
   const [isMobile, setIsMobile] = useState(
     () => window.matchMedia('(max-width: 1023px)').matches
   );
@@ -67,22 +75,61 @@ const MainLayoutInner = () => {
       // layout would leave a stray overlay behind.
       if (!media.matches) setIsSidebarOpen(false);
     };
-    const handleKeyDown = (e) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setIsSearchOpen(true);
-      }
-    };
     syncLayout();
     media.addEventListener('change', syncLayout);
     window.addEventListener('resize', syncLayout);
-    window.addEventListener('keydown', handleKeyDown);
     return () => {
       media.removeEventListener('change', syncLayout);
       window.removeEventListener('resize', syncLayout);
-      window.removeEventListener('keydown', handleKeyDown);
     };
   }, []);
+
+  useEffect(() => {
+    if (!isAuthenticated) return undefined;
+    const handleKeyDown = (e) => {
+      const key = e.key.toLowerCase();
+      if ((e.metaKey || e.ctrlKey) && key === 'k') {
+        e.preventDefault();
+        setIsSearchOpen(true);
+        return;
+      }
+      if (isShortcutsOpen) {
+        if (e.key === 'Escape' || e.key === '?') setIsShortcutsOpen(false);
+        return;
+      }
+      if (isSearchOpen) return;
+
+      if (isTypingTarget(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
+
+      if (e.key === '?') {
+        e.preventDefault();
+        setIsShortcutsOpen(true);
+        return;
+      }
+      if (e.key === '/') {
+        e.preventDefault();
+        setIsSearchOpen(true);
+        return;
+      }
+      if (key === 'g') {
+        e.preventDefault();
+        gPressedAt.current = Date.now();
+        return;
+      }
+      if (gPressedAt.current && Date.now() - gPressedAt.current < 1500) {
+        gPressedAt.current = 0;
+        const path = SHORTCUT_TARGETS[key];
+        if (path) {
+          e.preventDefault();
+          navigate(path);
+        }
+      } else {
+        gPressedAt.current = 0;
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isAuthenticated, isSearchOpen, isShortcutsOpen, navigate]);
 
   const mobileNavItem = (to, label, Icon) => {
     const active = to === '/' ? window.location.pathname === '/' : window.location.pathname.startsWith(to);
@@ -134,13 +181,19 @@ const MainLayoutInner = () => {
       )}
 
       {isSearchOpen && <GlobalSearch onClose={() => setIsSearchOpen(false)} />}
+      {isShortcutsOpen && <ShortcutsModal onClose={() => setIsShortcutsOpen(false)} />}
 
       <div
         className={`min-w-0 transition-[padding] duration-200 ${
           isAuthenticated ? 'lg:pl-[var(--sidebar-width,15rem)]' : ''
         } ${isAuthenticated && isMobile ? 'pb-14' : ''}`}
       >
-        {isAuthenticated && !isMobile && <TopBar onOpenSearch={() => setIsSearchOpen(true)} />}
+        {isAuthenticated && !isMobile && (
+          <TopBar
+            onOpenSearch={() => setIsSearchOpen(true)}
+            onOpenShortcuts={() => setIsShortcutsOpen(true)}
+          />
+        )}
         <Outlet />
       </div>
     </div>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Search, Bell, ChevronDown, Settings, LogOut, HelpCircle } from 'lucide-react';
+import { Search, Bell, ChevronDown, Settings, LogOut, HelpCircle, Keyboard } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import useAuthStore from '../store/authStore';
 import api from '../services/api';
@@ -13,7 +13,7 @@ import useWorkspaceStore from '../store/workspaceStore';
  * notifications and the account menu. Kept to a single 44px row so it never
  * competes with the page's own header.
  */
-const TopBar = ({ onOpenSearch }) => {
+const TopBar = ({ onOpenSearch, onOpenShortcuts }) => {
     const { user, logout } = useAuthStore();
     const { onlineUsers } = usePresence();
     const activeWorkspaceId = useWorkspaceStore(s => s.activeWorkspaceId);
@@ -92,6 +92,15 @@ const TopBar = ({ onOpenSearch }) => {
                         </span>
                     )}
                 </Link>
+
+                <button
+                    onClick={onOpenShortcuts}
+                    className="p-1.5 rounded text-[#697180] hover:text-[#1B1F27] hover:bg-[#F6F7F9] transition-colors"
+                    title="Keyboard shortcuts (?)"
+                    aria-label="Keyboard shortcuts"
+                >
+                    <Keyboard size={16} />
+                </button>
 
                 <a
                     href={apiDocsUrl('docs')}
