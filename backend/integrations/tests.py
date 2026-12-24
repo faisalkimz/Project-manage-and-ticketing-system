@@ -207,6 +207,22 @@ class RepositorySyncTests(APITestCase):
         self.assertEqual(put.call_args.kwargs['json'], {'state_event': 'reopen'})
         self.assertTrue(put.call_args.args[0].endswith('/issues/7'))
 
+    def test_bitbucket_sync_reports_removed_issue_tracker(self):
+        res = self.client.post('/api/integrations/repositories/', {
+            'provider': 'BITBUCKET',
+            'project': self.project.id,
+            'repository': 'acme/app',
+            'token': 'bb_secret_token',
+            'base_url': 'https://api.bitbucket.org/2.0',
+        }, format='json')
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+        connection_id = res.data['id']
+        sync = self.client.post(f'/api/integrations/repositories/{connection_id}/sync/')
+        self.assertEqual(sync.status_code, status.HTTP_502_BAD_GATEWAY, sync.data)
+        self.assertIn('removed', sync.data['error'].lower())
+        connection = RepositoryConnection.objects.get(pk=connection_id)
+        self.assertEqual(connection.last_sync_status, 'FAILED')
+
     def test_sync_failure_is_reported_and_stored(self):
         connection_id = self._create_github()
         with mock.patch(

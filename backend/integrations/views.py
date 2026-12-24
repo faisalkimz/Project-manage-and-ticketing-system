@@ -100,6 +100,7 @@ class RepositoryConnectionViewSet(viewsets.ModelViewSet):
             summary = sync_connection(connection, actor=request.user)
         except SyncError as exc:
             return Response({'error': str(exc)}, status=status.HTTP_502_BAD_GATEWAY)
+        connection.refresh_from_db()
         return Response({
             'connection': RepositoryConnectionSerializer(
                 connection, context={'request': request},

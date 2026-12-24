@@ -8,6 +8,7 @@ class RepositoryConnection(models.Model):
     class Provider(models.TextChoices):
         GITHUB = 'GITHUB', 'GitHub'
         GITLAB = 'GITLAB', 'GitLab'
+        BITBUCKET = 'BITBUCKET', 'Bitbucket'
 
     class SyncStatus(models.TextChoices):
         NEVER = 'NEVER', 'Never synced'

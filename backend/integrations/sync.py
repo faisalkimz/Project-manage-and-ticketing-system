@@ -115,13 +115,19 @@ def _issue_fields(connection, issue):
         ) else None
         state = str(issue.get('state') or '').lower()
         remote_done = state == 'closed'
-    else:
+        priority = priority_from_labels(issue.get('labels') or [])
+        issue_type = issue_type_from_labels(issue.get('labels') or [])
+    elif connection.provider == RepositoryConnection.Provider.GITLAB:
         external_id = str(issue.get('iid') or issue.get('id') or '')
         external_url = issue.get('web_url') or ''
         description = issue.get('description') or ''
         due_value = issue.get('due_date')
         state = str(issue.get('state') or '').lower()
         remote_done = state == 'closed'
+        priority = priority_from_labels(issue.get('labels') or [])
+        issue_type = issue_type_from_labels(issue.get('labels') or [])
+    else:
+        raise SyncError('Unsupported repository provider.')
 
     if not external_id:
         raise SyncError('The issue has no number or id.')
@@ -130,12 +136,14 @@ def _issue_fields(connection, issue):
         'external_id': external_id,
         'external_url': external_url,
         'remote_done': remote_done,
-        'remote_updated_at': parse_due_value(issue.get('updated_at')),
+        'remote_updated_at': parse_due_value(
+            issue.get('updated_at') or issue.get('updated_on')
+        ),
         'fields': {
             'title': str(issue.get('title') or 'Untitled issue')[:255],
             'description': str(description),
-            'priority': priority_from_labels(labels),
-            'issue_type': issue_type_from_labels(labels),
+            'priority': priority,
+            'issue_type': issue_type,
             'due_date': parse_due_value(due_value),
         },
     }
@@ -177,13 +185,20 @@ def _set_remote_state(connection, external_id, closed):
         body = response.json()
     except ValueError:
         body = {}
-    return parse_due_value(body.get('updated_at')) if isinstance(body, dict) else None
+    if not isinstance(body, dict):
+        return None
+    return parse_due_value(body.get('updated_at') or body.get('updated_on'))
 
 
 def sync_connection(connection, actor=None):
     """Sync one repository. Return a summary dict. Raise SyncError on a full failure."""
     now = timezone.now()
     try:
+        if connection.provider == RepositoryConnection.Provider.BITBUCKET:
+            raise SyncError(
+                'Bitbucket Cloud removed its issue tracker and Issues API on '
+                '20 Aug 2026. Use Jira or another tracker instead.'
+            )
         if connection.provider == RepositoryConnection.Provider.GITHUB:
             issues = _fetch_github_issues(connection)
         else:
@@ -296,7 +311,7 @@ def sync_connection(connection, actor=None):
             link.last_synced_at = timezone.now()
             link.save(update_fields=['external_url', 'remote_updated_at', 'last_synced_at'])
         except Exception as exc:
-            errors.append(f'{issue.get("number") or issue.get("iid") or "issue"}: {exc}')
+            errors.append(f'{issue.get("number") or issue.get("iid") or issue.get("id") or "issue"}: {exc}')
 
     summary = {
         'remote_count': len(issues),
