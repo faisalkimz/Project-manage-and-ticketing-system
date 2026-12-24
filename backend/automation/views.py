@@ -19,6 +19,8 @@ from .net import delivery_target
 from .utils import execute_workflow_rule, send_webhook, is_success_status
 
 SLACK_WEBHOOK_HOST = 'hooks.slack.com'
+TEAMS_WEBHOOK_HOSTS = ('outlook.office.com',)
+TEAMS_WEBHOOK_SUFFIXES = ('.webhook.office.com', '.logic.azure.com')
 
 
 def _is_slack_webhook(url):
@@ -27,6 +29,17 @@ def _is_slack_webhook(url):
         return (urlsplit(url).hostname or '').lower() == SLACK_WEBHOOK_HOST
     except ValueError:
         return False
+
+
+def _is_teams_webhook(url):
+    """True for a Microsoft Teams incoming webhook, judged by host."""
+    try:
+        host = (urlsplit(url).hostname or '').lower()
+    except ValueError:
+        return False
+    if host in TEAMS_WEBHOOK_HOSTS:
+        return True
+    return any(host.endswith(suffix) for suffix in TEAMS_WEBHOOK_SUFFIXES)
 
 class WorkflowRuleViewSet(viewsets.ModelViewSet):
     queryset = WorkflowRule.objects.all()
@@ -272,6 +285,59 @@ class WebhookViewSet(viewsets.ModelViewSet):
             # have not screened, so it is never followed, and the connection
             # goes only to the address the check approved.
             resp = target.post(json={'text': message}, timeout=10)
+            ok = is_success_status(resp.status_code)
+            return Response({
+                'success': ok,
+                'status_code': resp.status_code,
+                'response': resp.text[:300],
+            }, status=status.HTTP_200_OK if ok else status.HTTP_502_BAD_GATEWAY)
+        except Exception as e:
+            return Response({'success': False, 'error': str(e)}, status=status.HTTP_502_BAD_GATEWAY)
+
+    @action(detail=False, methods=['post'], url_path='send-teams')
+    def send_teams(self, request):
+        """Send a Microsoft Teams message by incoming webhook URL."""
+        webhook_url = request.data.get('webhook_url', '').strip()
+        message = request.data.get('message', '').strip() or 'Hello from Kimz PMS!'
+        if not webhook_url:
+            teams_wh = self.get_queryset().filter(
+                Q(is_active=True) & (
+                    Q(url__icontains='office.com') | Q(url__icontains='logic.azure.com')
+                )
+            ).first()
+            if teams_wh:
+                webhook_url = teams_wh.url
+        if not webhook_url:
+            return Response({'error': 'Teams webhook_url is required.'}, status=status.HTTP_400_BAD_REQUEST)
+        if not _is_teams_webhook(webhook_url) and not self.get_queryset().filter(url=webhook_url).exists():
+            return Response(
+                {'error': 'The webhook_url must be a Teams incoming webhook or a webhook you have registered.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        try:
+            target = delivery_target(webhook_url)
+        except ValidationError as exc:
+            detail = exc.detail[0] if isinstance(exc.detail, (list, tuple)) else exc.detail
+            return Response({'error': str(detail)}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            payload = {
+                'type': 'message',
+                'attachments': [
+                    {
+                        'contentType': 'application/vnd.microsoft.card.adaptive',
+                        'contentUrl': None,
+                        'content': {
+                            '$schema': 'http://adaptivecards.io/schemas/adaptive-card.json',
+                            'type': 'AdaptiveCard',
+                            'version': '1.4',
+                            'body': [
+                                {'type': 'TextBlock', 'text': message, 'wrap': True},
+                            ],
+                        },
+                    }
+                ],
+            }
+            resp = target.post(json=payload, timeout=10)
             ok = is_success_status(resp.status_code)
             return Response({
                 'success': ok,

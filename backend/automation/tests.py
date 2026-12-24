@@ -94,6 +94,22 @@ class AutomationApiTests(APITestCase):
         )
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
 
+    def test_send_teams_requires_url(self):
+        res = self.client.post('/api/automation/webhooks/send-teams/', {'message': 'Hello'}, format='json')
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_send_teams_allows_teams_without_registration(self):
+        response = Mock(status_code=200, text='ok')
+        resolved = [(socket.AF_INET, socket.SOCK_STREAM, 6, '', ('93.184.216.34', 443))]
+        with patch('automation.net.socket.getaddrinfo', return_value=resolved), \
+                patch('automation.net.requests.Session.post', return_value=response) as post:
+            res = self.client.post(
+                '/api/automation/webhooks/send-teams/',
+                {'message': 'Hi', 'webhook_url': 'https://example.webhook.office.com/webhookb2/abc'},
+                format='json',
+            )
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        self.assertTrue(res.data['success'])
     def test_send_slack_rejects_internal_urls(self):
         for url in (
             'http://127.0.0.1:8000/admin/',

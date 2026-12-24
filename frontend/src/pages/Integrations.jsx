@@ -24,7 +24,8 @@ import {
     Layers,
     Clock,
     Check,
-    Lock
+    Lock,
+    MessageSquare
 } from 'lucide-react';
 import api from '../services/api';
 import { SkeletonList } from '../components/Skeleton';
@@ -145,6 +146,9 @@ const Integrations = () => {
     const [sendingSlack, setSendingSlack] = useState(false);
     const [slackAppChannel, setSlackAppChannel] = useState('');
     const [sendingSlackApp, setSendingSlackApp] = useState(false);
+    const [teamsWebhookUrl, setTeamsWebhookUrl] = useState('');
+    const [teamsMessage, setTeamsMessage] = useState('Deployment & Sprint Sync from Kimz PMS');
+    const [sendingTeams, setSendingTeams] = useState(false);
 
     // Personal API keys state
     const [apiTokens, setApiTokens] = useState([]);
@@ -715,7 +719,7 @@ const Integrations = () => {
                             <h3 className="font-bold text-sm">App cards save a token only</h3>
                             <p className="text-xs text-blue-800 mt-1 leading-relaxed">
                                 GitHub, GitLab, Slack and Jira cards below store an access token on your account. They do not start a sync, import or message send.
-                                Real issue sync and Jira CSV import are in Code Sync & Import. Real Slack messages use the incoming webhook or a saved app token below.
+                                Real issue sync and Jira CSV import are in Code Sync & Import. Real Slack and Teams messages use the incoming webhooks below.
                                 Tokens are stored on the server and are not returned by the API.
                             </p>
                         </div>
@@ -910,6 +914,63 @@ const Integrations = () => {
                                 className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold disabled:opacity-50"
                             >
                                 {sendingSlackApp ? 'Sending...' : 'Send via Slack App'}
+                            </button>
+                        </form>
+                    </div>
+
+                    {/* Microsoft Teams notification delivery */}
+                    <div className="bg-white p-6 rounded-lg border border-[#E3E6EB] shadow-sm space-y-4">
+                        <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 bg-violet-50 text-violet-600 rounded-lg flex items-center justify-center shrink-0">
+                                <MessageSquare size={20} />
+                            </div>
+                            <div>
+                                <h3 className="font-bold text-[#1B1F27] text-sm">Microsoft Teams Notification Delivery</h3>
+                                <p className="text-xs text-[#697180] mt-0.5">
+                                    Send a message to a Teams channel with an Incoming Webhook URL.
+                                </p>
+                            </div>
+                        </div>
+                        <form
+                            onSubmit={async (e) => {
+                                e.preventDefault();
+                                setSendingTeams(true);
+                                try {
+                                    await api.post('/automation/webhooks/send-teams/', {
+                                        webhook_url: teamsWebhookUrl,
+                                        message: teamsMessage,
+                                    });
+                                    showToast('Teams notification delivered!', 'success');
+                                } catch (err) {
+                                    showToast(err.response?.data?.error || 'Failed to deliver Teams notification', 'error');
+                                } finally {
+                                    setSendingTeams(false);
+                                }
+                            }}
+                            className="grid grid-cols-1 md:grid-cols-3 gap-3"
+                        >
+                            <input
+                                type="url"
+                                placeholder="https://...webhook.office.com/..."
+                                value={teamsWebhookUrl}
+                                onChange={e => setTeamsWebhookUrl(e.target.value)}
+                                className="px-3 py-2 border border-[#E3E6EB] rounded-lg text-xs focus:border-[#3B54D6] outline-none"
+                                required
+                            />
+                            <input
+                                type="text"
+                                placeholder="Notification message..."
+                                value={teamsMessage}
+                                onChange={e => setTeamsMessage(e.target.value)}
+                                className="px-3 py-2 border border-[#E3E6EB] rounded-lg text-xs focus:border-[#3B54D6] outline-none"
+                                required
+                            />
+                            <button
+                                type="submit"
+                                disabled={sendingTeams}
+                                className="px-4 py-2 bg-violet-600 hover:bg-violet-700 text-white rounded-lg text-xs font-bold disabled:opacity-50"
+                            >
+                                {sendingTeams ? 'Sending...' : 'Send Teams Notification'}
                             </button>
                         </form>
                     </div>
