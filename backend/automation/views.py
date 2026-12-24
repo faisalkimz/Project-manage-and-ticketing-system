@@ -1,3 +1,4 @@
+import requests
 from urllib.parse import urlsplit
 
 from rest_framework import viewsets, status
@@ -6,6 +7,7 @@ from rest_framework.response import Response
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from users.utils import user_role_in
+from users.models import OAuthConnection
 from django.utils import timezone
 from django.db.models import Q
 from .models import WorkflowRule, WorkflowExecution, Webhook, WebhookLog, BackgroundJob, AutomationTemplate
@@ -205,11 +207,43 @@ class WebhookViewSet(viewsets.ModelViewSet):
         serializer = WebhookLogSerializer(logs, many=True)
         return Response(serializer.data)
 
+    def _send_slack_app_message(self, request, channel, message):
+        connection = OAuthConnection.objects.filter(
+            user=request.user, provider='slack'
+        ).first()
+        if not connection:
+            return Response(
+                {'error': 'Connect a Slack app token first.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            resp = requests.post(
+                'https://slack.com/api/chat.postMessage',
+                headers={'Authorization': f'Bearer {connection.access_token}'},
+                json={'channel': channel, 'text': message},
+                timeout=10,
+            )
+            body = resp.json() if resp.content else {}
+            ok = resp.ok and body.get('ok') is True
+            return Response(
+                {'success': ok, 'channel': channel, 'response': body},
+                status=status.HTTP_200_OK if ok else status.HTTP_502_BAD_GATEWAY,
+            )
+        except Exception as exc:
+            return Response(
+                {'success': False, 'error': str(exc)},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
+
     @action(detail=False, methods=['post'], url_path='send-slack')
     def send_slack(self, request):
-        """Dispatch a Slack Incoming Webhook notification to a Slack webhook URL."""
+        """Send a Slack message by incoming webhook or saved app token."""
         webhook_url = request.data.get('webhook_url', '').strip()
+        channel = request.data.get('channel', '').strip()
         message = request.data.get('message', '').strip() or 'Hello from Kimz PMS!'
+        # Send through a saved Slack app token when no webhook URL is given.
+        if channel and not webhook_url:
+            return self._send_slack_app_message(request, channel, message)
         if not webhook_url:
             # Fall back to a Slack webhook the caller is allowed to see, never to
             # another company's registered URL.

@@ -21,7 +21,7 @@ from django.utils import timezone
 from activity.models import Comment
 from collaboration.models import Notification
 from knowledge.models import Document
-from users.models import Enterprise, User
+from users.models import Enterprise, User, OAuthConnection
 from projects.models import Project, Task
 from .models import (
     AutomationTemplate, BackgroundJob, Webhook, WebhookLog, WorkflowExecution,
@@ -60,6 +60,38 @@ class AutomationApiTests(APITestCase):
 
     def test_slack_webhook_requires_url(self):
         res = self.client.post('/api/automation/webhooks/send-slack/', {'message': 'Hello'}, format='json')
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_slack_app_message_uses_saved_token(self):
+        OAuthConnection.objects.create(
+            user=self.user, provider='slack', provider_user_id='U1',
+            access_token='xoxb-test-token', scopes='chat:write',
+        )
+        fake = Mock()
+        fake.ok = True
+        fake.status_code = 200
+        fake.content = b'{}'
+        fake.json.return_value = {'ok': True, 'channel': 'C123', 'ts': '1.0'}
+        with patch('automation.views.requests.post', return_value=fake) as post:
+            res = self.client.post(
+                '/api/automation/webhooks/send-slack/',
+                {'channel': 'C123', 'message': 'Hello app'},
+                format='json',
+            )
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        self.assertTrue(res.data['success'])
+        self.assertEqual(post.call_args.args[0], 'https://slack.com/api/chat.postMessage')
+        self.assertEqual(
+            post.call_args.kwargs['headers']['Authorization'], 'Bearer xoxb-test-token'
+        )
+        self.assertEqual(post.call_args.kwargs['json'], {'channel': 'C123', 'text': 'Hello app'})
+
+    def test_slack_app_message_requires_saved_token(self):
+        res = self.client.post(
+            '/api/automation/webhooks/send-slack/',
+            {'channel': 'C123', 'message': 'Hello app'},
+            format='json',
+        )
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_send_slack_rejects_internal_urls(self):

@@ -81,7 +81,7 @@ const APP_TOOLS = [
         id: 'slack',
         name: 'Slack',
         icon: <Slack size={24} className="text-emerald-600" />,
-        desc: 'Saves a Slack token on your account. This card does not send messages.',
+        desc: 'Saves a Slack token on your account. Use Slack App Message Delivery below to send messages.',
         realLabel: 'Real message delivery',
         real: 'Use a Slack incoming webhook in the Slack section below.',
         anchor: 'slack-webhook',
@@ -143,6 +143,8 @@ const Integrations = () => {
     const [slackWebhookUrl, setSlackWebhookUrl] = useState('');
     const [slackMessage, setSlackMessage] = useState('Deployment & Sprint Sync from Kimz PMS');
     const [sendingSlack, setSendingSlack] = useState(false);
+    const [slackAppChannel, setSlackAppChannel] = useState('');
+    const [sendingSlackApp, setSendingSlackApp] = useState(false);
 
     // Personal API keys state
     const [apiTokens, setApiTokens] = useState([]);
@@ -713,7 +715,7 @@ const Integrations = () => {
                             <h3 className="font-bold text-sm">App cards save a token only</h3>
                             <p className="text-xs text-blue-800 mt-1 leading-relaxed">
                                 GitHub, GitLab, Slack and Jira cards below store an access token on your account. They do not start a sync, import or message send.
-                                Real issue sync and Jira CSV import are in Code Sync & Import. Real Slack messages use the incoming webhook below.
+                                Real issue sync and Jira CSV import are in Code Sync & Import. Real Slack messages use the incoming webhook or a saved app token below.
                                 Tokens are stored on the server and are not returned by the API.
                             </p>
                         </div>
@@ -807,7 +809,7 @@ const Integrations = () => {
                                     </span>
                                 </div>
                                 <p className="text-xs text-[#697180] mt-0.5">
-                                    Send live messages to a Slack channel with an Incoming Webhook URL. This is the real Slack path. The Slack token card above does not send messages.
+                                    Send live messages to a Slack channel with an Incoming Webhook URL. This is one real Slack path; a saved app token can also send messages.
                                 </p>
                             </div>
                         </div>
@@ -851,6 +853,63 @@ const Integrations = () => {
                                 className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold disabled:opacity-50"
                             >
                                 {sendingSlack ? 'Sending...' : 'Send Slack Notification'}
+                            </button>
+                        </form>
+                    </div>
+
+                    {/* Slack app token delivery (saved OAuth/bot token) */}
+                    <div className="bg-white p-6 rounded-lg border border-[#E3E6EB] shadow-sm space-y-4">
+                        <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 bg-emerald-50 text-emerald-600 rounded-lg flex items-center justify-center shrink-0">
+                                <Slack size={20} />
+                            </div>
+                            <div>
+                                <h3 className="font-bold text-[#1B1F27] text-sm">Slack App Message Delivery</h3>
+                                <p className="text-xs text-[#697180] mt-0.5">
+                                    Send a message through a saved Slack app token. Connect a Slack token in App Tokens first.
+                                </p>
+                            </div>
+                        </div>
+                        <form
+                            onSubmit={async (e) => {
+                                e.preventDefault();
+                                setSendingSlackApp(true);
+                                try {
+                                    await api.post('/automation/webhooks/send-slack/', {
+                                        channel: slackAppChannel,
+                                        message: slackMessage,
+                                    });
+                                    showToast('Slack app message delivered!', 'success');
+                                } catch (err) {
+                                    showToast(err.response?.data?.error || 'Failed to deliver Slack app message', 'error');
+                                } finally {
+                                    setSendingSlackApp(false);
+                                }
+                            }}
+                            className="grid grid-cols-1 md:grid-cols-3 gap-3"
+                        >
+                            <input
+                                type="text"
+                                placeholder="Channel ID (e.g. C123456)"
+                                value={slackAppChannel}
+                                onChange={e => setSlackAppChannel(e.target.value)}
+                                className="px-3 py-2 border border-[#E3E6EB] rounded-lg text-xs focus:border-[#3B54D6] outline-none"
+                                required
+                            />
+                            <input
+                                type="text"
+                                placeholder="Notification message..."
+                                value={slackMessage}
+                                onChange={e => setSlackMessage(e.target.value)}
+                                className="px-3 py-2 border border-[#E3E6EB] rounded-lg text-xs focus:border-[#3B54D6] outline-none"
+                                required
+                            />
+                            <button
+                                type="submit"
+                                disabled={sendingSlackApp}
+                                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold disabled:opacity-50"
+                            >
+                                {sendingSlackApp ? 'Sending...' : 'Send via Slack App'}
                             </button>
                         </form>
                     </div>
