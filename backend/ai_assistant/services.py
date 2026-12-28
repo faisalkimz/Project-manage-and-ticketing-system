@@ -156,6 +156,288 @@ class AIService:
         return suggestions
 
     @classmethod
+    def generate_project_plan(cls, description, project_name="", existing_tasks=None, user=None):
+        """
+        Turn a project description into a full plan with phases, milestones and tasks.
+        """
+        description = (description or '').strip()
+        project_name = (project_name or '').strip() or 'New Project'
+        start_time = time.time()
+        client = cls._get_openai_client()
+        model = os.getenv('AI_MODEL', 'gpt-4o-mini')
+        task_titles = [
+            t.get('title', '') if isinstance(t, dict) else str(t)
+            for t in (existing_tasks or [])
+        ]
+        context = (
+            f"Project: {project_name}\n"
+            f"Description: {description}\n"
+            f"Existing tasks: {', '.join(task_titles[:30])}"
+        )
+        plan = None
+        tokens = 0
+        status = "SUCCESS"
+        used_ai = False
+
+        if client:
+            try:
+                response = client.chat.completions.create(
+                    model=model,
+                    messages=[
+                        {
+                            "role": "system",
+                            "content": (
+                                "You are an experienced project manager. Turn the project description into "
+                                "a full project plan with phases, milestones and concrete tasks. Avoid duplicating "
+                                "existing tasks. Return ONLY valid JSON in the format: "
+                                '{"summary": "...", "phases": [{"name": "...", "description": "...", '
+                                '"tasks": [{"title": "...", "description": "...", '
+                                '"priority": "HIGH|MEDIUM|LOW|CRITICAL", "estimated_hours": 4}]}], '
+                                '"milestones": [{"title": "...", "description": "..."}]}'
+                            )
+                        },
+                        {"role": "user", "content": context}
+                    ],
+                    temperature=0.3
+                )
+                raw_json = response.choices[0].message.content.strip()
+                if raw_json.startswith("```"):
+                    raw_json = raw_json.strip("`").replace("json\n", "", 1).strip()
+                plan = cls._normalize_project_plan(
+                    json.loads(raw_json), description, project_name
+                )
+                tokens = response.usage.total_tokens if response.usage else 0
+                if plan:
+                    used_ai = True
+            except Exception as e:
+                logger.error(f"OpenAI error in generate_project_plan: {e}")
+                status = "FAILED"
+                plan = None
+
+        if not plan:
+            plan = cls._fallback_project_plan(description, project_name)
+
+        plan['used_ai'] = used_ai
+        elapsed_ms = int((time.time() - start_time) * 1000)
+
+        if user and user.is_authenticated:
+            AIRequestLog.objects.create(
+                user=user,
+                request_type='GENERATE',
+                input_text=context[:1000],
+                output_text=json.dumps(plan),
+                status=status,
+                tokens_used=tokens,
+                processing_time_ms=elapsed_ms
+            )
+
+        return plan
+
+    @classmethod
+    def _normalize_project_plan(cls, raw, description, project_name):
+        """Keep only safe, well-shaped phases, tasks and milestones from AI output."""
+        if not isinstance(raw, dict):
+            return None
+
+        phases = []
+        for phase in raw.get('phases') or []:
+            if not isinstance(phase, dict):
+                continue
+            name = str(phase.get('name') or '').strip()[:255]
+            tasks = []
+            for task in phase.get('tasks') or []:
+                if not isinstance(task, dict):
+                    continue
+                title = str(task.get('title') or '').strip()[:255]
+                if not title:
+                    continue
+                priority = str(task.get('priority') or 'MEDIUM').upper()
+                if priority not in ('LOW', 'MEDIUM', 'HIGH', 'CRITICAL'):
+                    priority = 'MEDIUM'
+                try:
+                    hours = float(task.get('estimated_hours') or 4)
+                except (TypeError, ValueError):
+                    hours = 4.0
+                if hours <= 0:
+                    hours = 4.0
+                tasks.append({
+                    'title': title,
+                    'description': str(task.get('description') or '').strip()[:1000],
+                    'priority': priority,
+                    'estimated_hours': round(hours, 1),
+                })
+            if name and tasks:
+                phases.append({
+                    'name': name,
+                    'description': str(phase.get('description') or '').strip()[:1000],
+                    'tasks': tasks,
+                })
+
+        if not phases:
+            return None
+
+        milestones = []
+        for milestone in raw.get('milestones') or []:
+            if not isinstance(milestone, dict):
+                continue
+            title = str(milestone.get('title') or '').strip()[:255]
+            if title:
+                milestones.append({
+                    'title': title,
+                    'description': str(milestone.get('description') or '').strip()[:1000],
+                })
+
+        summary = str(raw.get('summary') or '').strip()[:2000]
+        if not summary:
+            summary = cls._fallback_plan_summary(description, project_name, phases)
+
+        return cls._make_plan(project_name, summary, phases, milestones)
+
+    @staticmethod
+    def _plan_totals(phases):
+        total_tasks = sum(len(phase['tasks']) for phase in phases)
+        total_hours = round(
+            sum(task['estimated_hours'] for phase in phases for task in phase['tasks']), 1
+        )
+        return total_tasks, total_hours
+
+    @classmethod
+    def _make_plan(cls, project_name, summary, phases, milestones):
+        total_tasks, total_hours = cls._plan_totals(phases)
+        return {
+            'project_name': project_name,
+            'summary': summary,
+            'phases': phases,
+            'milestones': milestones,
+            'total_tasks': total_tasks,
+            'total_hours': total_hours,
+        }
+
+    @classmethod
+    def _fallback_plan_summary(cls, description, project_name, phases):
+        total_tasks, total_hours = cls._plan_totals(phases)
+        excerpt = ' '.join(description.split())[:140]
+        return (
+            f"Plan for {project_name}: {total_tasks} tasks across {len(phases)} phases, "
+            f"about {total_hours} hours. Based on: {excerpt}"
+        )
+
+    @staticmethod
+    def _fallback_project_plan(description, project_name):
+        """Build a useful phased plan from the description when no AI key is set."""
+        text = f"{description} {project_name}".lower()
+        tailored = []
+        rules = [
+            (['mobile', 'ios', 'android', 'app store'], 'Build mobile app screens and navigation'),
+            (['payment', 'checkout', 'ecommerce', 'e-commerce', 'shop', 'store'], 'Set up checkout and payment flow'),
+            (['website', 'landing', 'portal', 'web app', 'webapp'], 'Build responsive pages and content structure'),
+            (['api', 'backend', 'service', 'integration'], 'Design API endpoints and data models'),
+            (['migration', 'migrate', 'import', 'legacy'], 'Map source data and migration rules'),
+            (['analytics', 'dashboard', 'report', 'metric'], 'Define metrics and build dashboard views'),
+            (['login', 'auth', 'signup', 'user account', 'roles'], 'Implement sign-up, login and roles'),
+            (['notification', 'email', 'alert', 'push'], 'Add email and in-app notifications'),
+            (['design', 'redesign', 'ux', 'brand'], 'Create wireframes and visual design'),
+        ]
+        for keywords, task_title in rules:
+            if any(word in text for word in keywords) and task_title not in tailored:
+                tailored.append(task_title)
+
+        build_tasks = tailored[:3] or [
+            'Implement the core product workflow',
+            'Connect data storage and integrations',
+            'Handle edge cases and error states',
+        ]
+
+        phases = [
+            {
+                'name': 'Discovery & Planning',
+                'description': 'Agree on the goal, scope and constraints before work starts.',
+                'tasks': [
+                    {
+                        'title': f'Define scope and success criteria for {project_name}',
+                        'description': f'Turn this description into measurable goals: {description[:200]}',
+                        'priority': 'HIGH', 'estimated_hours': 4,
+                    },
+                    {
+                        'title': 'Confirm requirements with stakeholders',
+                        'description': 'Review assumptions, risks and sign-off needs with the people involved.',
+                        'priority': 'HIGH', 'estimated_hours': 3,
+                    },
+                    {
+                        'title': 'Set up milestones, budget and project workspace',
+                        'description': 'Break the work into phases, set target dates and prepare the board.',
+                        'priority': 'MEDIUM', 'estimated_hours': 2,
+                    },
+                ],
+            },
+            {
+                'name': 'Design & Setup',
+                'description': 'Shape the solution and prepare the tools the team needs.',
+                'tasks': [
+                    {
+                        'title': 'Create the solution outline and user flows',
+                        'description': 'Map the main user journeys, screens or service steps.',
+                        'priority': 'HIGH', 'estimated_hours': 4,
+                    },
+                    {
+                        'title': 'Prepare the technical design and environment',
+                        'description': 'Choose the stack, data model and environments for the build.',
+                        'priority': 'MEDIUM', 'estimated_hours': 4,
+                    },
+                ],
+            },
+            {
+                'name': 'Build',
+                'description': 'Deliver the core work in small, testable increments.',
+                'tasks': [
+                    {
+                        'title': task_title,
+                        'description': 'Build and review this part of the solution against the agreed scope.',
+                        'priority': 'HIGH', 'estimated_hours': 6,
+                    }
+                    for task_title in build_tasks
+                ],
+            },
+            {
+                'name': 'Test & Launch',
+                'description': 'Check quality, prepare users and release the result.',
+                'tasks': [
+                    {
+                        'title': 'Test the main flows and fix defects',
+                        'description': 'Check the happy path and edge cases before release.',
+                        'priority': 'HIGH', 'estimated_hours': 4,
+                    },
+                    {
+                        'title': 'Prepare launch checklist and user guidance',
+                        'description': 'Document how to use and support the delivered work.',
+                        'priority': 'MEDIUM', 'estimated_hours': 2,
+                    },
+                    {
+                        'title': 'Release, review and capture follow-up work',
+                        'description': 'Launch the result, review outcomes and log remaining improvements.',
+                        'priority': 'LOW', 'estimated_hours': 2,
+                    },
+                ],
+            },
+        ]
+        for phase in phases:
+            for task in phase['tasks']:
+                task['title'] = task['title'][:255]
+
+        milestones = [
+            {'title': 'Scope approved', 'description': 'Goals, scope and success criteria are agreed.'},
+            {'title': 'Design ready', 'description': 'Flows, technical design and environment are ready.'},
+            {'title': 'Feature complete', 'description': 'Core build work is finished and ready for testing.'},
+            {'title': 'Launch', 'description': 'Testing is done and the result is released.'},
+        ]
+        return AIService._make_plan(
+            project_name,
+            AIService._fallback_plan_summary(description, project_name, phases),
+            phases,
+            milestones,
+        )
+
+    @classmethod
     def breakdown_task(cls, title, description="", user=None):
         """
         Break down a parent task or epic into actionable subtasks.

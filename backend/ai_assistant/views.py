@@ -58,6 +58,55 @@ class SuggestTasksView(APIView):
         suggestions = AIService.suggest_next_tasks(project_name, current_tasks, user=request.user)
         return Response({'suggestions': suggestions})
 
+class ProjectPlanView(APIView):
+    """Generate a full project plan from a project description."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        from projects.access import projects_for
+
+        description = str(request.data.get('description') or '').strip()
+        project = None
+        project_id = request.data.get('project_id')
+        if project_id not in (None, ''):
+            try:
+                project = projects_for(request.user).filter(pk=project_id).first()
+            except (TypeError, ValueError):
+                project = None
+            if project is None:
+                return Response(
+                    {'error': 'Project not found'},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+            if not description:
+                description = (project.description or '').strip()
+        project_name = str(
+            request.data.get('project_name') or (project.name if project else '') or ''
+        ).strip()
+        if not description:
+            return Response(
+                {'error': 'description field is required'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if len(description) > 4000:
+            return Response(
+                {'error': 'Keep the project description under 4000 characters.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        existing_tasks = []
+        if project is not None:
+            existing_tasks = [
+                {'title': title} for title in project.tasks.values_list('title', flat=True)[:50]
+            ]
+        plan = AIService.generate_project_plan(
+            description, project_name, existing_tasks, user=request.user
+        )
+        plan['project_id'] = project.id if project else None
+        plan['project_name'] = project_name or plan.get('project_name', 'New Project')
+        plan['description'] = description
+        return Response(plan)
+
+
 class BreakdownTaskView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 

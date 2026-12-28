@@ -89,6 +89,120 @@ class AIServiceTests(APITestCase):
         self.assertEqual(bal_res.data['recommendations'][0]['to_user_id'], u2.id)
 
 
+class AIProjectPlanTests(APITestCase):
+    """A project description becomes a reviewable phased plan."""
+
+    def setUp(self):
+        from users.models import Enterprise
+        from projects.models import Project
+
+        self.company_a = Enterprise.objects.create(name='Plan Co A', domain='plan-a.test')
+        self.company_b = Enterprise.objects.create(name='Plan Co B', domain='plan-b.test')
+        self.user = User.objects.create_user(
+            username='plan_user', email='plan@a.test', password='Password123!',
+            role='ADMIN', enterprise=self.company_a,
+        )
+        self.outsider = User.objects.create_user(
+            username='plan_outsider', email='plan@b.test', password='Password123!',
+            role='ADMIN', enterprise=self.company_b,
+        )
+        self.project = Project.objects.create(
+            name='Shop App', key='SHOP', description='Build a mobile shop app with checkout and notifications.',
+            created_by=self.user,
+        )
+        self.project.members.add(self.user)
+        self.client.force_authenticate(user=self.user)
+
+    @patch.dict(os.environ, {'OPENAI_API_KEY': '', 'GEMINI_API_KEY': ''})
+    def test_project_plan_requires_description(self):
+        res = self.client.post('/api/ai/project-plan/', {'description': '  '}, format='json')
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+
+    @patch.dict(os.environ, {'OPENAI_API_KEY': '', 'GEMINI_API_KEY': ''})
+    def test_project_plan_fallback_builds_phases_tasks_and_milestones(self):
+        res = self.client.post(
+            '/api/ai/project-plan/',
+            {
+                'project_id': self.project.id,
+                'description': 'Build a mobile shop app with checkout and notifications.',
+            },
+            format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        self.assertFalse(res.data['used_ai'])
+        self.assertEqual(res.data['project_id'], self.project.id)
+        self.assertIn('Shop App', res.data['summary'])
+        self.assertGreaterEqual(len(res.data['phases']), 3)
+        self.assertGreaterEqual(res.data['total_tasks'], 8)
+        self.assertGreater(res.data['total_hours'], 0)
+        titles = [
+            task['title'].lower()
+            for phase in res.data['phases']
+            for task in phase['tasks']
+        ]
+        self.assertTrue(any('mobile' in title or 'checkout' in title for title in titles))
+        self.assertTrue(res.data['milestones'])
+        for phase in res.data['phases']:
+            self.assertTrue(phase['name'])
+            self.assertTrue(phase['tasks'])
+            for task in phase['tasks']:
+                self.assertIn(task['priority'], ('LOW', 'MEDIUM', 'HIGH', 'CRITICAL'))
+                self.assertGreater(task['estimated_hours'], 0)
+
+    @patch.dict(os.environ, {'OPENAI_API_KEY': '', 'GEMINI_API_KEY': ''})
+    def test_project_plan_uses_project_description_and_keeps_company_isolation(self):
+        res = self.client.post(
+            '/api/ai/project-plan/', {'project_id': self.project.id}, format='json'
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        self.assertIn('Shop App', res.data['summary'])
+
+        self.client.force_authenticate(user=self.outsider)
+        res = self.client.post(
+            '/api/ai/project-plan/', {'project_id': self.project.id}, format='json'
+        )
+        self.assertEqual(res.status_code, status.HTTP_404_NOT_FOUND)
+
+    @patch.dict(os.environ, {'OPENAI_API_KEY': 'sk-test'})
+    @patch('ai_assistant.services.AIService._get_openai_client')
+    def test_project_plan_normalizes_live_ai_plan(self, mock_client):
+        import json as _json
+        from unittest.mock import Mock
+
+        fake = Mock()
+        fake.chat.completions.create.return_value = Mock(
+            choices=[Mock(message=Mock(content=_json.dumps({
+                'summary': 'AI summary',
+                'phases': [{
+                    'name': 'Build',
+                    'description': 'Do the work',
+                    'tasks': [
+                        {'title': 'Write API', 'description': 'Create endpoints',
+                         'priority': 'urgent', 'estimated_hours': '6'},
+                        {'title': '', 'description': 'skip me'},
+                    ],
+                }],
+                'milestones': [{'title': 'API ready', 'description': 'Done'}],
+            })))],
+            usage=Mock(total_tokens=42),
+        )
+        mock_client.return_value = fake
+        res = self.client.post(
+            '/api/ai/project-plan/',
+            {'description': 'Build an API for the portal.'},
+            format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        self.assertTrue(res.data['used_ai'])
+        self.assertEqual(res.data['summary'], 'AI summary')
+        self.assertEqual(res.data['total_tasks'], 1)
+        task = res.data['phases'][0]['tasks'][0]
+        self.assertEqual(task['title'], 'Write API')
+        self.assertEqual(task['priority'], 'MEDIUM')
+        self.assertEqual(task['estimated_hours'], 6.0)
+        self.assertEqual(res.data['milestones'][0]['title'], 'API ready')
+
+
 class AIObjectScopeTests(APITestCase):
     """AI prompt logs belong to a company; shared templates are admin-only."""
 

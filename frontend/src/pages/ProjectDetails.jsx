@@ -56,6 +56,7 @@ import BackgroundCustomModal from './project-details/BackgroundCustomModal';
 import TimeTrackingModal from './project-details/TimeTrackingModal';
 import CapacityModal from './project-details/CapacityModal';
 import AiSuggestModal from './project-details/AiSuggestModal';
+import AiProjectPlanModal from './project-details/AiProjectPlanModal';
 
 const ProjectDetails = () => {
     const { id, taskId } = useParams();
@@ -195,6 +196,12 @@ const ProjectDetails = () => {
     const [aiSuggestedTasks, setAiSuggestedTasks] = useState([]);
     const [selectedAiTaskIndices, setSelectedAiTaskIndices] = useState([]);
     const [isAddingAiTasks, setIsAddingAiTasks] = useState(false);
+    const [showAiPlanModal, setShowAiPlanModal] = useState(false);
+    const [aiPlanDescription, setAiPlanDescription] = useState('');
+    const [aiProjectPlan, setAiProjectPlan] = useState(null);
+    const [isGeneratingPlan, setIsGeneratingPlan] = useState(false);
+    const [selectedPlanTasks, setSelectedPlanTasks] = useState([]);
+    const [isAddingPlanTasks, setIsAddingPlanTasks] = useState(false);
     const [aiSummary, setAiSummary] = useState(null);
     const [isSummarizingTask, setIsSummarizingTask] = useState(false);
     const [newTimeEntry, setNewTimeEntry] = useState({ task: '', description: '', duration_minutes: 0, is_billable: true, start_time: '' });
@@ -1022,6 +1029,102 @@ const ProjectDetails = () => {
         }
     };
 
+    const handleOpenAiPlan = () => {
+        setAiPlanDescription(project?.description || '');
+        setAiProjectPlan(null);
+        setSelectedPlanTasks([]);
+        setShowAiPlanModal(true);
+    };
+
+    const handleGenerateProjectPlan = async () => {
+        const description = aiPlanDescription.trim();
+        if (!description) {
+            showToast('Describe the project first', 'info');
+            return;
+        }
+        setIsGeneratingPlan(true);
+        try {
+            const res = await api.post('/ai/project-plan/', {
+                description,
+                project_id: id,
+                project_name: project?.name || '',
+            });
+            setAiProjectPlan(res.data);
+            const keys = (res.data.phases || []).flatMap((phase, pi) =>
+                (phase.tasks || []).map((_, ti) => `${pi}-${ti}`)
+            );
+            setSelectedPlanTasks(keys);
+        } catch (err) {
+            console.error('Failed to generate project plan:', err);
+            showToast(err.response?.data?.error || 'Failed to generate project plan', 'error');
+        } finally {
+            setIsGeneratingPlan(false);
+        }
+    };
+
+    const handleAddPlanTasks = async () => {
+        const planPhases = aiProjectPlan?.phases || [];
+        const selectedRows = [];
+        planPhases.forEach((phase, pi) => {
+            (phase.tasks || []).forEach((task, ti) => {
+                if (selectedPlanTasks.includes(`${pi}-${ti}`)) {
+                    selectedRows.push({ pi, phase, task });
+                }
+            });
+        });
+        if (selectedRows.length === 0) {
+            showToast('Select at least one task to add', 'info');
+            return;
+        }
+        setIsAddingPlanTasks(true);
+        const boardStatus = project?.custom_statuses?.[0]?.name || 'TODO';
+        try {
+            const phaseIds = {};
+            planPhases.forEach((phase, pi) => {
+                const existing = (phases || []).find(
+                    row => (row.name || '').toLowerCase() === (phase.name || '').toLowerCase()
+                );
+                if (existing) phaseIds[pi] = existing.id;
+            });
+            let nextOrder = (phases || []).length;
+            let added = 0;
+            for (const { pi, phase, task } of selectedRows) {
+                if (!phaseIds[pi]) {
+                    const phaseRes = await api.post('/projects/phases/', {
+                        project: id,
+                        name: phase.name,
+                        description: phase.description || '',
+                        order: nextOrder,
+                    });
+                    phaseIds[pi] = phaseRes.data.id;
+                    nextOrder += 1;
+                }
+                await api.post('/projects/tasks/', {
+                    title: task.title,
+                    description: task.description || '',
+                    priority: task.priority || 'MEDIUM',
+                    project: id,
+                    status: boardStatus,
+                    phase: phaseIds[pi],
+                    story_points: Math.round(Number(task.estimated_hours) || 2),
+                    estimated_hours: Number(task.estimated_hours) || 0,
+                });
+                added += 1;
+            }
+            setShowAiPlanModal(false);
+            setAiProjectPlan(null);
+            setSelectedPlanTasks([]);
+            fetchProjectDetails();
+            fetchPhases();
+            showToast(`Added ${added} plan task${added === 1 ? '' : 's'} to the board!`, 'success');
+        } catch (err) {
+            console.error('Failed to add project plan tasks:', err);
+            showToast(err.response?.data?.error || err.response?.data?.detail || 'Failed to add plan tasks to board', 'error');
+        } finally {
+            setIsAddingPlanTasks(false);
+        }
+    };
+
     const handleAddSelectedAiTasks = async () => {
         const tasksToAdd = aiSuggestedTasks.filter((_, idx) => selectedAiTaskIndices.includes(idx));
         if (tasksToAdd.length === 0) {
@@ -1838,6 +1941,7 @@ const ProjectDetails = () => {
                 handleAnalyzeProjectRisk={handleAnalyzeProjectRisk}
                 handleGenerateProjectSummary={handleGenerateProjectSummary}
                 handleOpenAiSuggest={handleOpenAiSuggest}
+                handleOpenAiPlan={handleOpenAiPlan}
                 handleToggleStar={handleToggleStar}
                 id={id}
                 isGeneratingProjectSummary={isGeneratingProjectSummary}
@@ -2339,6 +2443,24 @@ const ProjectDetails = () => {
                 setSelectedAiTaskIndices={setSelectedAiTaskIndices}
                 setShowAiSuggestModal={setShowAiSuggestModal}
                 showAiSuggestModal={showAiSuggestModal}
+            />
+
+            <AiProjectPlanModal
+                Loader2={Loader2}
+                SkeletonList={SkeletonList}
+                Sparkles={Sparkles}
+                X={X}
+                aiPlanDescription={aiPlanDescription}
+                aiProjectPlan={aiProjectPlan}
+                generateProjectPlan={handleGenerateProjectPlan}
+                handleAddPlanTasks={handleAddPlanTasks}
+                isAddingPlanTasks={isAddingPlanTasks}
+                isGeneratingPlan={isGeneratingPlan}
+                selectedPlanTasks={selectedPlanTasks}
+                setAiPlanDescription={setAiPlanDescription}
+                setSelectedPlanTasks={setSelectedPlanTasks}
+                setShowAiPlanModal={setShowAiPlanModal}
+                showAiPlanModal={showAiPlanModal}
             />
 
             <AiRiskModal
