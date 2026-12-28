@@ -1,12 +1,20 @@
+import json
+
+from django.conf import settings
 from django.db.models import Q
+from django.http import HttpResponse
+from django.shortcuts import redirect
+from django.urls import reverse
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from projects.access import can_access_project, projects_for, project_role, MANAGER_ROLES
+from users.models import User
 from projects.models import Project
 from users.utils import user_has_role
 
@@ -17,12 +25,17 @@ from .excel_import import (
     import_excel_projects, import_excel_tasks,
 )
 from .importer import ImportValidationError, import_jira_csv, import_trello_board
-from .models import CalendarConnection, ImportJob, RepositoryConnection
+from .models import (
+    CalendarConnection, ImportJob, RepositoryConnection, TeamsChannel,
+    TeamsConnection,
+)
 from .serializers import (
     CalendarConnectionSerializer, ImportJobSerializer,
-    RepositoryConnectionSerializer,
+    RepositoryConnectionSerializer, TeamsChannelSerializer,
+    TeamsConnectionSerializer,
 )
 from .sync import SyncError, sync_connection
+from . import teams_sync
 
 
 def _can_manage_project(user, project):
@@ -209,3 +222,130 @@ class ImportJobViewSet(
         data = self.get_serializer(job).data
         data['summary'] = summary
         return Response(data, status=status.HTTP_201_CREATED)
+
+
+class TeamsConnectionViewSet(
+    mixins.ListModelMixin, mixins.RetrieveModelMixin,
+    mixins.UpdateModelMixin, mixins.DestroyModelMixin,
+    viewsets.GenericViewSet,
+):
+    """Each user connects their own Microsoft Teams account. Tokens stay hidden."""
+
+    serializer_class = TeamsConnectionSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return TeamsConnection.objects.filter(user=self.request.user)
+
+    def _redirect_uri(self, request):
+        return settings.TEAMS_REDIRECT_URI or request.build_absolute_uri(
+            reverse('teams-connection-callback')
+        )
+
+    @action(detail=False, methods=['get'])
+    def authorize(self, request):
+        configured = teams_sync.teams_configured()
+        url = ''
+        if configured:
+            try:
+                url = teams_sync.build_authorize_url(request.user, self._redirect_uri(request))
+            except teams_sync.TeamsSyncError:
+                configured = False
+        return Response({
+            'configured': configured,
+            'url': url,
+            'webhook_configured': bool(settings.TEAMS_WEBHOOK_SECRET),
+        })
+
+    @action(
+        detail=False, methods=['get'], url_path='callback',
+        permission_classes=[AllowAny], authentication_classes=[],
+    )
+    def callback(self, request):
+        frontend = f'{settings.FRONTEND_URL}/integrations'
+        if request.query_params.get('error'):
+            return redirect(f'{frontend}?teams=error')
+        user_id = teams_sync.user_from_state(request.query_params.get('state', ''))
+        code = request.query_params.get('code', '')
+        if not user_id or not code:
+            return redirect(f'{frontend}?teams=error')
+        user = User.objects.filter(pk=user_id).first()
+        if user is None:
+            return redirect(f'{frontend}?teams=error')
+        try:
+            body = teams_sync.exchange_code(code, self._redirect_uri(request))
+            teams_sync.save_oauth_connection(user, body)
+        except teams_sync.TeamsSyncError:
+            return redirect(f'{frontend}?teams=error')
+        return redirect(f'{frontend}?teams=connected')
+
+    @action(detail=True, methods=['post'])
+    def sync(self, request, pk=None):
+        connection = self.get_object()
+        if not connection.is_active:
+            return Response(
+                {'error': 'This Teams connection is paused. Activate it before syncing.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        notification_url = settings.TEAMS_WEBHOOK_URL or request.build_absolute_uri(
+            reverse('teams-events')
+        )
+        try:
+            summary = teams_sync.sync_teams(connection, notification_url)
+        except teams_sync.TeamsSyncError as exc:
+            return Response({'error': str(exc)}, status=status.HTTP_502_BAD_GATEWAY)
+        connection.refresh_from_db()
+        return Response({
+            'connection': TeamsConnectionSerializer(
+                connection, context={'request': request},
+            ).data,
+            'summary': summary,
+        })
+
+
+class TeamsChannelViewSet(
+    mixins.ListModelMixin, mixins.UpdateModelMixin, viewsets.GenericViewSet,
+):
+    """List synced Teams channels and choose which ones become tasks."""
+
+    serializer_class = TeamsChannelSerializer
+    permission_classes = [IsAuthenticated]
+    http_method_names = ['get', 'patch', 'head', 'options']
+
+    def get_queryset(self):
+        qs = TeamsChannel.objects.filter(
+            connection__user=self.request.user,
+        ).select_related('connection', 'project')
+        connection_id = self.request.query_params.get('connection')
+        if connection_id:
+            qs = qs.filter(connection_id=connection_id)
+        return qs
+
+
+class TeamsEventsWebhookView(APIView):
+    """Microsoft Graph change notifications. It checks the client state secret."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def post(self, request):
+        if not settings.TEAMS_WEBHOOK_SECRET:
+            return Response(
+                {'error': 'Teams webhook secret is not configured.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        validation_token = request.query_params.get('validationToken')
+        if validation_token:
+            return HttpResponse(validation_token, content_type='text/plain')
+        try:
+            payload = json.loads(request.body or b'{}')
+        except (TypeError, ValueError):
+            return Response(
+                {'error': 'Invalid payload.'}, status=status.HTTP_400_BAD_REQUEST,
+            )
+        if not isinstance(payload, dict):
+            return Response(
+                {'error': 'Invalid payload.'}, status=status.HTTP_400_BAD_REQUEST,
+            )
+        event = teams_sync.handle_notification(payload)
+        return Response({'ok': True, 'stored': event is not None})

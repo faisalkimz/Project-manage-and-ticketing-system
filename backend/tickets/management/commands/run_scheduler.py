@@ -23,6 +23,7 @@ REPORTS_EVERY = timedelta(minutes=15)
 CHECKINS_EVERY = timedelta(minutes=15)
 AUTOMATION_EVERY = timedelta(seconds=30)
 RECURRING_EVERY = timedelta(minutes=15)
+TEAMS_EVERY = timedelta(minutes=5)
 
 
 class Command(BaseCommand):
@@ -31,7 +32,7 @@ class Command(BaseCommand):
         'send_queued_push every minute, '
         'run_automation_jobs every 30 seconds, run_due_date_automations and '
         'run_overdue_automations every 15 minutes, run_recurring_tasks every 15 '
-        'minutes, send_scheduled_reports '
+        'minutes, renew_teams_subscriptions every 5 minutes, send_scheduled_reports '
         'every 15 minutes, run_checkins every 15 minutes and prune_inbound_emails '
         'daily.'
     )
@@ -62,6 +63,7 @@ class Command(BaseCommand):
             self.run_job('run_checkins')
             self.run_job('run_automation_jobs')
             self.run_job('run_recurring_tasks')
+            self.run_job('renew_teams_subscriptions')
             return
 
         next_sla = timezone.now()
@@ -73,6 +75,7 @@ class Command(BaseCommand):
         next_checkins = timezone.now()
         next_automation = timezone.now()
         next_recurring = timezone.now()
+        next_teams = timezone.now()
         try:
             while True:
                 now = timezone.now()
@@ -106,6 +109,9 @@ class Command(BaseCommand):
                 if now >= next_recurring:
                     self.run_job('run_recurring_tasks')
                     next_recurring = now + RECURRING_EVERY
+                if now >= next_teams:
+                    self.run_job('renew_teams_subscriptions')
+                    next_teams = now + TEAMS_EVERY
                 time.sleep(30)
         except KeyboardInterrupt:
             self.stdout.write('Scheduler stopped.')

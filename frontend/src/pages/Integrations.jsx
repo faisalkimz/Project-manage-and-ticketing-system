@@ -34,6 +34,7 @@ import { useToast } from '../components/Toast';
 import { useConfirm } from '../components/ConfirmModal';
 import IntegrationsSync from '../components/IntegrationsSync';
 import CalendarSync from '../components/CalendarSync';
+import TeamsAppSync from '../components/TeamsAppSync';
 import Breadcrumbs from '../components/Breadcrumbs';
 
 const EVENT_CHOICES = [
@@ -917,6 +918,8 @@ const Integrations = () => {
                             </button>
                         </form>
                     </div>
+
+                    <TeamsAppSync />
 
                     {/* Microsoft Teams notification delivery */}
                     <div className="bg-white p-6 rounded-lg border border-[#E3E6EB] shadow-sm space-y-4">

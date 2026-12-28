@@ -97,6 +97,16 @@ MAX_UPLOAD_BYTES = int(os.environ.get('MAX_UPLOAD_BYTES') or 25 * 1024 * 1024)
 # endpoint refuses every request.
 INBOUND_EMAIL_SECRET = os.environ.get('INBOUND_EMAIL_SECRET', '').strip()
 
+# Microsoft Teams app credentials. OAuth sign-in and token refresh need the
+# client id and secret. Graph change notifications need the shared client
+# state secret.
+TEAMS_CLIENT_ID = os.environ.get('TEAMS_CLIENT_ID', '').strip()
+TEAMS_CLIENT_SECRET = os.environ.get('TEAMS_CLIENT_SECRET', '').strip()
+TEAMS_TENANT_ID = os.environ.get('TEAMS_TENANT_ID', 'common').strip() or 'common'
+TEAMS_REDIRECT_URI = os.environ.get('TEAMS_REDIRECT_URI', '').strip()
+TEAMS_WEBHOOK_SECRET = os.environ.get('TEAMS_WEBHOOK_SECRET', '').strip()
+TEAMS_WEBHOOK_URL = os.environ.get('TEAMS_WEBHOOK_URL', '').strip()
+
 # Automation limits. Rule events wait in a queue and the scheduler runs them,
 # so the queue and each rule have safe upper bounds.
 AUTOMATION_RULE_HOURLY_LIMIT = int(os.environ.get('AUTOMATION_RULE_HOURLY_LIMIT') or 100)

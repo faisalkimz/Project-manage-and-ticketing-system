@@ -1,8 +1,29 @@
 from rest_framework import serializers
 
+from projects.access import can_access_project
+
 from .models import (
     CalendarConnection, ExternalIssueLink, ImportJob, RepositoryConnection,
+    TeamsChannel, TeamsConnection,
 )
+
+
+def _check_project_access(serializer, project):
+    if project is None:
+        return project
+    request = serializer.context.get('request')
+    user = getattr(request, 'user', None)
+    if user is None:
+        raise serializers.ValidationError('Project not found.')
+    if not can_access_project(user, project):
+        raise serializers.ValidationError('You do not have access to that project.')
+    if (
+        not user.is_superuser and user.enterprise_id
+        and project.created_by.enterprise_id not in (None, user.enterprise_id)
+        and project.enterprise_id != user.enterprise_id
+    ):
+        raise serializers.ValidationError('You do not have access to that project.')
+    return project
 
 
 class RepositoryConnectionSerializer(serializers.ModelSerializer):
@@ -122,3 +143,60 @@ class ImportJobSerializer(serializers.ModelSerializer):
         more = obj.summary.get('projects_imported', len(names)) - len(names)
         label = ', '.join(names)
         return f'{label} +{more} more' if more > 0 else label
+
+
+class TeamsConnectionSerializer(serializers.ModelSerializer):
+    has_token = serializers.SerializerMethodField()
+    has_refresh_token = serializers.SerializerMethodField()
+    channel_count = serializers.SerializerMethodField()
+    enabled_channel_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = TeamsConnection
+        fields = [
+            'id', 'tenant_id', 'account_id', 'account_name', 'scopes',
+            'is_active', 'has_token', 'has_refresh_token', 'token_expires_at',
+            'channel_count', 'enabled_channel_count',
+            'last_synced_at', 'last_sync_status', 'last_sync_error',
+            'last_sync_summary', 'created_at', 'updated_at',
+        ]
+        read_only_fields = [
+            'tenant_id', 'account_id', 'account_name', 'scopes', 'has_token',
+            'has_refresh_token', 'token_expires_at', 'last_synced_at',
+            'last_sync_status', 'last_sync_error', 'last_sync_summary',
+            'created_at', 'updated_at',
+        ]
+
+    def get_has_token(self, obj):
+        return bool(obj.access_token)
+
+    def get_has_refresh_token(self, obj):
+        return bool(obj.refresh_token)
+
+    def get_channel_count(self, obj):
+        return obj.channels.count()
+
+    def get_enabled_channel_count(self, obj):
+        return obj.channels.filter(sync_enabled=True).count()
+
+
+class TeamsChannelSerializer(serializers.ModelSerializer):
+    project_name = serializers.CharField(source='project.name', read_only=True)
+    connection_account = serializers.CharField(source='connection.account_name', read_only=True)
+
+    class Meta:
+        model = TeamsChannel
+        fields = [
+            'id', 'connection', 'connection_account', 'team_id', 'team_name',
+            'channel_id', 'name', 'is_private', 'is_archived', 'sync_enabled',
+            'project', 'project_name', 'subscription_id',
+            'subscription_expires_at', 'created_at', 'updated_at',
+        ]
+        read_only_fields = [
+            'connection', 'team_id', 'team_name', 'channel_id', 'name',
+            'is_private', 'is_archived', 'subscription_id',
+            'subscription_expires_at', 'created_at', 'updated_at',
+        ]
+
+    def validate_project(self, project):
+        return _check_project_access(self, project)

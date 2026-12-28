@@ -175,3 +175,100 @@ class ImportJob(models.Model):
 
     def __str__(self):
         return f'{self.provider} import into {self.project.name}'
+
+
+class TeamsConnection(models.Model):
+    """A user's Microsoft Teams account, saved with its access and refresh tokens."""
+
+    class SyncStatus(models.TextChoices):
+        NEVER = 'NEVER', 'Never synced'
+        SUCCESS = 'SUCCESS', 'Success'
+        FAILED = 'FAILED', 'Failed'
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        related_name='teams_connection',
+    )
+    tenant_id = models.CharField(max_length=64, blank=True)
+    account_id = models.CharField(max_length=64, blank=True)
+    account_name = models.CharField(max_length=255, blank=True)
+    access_token = models.TextField()
+    refresh_token = models.TextField(blank=True)
+    token_expires_at = models.DateTimeField(null=True, blank=True)
+    scopes = models.TextField(blank=True)
+    is_active = models.BooleanField(default=True)
+    enterprise = models.ForeignKey(
+        'users.Enterprise', on_delete=models.CASCADE, null=True, blank=True,
+        related_name='teams_connections',
+    )
+    last_synced_at = models.DateTimeField(null=True, blank=True)
+    last_sync_status = models.CharField(
+        max_length=20, choices=SyncStatus.choices, default=SyncStatus.NEVER,
+    )
+    last_sync_error = models.TextField(blank=True)
+    last_sync_summary = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'Teams {self.account_name or self.tenant_id} for {self.user.username}'
+
+
+class TeamsChannel(models.Model):
+    """One Microsoft Teams channel saved from the joined teams list."""
+
+    connection = models.ForeignKey(
+        TeamsConnection, on_delete=models.CASCADE, related_name='channels',
+    )
+    team_id = models.CharField(max_length=128)
+    team_name = models.CharField(max_length=255, blank=True)
+    channel_id = models.CharField(max_length=128)
+    name = models.CharField(max_length=255)
+    is_private = models.BooleanField(default=False)
+    is_archived = models.BooleanField(default=False)
+    sync_enabled = models.BooleanField(default=False)
+    project = models.ForeignKey(
+        'projects.Project', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='teams_channels',
+    )
+    subscription_id = models.CharField(max_length=128, blank=True)
+    subscription_expires_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['team_name', 'name']
+        unique_together = ['connection', 'channel_id']
+
+    def __str__(self):
+        return f'{self.team_name} / {self.name}'.strip(' /')
+
+
+class TeamsEvent(models.Model):
+    """One Microsoft Teams channel message saved by sync or a notification."""
+
+    connection = models.ForeignKey(
+        TeamsConnection, on_delete=models.CASCADE, related_name='events',
+    )
+    channel = models.ForeignKey(
+        TeamsChannel, on_delete=models.CASCADE, related_name='events',
+    )
+    message_id = models.CharField(max_length=255)
+    user_id = models.CharField(max_length=128, blank=True)
+    user_name = models.CharField(max_length=255, blank=True)
+    text = models.TextField()
+    task = models.ForeignKey(
+        'projects.Task', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='teams_events',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        unique_together = ['connection', 'channel', 'message_id']
+
+    def __str__(self):
+        return f'Teams message {self.message_id} in {self.channel.name}'
