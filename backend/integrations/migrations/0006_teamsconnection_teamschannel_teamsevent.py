@@ -8,7 +8,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("integrations", "0004_alter_repositoryconnection_provider"),
+        ("integrations", "0005_slackconnection_slackchannel_slackevent"),
         ("projects", "0034_projectbaseline_baselinetask"),
         ("users", "0012_workspace_archive"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),

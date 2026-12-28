@@ -4,7 +4,7 @@ from projects.access import can_access_project
 
 from .models import (
     CalendarConnection, ExternalIssueLink, ImportJob, RepositoryConnection,
-    TeamsChannel, TeamsConnection,
+    SlackChannel, SlackConnection, TeamsChannel, TeamsConnection,
 )
 
 
@@ -143,6 +143,62 @@ class ImportJobSerializer(serializers.ModelSerializer):
         more = obj.summary.get('projects_imported', len(names)) - len(names)
         label = ', '.join(names)
         return f'{label} +{more} more' if more > 0 else label
+
+
+class SlackConnectionSerializer(serializers.ModelSerializer):
+    has_token = serializers.SerializerMethodField()
+    has_refresh_token = serializers.SerializerMethodField()
+    channel_count = serializers.SerializerMethodField()
+    enabled_channel_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = SlackConnection
+        fields = [
+            'id', 'team_id', 'team_name', 'bot_user_id', 'scopes', 'is_active',
+            'has_token', 'has_refresh_token', 'token_expires_at',
+            'channel_count', 'enabled_channel_count',
+            'last_synced_at', 'last_sync_status', 'last_sync_error',
+            'last_sync_summary', 'created_at', 'updated_at',
+        ]
+        read_only_fields = [
+            'team_id', 'team_name', 'bot_user_id', 'scopes', 'has_token',
+            'has_refresh_token', 'token_expires_at', 'last_synced_at',
+            'last_sync_status', 'last_sync_error', 'last_sync_summary',
+            'created_at', 'updated_at',
+        ]
+
+    def get_has_token(self, obj):
+        return bool(obj.access_token)
+
+    def get_has_refresh_token(self, obj):
+        return bool(obj.refresh_token)
+
+    def get_channel_count(self, obj):
+        return obj.channels.count()
+
+    def get_enabled_channel_count(self, obj):
+        return obj.channels.filter(sync_enabled=True).count()
+
+
+class SlackChannelSerializer(serializers.ModelSerializer):
+    project_name = serializers.CharField(source='project.name', read_only=True)
+    connection_team = serializers.CharField(source='connection.team_name', read_only=True)
+
+    class Meta:
+        model = SlackChannel
+        fields = [
+            'id', 'connection', 'connection_team', 'channel_id', 'name',
+            'is_private', 'is_archived', 'is_member', 'sync_enabled',
+            'project', 'project_name', 'last_message_ts', 'created_at',
+            'updated_at',
+        ]
+        read_only_fields = [
+            'connection', 'channel_id', 'name', 'is_private', 'is_archived',
+            'is_member', 'last_message_ts', 'created_at', 'updated_at',
+        ]
+
+    def validate_project(self, project):
+        return _check_project_access(self, project)
 
 
 class TeamsConnectionSerializer(serializers.ModelSerializer):

@@ -177,6 +177,103 @@ class ImportJob(models.Model):
         return f'{self.provider} import into {self.project.name}'
 
 
+class SlackConnection(models.Model):
+    """A user's Slack app install, saved with its bot and refresh tokens."""
+
+    class SyncStatus(models.TextChoices):
+        NEVER = 'NEVER', 'Never synced'
+        SUCCESS = 'SUCCESS', 'Success'
+        FAILED = 'FAILED', 'Failed'
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        related_name='slack_connection',
+    )
+    team_id = models.CharField(max_length=64, blank=True)
+    team_name = models.CharField(max_length=255, blank=True)
+    bot_user_id = models.CharField(max_length=64, blank=True)
+    access_token = models.TextField()
+    refresh_token = models.TextField(blank=True)
+    token_expires_at = models.DateTimeField(null=True, blank=True)
+    scopes = models.TextField(blank=True)
+    is_active = models.BooleanField(default=True)
+    enterprise = models.ForeignKey(
+        'users.Enterprise', on_delete=models.CASCADE, null=True, blank=True,
+        related_name='slack_connections',
+    )
+    last_synced_at = models.DateTimeField(null=True, blank=True)
+    last_sync_status = models.CharField(
+        max_length=20, choices=SyncStatus.choices, default=SyncStatus.NEVER,
+    )
+    last_sync_error = models.TextField(blank=True)
+    last_sync_summary = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'Slack {self.team_name or self.team_id} for {self.user.username}'
+
+
+class SlackChannel(models.Model):
+    """One Slack channel saved from the workspace channel list."""
+
+    connection = models.ForeignKey(
+        SlackConnection, on_delete=models.CASCADE, related_name='channels',
+    )
+    channel_id = models.CharField(max_length=64)
+    name = models.CharField(max_length=255)
+    is_private = models.BooleanField(default=False)
+    is_archived = models.BooleanField(default=False)
+    is_member = models.BooleanField(default=False)
+    sync_enabled = models.BooleanField(default=False)
+    project = models.ForeignKey(
+        'projects.Project', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='slack_channels',
+    )
+    last_message_ts = models.CharField(max_length=64, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['name']
+        unique_together = ['connection', 'channel_id']
+
+    def __str__(self):
+        return f'#{self.name}'
+
+
+class SlackEvent(models.Model):
+    """One Slack message saved by sync or the Events API callback."""
+
+    connection = models.ForeignKey(
+        SlackConnection, on_delete=models.CASCADE, related_name='events',
+    )
+    channel = models.ForeignKey(
+        SlackChannel, on_delete=models.CASCADE, related_name='events',
+    )
+    slack_event_id = models.CharField(max_length=128, blank=True)
+    slack_ts = models.CharField(max_length=64)
+    thread_ts = models.CharField(max_length=64, blank=True)
+    user_id = models.CharField(max_length=64, blank=True)
+    user_name = models.CharField(max_length=255, blank=True)
+    text = models.TextField()
+    task = models.ForeignKey(
+        'projects.Task', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='slack_events',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        unique_together = ['connection', 'channel', 'slack_ts']
+
+    def __str__(self):
+        return f'Slack message {self.slack_ts} in #{self.channel.name}'
+
+
 class TeamsConnection(models.Model):
     """A user's Microsoft Teams account, saved with its access and refresh tokens."""
 

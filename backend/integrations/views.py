@@ -26,13 +26,19 @@ from .excel_import import (
 )
 from .importer import ImportValidationError, import_jira_csv, import_trello_board
 from .models import (
-    CalendarConnection, ImportJob, RepositoryConnection, TeamsChannel,
-    TeamsConnection,
+    CalendarConnection, ImportJob, RepositoryConnection, SlackChannel,
+    SlackConnection, TeamsChannel, TeamsConnection,
 )
 from .serializers import (
     CalendarConnectionSerializer, ImportJobSerializer,
-    RepositoryConnectionSerializer, TeamsChannelSerializer,
+    RepositoryConnectionSerializer, SlackChannelSerializer,
+    SlackConnectionSerializer, TeamsChannelSerializer,
     TeamsConnectionSerializer,
+)
+from .slack_sync import (
+    SlackSyncError, build_authorize_url, exchange_code, handle_event_payload,
+    save_oauth_connection, slack_configured, sync_slack, user_from_state,
+    verify_slack_signature,
 )
 from .sync import SyncError, sync_connection
 from . import teams_sync
@@ -222,6 +228,134 @@ class ImportJobViewSet(
         data = self.get_serializer(job).data
         data['summary'] = summary
         return Response(data, status=status.HTTP_201_CREATED)
+
+
+class SlackConnectionViewSet(
+    mixins.ListModelMixin, mixins.RetrieveModelMixin,
+    mixins.UpdateModelMixin, mixins.DestroyModelMixin,
+    viewsets.GenericViewSet,
+):
+    """Each user connects their own Slack app. Tokens are never returned."""
+
+    serializer_class = SlackConnectionSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return SlackConnection.objects.filter(user=self.request.user)
+
+    def _redirect_uri(self, request):
+        return settings.SLACK_REDIRECT_URI or request.build_absolute_uri(
+            reverse('slack-connection-callback')
+        )
+
+    @action(detail=False, methods=['get'])
+    def authorize(self, request):
+        configured = slack_configured()
+        url = ''
+        if configured:
+            try:
+                url = build_authorize_url(request.user, self._redirect_uri(request))
+            except SlackSyncError:
+                configured = False
+        return Response({
+            'configured': configured,
+            'url': url,
+            'signing_configured': bool(settings.SLACK_SIGNING_SECRET),
+        })
+
+    @action(
+        detail=False, methods=['get'], url_path='callback',
+        permission_classes=[AllowAny], authentication_classes=[],
+    )
+    def callback(self, request):
+        frontend = f'{settings.FRONTEND_URL}/integrations'
+        if request.query_params.get('error'):
+            return redirect(f'{frontend}?slack=error')
+        user_id = user_from_state(request.query_params.get('state', ''))
+        code = request.query_params.get('code', '')
+        if not user_id or not code:
+            return redirect(f'{frontend}?slack=error')
+        user = User.objects.filter(pk=user_id).first()
+        if user is None:
+            return redirect(f'{frontend}?slack=error')
+        try:
+            body = exchange_code(code, self._redirect_uri(request))
+            save_oauth_connection(user, body)
+        except SlackSyncError:
+            return redirect(f'{frontend}?slack=error')
+        return redirect(f'{frontend}?slack=connected')
+
+    @action(detail=True, methods=['post'])
+    def sync(self, request, pk=None):
+        connection = self.get_object()
+        if not connection.is_active:
+            return Response(
+                {'error': 'This Slack connection is paused. Activate it before syncing.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            summary = sync_slack(connection)
+        except SlackSyncError as exc:
+            return Response({'error': str(exc)}, status=status.HTTP_502_BAD_GATEWAY)
+        connection.refresh_from_db()
+        return Response({
+            'connection': SlackConnectionSerializer(
+                connection, context={'request': request},
+            ).data,
+            'summary': summary,
+        })
+
+
+class SlackChannelViewSet(
+    mixins.ListModelMixin, mixins.UpdateModelMixin, viewsets.GenericViewSet,
+):
+    """List synced channels and choose which ones become tasks."""
+
+    serializer_class = SlackChannelSerializer
+    permission_classes = [IsAuthenticated]
+    http_method_names = ['get', 'patch', 'head', 'options']
+
+    def get_queryset(self):
+        qs = SlackChannel.objects.filter(
+            connection__user=self.request.user,
+        ).select_related('connection', 'project')
+        connection_id = self.request.query_params.get('connection')
+        if connection_id:
+            qs = qs.filter(connection_id=connection_id)
+        return qs
+
+
+class SlackEventsWebhookView(APIView):
+    """Slack Events API callback. It checks the Slack signing secret."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def post(self, request):
+        if not settings.SLACK_SIGNING_SECRET:
+            return Response(
+                {'error': 'Slack signing secret is not configured.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        if not verify_slack_signature(request.headers, request.body):
+            return Response(
+                {'error': 'Invalid Slack signature.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        try:
+            payload = json.loads(request.body or b'{}')
+        except (TypeError, ValueError):
+            return Response(
+                {'error': 'Invalid payload.'}, status=status.HTTP_400_BAD_REQUEST,
+            )
+        if not isinstance(payload, dict):
+            return Response(
+                {'error': 'Invalid payload.'}, status=status.HTTP_400_BAD_REQUEST,
+            )
+        if payload.get('type') == 'url_verification':
+            return Response({'challenge': payload.get('challenge', '')})
+        event = handle_event_payload(payload)
+        return Response({'ok': True, 'stored': event is not None})
 
 
 class TeamsConnectionViewSet(

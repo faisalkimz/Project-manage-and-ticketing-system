@@ -34,6 +34,7 @@ import { useToast } from '../components/Toast';
 import { useConfirm } from '../components/ConfirmModal';
 import IntegrationsSync from '../components/IntegrationsSync';
 import CalendarSync from '../components/CalendarSync';
+import SlackAppSync from '../components/SlackAppSync';
 import TeamsAppSync from '../components/TeamsAppSync';
 import Breadcrumbs from '../components/Breadcrumbs';
 
@@ -83,10 +84,10 @@ const APP_TOOLS = [
         id: 'slack',
         name: 'Slack',
         icon: <Slack size={24} className="text-emerald-600" />,
-        desc: 'Saves a Slack token on your account. Use Slack App Message Delivery below to send messages.',
-        realLabel: 'Real message delivery',
-        real: 'Use a Slack incoming webhook in the Slack section below.',
-        anchor: 'slack-webhook',
+        desc: 'Saves a Slack token on your account. Use Slack App Sync for channel and message sync.',
+        realLabel: 'Real app sync and delivery',
+        real: 'Slack App Sync lists channels, pulls messages into tasks and receives Events API callbacks. Incoming webhooks remain for simple notifications.',
+        anchor: 'slack-app-sync',
         docUrl: 'https://api.slack.com/authentication/oauth-v2',
     },
     {
@@ -918,6 +919,8 @@ const Integrations = () => {
                             </button>
                         </form>
                     </div>
+
+                    <SlackAppSync />
 
                     <TeamsAppSync />
 

@@ -97,6 +97,13 @@ MAX_UPLOAD_BYTES = int(os.environ.get('MAX_UPLOAD_BYTES') or 25 * 1024 * 1024)
 # endpoint refuses every request.
 INBOUND_EMAIL_SECRET = os.environ.get('INBOUND_EMAIL_SECRET', '').strip()
 
+# Slack app credentials. OAuth sign-in and token refresh need the client id
+# and secret. Event callbacks need the signing secret.
+SLACK_CLIENT_ID = os.environ.get('SLACK_CLIENT_ID', '').strip()
+SLACK_CLIENT_SECRET = os.environ.get('SLACK_CLIENT_SECRET', '').strip()
+SLACK_SIGNING_SECRET = os.environ.get('SLACK_SIGNING_SECRET', '').strip()
+SLACK_REDIRECT_URI = os.environ.get('SLACK_REDIRECT_URI', '').strip()
+
 # Microsoft Teams app credentials. OAuth sign-in and token refresh need the
 # client id and secret. Graph change notifications need the shared client
 # state secret.
