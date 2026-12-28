@@ -110,8 +110,8 @@ Priority values:
 | ID | Feature | Status | Evidence and gap | Priority |
 |---|---|---|---|---|
 | IN-01 | Bitbucket integration | Blocked | Bitbucket Cloud removed its native issue tracker and Issues API on 20 Aug 2026 (CHANGE-3071). The issue-sync provider was removed; Bitbucket no longer appears in the connect form or Integrations page. Use Jira for issue tracking. | P2 |
-| IN-02 | Full Slack app sync | Partial | Incoming webhook sending remains. A saved Slack app token can now send messages to a channel through chat.postMessage, with backend and UI paths and tests. Full OAuth app sync (channels, events, refresh) is still missing. | P2 |
-| IN-03 | Microsoft Teams integration | Partial | Added a Teams incoming webhook delivery endpoint and UI form using an Adaptive Card payload. Full Teams app sync is not built. | P2 |
+| IN-02 | Full Slack app sync | Partial | Uncommitted work adds Slack app OAuth connect and callback, bot token refresh, channel list sync, message history sync into linked project tasks, and a Slack Events API callback with signature checks. The Integrations page has a Slack App Sync panel to connect, run sync, turn channels on and pick a project. Tests cover OAuth state and token hiding, token refresh, channel listing, task creation, failure records, channel access and event signature checks. Mark Done after commit. | P2 |
+| IN-03 | Microsoft Teams integration | Done | Added a Teams incoming webhook delivery endpoint and UI form using an Adaptive Card payload. Also adds Microsoft Teams app OAuth connect and callback, token refresh, joined Teams and channel list sync, recent channel message sync into linked project tasks, and a Microsoft Graph change-notification webhook with a client state secret and validation token echo. Sync creates a Graph subscription for each enabled channel, renews it before it expires and removes it when the channel is turned off; the scheduler runs `renew_teams_subscriptions` every 5 minutes. The Integrations App Tokens tab has a Teams App Sync panel to connect, run sync, turn channels on and pick a project. Tests cover OAuth state and token hiding, token refresh, channel listing, task creation, subscription create, renew, recreate and remove, scheduler command, sync failure records, channel access, webhook state checks and shared tenant isolation. | P2 |
 | IN-04 | Google Drive integration | Missing | No backend provider found. | P2 |
 | IN-05 | Dropbox integration | Missing | No backend provider found. | P2 |
 | IN-06 | Honest integration status on app cards | Done | The Integrations tab is now App Tokens. GitHub, GitLab, Slack and Jira cards state that they save a token only and do not start a sync, import or message send. Cards show a Token saved or No token saved badge, and link to the real feature: GitHub and GitLab issue sync or Jira CSV import in Code Sync & Import, and the Slack incoming webhook section. The false claims of bi-directional Jira sync, encrypted OAuth credentials and automatic pipeline sync were removed. The OAuth API stores tokens and never returns them, with tests for token hiding, ownership and removal. | P0 |
@@ -182,7 +182,7 @@ Priority values:
 - [x] SE-05 Breadcrumbs
 - [ ] IN-01 Bitbucket (blocked: Bitbucket Cloud issue tracker removed)
 - [ ] IN-02 Full Slack app sync
-- [ ] IN-03 Microsoft Teams
+- [x] IN-03 Microsoft Teams
 - [ ] IN-04 Google Drive
 - [ ] IN-05 Dropbox
 - [x] AI-01 AI project plan generator
@@ -242,3 +242,5 @@ Add one line for each feature when it is finished. Include the commit and the ch
 | 2026-12-28 | AI-01 | Added AI project plan generator endpoint and project header modal that turns a description into phases, milestones and tasks, then adds selected tasks and phases to the board | ae80da6 | Backend ai_assistant tests pass, frontend build passes, browser check done |
 | 2026-12-28 | AI-02 | Added AI meeting action-item extraction endpoint and meeting card preview modal that adds selected items to the meeting action items | c88ea77 | Backend ai_assistant tests pass, frontend build passes, browser check done |
 | 2026-12-28 | AI-03 | Added AI automation rule suggestion endpoint and Automation page suggestions panel that opens a suggestion in the rule form | 8747277 | Backend ai_assistant tests pass, frontend build passes, browser check done |
+| 2026-12-28 | IN-02 | Added Slack app OAuth, token refresh, channel and message sync into tasks, Events API callback and Integrations Slack App Sync panel | uncommitted | Backend slack sync tests pass, frontend build passes, browser check done |
+| 2026-12-28 | IN-03 | Added Microsoft Teams app OAuth, token refresh, Graph channel and message sync into tasks, Graph subscription create and renew with scheduler job, change-notification webhook and Integrations Teams App Sync panel | 3c6c82e | Backend teams sync tests pass, frontend build passes, browser check done |
