@@ -122,7 +122,7 @@ Priority values:
 |---|---|---|---|---|
 | AI-01 | AI project plan from a project description | Done | Added `/api/ai/project-plan/` to turn a project description into a phased plan with summary, milestones and tasks, using live AI when configured and built-in rules otherwise. The project header has an AI plan action that opens a generator from the project description, previews the plan, and adds selected tasks to the board and phases. Project access and company isolation are checked, and tests cover the fallback plan, live AI normalization and access rules. | P2 |
 | AI-02 | AI meeting action-item extraction | Done | Added `/api/ai/meeting-action-items/` to extract action items with owner, priority and due date from a meeting note or supplied notes, using live AI when configured and built-in rules otherwise. Meeting cards have an Extract actions action that opens a preview and adds selected items to the meeting's action items. Meeting access and company isolation are checked, and tests cover fallback extraction, empty notes, hidden meetings and live AI normalization. | P2 |
-| AI-03 | AI automation rule suggestions | Missing | No AI automation suggestion feature found. | P2 |
+| AI-03 | AI automation rule suggestions | Done | Added `/api/ai/automation-suggestions/` to turn a plain-English workflow request into reviewable rule suggestions with target, trigger, conditions and actions, using live AI when configured and built-in rules otherwise. The Automation page has an AI rule suggestions panel that lists suggestions and opens a selected one in the rule form for review and save. Tests cover fallback suggestions, multiple actions, save compatibility, prompt checks and live AI normalization. | P2 |
 | AI-04 | Clear fallback mode when no AI key is set | Done | Added `/api/ai/status/` to report whether a live AI provider is configured. The AI assistant page shows a rule-based mode badge and an amber notice when no AI key is set. The top bar shows an `AI off · rule-based` badge that links to the assistant page. Answer labels also say when built-in rules were used. | P1 |
 
 ## N. Security, quality and administration
@@ -187,7 +187,7 @@ Priority values:
 - [ ] IN-05 Dropbox
 - [x] AI-01 AI project plan generator
 - [x] AI-02 AI meeting action items
-- [ ] AI-03 AI automation suggestions
+- [x] AI-03 AI automation rule suggestions
 - [ ] SQ-03 Native mobile app
 
 ---
@@ -241,3 +241,4 @@ Add one line for each feature when it is finished. Include the commit and the ch
 | 2026-12-24 | IN-03 | Added Microsoft Teams incoming webhook delivery endpoint and UI form using an Adaptive Card payload, with URL validation tests | 762c324 | Backend tests pass, frontend build passes |
 | 2026-12-28 | AI-01 | Added AI project plan generator endpoint and project header modal that turns a description into phases, milestones and tasks, then adds selected tasks and phases to the board | ae80da6 | Backend ai_assistant tests pass, frontend build passes, browser check done |
 | 2026-12-28 | AI-02 | Added AI meeting action-item extraction endpoint and meeting card preview modal that adds selected items to the meeting action items | c88ea77 | Backend ai_assistant tests pass, frontend build passes, browser check done |
+| 2026-12-28 | AI-03 | Added AI automation rule suggestion endpoint and Automation page suggestions panel that opens a suggestion in the rule form | 8747277 | Backend ai_assistant tests pass, frontend build passes, browser check done |
