@@ -60,6 +60,68 @@ const blankRule = () => ({
     action_webhook_id: '',
 });
 
+const ruleActionLabels = {
+    send_notification: 'Notify user',
+    assign_to: 'Assign user',
+    update_status: 'Update status',
+    set_priority: 'Set priority',
+    set_due_date: 'Set due date',
+    create_task: 'Create follow-up task',
+    add_label: 'Add label',
+    update_project: 'Update project details',
+    trigger_webhook: 'Trigger webhook',
+};
+
+const ruleFormFromSuggestion = (suggestion) => {
+    const form = blankRule();
+    form.name = suggestion.name || form.name;
+    form.description = suggestion.description || form.description;
+    form.target_model = suggestion.target_model || 'task';
+    form.trigger_type = suggestion.trigger_type || 'STATUS_CHANGE';
+    const conditions = suggestion.trigger_conditions || {};
+    if (form.trigger_type === 'DUE_DATE_APPROACHING') {
+        form.days_before = conditions.days_before ?? 1;
+    }
+    if (form.trigger_type === 'SCHEDULED') {
+        form.schedule_cron = suggestion.schedule_cron || form.schedule_cron;
+    }
+    const conditionKey = Object.keys(conditions).find(key => key !== 'days_before');
+    if (conditionKey) {
+        const [field, operator] = conditionKey.split('__');
+        if (['status', 'priority', 'title', 'assigned_to_id', 'story_points'].includes(field)) {
+            form.trigger_field = field;
+        }
+        if (operator) form.trigger_operator = operator;
+        const raw = conditions[conditionKey];
+        form.trigger_value = Array.isArray(raw) ? raw.join(',') : String(raw ?? '');
+    }
+    const action = (suggestion.actions || [])[0] || {};
+    if (action.type) form.action_type = action.type;
+    if (action.type === 'send_notification') {
+        form.action_message = action.message || form.action_message;
+        form.action_verb = action.verb || form.action_verb;
+    } else if (action.type === 'update_status') {
+        form.action_status = action.status || form.action_status;
+    } else if (action.type === 'set_priority' || action.type === 'create_task') {
+        form.action_priority = action.priority || form.action_priority;
+    } else if (action.type === 'update_project') {
+        const fields = action.fields || {};
+        if (fields.name) form.action_project_name = fields.name;
+        if (fields.description) form.action_project_description = fields.description;
+        if (fields.status) form.action_project_status = fields.status;
+        if (fields.health_status) form.action_project_health = fields.health_status;
+        if (fields.end_date) form.action_project_end_date = fields.end_date;
+    }
+    if (action.type === 'set_due_date' || action.type === 'create_task') {
+        form.action_days = action.due_in_days ?? form.action_days;
+    }
+    if (action.type === 'create_task') {
+        form.action_title = action.title || form.action_title;
+        form.action_description = action.description || form.action_description;
+    }
+    return form;
+};
+
 const Automation = () => {
     const { showToast } = useToast();
     const [activeTab, setActiveTab] = useState('rules'); // 'rules', 'templates', 'executions'
@@ -80,43 +142,43 @@ const Automation = () => {
     const [newRule, setNewRule] = useState(blankRule());
     const [runningScheduled, setRunningScheduled] = useState(false);
 
-    // AI Natural Language Generator States
+    // AI rule suggestion states
     const [aiPrompt, setAiPrompt] = useState('');
+    const [aiSuggestions, setAiSuggestions] = useState([]);
     const [isGeneratingAiRule, setIsGeneratingAiRule] = useState(false);
 
     const handleGenerateAiRule = async () => {
         if (!aiPrompt.trim()) return;
         setIsGeneratingAiRule(true);
+        setAiSuggestions([]);
         try {
-            const p = aiPrompt.toLowerCase();
-            const isTicket = p.includes('ticket') || p.includes('bug') || p.includes('incident');
-            const isCritical = p.includes('critical') || p.includes('urgent') || p.includes('blocker');
-            const isDone = p.includes('done') || p.includes('finish') || p.includes('complete');
-            const isReview = p.includes('review') || p.includes('qa') || p.includes('testing');
-            const isAssign = p.includes('assign');
-
-            const synthesizedRule = {
-                ...blankRule(),
-                name: aiPrompt.slice(0, 50).charAt(0).toUpperCase() + aiPrompt.slice(1, 50),
-                description: `Automatically created via AI prompt: "${aiPrompt}"`,
-                target_model: isTicket ? 'ticket' : 'task',
-                trigger_type: isCritical ? 'CREATED' : 'STATUS_CHANGE',
-                trigger_field: isCritical ? 'priority' : 'status',
-                trigger_operator: isCritical ? 'in' : 'eq',
-                trigger_value: isCritical ? 'CRITICAL,HIGH' : isDone ? 'DONE' : isReview ? 'REVIEW' : 'IN_PROGRESS',
-                action_type: isAssign ? 'assign_to' : 'send_notification',
-                action_message: `Automated trigger executed: ${aiPrompt}`,
-            };
-
-            setNewRule(synthesizedRule);
-            setShowCreateModal(true);
-            setAiPrompt('');
-            showToast('AI synthesized automation rule! Review and confirm.', 'success');
+            const res = await api.post('/ai/automation-suggestions/', {
+                prompt: aiPrompt.trim(),
+            });
+            const suggestions = res.data.suggestions || [];
+            setAiSuggestions(suggestions);
+            if (suggestions.length === 0) {
+                showToast('No rule suggestion found. Add more detail to the request.', 'info');
+            } else {
+                showToast(
+                    res.data.used_ai
+                        ? 'AI suggested rules to review.'
+                        : 'Built-in rules suggested rules to review.',
+                    'success'
+                );
+            }
         } catch (err) {
-            showToast('Failed to generate rule', 'error');
+            console.error('Failed to suggest rule:', err);
+            showToast(err.response?.data?.error || 'Failed to suggest a rule', 'error');
         } finally {
             setIsGeneratingAiRule(false);
         }
+    };
+
+    const handleUseSuggestion = (suggestion) => {
+        setNewRule(ruleFormFromSuggestion(suggestion));
+        setAiSuggestions([]);
+        setShowCreateModal(true);
     };
 
     useEffect(() => {
@@ -374,14 +436,14 @@ const Automation = () => {
             {/* TAB 1: ACTIVE RULES */}
             {activeTab === 'rules' && (
                 <div className="space-y-4">
-                    {/* AI Natural Language Rule Generator */}
+                    {/* AI rule suggestions */}
                     <div className="p-3 border border-[#E3E6EB] bg-[#FBFBFC] rounded">
                         <div className="flex items-center gap-1.5 mb-1">
                             <Sparkles size={13} strokeWidth={1.9} className="text-[#697180]" />
-                            <span className="text-[12px] font-medium text-[#1B1F27]">Describe a rule in plain English</span>
+                            <span className="text-[12px] font-medium text-[#1B1F27]">AI rule suggestions</span>
                         </div>
                         <p className="meta mb-2.5">
-                            For example: “When a critical bug is reported, notify the team lead.”
+                            Describe a rule in plain English. For example: “When a critical bug is reported, notify the team lead.”
                         </p>
                         <div className="flex flex-col sm:flex-row gap-2">
                             <input
@@ -391,6 +453,7 @@ const Automation = () => {
                                 onChange={e => setAiPrompt(e.target.value)}
                                 onKeyDown={e => { if (e.key === 'Enter') handleGenerateAiRule(); }}
                                 className="field flex-1"
+                                aria-label="Describe an automation rule"
                             />
                             <button
                                 type="button"
@@ -399,10 +462,49 @@ const Automation = () => {
                                 className="btn btn-secondary shrink-0"
                             >
                                 {isGeneratingAiRule
-                                    ? <><Skeleton className="w-3 h-3 rounded-full" /> Drafting…</>
-                                    : <><Sparkles size={13} strokeWidth={1.9} /> Draft rule</>}
+                                    ? <><Skeleton className="w-3 h-3 rounded-full" /> Suggesting…</>
+                                    : <><Sparkles size={13} strokeWidth={1.9} /> Suggest rules</>}
                             </button>
                         </div>
+                        {aiSuggestions.length > 0 && (
+                            <div className="mt-3 grid gap-2">
+                                <p className="meta">Open a suggestion in the rule form to review it and pick recipients.</p>
+                                {aiSuggestions.map((suggestion, index) => (
+                                    <div
+                                        key={`${suggestion.name}-${index}`}
+                                        className="bg-white border border-[#E3E6EB] rounded p-3 flex flex-col sm:flex-row sm:items-center gap-3"
+                                    >
+                                        <div className="flex-1 min-w-0">
+                                            <div className="flex flex-wrap items-center gap-1.5">
+                                                <span className="text-[13px] font-medium text-[#1B1F27]">{suggestion.name}</span>
+                                                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 uppercase">
+                                                    {suggestion.target_model}
+                                                </span>
+                                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 uppercase">
+                                                    {suggestion.trigger_type}
+                                                </span>
+                                            </div>
+                                            {suggestion.description && (
+                                                <p className="meta mt-1">{suggestion.description}</p>
+                                            )}
+                                            <p className="text-[11px] text-[#697180] mt-1">
+                                                Actions: {(suggestion.actions || []).map(action => ruleActionLabels[action.type] || action.type).join(', ')}
+                                            </p>
+                                            {suggestion.reason && (
+                                                <p className="text-[11px] text-[#697180] mt-1">{suggestion.reason}</p>
+                                            )}
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => handleUseSuggestion(suggestion)}
+                                            className="btn btn-secondary shrink-0"
+                                        >
+                                            Use suggestion
+                                        </button>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
                     </div>
                     {loading ? (
                         <div className="py-12 text-center text-[#697180] flex items-center justify-center gap-2">

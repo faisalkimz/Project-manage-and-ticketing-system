@@ -594,6 +594,429 @@ class AIService:
                 break
         return items
 
+    AUTOMATION_TARGET_MODELS = ('task', 'ticket', 'project', 'document', 'timeentry', 'timesheet')
+    AUTOMATION_TRIGGERS = (
+        'STATUS_CHANGE', 'ASSIGNMENT', 'DUE_DATE_APPROACHING', 'OVERDUE', 'CREATED',
+        'UPDATED', 'COMMENT_ADDED', 'PRIORITY_CHANGE', 'DUE_DATE_CHANGED',
+        'SCHEDULED', 'FORM_SUBMITTED', 'APPROVAL_GRANTED',
+    )
+    AUTOMATION_CONDITION_FIELDS = ('status', 'priority', 'title', 'story_points')
+    AUTOMATION_OPERATORS = (
+        'eq', 'ne', 'in', 'not_in', 'icontains', 'startswith', 'endswith',
+        'gte', 'lte', 'isnull',
+    )
+    AUTOMATION_ACTION_TYPES = (
+        'send_notification', 'assign_to', 'update_status', 'set_priority',
+        'set_due_date', 'create_task', 'update_project',
+    )
+    AUTOMATION_PRIORITIES = ('LOW', 'MEDIUM', 'HIGH', 'CRITICAL')
+    AUTOMATION_STATUSES = (
+        'TODO', 'IN_PROGRESS', 'REVIEW', 'DONE', 'OPEN', 'ON_HOLD',
+        'RESOLVED', 'CLOSED', 'PLANNING', 'ACTIVE', 'COMPLETED', 'CANCELLED',
+    )
+    AUTOMATION_HEALTH = ('HEALTHY', 'AT_RISK', 'OFF_TRACK')
+
+    @classmethod
+    def suggest_automation_rules(cls, prompt, user=None):
+        """Turn a plain-English workflow request into valid rule suggestions."""
+        prompt = (prompt or '').strip()
+        start_time = time.time()
+        client = cls._get_openai_client()
+        model = os.getenv('AI_MODEL', 'gpt-4o-mini')
+        suggestions = None
+        tokens = 0
+        status = 'SUCCESS'
+        used_ai = False
+
+        if client:
+            try:
+                response = client.chat.completions.create(
+                    model=model,
+                    messages=[
+                        {
+                            'role': 'system',
+                            'content': (
+                                'You suggest workflow automation rules for a project tool. '
+                                'Return ONLY valid JSON as a list of 1 to 3 rules: '
+                                '[{"name": "...", "description": "...", '
+                                '"target_model": "task|ticket|project|document|timeentry|timesheet", '
+                                '"trigger_type": "STATUS_CHANGE|ASSIGNMENT|DUE_DATE_APPROACHING|OVERDUE|CREATED|UPDATED|COMMENT_ADDED|PRIORITY_CHANGE|DUE_DATE_CHANGED|SCHEDULED|FORM_SUBMITTED|APPROVAL_GRANTED", '
+                                '"trigger_conditions": {"field__operator": "value"}, '
+                                '"actions": [{"type": "send_notification|assign_to|update_status|set_priority|set_due_date|create_task|update_project", "message": "...", "status": "DONE", "priority": "HIGH", "due_in_days": 3, "title": "..."}], '
+                                '"schedule_cron": "0 9 * * 1-5"}]'
+                            ),
+                        },
+                        {'role': 'user', 'content': prompt},
+                    ],
+                    temperature=0.2,
+                )
+                raw_json = response.choices[0].message.content.strip()
+                if raw_json.startswith('```'):
+                    raw_json = raw_json.strip('`').replace('json\n', '', 1).strip()
+                suggestions = cls._normalize_automation_suggestions(json.loads(raw_json))
+                tokens = response.usage.total_tokens if response.usage else 0
+                if suggestions:
+                    used_ai = True
+            except Exception as e:
+                logger.error(f"OpenAI error in suggest_automation_rules: {e}")
+                status = 'FAILED'
+                suggestions = None
+
+        if not suggestions:
+            suggestions = cls._fallback_automation_suggestions(prompt)
+
+        elapsed_ms = int((time.time() - start_time) * 1000)
+        if user and user.is_authenticated:
+            AIRequestLog.objects.create(
+                user=user,
+                request_type='GENERATE',
+                input_text=prompt[:1000],
+                output_text=json.dumps({'suggestions': suggestions}),
+                status=status,
+                tokens_used=tokens,
+                processing_time_ms=elapsed_ms,
+            )
+        return {'suggestions': suggestions, 'used_ai': used_ai}
+
+    @classmethod
+    def _normalize_automation_suggestions(cls, raw):
+        """Keep only suggestions that the automation API can accept."""
+        if isinstance(raw, dict):
+            raw = raw.get('suggestions')
+        if not isinstance(raw, list):
+            return None
+        suggestions = []
+        seen = set()
+        for row in raw[:10]:
+            if not isinstance(row, dict):
+                continue
+            name = str(row.get('name') or '').strip()[:120]
+            if not name:
+                continue
+            target_model = str(row.get('target_model') or 'task').strip().lower()
+            if target_model not in cls.AUTOMATION_TARGET_MODELS:
+                continue
+            trigger_type = str(row.get('trigger_type') or '').strip().upper()
+            if trigger_type not in cls.AUTOMATION_TRIGGERS:
+                continue
+            raw_actions = row.get('actions')
+            if not isinstance(raw_actions, list):
+                continue
+            actions = []
+            for item in raw_actions[:5]:
+                action = cls._normalize_rule_action(item)
+                if action:
+                    actions.append(action)
+            if not actions:
+                continue
+            key = (name.lower(), target_model, trigger_type)
+            if key in seen:
+                continue
+            seen.add(key)
+            schedule_cron = ''
+            if trigger_type == 'SCHEDULED':
+                schedule_cron = str(row.get('schedule_cron') or '').strip()[:100]
+                schedule_cron = schedule_cron or '0 9 * * 1-5'
+            suggestions.append({
+                'name': name,
+                'description': str(row.get('description') or '').strip()[:500],
+                'target_model': target_model,
+                'trigger_type': trigger_type,
+                'trigger_conditions': cls._normalize_rule_conditions(
+                    row.get('trigger_conditions'), trigger_type
+                ),
+                'actions': actions,
+                'is_scheduled': trigger_type == 'SCHEDULED',
+                'schedule_cron': schedule_cron,
+                'reason': str(row.get('reason') or '').strip()[:300],
+            })
+            if len(suggestions) >= 3:
+                break
+        return suggestions or None
+
+    @classmethod
+    def _normalize_rule_conditions(cls, raw, trigger_type):
+        if trigger_type == 'DUE_DATE_APPROACHING':
+            try:
+                days = int((raw or {}).get('days_before', 1)) if isinstance(raw, dict) else 1
+            except (TypeError, ValueError):
+                days = 1
+            return {'days_before': max(0, min(30, days))}
+        if trigger_type in ('SCHEDULED', 'OVERDUE', 'FORM_SUBMITTED', 'APPROVAL_GRANTED'):
+            return {}
+        if not isinstance(raw, dict):
+            return {}
+        clean = {}
+        for key, value in raw.items():
+            if not isinstance(key, str):
+                continue
+            parts = key.split('__')
+            field = parts[0]
+            operator = parts[1].lower() if len(parts) > 1 else 'eq'
+            if field not in cls.AUTOMATION_CONDITION_FIELDS:
+                continue
+            if operator not in cls.AUTOMATION_OPERATORS:
+                continue
+            if operator == 'isnull':
+                if isinstance(value, str):
+                    value = value.strip().lower() not in ('', 'false', '0', 'no')
+                else:
+                    value = bool(value)
+                clean[f'{field}__{operator}'] = value
+                continue
+            if operator in ('in', 'not_in'):
+                if isinstance(value, str):
+                    value = value.split(',')
+                if not isinstance(value, list):
+                    continue
+                value = [str(item).strip() for item in value if str(item).strip()][:20]
+                if not value:
+                    continue
+                if field in ('status', 'priority'):
+                    allowed = (cls.AUTOMATION_STATUSES if field == 'status'
+                               else cls.AUTOMATION_PRIORITIES)
+                    value = [item.upper() for item in value if item.upper() in allowed]
+                    if not value:
+                        continue
+                elif field == 'story_points':
+                    try:
+                        value = [int(item) for item in value]
+                    except (TypeError, ValueError):
+                        continue
+                else:
+                    value = [item[:100] for item in value]
+                clean[f'{field}__{operator}'] = value
+                continue
+            if field == 'status':
+                value = str(value or '').strip().upper()
+                if value not in cls.AUTOMATION_STATUSES:
+                    continue
+            elif field == 'priority':
+                value = str(value or '').strip().upper()
+                if value not in cls.AUTOMATION_PRIORITIES:
+                    continue
+            elif field == 'story_points':
+                try:
+                    value = int(value)
+                except (TypeError, ValueError):
+                    continue
+            else:
+                value = str(value or '').strip()[:100]
+                if not value:
+                    continue
+            clean[f'{field}__{operator}'] = value
+        return clean
+
+    @classmethod
+    def _normalize_rule_action(cls, raw):
+        if not isinstance(raw, dict):
+            return None
+        action_type = str(raw.get('type') or '').strip().lower()
+        action_type = {
+            'notify': 'send_notification',
+            'assign': 'assign_to',
+            'auto_assign': 'assign_to',
+        }.get(action_type, action_type)
+        if action_type not in cls.AUTOMATION_ACTION_TYPES:
+            return None
+        if action_type == 'send_notification':
+            return {
+                'type': 'send_notification',
+                'message': str(raw.get('message') or 'You have a new notification').strip()[:500],
+                'verb': str(raw.get('verb') or 'requires your attention').strip()[:120],
+            }
+        if action_type == 'assign_to':
+            # The user picks the assignee in the rule form. Never copy an AI user id.
+            return {'type': 'assign_to'}
+        if action_type == 'update_status':
+            status = str(raw.get('status') or raw.get('value') or '').strip().upper()
+            if status not in cls.AUTOMATION_STATUSES:
+                return None
+            return {'type': 'update_status', 'status': status}
+        if action_type == 'set_priority':
+            priority = str(raw.get('priority') or raw.get('value') or '').strip().upper()
+            if priority not in cls.AUTOMATION_PRIORITIES:
+                return None
+            return {'type': 'set_priority', 'priority': priority}
+        if action_type == 'set_due_date':
+            try:
+                days = int(raw.get('due_in_days', 3))
+            except (TypeError, ValueError):
+                days = 3
+            return {'type': 'set_due_date', 'due_in_days': max(1, min(365, days))}
+        if action_type == 'create_task':
+            priority = str(raw.get('priority') or 'MEDIUM').strip().upper()
+            if priority not in cls.AUTOMATION_PRIORITIES:
+                priority = 'MEDIUM'
+            try:
+                days = int(raw.get('due_in_days', 3))
+            except (TypeError, ValueError):
+                days = 3
+            return {
+                'type': 'create_task',
+                'title': str(raw.get('title') or 'Follow-up task').strip()[:255] or 'Follow-up task',
+                'description': str(raw.get('description') or '').strip()[:1000],
+                'priority': priority,
+                'due_in_days': max(1, min(365, days)),
+            }
+        fields = raw.get('fields')
+        if not isinstance(fields, dict):
+            return None
+        clean = {}
+        for field in ('name', 'description', 'status', 'health_status', 'end_date'):
+            if field not in fields:
+                continue
+            value = fields.get(field)
+            if field == 'name':
+                value = str(value or '').strip()[:255]
+                if not value:
+                    continue
+            elif field == 'description':
+                value = str(value or '').strip()[:1000]
+            elif field == 'status':
+                value = str(value or '').strip().upper()
+                if value not in ('PLANNING', 'ACTIVE', 'ON_HOLD', 'COMPLETED', 'CANCELLED'):
+                    continue
+            elif field == 'health_status':
+                value = str(value or '').strip().upper()
+                if value not in cls.AUTOMATION_HEALTH:
+                    continue
+            else:
+                value = str(value or '').strip()[:10]
+                try:
+                    date.fromisoformat(value)
+                except ValueError:
+                    continue
+            clean[field] = value
+        if not clean:
+            return None
+        return {'type': 'update_project', 'fields': clean}
+
+    @classmethod
+    def _fallback_automation_suggestions(cls, prompt):
+        """Build rule suggestions from a plain-English prompt when no AI key is set."""
+        import re
+
+        prompt = ' '.join((prompt or '').split()).strip()
+        text = prompt.lower()
+
+        def has(*phrases):
+            return any(phrase in text for phrase in phrases)
+
+        is_ticket = has('ticket', 'bug', 'incident', 'customer issue')
+        target_model = 'ticket' if is_ticket else 'task'
+
+        trigger_type = 'CREATED'
+        schedule_cron = ''
+        days_before = 1
+        if has('overdue', 'past due', 'late'):
+            trigger_type = 'OVERDUE'
+        elif has('due soon', 'due date approaching', 'approaching due', 'before due', 'before the due date'):
+            trigger_type = 'DUE_DATE_APPROACHING'
+            match = re.search(r'(\d+)\s+days?\s+before', text)
+            if match:
+                days_before = int(match.group(1))
+        elif has('scheduled', 'schedule', 'daily', 'every day', 'weekly', 'every week'):
+            trigger_type = 'SCHEDULED'
+            schedule_cron = '0 9 * * *' if has('daily', 'every day') else '0 9 * * 1'
+        elif has('assigned', 'assignment'):
+            trigger_type = 'ASSIGNMENT'
+        elif 'priority' in text and has('changes', 'becomes', 'change'):
+            trigger_type = 'PRIORITY_CHANGE'
+        elif has('status', 'moves to', 'moved to', 'marked as', 'completed', 'finished', 'done'):
+            trigger_type = 'STATUS_CHANGE'
+        elif has('updated', 'changed'):
+            trigger_type = 'UPDATED'
+
+        status = ''
+        if has('in progress', 'in-progress', 'started'):
+            status = 'IN_PROGRESS'
+        elif has('review', 'qa'):
+            status = 'REVIEW' if target_model == 'task' else 'IN_PROGRESS'
+        elif has('done', 'completed', 'complete', 'finished'):
+            status = 'DONE' if target_model == 'task' else 'RESOLVED'
+        elif 'resolved' in text:
+            status = 'RESOLVED' if target_model == 'ticket' else 'DONE'
+        elif 'closed' in text:
+            status = 'CLOSED' if target_model == 'ticket' else 'DONE'
+        elif 'open' in text:
+            status = 'OPEN' if target_model == 'ticket' else 'TODO'
+
+        priority_condition = None
+        chosen_priority = ''
+        if has('critical', 'urgent', 'blocker'):
+            priority_condition = {'priority__in': ['CRITICAL', 'HIGH']}
+            chosen_priority = 'CRITICAL' if 'critical' in text else 'HIGH'
+        elif has('high priority', 'high-priority'):
+            priority_condition = {'priority__eq': 'HIGH'}
+            chosen_priority = 'HIGH'
+        elif has('low priority', 'low-priority'):
+            priority_condition = {'priority__eq': 'LOW'}
+            chosen_priority = 'LOW'
+        elif 'medium priority' in text:
+            priority_condition = {'priority__eq': 'MEDIUM'}
+            chosen_priority = 'MEDIUM'
+
+        actions = []
+        match = re.search(r'(\d+)\s+days?', text)
+        action_days = max(1, min(30, int(match.group(1)) if match else 3))
+        if has('create a task', 'create task', 'follow-up task', 'follow up task', 'create a follow', 'subtask', 'new task') or ('create' in text and 'task' in text):
+            actions.append({
+                'type': 'create_task', 'title': 'Follow-up task', 'description': prompt[:500],
+                'priority': chosen_priority or 'MEDIUM', 'due_in_days': action_days,
+            })
+        if has('assign to', 'assign it', 'assign the', 'assign someone') or ('assign' in text and 'assigned' not in text):
+            actions.append({'type': 'assign_to'})
+        if has('set priority', 'change priority', 'raise priority', 'lower priority', 'make it high', 'make it critical'):
+            actions.append({'type': 'set_priority', 'priority': chosen_priority or 'HIGH'})
+        if has('set due date', 'set the due date', 'push due date', 'extend due date'):
+            actions.append({'type': 'set_due_date', 'due_in_days': action_days})
+        if status and has('mark as', 'mark it as', 'set status', 'update status', 'move to', 'move it to'):
+            actions.append({'type': 'update_status', 'status': status})
+        if 'project' in text and has('health', 'at risk', 'off track'):
+            health = 'AT_RISK' if 'at risk' in text else ('OFF_TRACK' if 'off track' in text else 'HEALTHY')
+            actions.append({'type': 'update_project', 'fields': {'health_status': health}})
+        if has('notify', 'notification', 'alert', 'email', 'tell', 'message', 'slack') or not actions:
+            actions.append({
+                'type': 'send_notification',
+                'message': f'Automation rule matched: {prompt[:240]}',
+                'verb': 'requires your attention',
+            })
+
+        conditions = {}
+        action_types = {action['type'] for action in actions}
+        if trigger_type == 'DUE_DATE_APPROACHING':
+            conditions = {'days_before': max(0, min(30, days_before))}
+        elif trigger_type not in ('SCHEDULED', 'OVERDUE', 'FORM_SUBMITTED', 'APPROVAL_GRANTED'):
+            if priority_condition and 'set_priority' not in action_types:
+                conditions.update(priority_condition)
+            if status and 'update_status' not in action_types:
+                conditions['status__eq'] = status
+
+        base_name = (prompt.rstrip('.')[:80] or 'Automation rule')
+        base_name = base_name[0].upper() + base_name[1:]
+        labels = {
+            'send_notification': 'Notify', 'assign_to': 'Assign',
+            'update_status': 'Update status', 'set_priority': 'Set priority',
+            'set_due_date': 'Set due date', 'create_task': 'Create task',
+            'update_project': 'Update project',
+        }
+        suggestions = []
+        for action in actions:
+            name = base_name if len(actions) == 1 else f"{base_name}: {labels[action['type']]}"[:120]
+            suggestions.append({
+                'name': name,
+                'description': f'Suggested from: "{prompt[:300]}"',
+                'target_model': target_model,
+                'trigger_type': trigger_type,
+                'trigger_conditions': conditions,
+                'actions': [action],
+                'is_scheduled': trigger_type == 'SCHEDULED',
+                'schedule_cron': schedule_cron,
+                'reason': 'Built-in rules matched the words in your prompt.',
+            })
+        return cls._normalize_automation_suggestions(suggestions) or []
+
     @classmethod
     def breakdown_task(cls, title, description="", user=None):
         """

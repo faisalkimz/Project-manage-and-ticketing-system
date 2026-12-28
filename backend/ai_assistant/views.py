@@ -160,6 +160,28 @@ class MeetingActionItemsView(APIView):
         return Response(result)
 
 
+class AutomationSuggestionsView(APIView):
+    """Turn a plain-English workflow request into rule suggestions."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        prompt = str(
+            request.data.get('prompt') or request.data.get('description')
+            or request.data.get('text') or ''
+        ).strip()
+        if not prompt:
+            return Response(
+                {'error': 'prompt field is required'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if len(prompt) > 1000:
+            return Response(
+                {'error': 'Keep the rule description under 1000 characters.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        return Response(AIService.suggest_automation_rules(prompt, user=request.user))
+
+
 class BreakdownTaskView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 

@@ -324,6 +324,126 @@ class AIMeetingActionItemsTests(APITestCase):
         self.assertEqual(item['owner'], 'Faisal')
 
 
+class AIAutomationSuggestionTests(APITestCase):
+    """Plain-English automation requests become rules the API can save."""
+
+    def setUp(self):
+        from users.models import Enterprise
+
+        self.company_a = Enterprise.objects.create(name='Auto AI Co A', domain='auto-ai-a.test')
+        self.user = User.objects.create_user(
+            username='auto_ai_user', email='autoai@a.test', password='Password123!',
+            role='MEMBER', enterprise=self.company_a,
+        )
+        self.client.force_authenticate(user=self.user)
+
+    @patch.dict(os.environ, {'OPENAI_API_KEY': '', 'GEMINI_API_KEY': ''})
+    def test_fallback_suggestion_for_critical_bug_can_be_saved(self):
+        res = self.client.post(
+            '/api/ai/automation-suggestions/',
+            {'prompt': 'When a critical bug is reported, notify the team lead.'},
+            format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        self.assertFalse(res.data['used_ai'])
+        self.assertEqual(len(res.data['suggestions']), 1)
+        suggestion = res.data['suggestions'][0]
+        self.assertEqual(suggestion['target_model'], 'ticket')
+        self.assertEqual(suggestion['trigger_type'], 'CREATED')
+        self.assertEqual(suggestion['trigger_conditions'], {'priority__in': ['CRITICAL', 'HIGH']})
+        self.assertEqual(suggestion['actions'][0]['type'], 'send_notification')
+
+        create = self.client.post('/api/automation/rules/', {
+            'name': suggestion['name'],
+            'description': suggestion['description'],
+            'target_model': suggestion['target_model'],
+            'trigger_type': suggestion['trigger_type'],
+            'trigger_conditions': suggestion['trigger_conditions'],
+            'actions': suggestion['actions'],
+            'is_scheduled': suggestion['is_scheduled'],
+            'schedule_cron': suggestion['schedule_cron'],
+            'is_active': True,
+        }, format='json')
+        self.assertEqual(create.status_code, status.HTTP_201_CREATED, create.data)
+        self.assertEqual(create.data['trigger_type'], 'CREATED')
+
+    @patch.dict(os.environ, {'OPENAI_API_KEY': '', 'GEMINI_API_KEY': ''})
+    def test_fallback_splits_two_requested_actions_into_two_suggestions(self):
+        res = self.client.post(
+            '/api/ai/automation-suggestions/',
+            {'prompt': 'When a bug is reported, notify the team and create a follow-up task.'},
+            format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        suggestions = res.data['suggestions']
+        self.assertEqual(len(suggestions), 2)
+        action_types = [item['actions'][0]['type'] for item in suggestions]
+        self.assertEqual(action_types, ['create_task', 'send_notification'])
+        self.assertTrue(all(item['target_model'] == 'ticket' for item in suggestions))
+
+    @patch.dict(os.environ, {'OPENAI_API_KEY': '', 'GEMINI_API_KEY': ''})
+    def test_suggestion_requires_prompt_and_limits_length(self):
+        missing = self.client.post('/api/ai/automation-suggestions/', {}, format='json')
+        self.assertEqual(missing.status_code, status.HTTP_400_BAD_REQUEST)
+        long_prompt = self.client.post(
+            '/api/ai/automation-suggestions/', {'prompt': 'x' * 1001}, format='json',
+        )
+        self.assertEqual(long_prompt.status_code, status.HTTP_400_BAD_REQUEST)
+
+    @patch.dict(os.environ, {'OPENAI_API_KEY': 'sk-test'})
+    @patch('ai_assistant.services.AIService._get_openai_client')
+    def test_live_ai_suggestions_are_normalized_and_ids_are_stripped(self, mock_client):
+        import json as _json
+        from unittest.mock import Mock
+
+        fake = Mock()
+        fake.chat.completions.create.return_value = Mock(
+            choices=[Mock(message=Mock(content=_json.dumps([
+                {
+                    'name': 'Notify on critical ticket',
+                    'description': 'Tell the team when a critical ticket is created.',
+                    'target_model': 'ticket',
+                    'trigger_type': 'CREATED',
+                    'trigger_conditions': {
+                        'priority__in': 'critical,high',
+                        'assigned_to_id__eq': 999,
+                    },
+                    'actions': [
+                        {'type': 'send_notification', 'message': 'Critical ticket', 'user_ids': [999]},
+                        {'type': 'delete_everything'},
+                    ],
+                },
+                {
+                    'name': 'Bad trigger',
+                    'target_model': 'ticket',
+                    'trigger_type': 'HACK',
+                    'actions': [{'type': 'send_notification'}],
+                },
+                {
+                    'name': 'Bad action',
+                    'target_model': 'task',
+                    'trigger_type': 'CREATED',
+                    'actions': [{'type': 'trigger_webhook', 'webhook_id': 5}],
+                },
+            ])))],
+            usage=Mock(total_tokens=33),
+        )
+        mock_client.return_value = fake
+        res = self.client.post(
+            '/api/ai/automation-suggestions/',
+            {'prompt': 'notify on critical tickets'},
+            format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        self.assertTrue(res.data['used_ai'])
+        self.assertEqual(len(res.data['suggestions']), 1)
+        suggestion = res.data['suggestions'][0]
+        self.assertEqual(suggestion['trigger_conditions'], {'priority__in': ['CRITICAL', 'HIGH']})
+        self.assertEqual(len(suggestion['actions']), 1)
+        self.assertEqual(suggestion['actions'][0]['type'], 'send_notification')
+        self.assertNotIn('user_ids', suggestion['actions'][0])
+
+
 class AIObjectScopeTests(APITestCase):
     """AI prompt logs belong to a company; shared templates are admin-only."""
 
