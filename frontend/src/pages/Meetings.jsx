@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import {
     CalendarClock, Plus, X, Edit3, Trash2, Users, CheckCircle2,
-    Clock, Play, RefreshCw, Send, AlertCircle,
+    Clock, Play, RefreshCw, Send, AlertCircle, Sparkles,
 } from 'lucide-react';
+import AiMeetingActionsModal from './meetings/AiMeetingActionsModal';
 import api from '../services/api';
 import { SkeletonList } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
@@ -66,6 +67,13 @@ const Meetings = () => {
     const [responses, setResponses] = useState({});
     const [blockers, setBlockers] = useState({});
     const [running, setRunning] = useState(false);
+
+    const [showAiActionsModal, setShowAiActionsModal] = useState(false);
+    const [aiMeeting, setAiMeeting] = useState(null);
+    const [aiActionItems, setAiActionItems] = useState([]);
+    const [aiSelectedActions, setAiSelectedActions] = useState([]);
+    const [aiActionsLoading, setAiActionsLoading] = useState(false);
+    const [aiActionsSaving, setAiActionsSaving] = useState(false);
 
     const loadAll = async () => {
         try {
@@ -168,6 +176,54 @@ const Meetings = () => {
             showToast('Meeting notes deleted', 'info');
         } catch (err) {
             showToast(errorText(err, 'Failed to delete meeting notes'), 'error');
+        }
+    };
+
+    const openAiMeetingActions = async (meeting) => {
+        setAiMeeting(meeting);
+        setAiActionItems([]);
+        setAiSelectedActions([]);
+        setShowAiActionsModal(true);
+        setAiActionsLoading(true);
+        try {
+            const res = await api.post('/ai/meeting-action-items/', { meeting_id: meeting.id });
+            const items = res.data.items || [];
+            setAiActionItems(items);
+            setAiSelectedActions(items.map((_, index) => index));
+            if (items.length === 0) {
+                showToast('No clear action items were found in this meeting', 'info');
+            }
+        } catch (err) {
+            showToast(errorText(err, 'Failed to extract action items'), 'error');
+            setShowAiActionsModal(false);
+        } finally {
+            setAiActionsLoading(false);
+        }
+    };
+
+    const saveAiMeetingActions = async () => {
+        if (!aiMeeting || aiSelectedActions.length === 0) return;
+        const lines = aiActionItems
+            .filter((_, index) => aiSelectedActions.includes(index))
+            .map(item => {
+                const extras = [
+                    item.owner && `Owner: ${item.owner}`,
+                    item.due_date && `Due: ${item.due_date}`,
+                ].filter(Boolean);
+                return `- ${item.title}${extras.length ? ` (${extras.join(', ')})` : ''}`;
+            });
+        const existing = (aiMeeting.action_items || '').trim();
+        const action_items = [existing, ...lines].filter(Boolean).join('\n');
+        setAiActionsSaving(true);
+        try {
+            const res = await api.patch(`/collaboration/meetings/${aiMeeting.id}/`, { action_items });
+            setMeetings(prev => prev.map(m => m.id === aiMeeting.id ? res.data : m));
+            setShowAiActionsModal(false);
+            showToast(`Added ${lines.length} action item${lines.length === 1 ? '' : 's'} to the meeting`, 'success');
+        } catch (err) {
+            showToast(errorText(err, 'Failed to save action items'), 'error');
+        } finally {
+            setAiActionsSaving(false);
         }
     };
 
@@ -385,6 +441,13 @@ const Meetings = () => {
                                 </div>
                                 {meeting.can_edit && (
                                     <div className="flex items-center gap-1 shrink-0">
+                                        <button
+                                            onClick={() => openAiMeetingActions(meeting)}
+                                            className="px-2.5 py-1.5 bg-purple-50 text-purple-700 hover:bg-purple-100 rounded-lg text-[11px] font-bold flex items-center gap-1"
+                                            title="Extract action items from this meeting with AI"
+                                        >
+                                            <Sparkles size={13} /> Extract actions
+                                        </button>
                                         <button
                                             onClick={() => openEditMeeting(meeting)}
                                             className="p-2 text-[#697180] hover:text-[#3B54D6] hover:bg-blue-50 rounded-lg"
@@ -745,6 +808,18 @@ const Meetings = () => {
                     </div>
                 </div>
             )}
+
+            <AiMeetingActionsModal
+                show={showAiActionsModal}
+                onClose={() => setShowAiActionsModal(false)}
+                loading={aiActionsLoading}
+                items={aiActionItems}
+                selected={aiSelectedActions}
+                setSelected={setAiSelectedActions}
+                saving={aiActionsSaving}
+                onSave={saveAiMeetingActions}
+                meetingTitle={aiMeeting?.title || ''}
+            />
 
             {showScheduleModal && (
                 <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">

@@ -2,6 +2,7 @@ import os
 import time
 import json
 import logging
+from datetime import date
 from django.conf import settings
 from .models import AIRequestLog
 
@@ -436,6 +437,162 @@ class AIService:
             phases,
             milestones,
         )
+
+    @classmethod
+    def extract_meeting_action_items(cls, notes, meeting_title="", attendees=None, user=None):
+        """Extract concrete action items from meeting notes."""
+        notes = (notes or '').strip()
+        start_time = time.time()
+        client = cls._get_openai_client()
+        model = os.getenv('AI_MODEL', 'gpt-4o-mini')
+        attendee_names = [str(name) for name in (attendees or [])][:30]
+        context = (
+            f"Meeting: {meeting_title}\n"
+            f"Attendees: {', '.join(attendee_names)}\n"
+            f"Notes:\n{notes}"
+        )
+        items = None
+        tokens = 0
+        status = 'SUCCESS'
+        used_ai = False
+
+        if client:
+            try:
+                response = client.chat.completions.create(
+                    model=model,
+                    messages=[
+                        {
+                            'role': 'system',
+                            'content': (
+                                'You extract concrete action items from meeting notes. Return ONLY valid JSON '
+                                'as a list: [{"title": "...", "description": "...", "owner": "...", '
+                                '"priority": "HIGH|MEDIUM|LOW|CRITICAL", "due_date": "YYYY-MM-DD or empty"}]'
+                            ),
+                        },
+                        {'role': 'user', 'content': context},
+                    ],
+                    temperature=0.2,
+                )
+                raw_json = response.choices[0].message.content.strip()
+                if raw_json.startswith('```'):
+                    raw_json = raw_json.strip('`').replace('json\n', '', 1).strip()
+                items = cls._normalize_action_items(json.loads(raw_json))
+                tokens = response.usage.total_tokens if response.usage else 0
+                if items is not None:
+                    used_ai = True
+            except Exception as e:
+                logger.error(f"OpenAI error in extract_meeting_action_items: {e}")
+                status = 'FAILED'
+                items = None
+
+        if items is None:
+            items = cls._fallback_meeting_action_items(notes)
+
+        elapsed_ms = int((time.time() - start_time) * 1000)
+        if user and user.is_authenticated:
+            AIRequestLog.objects.create(
+                user=user,
+                request_type='GENERATE',
+                input_text=context[:1000],
+                output_text=json.dumps({'items': items}),
+                status=status,
+                tokens_used=tokens,
+                processing_time_ms=elapsed_ms,
+            )
+        return {'items': items, 'used_ai': used_ai}
+
+    @staticmethod
+    def _normalize_action_items(raw):
+        """Keep only safe, well-shaped action items from AI output."""
+        if not isinstance(raw, list):
+            return None
+        items = []
+        for row in raw[:20]:
+            if not isinstance(row, dict):
+                continue
+            title = str(row.get('title') or '').strip()[:255]
+            if not title:
+                continue
+            priority = str(row.get('priority') or 'MEDIUM').upper()
+            if priority not in ('LOW', 'MEDIUM', 'HIGH', 'CRITICAL'):
+                priority = 'MEDIUM'
+            due_date = str(row.get('due_date') or '').strip()[:10]
+            try:
+                date.fromisoformat(due_date)
+            except ValueError:
+                due_date = ''
+            items.append({
+                'title': title,
+                'description': str(row.get('description') or '').strip()[:1000],
+                'owner': str(row.get('owner') or '').strip()[:120],
+                'priority': priority,
+                'due_date': due_date,
+            })
+        return items
+
+    @staticmethod
+    def _fallback_meeting_action_items(notes):
+        """Extract action lines from notes when no AI key is set."""
+        import re
+
+        owner_label = re.compile(
+            r'\b(?:owner|assigned to|assignee)\s*[:\-]\s*([A-Za-z][A-Za-z.\'-]*(?:\s+[A-Za-z][A-Za-z.\'-]*)?)',
+            re.IGNORECASE,
+        )
+        owner_first = re.compile(r'^([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)\s+(?:will|to|should)\s+(.+)$')
+        due_pattern = re.compile(r'\b(?:due|by)\s+(\d{4}-\d{2}-\d{2})\b', re.IGNORECASE)
+        action_words = (
+            'will ', 'todo', 'action', 'follow up', 'follow-up', 'need to', 'needs to',
+            'should ', 'assign', 'send ', 'prepare ', 'review ', 'update ', 'fix ', 'create ',
+            'schedule ', 'share ', 'contact ', 'confirm ', 'draft ', 'implement ', 'test ', 'deploy ',
+        )
+        items = []
+        seen = set()
+        for raw_line in (notes or '').splitlines():
+            line = raw_line.strip()
+            line = re.sub(r'^(?:[-*\u2022]+|\d+[.)])\s*', '', line).strip()
+            if len(line) < 4 or line.endswith(('?', ':')):
+                continue
+            if line.lower().rstrip('.') in ('action items', 'actions', 'agenda', 'notes', 'attendees'):
+                continue
+            lower = f' {line.lower()}'
+            if not any(word in lower for word in action_words):
+                continue
+            owner = ''
+            title = line
+            first = owner_first.match(line)
+            if first:
+                owner, title = first.group(1), first.group(2)
+            else:
+                owner_match = owner_label.search(line)
+                if owner_match:
+                    owner = owner_match.group(1).strip()
+                    title = owner_label.sub('', line).strip(' ,-:')
+            due_date = ''
+            due_match = due_pattern.search(title)
+            if due_match:
+                due_date = due_match.group(1)
+                title = due_pattern.sub('', title).strip(' ,-:')
+            title = title.strip(' .;:-')[:255]
+            if title:
+                title = title[0].upper() + title[1:]
+            key = title.lower()
+            if not title or key in seen:
+                continue
+            seen.add(key)
+            priority = 'HIGH' if any(
+                word in lower for word in ('urgent', 'asap', 'critical', 'blocker')
+            ) else 'MEDIUM'
+            items.append({
+                'title': title,
+                'description': line[:1000],
+                'owner': owner[:120],
+                'priority': priority,
+                'due_date': due_date,
+            })
+            if len(items) >= 20:
+                break
+        return items
 
     @classmethod
     def breakdown_task(cls, title, description="", user=None):

@@ -107,6 +107,59 @@ class ProjectPlanView(APIView):
         return Response(plan)
 
 
+class MeetingActionItemsView(APIView):
+    """Extract action items from a meeting note or supplied notes."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        from collaboration.models import MeetingNote
+        from projects.access import projects_for
+
+        meeting = None
+        meeting_id = request.data.get('meeting_id')
+        if meeting_id not in (None, ''):
+            try:
+                meeting = MeetingNote.objects.select_related('project').filter(
+                    pk=meeting_id, project__in=projects_for(request.user)
+                ).first()
+            except (TypeError, ValueError):
+                meeting = None
+            if meeting is None:
+                return Response(
+                    {'error': 'Meeting note not found'},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+
+        title = str(
+            request.data.get('title') or (meeting.title if meeting else '') or ''
+        ).strip()
+        text = str(request.data.get('text') or request.data.get('notes') or '').strip()
+        attendees = []
+        if meeting is not None:
+            attendees = list(meeting.attendees.values_list('username', flat=True)[:30])
+            if not text:
+                parts = [
+                    part.strip() for part in (meeting.agenda, meeting.notes)
+                    if part and part.strip()
+                ]
+                text = '\n\n'.join(parts) or (meeting.action_items or '').strip()
+        if not text:
+            return Response(
+                {'error': 'meeting_id or text field is required'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if len(text) > 8000:
+            return Response(
+                {'error': 'Keep the meeting notes under 8000 characters.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        result = AIService.extract_meeting_action_items(
+            text, title, attendees, user=request.user
+        )
+        result['meeting_id'] = meeting.id if meeting else None
+        return Response(result)
+
+
 class BreakdownTaskView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 

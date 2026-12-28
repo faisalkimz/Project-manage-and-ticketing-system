@@ -203,6 +203,127 @@ class AIProjectPlanTests(APITestCase):
         self.assertEqual(res.data['milestones'][0]['title'], 'API ready')
 
 
+class AIMeetingActionItemsTests(APITestCase):
+    """Meeting notes become a reviewable list of action items."""
+
+    def setUp(self):
+        from users.models import Enterprise
+        from projects.models import Project, ProjectMember
+        from collaboration.models import MeetingNote
+
+        self.company_a = Enterprise.objects.create(name='Meet AI Co A', domain='meet-ai-a.test')
+        self.company_b = Enterprise.objects.create(name='Meet AI Co B', domain='meet-ai-b.test')
+        self.user = User.objects.create_user(
+            username='meet_ai_user', email='meetai@a.test', password='Password123!',
+            role='ADMIN', enterprise=self.company_a,
+        )
+        self.member = User.objects.create_user(
+            username='Faisal', email='faisal@a.test', password='Password123!',
+            role='MEMBER', enterprise=self.company_a,
+        )
+        self.outsider = User.objects.create_user(
+            username='meet_ai_outsider', email='meetai@b.test', password='Password123!',
+            role='ADMIN', enterprise=self.company_b,
+        )
+        self.project = Project.objects.create(
+            name='AI Meet Project', key='AIMEET', created_by=self.user,
+        )
+        self.project.members.add(self.user, self.member)
+        ProjectMember.objects.create(
+            project=self.project, user=self.member, role=ProjectMember.Role.MEMBER,
+        )
+        self.meeting = MeetingNote.objects.create(
+            project=self.project,
+            title='Release planning',
+            notes=(
+                'Agenda: Plan the release.\n'
+                '- Faisal will fix the login bug by 2026-12-31\n'
+                '- Send release notes to customers\n'
+                '- Review API docs\n'
+                'Agreed on the launch date.'
+            ),
+            action_items='',
+            created_by=self.user,
+        )
+        self.meeting.attendees.add(self.user, self.member)
+        self.client.force_authenticate(user=self.user)
+
+    @patch.dict(os.environ, {'OPENAI_API_KEY': '', 'GEMINI_API_KEY': ''})
+    def test_extracts_action_items_from_meeting_notes(self):
+        res = self.client.post(
+            '/api/ai/meeting-action-items/',
+            {'meeting_id': self.meeting.id},
+            format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        self.assertFalse(res.data['used_ai'])
+        self.assertEqual(res.data['meeting_id'], self.meeting.id)
+        items = res.data['items']
+        self.assertGreaterEqual(len(items), 3)
+        titles = [item['title'].lower() for item in items]
+        self.assertTrue(any('login bug' in title for title in titles))
+        self.assertTrue(any('release notes' in title for title in titles))
+        self.assertFalse(any('launch date' in title for title in titles))
+        login = next(item for item in items if 'login bug' in item['title'].lower())
+        self.assertEqual(login['owner'], 'Faisal')
+        self.assertEqual(login['due_date'], '2026-12-31')
+        self.assertEqual(login['priority'], 'MEDIUM')
+
+    @patch.dict(os.environ, {'OPENAI_API_KEY': '', 'GEMINI_API_KEY': ''})
+    def test_raw_notes_require_text_and_return_empty_list_when_none_match(self):
+        missing = self.client.post('/api/ai/meeting-action-items/', {}, format='json')
+        self.assertEqual(missing.status_code, status.HTTP_400_BAD_REQUEST)
+
+        res = self.client.post(
+            '/api/ai/meeting-action-items/',
+            {'title': 'Standup', 'text': 'We discussed the weather. No decisions made.'},
+            format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        self.assertEqual(res.data['items'], [])
+        self.assertIsNone(res.data['meeting_id'])
+
+    @patch.dict(os.environ, {'OPENAI_API_KEY': '', 'GEMINI_API_KEY': ''})
+    def test_other_company_cannot_extract_from_hidden_meeting(self):
+        self.client.force_authenticate(user=self.outsider)
+        res = self.client.post(
+            '/api/ai/meeting-action-items/',
+            {'meeting_id': self.meeting.id},
+            format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_404_NOT_FOUND)
+
+    @patch.dict(os.environ, {'OPENAI_API_KEY': 'sk-test'})
+    @patch('ai_assistant.services.AIService._get_openai_client')
+    def test_live_ai_action_items_are_normalized(self, mock_client):
+        import json as _json
+        from unittest.mock import Mock
+
+        fake = Mock()
+        fake.chat.completions.create.return_value = Mock(
+            choices=[Mock(message=Mock(content=_json.dumps([
+                {'title': 'Update billing page', 'description': 'Fix totals',
+                 'owner': 'Faisal', 'priority': 'urgent', 'due_date': '2026-13-45'},
+                {'title': '', 'description': 'skip me'},
+            ])))],
+            usage=Mock(total_tokens=21),
+        )
+        mock_client.return_value = fake
+        res = self.client.post(
+            '/api/ai/meeting-action-items/',
+            {'meeting_id': self.meeting.id},
+            format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        self.assertTrue(res.data['used_ai'])
+        self.assertEqual(len(res.data['items']), 1)
+        item = res.data['items'][0]
+        self.assertEqual(item['title'], 'Update billing page')
+        self.assertEqual(item['priority'], 'MEDIUM')
+        self.assertEqual(item['due_date'], '')
+        self.assertEqual(item['owner'], 'Faisal')
+
+
 class AIObjectScopeTests(APITestCase):
     """AI prompt logs belong to a company; shared templates are admin-only."""
 
