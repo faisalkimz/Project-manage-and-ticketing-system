@@ -3,8 +3,9 @@ from rest_framework import serializers
 from projects.access import can_access_project
 
 from .models import (
-    CalendarConnection, ExternalIssueLink, ImportJob, RepositoryConnection,
-    SlackChannel, SlackConnection, TeamsChannel, TeamsConnection,
+    CalendarConnection, ExternalIssueLink, GoogleDriveConnection,
+    GoogleDriveFolder, ImportJob, RepositoryConnection, SlackChannel,
+    SlackConnection, TeamsChannel, TeamsConnection,
 )
 
 
@@ -253,6 +254,67 @@ class TeamsChannelSerializer(serializers.ModelSerializer):
             'is_private', 'is_archived', 'subscription_id',
             'subscription_expires_at', 'created_at', 'updated_at',
         ]
+
+    def validate_project(self, project):
+        return _check_project_access(self, project)
+
+
+class GoogleDriveConnectionSerializer(serializers.ModelSerializer):
+    has_token = serializers.SerializerMethodField()
+    has_refresh_token = serializers.SerializerMethodField()
+    folder_count = serializers.SerializerMethodField()
+    enabled_folder_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = GoogleDriveConnection
+        fields = [
+            'id', 'account_id', 'account_email', 'scopes', 'is_active',
+            'has_token', 'has_refresh_token', 'token_expires_at',
+            'folder_count', 'enabled_folder_count',
+            'last_synced_at', 'last_sync_status', 'last_sync_error',
+            'last_sync_summary', 'created_at', 'updated_at',
+        ]
+        read_only_fields = [
+            'account_id', 'account_email', 'scopes', 'has_token',
+            'has_refresh_token', 'token_expires_at', 'last_synced_at',
+            'last_sync_status', 'last_sync_error', 'last_sync_summary',
+            'created_at', 'updated_at',
+        ]
+
+    def get_has_token(self, obj):
+        return bool(obj.access_token)
+
+    def get_has_refresh_token(self, obj):
+        return bool(obj.refresh_token)
+
+    def get_folder_count(self, obj):
+        return obj.folders.count()
+
+    def get_enabled_folder_count(self, obj):
+        return obj.folders.filter(sync_enabled=True).count()
+
+
+class GoogleDriveFolderSerializer(serializers.ModelSerializer):
+    project_name = serializers.CharField(source='project.name', read_only=True)
+    connection_account = serializers.CharField(
+        source='connection.account_email', read_only=True,
+    )
+    document_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = GoogleDriveFolder
+        fields = [
+            'id', 'connection', 'connection_account', 'folder_id', 'name',
+            'sync_enabled', 'project', 'project_name', 'document_count',
+            'created_at', 'updated_at',
+        ]
+        read_only_fields = [
+            'connection', 'folder_id', 'name', 'document_count',
+            'created_at', 'updated_at',
+        ]
+
+    def get_document_count(self, obj):
+        return obj.files.filter(document__isnull=False).count()
 
     def validate_project(self, project):
         return _check_project_access(self, project)

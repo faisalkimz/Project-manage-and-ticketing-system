@@ -114,6 +114,12 @@ TEAMS_REDIRECT_URI = os.environ.get('TEAMS_REDIRECT_URI', '').strip()
 TEAMS_WEBHOOK_SECRET = os.environ.get('TEAMS_WEBHOOK_SECRET', '').strip()
 TEAMS_WEBHOOK_URL = os.environ.get('TEAMS_WEBHOOK_URL', '').strip()
 
+# Google Drive app credentials. OAuth sign-in and token refresh need the
+# client id and secret.
+GOOGLE_DRIVE_CLIENT_ID = os.environ.get('GOOGLE_DRIVE_CLIENT_ID', '').strip()
+GOOGLE_DRIVE_CLIENT_SECRET = os.environ.get('GOOGLE_DRIVE_CLIENT_SECRET', '').strip()
+GOOGLE_DRIVE_REDIRECT_URI = os.environ.get('GOOGLE_DRIVE_REDIRECT_URI', '').strip()
+
 # Automation limits. Rule events wait in a queue and the scheduler runs them,
 # so the queue and each rule have safe upper bounds.
 AUTOMATION_RULE_HOURLY_LIMIT = int(os.environ.get('AUTOMATION_RULE_HOURLY_LIMIT') or 100)

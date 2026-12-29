@@ -26,11 +26,13 @@ from .excel_import import (
 )
 from .importer import ImportValidationError, import_jira_csv, import_trello_board
 from .models import (
-    CalendarConnection, ImportJob, RepositoryConnection, SlackChannel,
-    SlackConnection, TeamsChannel, TeamsConnection,
+    CalendarConnection, GoogleDriveConnection, GoogleDriveFolder, ImportJob,
+    RepositoryConnection, SlackChannel, SlackConnection, TeamsChannel,
+    TeamsConnection,
 )
 from .serializers import (
-    CalendarConnectionSerializer, ImportJobSerializer,
+    CalendarConnectionSerializer, GoogleDriveConnectionSerializer,
+    GoogleDriveFolderSerializer, ImportJobSerializer,
     RepositoryConnectionSerializer, SlackChannelSerializer,
     SlackConnectionSerializer, TeamsChannelSerializer,
     TeamsConnectionSerializer,
@@ -41,7 +43,7 @@ from .slack_sync import (
     verify_slack_signature,
 )
 from .sync import SyncError, sync_connection
-from . import teams_sync
+from . import drive_sync, teams_sync
 
 
 def _can_manage_project(user, project):
@@ -483,3 +485,94 @@ class TeamsEventsWebhookView(APIView):
             )
         event = teams_sync.handle_notification(payload)
         return Response({'ok': True, 'stored': event is not None})
+
+
+class GoogleDriveConnectionViewSet(
+    mixins.ListModelMixin, mixins.RetrieveModelMixin,
+    mixins.UpdateModelMixin, mixins.DestroyModelMixin,
+    viewsets.GenericViewSet,
+):
+    """Each user connects their own Google Drive. Tokens stay hidden."""
+
+    serializer_class = GoogleDriveConnectionSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return GoogleDriveConnection.objects.filter(user=self.request.user)
+
+    def _redirect_uri(self, request):
+        return settings.GOOGLE_DRIVE_REDIRECT_URI or request.build_absolute_uri(
+            reverse('drive-connection-callback')
+        )
+
+    @action(detail=False, methods=['get'])
+    def authorize(self, request):
+        configured = drive_sync.drive_configured()
+        url = ''
+        if configured:
+            try:
+                url = drive_sync.build_authorize_url(request.user, self._redirect_uri(request))
+            except drive_sync.GoogleDriveSyncError:
+                configured = False
+        return Response({'configured': configured, 'url': url})
+
+    @action(
+        detail=False, methods=['get'], url_path='callback',
+        permission_classes=[AllowAny], authentication_classes=[],
+    )
+    def callback(self, request):
+        frontend = f'{settings.FRONTEND_URL}/integrations'
+        if request.query_params.get('error'):
+            return redirect(f'{frontend}?drive=error')
+        user_id = drive_sync.user_from_state(request.query_params.get('state', ''))
+        code = request.query_params.get('code', '')
+        if not user_id or not code:
+            return redirect(f'{frontend}?drive=error')
+        user = User.objects.filter(pk=user_id).first()
+        if user is None:
+            return redirect(f'{frontend}?drive=error')
+        try:
+            body = drive_sync.exchange_code(code, self._redirect_uri(request))
+            drive_sync.save_oauth_connection(user, body)
+        except drive_sync.GoogleDriveSyncError:
+            return redirect(f'{frontend}?drive=error')
+        return redirect(f'{frontend}?drive=connected')
+
+    @action(detail=True, methods=['post'])
+    def sync(self, request, pk=None):
+        connection = self.get_object()
+        if not connection.is_active:
+            return Response(
+                {'error': 'This Google Drive connection is paused. Activate it before syncing.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            summary = drive_sync.sync_drive(connection)
+        except drive_sync.GoogleDriveSyncError as exc:
+            return Response({'error': str(exc)}, status=status.HTTP_502_BAD_GATEWAY)
+        connection.refresh_from_db()
+        return Response({
+            'connection': GoogleDriveConnectionSerializer(
+                connection, context={'request': request},
+            ).data,
+            'summary': summary,
+        })
+
+
+class GoogleDriveFolderViewSet(
+    mixins.ListModelMixin, mixins.UpdateModelMixin, viewsets.GenericViewSet,
+):
+    """List synced Drive folders and choose which ones import files."""
+
+    serializer_class = GoogleDriveFolderSerializer
+    permission_classes = [IsAuthenticated]
+    http_method_names = ['get', 'patch', 'head', 'options']
+
+    def get_queryset(self):
+        qs = GoogleDriveFolder.objects.filter(
+            connection__user=self.request.user,
+        ).select_related('connection', 'project')
+        connection_id = self.request.query_params.get('connection')
+        if connection_id:
+            qs = qs.filter(connection_id=connection_id)
+        return qs

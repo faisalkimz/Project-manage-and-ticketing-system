@@ -2,7 +2,8 @@ from django.urls import path
 from rest_framework.routers import DefaultRouter
 
 from .views import (
-    CalendarConnectionViewSet, ImportJobViewSet, RepositoryConnectionViewSet,
+    CalendarConnectionViewSet, GoogleDriveConnectionViewSet,
+    GoogleDriveFolderViewSet, ImportJobViewSet, RepositoryConnectionViewSet,
     SlackChannelViewSet, SlackConnectionViewSet, SlackEventsWebhookView,
     TeamsChannelViewSet, TeamsConnectionViewSet, TeamsEventsWebhookView,
 )
@@ -15,6 +16,8 @@ router.register(r'slack/connections', SlackConnectionViewSet, basename='slack-co
 router.register(r'slack/channels', SlackChannelViewSet, basename='slack-channel')
 router.register(r'teams/connections', TeamsConnectionViewSet, basename='teams-connection')
 router.register(r'teams/channels', TeamsChannelViewSet, basename='teams-channel')
+router.register(r'drive/connections', GoogleDriveConnectionViewSet, basename='drive-connection')
+router.register(r'drive/folders', GoogleDriveFolderViewSet, basename='drive-folder')
 
 urlpatterns = [
     path('slack/events/', SlackEventsWebhookView.as_view(), name='slack-events'),

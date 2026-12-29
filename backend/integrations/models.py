@@ -369,3 +369,94 @@ class TeamsEvent(models.Model):
 
     def __str__(self):
         return f'Teams message {self.message_id} in {self.channel.name}'
+
+
+class GoogleDriveConnection(models.Model):
+    """A user's Google Drive account, saved with its access and refresh tokens."""
+
+    class SyncStatus(models.TextChoices):
+        NEVER = 'NEVER', 'Never synced'
+        SUCCESS = 'SUCCESS', 'Success'
+        FAILED = 'FAILED', 'Failed'
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        related_name='google_drive_connection',
+    )
+    account_id = models.CharField(max_length=64, blank=True)
+    account_email = models.CharField(max_length=255, blank=True)
+    access_token = models.TextField()
+    refresh_token = models.TextField(blank=True)
+    token_expires_at = models.DateTimeField(null=True, blank=True)
+    scopes = models.TextField(blank=True)
+    is_active = models.BooleanField(default=True)
+    enterprise = models.ForeignKey(
+        'users.Enterprise', on_delete=models.CASCADE, null=True, blank=True,
+        related_name='google_drive_connections',
+    )
+    last_synced_at = models.DateTimeField(null=True, blank=True)
+    last_sync_status = models.CharField(
+        max_length=20, choices=SyncStatus.choices, default=SyncStatus.NEVER,
+    )
+    last_sync_error = models.TextField(blank=True)
+    last_sync_summary = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'Google Drive {self.account_email or self.account_id} for {self.user.username}'
+
+
+class GoogleDriveFolder(models.Model):
+    """One Google Drive folder saved from the folder list."""
+
+    connection = models.ForeignKey(
+        GoogleDriveConnection, on_delete=models.CASCADE, related_name='folders',
+    )
+    folder_id = models.CharField(max_length=128)
+    name = models.CharField(max_length=255)
+    sync_enabled = models.BooleanField(default=False)
+    project = models.ForeignKey(
+        'projects.Project', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='google_drive_folders',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['name']
+        unique_together = ['connection', 'folder_id']
+
+    def __str__(self):
+        return self.name
+
+
+class GoogleDriveFile(models.Model):
+    """One Google Drive file imported into a project document."""
+
+    connection = models.ForeignKey(
+        GoogleDriveConnection, on_delete=models.CASCADE, related_name='files',
+    )
+    folder = models.ForeignKey(
+        GoogleDriveFolder, on_delete=models.CASCADE, related_name='files',
+    )
+    file_id = models.CharField(max_length=255)
+    name = models.CharField(max_length=255)
+    mime_type = models.CharField(max_length=120, blank=True)
+    modified_at = models.DateTimeField(null=True, blank=True)
+    document = models.ForeignKey(
+        'knowledge.Document', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='google_drive_files',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['name']
+        unique_together = ['connection', 'file_id']
+
+    def __str__(self):
+        return self.name
