@@ -37,6 +37,7 @@ import CalendarSync from '../components/CalendarSync';
 import SlackAppSync from '../components/SlackAppSync';
 import TeamsAppSync from '../components/TeamsAppSync';
 import GoogleDriveAppSync from '../components/GoogleDriveAppSync';
+import DropboxAppSync from '../components/DropboxAppSync';
 import Breadcrumbs from '../components/Breadcrumbs';
 
 const EVENT_CHOICES = [
@@ -926,6 +927,8 @@ const Integrations = () => {
                     <TeamsAppSync />
 
                     <GoogleDriveAppSync />
+
+                    <DropboxAppSync />
 
                     {/* Microsoft Teams notification delivery */}
                     <div className="bg-white p-6 rounded-lg border border-[#E3E6EB] shadow-sm space-y-4">

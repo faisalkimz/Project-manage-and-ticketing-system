@@ -26,12 +26,14 @@ from .excel_import import (
 )
 from .importer import ImportValidationError, import_jira_csv, import_trello_board
 from .models import (
-    CalendarConnection, GoogleDriveConnection, GoogleDriveFolder, ImportJob,
+    CalendarConnection, DropboxConnection, DropboxFolder,
+    GoogleDriveConnection, GoogleDriveFolder, ImportJob,
     RepositoryConnection, SlackChannel, SlackConnection, TeamsChannel,
     TeamsConnection,
 )
 from .serializers import (
-    CalendarConnectionSerializer, GoogleDriveConnectionSerializer,
+    CalendarConnectionSerializer, DropboxConnectionSerializer,
+    DropboxFolderSerializer, GoogleDriveConnectionSerializer,
     GoogleDriveFolderSerializer, ImportJobSerializer,
     RepositoryConnectionSerializer, SlackChannelSerializer,
     SlackConnectionSerializer, TeamsChannelSerializer,
@@ -43,7 +45,7 @@ from .slack_sync import (
     verify_slack_signature,
 )
 from .sync import SyncError, sync_connection
-from . import drive_sync, teams_sync
+from . import dropbox_sync, drive_sync, teams_sync
 
 
 def _can_manage_project(user, project):
@@ -570,6 +572,99 @@ class GoogleDriveFolderViewSet(
 
     def get_queryset(self):
         qs = GoogleDriveFolder.objects.filter(
+            connection__user=self.request.user,
+        ).select_related('connection', 'project')
+        connection_id = self.request.query_params.get('connection')
+        if connection_id:
+            qs = qs.filter(connection_id=connection_id)
+        return qs
+
+
+class DropboxConnectionViewSet(
+    mixins.ListModelMixin, mixins.RetrieveModelMixin,
+    mixins.UpdateModelMixin, mixins.DestroyModelMixin,
+    viewsets.GenericViewSet,
+):
+    """Each user connects their own Dropbox account. Tokens stay hidden."""
+
+    serializer_class = DropboxConnectionSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return DropboxConnection.objects.filter(user=self.request.user)
+
+    def _redirect_uri(self, request):
+        return settings.DROPBOX_REDIRECT_URI or request.build_absolute_uri(
+            reverse('dropbox-connection-callback')
+        )
+
+    @action(detail=False, methods=['get'])
+    def authorize(self, request):
+        configured = dropbox_sync.dropbox_configured()
+        url = ''
+        if configured:
+            try:
+                url = dropbox_sync.build_authorize_url(
+                    request.user, self._redirect_uri(request),
+                )
+            except dropbox_sync.DropboxSyncError:
+                configured = False
+        return Response({'configured': configured, 'url': url})
+
+    @action(
+        detail=False, methods=['get'], url_path='callback',
+        permission_classes=[AllowAny], authentication_classes=[],
+    )
+    def callback(self, request):
+        frontend = f'{settings.FRONTEND_URL}/integrations'
+        if request.query_params.get('error'):
+            return redirect(f'{frontend}?dropbox=error')
+        user_id = dropbox_sync.user_from_state(request.query_params.get('state', ''))
+        code = request.query_params.get('code', '')
+        if not user_id or not code:
+            return redirect(f'{frontend}?dropbox=error')
+        user = User.objects.filter(pk=user_id).first()
+        if user is None:
+            return redirect(f'{frontend}?dropbox=error')
+        try:
+            body = dropbox_sync.exchange_code(code, self._redirect_uri(request))
+            dropbox_sync.save_oauth_connection(user, body)
+        except dropbox_sync.DropboxSyncError:
+            return redirect(f'{frontend}?dropbox=error')
+        return redirect(f'{frontend}?dropbox=connected')
+
+    @action(detail=True, methods=['post'])
+    def sync(self, request, pk=None):
+        connection = self.get_object()
+        if not connection.is_active:
+            return Response(
+                {'error': 'This Dropbox connection is paused. Activate it before syncing.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            summary = dropbox_sync.sync_dropbox(connection)
+        except dropbox_sync.DropboxSyncError as exc:
+            return Response({'error': str(exc)}, status=status.HTTP_502_BAD_GATEWAY)
+        connection.refresh_from_db()
+        return Response({
+            'connection': DropboxConnectionSerializer(
+                connection, context={'request': request},
+            ).data,
+            'summary': summary,
+        })
+
+
+class DropboxFolderViewSet(
+    mixins.ListModelMixin, mixins.UpdateModelMixin, viewsets.GenericViewSet,
+):
+    """List synced Dropbox folders and choose which ones import files."""
+
+    serializer_class = DropboxFolderSerializer
+    permission_classes = [IsAuthenticated]
+    http_method_names = ['get', 'patch', 'head', 'options']
+
+    def get_queryset(self):
+        qs = DropboxFolder.objects.filter(
             connection__user=self.request.user,
         ).select_related('connection', 'project')
         connection_id = self.request.query_params.get('connection')

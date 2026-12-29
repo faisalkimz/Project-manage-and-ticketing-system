@@ -120,6 +120,12 @@ GOOGLE_DRIVE_CLIENT_ID = os.environ.get('GOOGLE_DRIVE_CLIENT_ID', '').strip()
 GOOGLE_DRIVE_CLIENT_SECRET = os.environ.get('GOOGLE_DRIVE_CLIENT_SECRET', '').strip()
 GOOGLE_DRIVE_REDIRECT_URI = os.environ.get('GOOGLE_DRIVE_REDIRECT_URI', '').strip()
 
+# Dropbox app credentials. OAuth sign-in and token refresh need the app key
+# and app secret.
+DROPBOX_APP_KEY = os.environ.get('DROPBOX_APP_KEY', '').strip()
+DROPBOX_APP_SECRET = os.environ.get('DROPBOX_APP_SECRET', '').strip()
+DROPBOX_REDIRECT_URI = os.environ.get('DROPBOX_REDIRECT_URI', '').strip()
+
 # Automation limits. Rule events wait in a queue and the scheduler runs them,
 # so the queue and each rule have safe upper bounds.
 AUTOMATION_RULE_HOURLY_LIMIT = int(os.environ.get('AUTOMATION_RULE_HOURLY_LIMIT') or 100)
