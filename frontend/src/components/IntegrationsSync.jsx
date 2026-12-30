@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-    Github, Gitlab, RefreshCw, Trash2, Plus, Upload, CheckCircle2,
+    Github, Gitlab, GitPullRequest, RefreshCw, Trash2, Plus, Upload, CheckCircle2,
     AlertCircle, Clock, Link2, FileUp, Trello,
 } from 'lucide-react';
 import api from '../services/api';
@@ -27,11 +27,11 @@ const statusStyle = (value) => {
     return 'bg-slate-50 text-slate-600 border-slate-200';
 };
 
-const ProviderIcon = ({ provider }) => (
-    provider === 'GITLAB'
-        ? <Gitlab size={20} className="text-orange-600" />
-        : <Github size={20} className="text-slate-900" />
-);
+const ProviderIcon = ({ provider }) => {
+    if (provider === 'GITLAB') return <Gitlab size={20} className="text-orange-600" />;
+    if (provider === 'BITBUCKET') return <GitPullRequest size={20} className="text-[#0052CC]" />;
+    return <Github size={20} className="text-slate-900" />;
+};
 
 const IntegrationsSync = () => {
     const { showToast } = useToast();
@@ -46,7 +46,7 @@ const IntegrationsSync = () => {
     const [lastImport, setLastImport] = useState(null);
     const [fileKey, setFileKey] = useState(0);
     const [form, setForm] = useState({
-        provider: 'GITHUB', project: '', repository: '', token: '', base_url: '',
+        provider: 'GITHUB', project: '', repository: '', username: '', token: '', base_url: '',
     });
     const [importForm, setImportForm] = useState({
         provider: 'TRELLO', project: '', file: null,
@@ -99,12 +99,18 @@ const IntegrationsSync = () => {
                 provider: form.provider,
                 project: form.project,
                 repository: form.repository.trim(),
+                username: form.provider === 'BITBUCKET' ? form.username.trim() : '',
                 token: form.token.trim(),
                 base_url: form.base_url.trim(),
             });
             setConnections(prev => [res.data, ...prev]);
-            setForm(prev => ({ ...prev, repository: '', token: '', base_url: '' }));
-            showToast('Repository connected. Run Sync to import issues.', 'success');
+            setForm(prev => ({ ...prev, repository: '', username: '', token: '', base_url: '' }));
+            showToast(
+                form.provider === 'BITBUCKET'
+                    ? 'Repository connected. Run Sync to import pull requests.'
+                    : 'Repository connected. Run Sync to import issues.',
+                'success',
+            );
         } catch (err) {
             showToast(errorText(err, 'Could not connect the repository.'), 'error');
         } finally {
@@ -119,7 +125,8 @@ const IntegrationsSync = () => {
             const updated = res.data.connection || { ...connection, ...res.data };
             setConnections(prev => prev.map(row => row.id === connection.id ? updated : row));
             const s = res.data.summary || {};
-            const tail = s.error_count ? ` ${s.error_count} issue(s) had errors.` : '';
+            const item = connection.provider === 'BITBUCKET' ? 'pull request' : 'issue';
+            const tail = s.error_count ? ` ${s.error_count} ${item}(s) had errors.` : '';
             showToast(
                 `Sync complete: ${s.created || 0} new, ${s.updated || 0} updated, ${s.pushed || 0} pushed back.${tail}`,
                 s.error_count ? 'error' : 'success',
@@ -189,9 +196,11 @@ const IntegrationsSync = () => {
                     <h3 className="font-bold text-sm">Issue sync and board import</h3>
                     <p className="text-xs text-blue-800 mt-1 leading-relaxed">
                         Connect a GitHub or GitLab repository to a project. Issues become tasks, remote updates flow in,
-                        and a local done or reopen state flows back to the issue. Import a Trello board JSON export, a
-                        Jira CSV export or an Excel workbook into an existing project, or import projects and tasks
-                        together from an Excel workbook.
+                        and a local done or reopen state flows back to the issue. Bitbucket Cloud no longer has an
+                        issue tracker, so a Bitbucket repository syncs pull requests as tasks: merged, declined and
+                        superseded pull requests mark the task done, and the state flows one way only. Import a Trello
+                        board JSON export, a Jira CSV export or an Excel workbook into an existing project, or import
+                        projects and tasks together from an Excel workbook.
                     </p>
                 </div>
             </div>
@@ -200,7 +209,9 @@ const IntegrationsSync = () => {
                 <div>
                     <h2 className="text-[16px] font-semibold text-[#1B1F27]">Connect a repository</h2>
                     <p className="text-xs text-[#697180] mt-0.5">
-                        Use a personal access token with read access to issues and write access to close or reopen them.
+                        Use an access token with read access to issues or pull requests and write access to close or
+                        reopen them. For Bitbucket, use workspace/repo and a repository or workspace access token,
+                        or add an Atlassian username with an app password.
                     </p>
                 </div>
                 <form onSubmit={createConnection} className="grid grid-cols-1 md:grid-cols-6 gap-3">
@@ -212,6 +223,7 @@ const IntegrationsSync = () => {
                     >
                         <option value="GITHUB">GitHub</option>
                         <option value="GITLAB">GitLab</option>
+                        <option value="BITBUCKET">Bitbucket</option>
                     </select>
                     <select
                         value={form.project}
@@ -226,11 +238,24 @@ const IntegrationsSync = () => {
                     <input
                         value={form.repository}
                         onChange={e => setForm({ ...form, repository: e.target.value })}
-                        placeholder={form.provider === 'GITHUB' ? 'owner/repo' : 'group/project or id'}
+                        placeholder={
+                            form.provider === 'GITHUB'
+                                ? 'owner/repo'
+                                : (form.provider === 'BITBUCKET' ? 'workspace/repo' : 'group/project or id')
+                        }
                         className="px-3 py-2 border border-[#E3E6EB] rounded-lg text-sm md:col-span-2"
                         aria-label="Repository"
                         required
                     />
+                    {form.provider === 'BITBUCKET' && (
+                        <input
+                            value={form.username}
+                            onChange={e => setForm({ ...form, username: e.target.value })}
+                            placeholder="Atlassian username (app passwords only)"
+                            className="px-3 py-2 border border-[#E3E6EB] rounded-lg text-sm"
+                            aria-label="Bitbucket username for app passwords"
+                        />
+                    )}
                     <input
                         type="password"
                         value={form.token}
@@ -263,7 +288,7 @@ const IntegrationsSync = () => {
                 <div className="px-6 py-4 border-b border-[#E3E6EB] flex items-center justify-between">
                     <div>
                         <h2 className="text-[16px] font-semibold text-[#1B1F27]">Connected repositories</h2>
-                        <p className="text-xs text-[#697180] mt-0.5">Sync issues on demand, or let a project manager run it after changes.</p>
+                        <p className="text-xs text-[#697180] mt-0.5">Sync issues or pull requests on demand, or let a project manager run it after changes.</p>
                     </div>
                     <button
                         onClick={loadConnections}

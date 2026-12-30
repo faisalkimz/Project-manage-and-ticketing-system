@@ -22,7 +22,11 @@ class RepositoryConnection(models.Model):
     )
     repository = models.CharField(
         max_length=255,
-        help_text='GitHub owner/repo, or a GitLab project path or numeric project id.',
+        help_text='GitHub owner/repo, Bitbucket workspace/repo, or a GitLab project path or numeric project id.',
+    )
+    username = models.CharField(
+        max_length=255, blank=True,
+        help_text='Bitbucket username or Atlassian account email for app passwords. Leave empty for access tokens.',
     )
     token = models.CharField(max_length=500)
     base_url = models.URLField(

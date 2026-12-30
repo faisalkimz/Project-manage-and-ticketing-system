@@ -1,3 +1,4 @@
+import base64
 import json
 from datetime import timedelta
 from unittest import mock
@@ -207,19 +208,186 @@ class RepositorySyncTests(APITestCase):
         self.assertEqual(put.call_args.kwargs['json'], {'state_event': 'reopen'})
         self.assertTrue(put.call_args.args[0].endswith('/issues/7'))
 
-    def test_bitbucket_sync_reports_removed_issue_tracker(self):
+    def _create_bitbucket(self, username=''):
         res = self.client.post('/api/integrations/repositories/', {
             'provider': 'BITBUCKET',
             'project': self.project.id,
             'repository': 'acme/app',
             'token': 'bb_secret_token',
-            'base_url': 'https://api.bitbucket.org/2.0',
+            'username': username,
         }, format='json')
         self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
-        connection_id = res.data['id']
-        sync = self.client.post(f'/api/integrations/repositories/{connection_id}/sync/')
-        self.assertEqual(sync.status_code, status.HTTP_502_BAD_GATEWAY, sync.data)
-        self.assertIn('removed', sync.data['error'].lower())
+        self.assertNotIn('token', res.data)
+        self.assertTrue(res.data['has_token'])
+        return res.data['id']
+
+    def _bitbucket_pull_requests(self):
+        return {
+            'values': [
+                {
+                    'id': 12,
+                    'title': 'Add login page',
+                    'description': 'Login with SSO.',
+                    'state': 'OPEN',
+                    'updated_on': '2026-12-01T10:00:00+00:00',
+                    'links': {'html': {'href': 'https://bitbucket.org/acme/app/pull-requests/12'}},
+                },
+                {
+                    'id': 13,
+                    'title': 'Fix build',
+                    'description': '',
+                    'state': 'MERGED',
+                    'updated_on': '2026-12-02T10:00:00+00:00',
+                    'links': {'html': {'href': 'https://bitbucket.org/acme/app/pull-requests/13'}},
+                },
+                {
+                    'id': 14,
+                    'title': 'Old idea',
+                    'description': 'Dropped.',
+                    'state': 'DECLINED',
+                    'updated_on': '2026-12-02T11:00:00+00:00',
+                    'links': {'html': {'href': 'https://bitbucket.org/acme/app/pull-requests/14'}},
+                },
+            ],
+        }
+
+    def test_bitbucket_repository_must_be_workspace_slash_repo(self):
+        res = self.client.post('/api/integrations/repositories/', {
+            'provider': 'BITBUCKET',
+            'project': self.project.id,
+            'repository': 'app',
+            'token': 'bb_secret_token',
+        }, format='json')
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST, res.data)
+        self.assertIn('workspace/repo', str(res.data['repository']))
+
+    def test_bitbucket_sync_creates_tasks_from_pull_requests(self):
+        connection_id = self._create_bitbucket()
+        with mock.patch(
+            'integrations.sync.requests.get',
+            return_value=FakeResponse(self._bitbucket_pull_requests()),
+        ) as get:
+            res = self.client.post(f'/api/integrations/repositories/{connection_id}/sync/')
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        summary = res.data['summary']
+        self.assertEqual(summary['created'], 3)
+        self.assertEqual(summary['pushed'], 0)
+        self.assertEqual(summary['error_count'], 0)
+        self.assertEqual(Task.objects.filter(project=self.project).count(), 3)
+        open_task = Task.objects.get(title='Add login page')
+        self.assertEqual(open_task.status, 'TODO')
+        self.assertEqual(open_task.description, 'Login with SSO.')
+        self.assertEqual(open_task.priority, 'MEDIUM')
+        self.assertEqual(Task.objects.get(title='Fix build').status, 'DONE')
+        self.assertEqual(Task.objects.get(title='Old idea').status, 'DONE')
+        link = ExternalIssueLink.objects.get(external_id='12')
+        self.assertEqual(link.external_url, 'https://bitbucket.org/acme/app/pull-requests/12')
+
+        called_url = get.call_args.args[0]
+        self.assertTrue(called_url.endswith('/repositories/acme/app/pullrequests'))
+        self.assertNotIn('bb_secret_token', called_url)
+        headers = get.call_args.kwargs['headers']
+        self.assertEqual(headers['Authorization'], 'Bearer bb_secret_token')
+        states = [value for key, value in get.call_args.kwargs['params'] if key == 'state']
+        self.assertEqual(states, ['OPEN', 'MERGED', 'DECLINED', 'SUPERSEDED'])
+
+    def test_bitbucket_username_uses_basic_auth(self):
+        connection_id = self._create_bitbucket(username='dev@acme.test')
+        with mock.patch(
+            'integrations.sync.requests.get',
+            return_value=FakeResponse({'values': []}),
+        ) as get:
+            res = self.client.post(f'/api/integrations/repositories/{connection_id}/sync/')
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        expected = base64.b64encode(b'dev@acme.test:bb_secret_token').decode('ascii')
+        self.assertEqual(
+            get.call_args.kwargs['headers']['Authorization'], f'Basic {expected}',
+        )
+
+    def test_bitbucket_next_page_is_followed(self):
+        connection_id = self._create_bitbucket()
+        page_one = FakeResponse({
+            'values': [{
+                'id': 21, 'title': 'First PR', 'state': 'OPEN',
+                'updated_on': '2026-12-01T10:00:00+00:00',
+            }],
+            'next': 'https://api.bitbucket.org/2.0/repositories/acme/app/pullrequests?page=2',
+        })
+        page_two = FakeResponse({
+            'values': [{
+                'id': 22, 'title': 'Second PR', 'state': 'MERGED',
+                'updated_on': '2026-12-02T10:00:00+00:00',
+            }],
+        })
+        with mock.patch(
+            'integrations.sync.requests.get', side_effect=[page_one, page_two],
+        ) as get:
+            res = self.client.post(f'/api/integrations/repositories/{connection_id}/sync/')
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        self.assertEqual(res.data['summary']['created'], 2)
+        self.assertEqual(get.call_count, 2)
+        self.assertEqual(
+            get.call_args_list[1].args[0],
+            'https://api.bitbucket.org/2.0/repositories/acme/app/pullrequests?page=2',
+        )
+        # A pull request with no html link falls back to the Bitbucket web page.
+        link = ExternalIssueLink.objects.get(external_id='21')
+        self.assertEqual(link.external_url, 'https://bitbucket.org/acme/app/pull-requests/21')
+
+    def test_bitbucket_sync_updates_and_keeps_local_done(self):
+        connection_id = self._create_bitbucket()
+        data = self._bitbucket_pull_requests()
+        with mock.patch('integrations.sync.requests.get', return_value=FakeResponse(data)):
+            first = self.client.post(f'/api/integrations/repositories/{connection_id}/sync/')
+        self.assertEqual(first.status_code, status.HTTP_200_OK, first.data)
+
+        with mock.patch('integrations.sync.requests.get', return_value=FakeResponse(data)):
+            second = self.client.post(f'/api/integrations/repositories/{connection_id}/sync/')
+        self.assertEqual(second.data['summary']['created'], 0)
+        self.assertEqual(second.data['summary']['unchanged'], 3)
+        self.assertEqual(Task.objects.filter(project=self.project).count(), 3)
+
+        # A local done state stays, because Bitbucket PR state cannot be pushed back.
+        open_task = Task.objects.get(title='Add login page')
+        open_task.status = 'DONE'
+        open_task.save()
+        with mock.patch('integrations.sync.requests.get', return_value=FakeResponse(data)), \
+                mock.patch('integrations.sync.requests.post') as post, \
+                mock.patch('integrations.sync.requests.patch') as patch, \
+                mock.patch('integrations.sync.requests.put') as put:
+            kept = self.client.post(f'/api/integrations/repositories/{connection_id}/sync/')
+        self.assertEqual(kept.status_code, status.HTTP_200_OK, kept.data)
+        self.assertEqual(kept.data['summary']['pushed'], 0)
+        post.assert_not_called()
+        patch.assert_not_called()
+        put.assert_not_called()
+        open_task.refresh_from_db()
+        self.assertEqual(open_task.status, 'DONE')
+
+        # A newer remote change updates the linked task and a merge marks it done.
+        data['values'][0]['title'] = 'Add login page v2'
+        data['values'][0]['state'] = 'MERGED'
+        data['values'][0]['updated_on'] = '2026-12-05T10:00:00+00:00'
+        with mock.patch('integrations.sync.requests.get', return_value=FakeResponse(data)):
+            remote = self.client.post(f'/api/integrations/repositories/{connection_id}/sync/')
+        self.assertEqual(remote.status_code, status.HTTP_200_OK, remote.data)
+        self.assertEqual(remote.data['summary']['updated'], 1)
+        open_task.refresh_from_db()
+        self.assertEqual(open_task.title, 'Add login page v2')
+        self.assertEqual(open_task.status, 'DONE')
+
+    def test_bitbucket_error_is_reported(self):
+        connection_id = self._create_bitbucket()
+        with mock.patch(
+            'integrations.sync.requests.get',
+            return_value=FakeResponse(
+                {'error': {'message': 'Your credentials are not valid'}}, status_code=401,
+            ),
+        ):
+            res = self.client.post(f'/api/integrations/repositories/{connection_id}/sync/')
+        self.assertEqual(res.status_code, status.HTTP_502_BAD_GATEWAY)
+        self.assertIn('Bitbucket returned HTTP 401', res.data['error'])
+        self.assertIn('credentials are not valid', res.data['error'])
         connection = RepositoryConnection.objects.get(pk=connection_id)
         self.assertEqual(connection.last_sync_status, 'FAILED')
 

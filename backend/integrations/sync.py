@@ -1,13 +1,20 @@
-"""Two-way issue sync for GitHub and GitLab repositories.
+"""Two-way issue sync for GitHub and GitLab, and pull request sync for Bitbucket.
 
-Remote issues become tasks in the linked project. Remote title, description,
-priority labels, type labels and due date flow into the task. The task's
-done/not-done state flows back to the issue as closed/open.
+GitHub and GitLab issues become tasks in the linked project. Remote title,
+description, priority labels, type labels and due date flow into the task. The
+task's done/not-done state flows back to the issue as closed/open.
 
-The sync keeps one link row per remote issue, so a second run updates the same
-task instead of making a duplicate. Each issue is handled on its own, so one
-bad issue does not stop the rest of the repository.
+Bitbucket Cloud removed its issue tracker and Issues API on 20 Aug 2026
+(CHANGE-3071), so Bitbucket connections sync pull requests instead. Pull
+requests become tasks, and merged, declined or superseded pull requests mark
+the task done. Bitbucket state flows one way only, remote to local, because a
+task change cannot merge or reopen a pull request.
+
+The sync keeps one link row per remote item, so a second run updates the same
+task instead of making a duplicate. Each item is handled on its own, so one
+bad item does not stop the rest of the repository.
 """
+import base64
 from urllib.parse import quote
 
 import requests
@@ -36,12 +43,27 @@ def _gitlab_base(connection):
     return (connection.base_url or 'https://gitlab.com/api/v4').rstrip('/')
 
 
+def _bitbucket_base(connection):
+    return (connection.base_url or 'https://api.bitbucket.org/2.0').rstrip('/')
+
+
 def _headers(connection):
     if connection.provider == RepositoryConnection.Provider.GITHUB:
         return {
             'Authorization': f'Bearer {connection.token}',
             'Accept': 'application/vnd.github+json',
             'X-GitHub-Api-Version': '2022-11-28',
+        }
+    if connection.provider == RepositoryConnection.Provider.BITBUCKET:
+        if connection.username:
+            raw = f'{connection.username}:{connection.token}'.encode('utf-8')
+            return {
+                'Authorization': f'Basic {base64.b64encode(raw).decode("ascii")}',
+                'Accept': 'application/json',
+            }
+        return {
+            'Authorization': f'Bearer {connection.token}',
+            'Accept': 'application/json',
         }
     return {'PRIVATE-TOKEN': connection.token}
 
@@ -50,8 +72,11 @@ def _error_message(response):
     try:
         body = response.json()
         if isinstance(body, dict):
+            error = body.get('error')
+            if isinstance(error, dict):
+                return str(error.get('message') or error.get('detail') or response.text[:300])
             return str(
-                body.get('message') or body.get('error') or body.get('errors')
+                body.get('message') or error or body.get('errors')
                 or response.text[:300]
             )
     except ValueError:
@@ -80,6 +105,32 @@ def _fetch_github_issues(connection):
         if len(data) < PAGE_SIZE:
             break
     return issues
+
+
+def _fetch_bitbucket_pull_requests(connection):
+    url = f"{_bitbucket_base(connection)}/repositories/{connection.repository}/pullrequests"
+    params = [
+        ('state', 'OPEN'), ('state', 'MERGED'),
+        ('state', 'DECLINED'), ('state', 'SUPERSEDED'),
+        ('pagelen', 50),
+    ]
+    pull_requests = []
+    for _ in range(MAX_PAGES):
+        response = requests.get(
+            url, headers=_headers(connection), params=params,
+            timeout=REQUEST_TIMEOUT,
+        )
+        if response.status_code >= 400:
+            raise SyncError(f'Bitbucket returned HTTP {response.status_code}: {_error_message(response)}')
+        data = response.json()
+        if not isinstance(data, dict) or not isinstance(data.get('values'), list):
+            raise SyncError('Bitbucket returned an unexpected pull request list.')
+        pull_requests.extend(data['values'])
+        next_url = data.get('next')
+        if not isinstance(next_url, str) or not next_url:
+            break
+        url, params = next_url, None
+    return pull_requests
 
 
 def _fetch_gitlab_issues(connection):
@@ -126,6 +177,8 @@ def _issue_fields(connection, issue):
         remote_done = state == 'closed'
         priority = priority_from_labels(issue.get('labels') or [])
         issue_type = issue_type_from_labels(issue.get('labels') or [])
+    elif connection.provider == RepositoryConnection.Provider.BITBUCKET:
+        return _bitbucket_pull_request_fields(connection, issue)
     else:
         raise SyncError('Unsupported repository provider.')
 
@@ -145,6 +198,33 @@ def _issue_fields(connection, issue):
             'priority': priority,
             'issue_type': issue_type,
             'due_date': parse_due_value(due_value),
+        },
+    }
+
+
+def _bitbucket_pull_request_fields(connection, pull_request):
+    external_id = str(pull_request.get('id') or '')
+    if not external_id:
+        raise SyncError('The pull request has no id.')
+    links = pull_request.get('links') if isinstance(pull_request.get('links'), dict) else {}
+    html = links.get('html') if isinstance(links.get('html'), dict) else {}
+    external_url = html.get('href') or (
+        f'https://bitbucket.org/{connection.repository}/pull-requests/{external_id}'
+    )
+    state = str(pull_request.get('state') or '').upper()
+    return {
+        'external_id': external_id,
+        'external_url': external_url,
+        'remote_done': state in ('MERGED', 'DECLINED', 'SUPERSEDED'),
+        'remote_updated_at': parse_due_value(pull_request.get('updated_on')),
+        'fields': {
+            'title': str(
+                pull_request.get('title') or f'Pull request #{external_id}'
+            )[:255],
+            'description': str(pull_request.get('description') or ''),
+            'priority': Task.Priority.MEDIUM,
+            'issue_type': Task.IssueType.TASK,
+            'due_date': None,
         },
     }
 
@@ -195,11 +275,8 @@ def sync_connection(connection, actor=None):
     now = timezone.now()
     try:
         if connection.provider == RepositoryConnection.Provider.BITBUCKET:
-            raise SyncError(
-                'Bitbucket Cloud removed its issue tracker and Issues API on '
-                '20 Aug 2026. Use Jira or another tracker instead.'
-            )
-        if connection.provider == RepositoryConnection.Provider.GITHUB:
+            issues = _fetch_bitbucket_pull_requests(connection)
+        elif connection.provider == RepositoryConnection.Provider.GITHUB:
             issues = _fetch_github_issues(connection)
         else:
             issues = _fetch_gitlab_issues(connection)
@@ -220,6 +297,9 @@ def sync_connection(connection, actor=None):
     project = connection.project
     created = updated = pushed = unchanged = 0
     errors = []
+    # Bitbucket PR state is read only for us: a task change cannot close,
+    # merge or reopen a pull request.
+    push_state = connection.provider != RepositoryConnection.Provider.BITBUCKET
 
     for issue in issues:
         try:
@@ -295,7 +375,7 @@ def sync_connection(connection, actor=None):
                         story_points=task.story_points, changed_by=actor,
                     )
                     updated += 1
-                else:
+                elif push_state:
                     remote_updated_at = _set_remote_state(
                         connection, external_id, closed=current_done,
                     )

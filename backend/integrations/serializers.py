@@ -37,7 +37,7 @@ class RepositoryConnectionSerializer(serializers.ModelSerializer):
         model = RepositoryConnection
         fields = [
             'id', 'provider', 'project', 'project_name', 'repository',
-            'base_url', 'token', 'has_token', 'is_active',
+            'username', 'base_url', 'token', 'has_token', 'is_active',
             'last_synced_at', 'last_sync_status', 'last_sync_error',
             'last_sync_summary', 'created_at', 'updated_at',
         ]
@@ -55,7 +55,14 @@ class RepositoryConnectionSerializer(serializers.ModelSerializer):
         repository = (attrs.get('repository') or getattr(self.instance, 'repository', '') or '').strip()
         if not repository:
             raise serializers.ValidationError({'repository': 'Enter owner/repo or a project path.'})
+        provider = attrs.get('provider') or getattr(self.instance, 'provider', '')
+        if provider == RepositoryConnection.Provider.BITBUCKET and repository.count('/') != 1:
+            raise serializers.ValidationError(
+                {'repository': 'Enter the Bitbucket repository as workspace/repo.'}
+            )
         attrs['repository'] = repository
+        if attrs.get('username'):
+            attrs['username'] = attrs['username'].strip()
         if attrs.get('base_url'):
             attrs['base_url'] = attrs['base_url'].strip().rstrip('/')
         return attrs
