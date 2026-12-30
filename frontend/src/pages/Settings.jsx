@@ -9,9 +9,11 @@ import {
 import useAuthStore from '../store/authStore';
 import api from '../services/api';
 import {
-    disablePush, enablePush, getPermission, getPushSubscription,
-    isPushSupported,
+    disableNativePush, disablePush, enableNativePush, enablePush,
+    getNativePushToken, getPermission, getPushSubscription,
+    isNativePushSupported, isPushSupported,
 } from '../services/pushNotifications';
+import { nativePlatform } from '../services/nativeApp';
 import { Skeleton } from '../components/Skeleton';
 import { apiUrl, mediaUrl } from '../services/urls';
 import { useToast } from '../components/Toast';
@@ -104,7 +106,8 @@ const Settings = () => {
     const [pushConfig, setPushConfig] = useState(null);
     const [pushSubscribed, setPushSubscribed] = useState(false);
     const [pushBusy, setPushBusy] = useState(false);
-    const [pushSupported] = useState(() => isPushSupported());
+    const [isNative] = useState(() => isNativePushSupported());
+    const [pushSupported] = useState(() => isNativePushSupported() || isPushSupported());
 
     // Billing / Subscription Plans State
     const [plans, setPlans] = useState([]);
@@ -201,36 +204,58 @@ const Settings = () => {
         try {
             const [configRes, localSub] = await Promise.all([
                 api.get('/notifications/push/config/'),
-                getPushSubscription(),
+                isNative ? getNativePushToken() : getPushSubscription(),
             ]);
             setPushConfig(configRes.data);
-            setPushSubscribed(!!localSub && !!configRes.data.subscribed);
+            const registered = isNative
+                ? !!configRes.data.native?.subscribed
+                : !!configRes.data.subscribed;
+            setPushSubscribed(!!localSub && registered);
         } catch (e) {
             setPushConfig({ enabled: false, message: 'Could not load push status.' });
             setPushSubscribed(false);
         }
     };
 
+    const nativeKey = nativePlatform() === 'ios' ? 'ios' : 'android';
+    const pushConfigured = isNative
+        ? !!pushConfig?.native?.[nativeKey]?.enabled
+        : !!pushConfig?.enabled;
+    const pushConfigMessage = isNative
+        ? (pushConfig?.native?.[nativeKey]?.message || pushConfig?.native?.message)
+        : pushConfig?.message;
+
     const pushStatusLabel = () => {
         if (!pushSupported) return 'Not supported';
         if (!pushConfig) return 'Checking…';
-        if (!pushConfig.enabled) return 'Not configured';
+        if (!pushConfigured) return 'Not configured';
+        if (isNative) return pushSubscribed ? 'On for this device' : 'Off';
         if (pushPerm === 'denied') return 'Blocked in browser';
         if (pushSubscribed) return 'On for this browser';
         return 'Off';
     };
 
     const handleEnablePush = async () => {
-        if (!pushConfig?.enabled) return;
+        if (!pushConfigured) return;
         setPushBusy(true);
         try {
-            const subscription = await enablePush(pushConfig.public_key);
-            await api.post('/notifications/push/subscribe/', subscription);
+            if (isNative) {
+                const device = await enableNativePush();
+                await api.post('/notifications/push/device/', device);
+            } else {
+                const subscription = await enablePush(pushConfig.public_key);
+                await api.post('/notifications/push/subscribe/', subscription);
+            }
             await updateProfile({ push_notifications: true });
             setNotifData(prev => ({ ...prev, push_notifications: true }));
             setPushPerm(getPermission());
             setPushSubscribed(true);
-            showToast('Push notifications are on for this browser.', 'success');
+            showToast(
+                isNative
+                    ? 'Push notifications are on for this device.'
+                    : 'Push notifications are on for this browser.',
+                'success',
+            );
         } catch (e) {
             setPushPerm(getPermission());
             showToast(e.response?.data?.detail || e.message || 'Could not enable push notifications.', 'error');
@@ -242,13 +267,25 @@ const Settings = () => {
     const handleDisablePush = async () => {
         setPushBusy(true);
         try {
-            const endpoint = await disablePush();
-            if (endpoint) {
-                await api.post('/notifications/push/unsubscribe/', { endpoint });
+            if (isNative) {
+                const token = await disableNativePush();
+                if (token) {
+                    await api.post('/notifications/push/device/unsubscribe/', { token });
+                }
+            } else {
+                const endpoint = await disablePush();
+                if (endpoint) {
+                    await api.post('/notifications/push/unsubscribe/', { endpoint });
+                }
             }
             setPushPerm(getPermission());
             setPushSubscribed(false);
-            showToast('Push notifications are off for this browser.', 'info');
+            showToast(
+                isNative
+                    ? 'Push notifications are off for this device.'
+                    : 'Push notifications are off for this browser.',
+                'info',
+            );
         } catch (e) {
             showToast(e.response?.data?.detail || 'Could not turn off push notifications.', 'error');
         } finally {
@@ -258,7 +295,7 @@ const Settings = () => {
 
     const handleTestPushNotification = async () => {
         if (!pushSubscribed) {
-            showToast('Enable push on this browser first.', 'info');
+            showToast(isNative ? 'Enable push on this device first.' : 'Enable push on this browser first.', 'info');
             return;
         }
         setPushBusy(true);
@@ -1011,15 +1048,19 @@ const Settings = () => {
                                                 </span>
                                             </div>
                                             <p className="text-xs text-[#697180] mt-1">
-                                                Web push alerts reach this browser through a service worker, even when the tab is closed.
+                                                {isNative
+                                                    ? (nativeKey === 'ios'
+                                                        ? 'Push alerts reach this device through Apple Push Notification service.'
+                                                        : 'Push alerts reach this device through Firebase Cloud Messaging.')
+                                                    : 'Web push alerts reach this browser through a service worker, even when the tab is closed.'}
                                             </p>
-                                            {pushConfig && !pushConfig.enabled && (
-                                                <p className="text-xs text-amber-700 mt-1">{pushConfig.message}</p>
+                                            {pushConfig && !pushConfigured && (
+                                                <p className="text-xs text-amber-700 mt-1">{pushConfigMessage}</p>
                                             )}
-                                            {pushSupported && pushPerm === 'denied' && (
+                                            {pushSupported && !isNative && pushPerm === 'denied' && (
                                                 <p className="text-xs text-amber-700 mt-1">Notifications are blocked in your browser site settings.</p>
                                             )}
-                                            {pushSupported && pushConfig?.enabled && pushPerm !== 'denied' && (
+                                            {pushSupported && pushConfigured && (isNative || pushPerm !== 'denied') && (
                                                 <div className="flex flex-wrap gap-2 mt-2">
                                                     {pushSubscribed ? (
                                                         <>
@@ -1037,7 +1078,7 @@ const Settings = () => {
                                                                 disabled={pushBusy}
                                                                 className="px-2.5 py-1 bg-[#EEF0F4] hover:bg-[#E3E6EB] text-[#1B1F27] rounded text-[11px] font-semibold disabled:opacity-50"
                                                             >
-                                                                Turn off on this browser
+                                                                {isNative ? 'Turn off on this device' : 'Turn off on this browser'}
                                                             </button>
                                                         </>
                                                     ) : (
@@ -1047,7 +1088,7 @@ const Settings = () => {
                                                             disabled={pushBusy}
                                                             className="px-2.5 py-1 bg-[#EAEDFB] hover:bg-[#C5CFF5] text-[#3B54D6] rounded text-[11px] font-semibold disabled:opacity-50"
                                                         >
-                                                            Enable push on this browser
+                                                            {isNative ? 'Enable push on this device' : 'Enable push on this browser'}
                                                         </button>
                                                     )}
                                                 </div>

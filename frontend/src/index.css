@@ -71,6 +71,21 @@
     line-height: 1.5;
   }
 
+  /* Native app shell: no page bounce or long-press callouts that feel wrong
+     inside a real app. Browser behaviour is unchanged. */
+  html.native-app body {
+    overscroll-behavior-y: none;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+  }
+
+  html.native-app input,
+  html.native-app textarea,
+  html.native-app select {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
   h1, h2, h3, h4, h5, h6 {
     @apply text-[#1B1F27];
     letter-spacing: -0.014em;

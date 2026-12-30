@@ -1,5 +1,10 @@
-// Web Push helpers. The service worker shows notifications while the tab is
-// closed, and the backend sends them with VAPID keys.
+// Push helpers. In a browser, web push uses a service worker and VAPID keys.
+// In the Android and iOS apps, the native plugin registers the device with
+// Firebase Cloud Messaging and stores its device token.
+import api from './api';
+import { isNativeApp, nativePlatform, navigateNative, routeFromUrl } from './nativeApp';
+
+const NATIVE_TOKEN_KEY = 'native_push_token';
 
 export const isPushSupported = () => (
     typeof window !== 'undefined'
@@ -7,6 +12,102 @@ export const isPushSupported = () => (
     && 'PushManager' in window
     && 'Notification' in window
 );
+
+export const isNativePushSupported = () => isNativeApp();
+
+export const getNativePushToken = () => {
+    if (!isNativeApp()) return null;
+    try {
+        return localStorage.getItem(NATIVE_TOKEN_KEY);
+    } catch {
+        return null;
+    }
+};
+
+let nativeListenersReady = false;
+let nativeTokenWaiter = null;
+
+const setupNativeListeners = async () => {
+    if (nativeListenersReady) return;
+    nativeListenersReady = true;
+    const { PushNotifications } = await import('@capacitor/push-notifications');
+    PushNotifications.addListener('registration', (token) => {
+        try {
+            localStorage.setItem(NATIVE_TOKEN_KEY, token.value);
+        } catch {
+            // Storage may be off. The token still goes to the caller.
+        }
+        if (nativeTokenWaiter) {
+            nativeTokenWaiter(token.value);
+            nativeTokenWaiter = null;
+        }
+    });
+    PushNotifications.addListener('registrationError', () => {
+        if (nativeTokenWaiter) {
+            nativeTokenWaiter(null);
+            nativeTokenWaiter = null;
+        }
+    });
+    PushNotifications.addListener('pushNotificationActionPerformed', (action) => {
+        const path = routeFromUrl(action?.notification?.data?.url);
+        navigateNative(path || '/notifications');
+    });
+};
+
+export const enableNativePush = async () => {
+    if (!isNativeApp()) {
+        throw new Error('Native push is only available in the mobile app.');
+    }
+    const { PushNotifications } = await import('@capacitor/push-notifications');
+    await setupNativeListeners();
+    const permission = await PushNotifications.requestPermissions();
+    if (permission.receive !== 'granted') {
+        throw new Error('Notification permission was not granted.');
+    }
+    const tokenPromise = new Promise((resolve) => {
+        const timer = setTimeout(() => {
+            if (nativeTokenWaiter === resolve) {
+                nativeTokenWaiter = null;
+                resolve(null);
+            }
+        }, 15000);
+        nativeTokenWaiter = (value) => {
+            clearTimeout(timer);
+            resolve(value);
+        };
+    });
+    await PushNotifications.register();
+    const token = await tokenPromise;
+    if (!token) {
+        throw new Error('The device did not return a push token.');
+    }
+    return { token, platform: (nativePlatform() || 'android').toUpperCase() };
+};
+
+export const disableNativePush = async () => {
+    const token = getNativePushToken();
+    try {
+        localStorage.removeItem(NATIVE_TOKEN_KEY);
+    } catch {
+        // Ignore storage errors.
+    }
+    return token;
+};
+
+export const clearNativePush = () => {
+    // Best effort on logout: stop push alerts for the next user of this device.
+    const token = getNativePushToken();
+    if (!token) return Promise.resolve();
+    let authToken = '';
+    try {
+        authToken = localStorage.getItem('token') || '';
+        localStorage.removeItem(NATIVE_TOKEN_KEY);
+    } catch {
+        // Ignore storage errors.
+    }
+    const config = authToken ? { headers: { Authorization: `Bearer ${authToken}` } } : undefined;
+    return api.post('/notifications/push/device/unsubscribe/', { token }, config).catch(() => {});
+};
 
 export const getPermission = () => (
     typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'

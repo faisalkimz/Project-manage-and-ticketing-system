@@ -27,6 +27,8 @@ reportlab>=4.0.9
 
 # HTTP requests
 requests>=2.31.0
+# Apple Push Notification service (HTTP/2)
+httpx[http2]>=0.27.0
 
 # Web Push notifications (VAPID)
 pywebpush>=2.0.0

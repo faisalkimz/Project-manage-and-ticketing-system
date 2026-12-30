@@ -248,6 +248,54 @@ VAPID_SUBJECT=mailto:you@your-domain.com
 
 When the keys are empty, the Settings notification tab says push is not configured and sends nothing. Users enable push per browser in Settings, Notifications, and the app delivers queued alerts through the scheduler. The browser subscription is removed when the user logs out.
 
+### Native mobile app settings
+
+The Android and iOS apps live in `frontend/android` and `frontend/ios`. They use Capacitor to wrap the same React build, so a web deploy and a mobile app share one codebase.
+
+Build a native app with an absolute API URL:
+
+```powershell
+cd frontend
+$env:VITE_API_URL="https://pms.your-domain.com/api"
+npm run native:sync
+```
+
+`native:sync` builds the web app, copies it into both native projects and updates the native plugins. It stops with a clear message when `VITE_API_URL` is missing or not an absolute URL, because a relative `/api` would point at the phone itself, not at your server.
+
+Android:
+
+```powershell
+cd frontend
+npm run native:android   # build, sync and open Android Studio
+# or build a debug APK from the command line
+cd android
+.\gradlew.bat assembleDebug
+```
+
+The debug APK is written to `frontend/android/app/build/outputs/apk/debug/app-debug.apk`. Set `ANDROID_HOME` to your Android SDK when you build outside Android Studio.
+
+iOS needs a Mac with Xcode. Open the project with `npm run native:ios`, pick your team and bundle id, then run it on a simulator or device.
+
+Live reload against a dev server: set `CAPACITOR_SERVER_URL` (for example `http://192.168.1.20:5173`) before `npx cap sync`. Use live reload for a local HTTP backend, because the bundled app loads over HTTPS and the WebView blocks plain HTTP API calls. The Android emulator reaches the host at `10.0.2.2`, and the app allows cleartext HTTP only for `10.0.2.2`, `localhost` and `127.0.0.1`.
+
+App icons and splash screens come from the PNG sources in `frontend/assets`. After changing them, run `npx @capacitor/assets generate --android --ios` in `frontend`.
+
+Native push uses Firebase Cloud Messaging on Android and Apple Push Notification service (APNs) on iOS. Add these keys to `backend/.env`:
+
+```env
+FCM_SERVICE_ACCOUNT_JSON={"type":"service_account","project_id":"...","private_key":"...","client_email":"..."}
+APNS_AUTH_KEY=-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----
+APNS_KEY_ID=ABC123DEFG
+APNS_TEAM_ID=TEAM123456
+APNS_TOPIC=com.mbabali.app
+APNS_USE_SANDBOX=True
+```
+
+- `FCM_SERVICE_ACCOUNT_JSON` is the service account JSON key from the Firebase console. For Android, also download `google-services.json` from Firebase into `frontend/android/app/`.
+- `APNS_*` uses an Apple Push Notifications service key (`.p8`) from the Apple Developer portal, its key ID, your team ID and the app bundle id. Write the key on one line with `\n` between lines. Set `APNS_USE_SANDBOX=False` for App Store or TestFlight builds. In Xcode, enable the Push Notifications capability for the iOS app, which adds the `aps-environment` entitlement.
+
+Each platform stays off with a clear notice in Settings until its keys are set. The same scheduler job (`send_queued_push`) sends web and mobile push.
+
 ### Backups
 
 `backup_data` writes a zip file with the database rows, uploaded media and a manifest:

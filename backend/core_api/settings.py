@@ -308,6 +308,17 @@ VAPID_PUBLIC_KEY = os.getenv('VAPID_PUBLIC_KEY', '').strip()
 VAPID_PRIVATE_KEY = os.getenv('VAPID_PRIVATE_KEY', '').strip()
 VAPID_SUBJECT = os.getenv('VAPID_SUBJECT', '').strip() or f'mailto:{DEFAULT_FROM_EMAIL}'
 
+# Native mobile push. Android uses Firebase Cloud Messaging HTTP v1 with the
+# service account JSON key from the Firebase console. iOS uses APNs HTTP/2 with
+# a token-based auth key (.p8) from the Apple Developer portal. A platform
+# stays off with a clear notice until its keys are set.
+FCM_SERVICE_ACCOUNT_JSON = os.getenv('FCM_SERVICE_ACCOUNT_JSON', '').strip()
+APNS_AUTH_KEY = os.getenv('APNS_AUTH_KEY', '').strip()
+APNS_KEY_ID = os.getenv('APNS_KEY_ID', '').strip()
+APNS_TEAM_ID = os.getenv('APNS_TEAM_ID', '').strip()
+APNS_TOPIC = os.getenv('APNS_TOPIC', '').strip() or 'com.mbabali.app'
+APNS_USE_SANDBOX = os.getenv('APNS_USE_SANDBOX', 'True').strip().lower() in ('true', '1', 'yes')
+
 # Derived flag used by the startup check and the Settings UI to warn when email
 # delivery is not actually configured for production use.
 EMAIL_USES_CONSOLE = EMAIL_BACKEND == 'django.core.mail.backends.console.EmailBackend'

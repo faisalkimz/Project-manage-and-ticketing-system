@@ -7,9 +7,20 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "native:sync": "node scripts/check-native-env.mjs && vite build && cap sync",
+    "native:android": "node scripts/check-native-env.mjs && vite build && cap sync android && cap open android",
+    "native:ios": "node scripts/check-native-env.mjs && vite build && cap sync ios && cap open ios"
   },
   "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/ios": "^9.2.1",
+    "@capacitor/keyboard": "^9.0.0",
+    "@capacitor/push-notifications": "^9.0.3",
+    "@capacitor/splash-screen": "^9.0.3",
+    "@capacitor/status-bar": "^9.0.4",
     "axios": "^1.13.2",
     "framer-motion": "^12.23.27",
     "lucide-react": "^0.562.0",
@@ -19,6 +30,7 @@
     "zustand": "^5.0.9"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.2.1",
     "@eslint/js": "^9.39.1",
     "@types/react": "^19.2.5",
     "@types/react-dom": "^19.2.3",
@@ -30,6 +42,7 @@
     "globals": "^16.5.0",
     "postcss": "^8.5.6",
     "tailwindcss": "^3.4.17",
+    "typescript": "^7.1.2",
     "vite": "^7.2.4"
   }
 }

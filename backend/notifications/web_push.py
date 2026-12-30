@@ -13,6 +13,9 @@ from django.utils import timezone
 from pywebpush import WebPushException, webpush
 
 from .models import PushNotification, UserDeviceToken
+from .native_push import (
+    active_devices, native_push_config_status, send_device_push,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +43,11 @@ def active_subscriptions(user):
         platform=UserDeviceToken.Platform.WEB,
         is_active=True,
     ).exclude(p256dh='', auth='')
+
+
+def has_push_targets(user):
+    """True when the user has an active browser or mobile push target."""
+    return active_subscriptions(user).exists() or active_devices(user).exists()
 
 
 def validate_subscription(data):
@@ -130,7 +138,7 @@ def send_push(subscription, notification):
 
 
 def deliver_notification(notification):
-    """Send one notification to every active browser of its recipient.
+    """Send one notification to every active browser and mobile device.
 
     Return the counts of (sent, failed) device deliveries.
     """
@@ -140,6 +148,12 @@ def deliver_notification(notification):
             sent += 1
         else:
             failed += 1
+    if native_push_config_status()['enabled']:
+        for device in active_devices(notification.recipient):
+            if send_device_push(device, notification):
+                sent += 1
+            else:
+                failed += 1
     if sent:
         notification.status = PushNotification.Status.SENT
         notification.sent_at = timezone.now()
@@ -154,7 +168,7 @@ def send_test_push(user):
     notification = PushNotification.objects.create(
         recipient=user,
         title='Kimz PMS test notification',
-        body='Web push is active on this browser.',
+        body='Push notifications are active on this device.',
         data={'url': '/notifications'},
     )
     sent, failed = deliver_notification(notification)
@@ -163,7 +177,7 @@ def send_test_push(user):
 
 def deliver_due(limit=50):
     """Send pending push notifications. Return (sent, failed) row counts."""
-    if not push_config_status()['enabled']:
+    if not push_config_status()['enabled'] and not native_push_config_status()['enabled']:
         return 0, 0
     due = list(
         PushNotification.objects.filter(

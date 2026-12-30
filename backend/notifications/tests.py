@@ -1,8 +1,12 @@
+import base64
 import json
 from unittest import mock
 
 from django.contrib.contenttypes.models import ContentType
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from django.core import mail
+from django.core.cache import cache
 from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.utils import timezone
@@ -495,3 +499,430 @@ class WebPushDeliveryTests(TestCase):
         self.subscription.refresh_from_db()
         self.assertEqual(notification.status, PushNotification.Status.FAILED)
         self.assertFalse(self.subscription.is_active)
+
+
+FCM_TEST_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+FCM_ACCOUNT_JSON = json.dumps({
+    'type': 'service_account',
+    'project_id': 'mbabali-test',
+    'client_email': 'fcm@mbabali-test.iam.gserviceaccount.com',
+    'private_key': FCM_TEST_KEY.private_bytes(
+        serialization.Encoding.PEM,
+        serialization.PrivateFormat.PKCS8,
+        serialization.NoEncryption(),
+    ).decode('utf-8'),
+})
+DEVICE_TOKEN = 'fcm-device-token-abc123'
+APNS_TEST_KEY = ec.generate_private_key(ec.SECP256R1())
+APNS_AUTH_KEY = APNS_TEST_KEY.private_bytes(
+    serialization.Encoding.PEM,
+    serialization.PrivateFormat.PKCS8,
+    serialization.NoEncryption(),
+).decode('utf-8')
+APNS_SETTINGS = {
+    'APNS_AUTH_KEY': APNS_AUTH_KEY,
+    'APNS_KEY_ID': 'ABC123DEFG',
+    'APNS_TEAM_ID': 'TEAM123456',
+    'APNS_TOPIC': 'com.mbabali.app',
+    'APNS_USE_SANDBOX': True,
+}
+IOS_DEVICE_TOKEN = 'a1b2c3d4' * 8
+
+
+class FakeFcmResponse:
+    def __init__(self, data, status_code=200):
+        self._data = data
+        self.status_code = status_code
+        self.ok = status_code < 400
+        self.text = json.dumps(data)
+
+    def json(self):
+        return self._data
+
+
+@override_settings(
+    FCM_SERVICE_ACCOUNT_JSON=FCM_ACCOUNT_JSON,
+    FRONTEND_URL='https://app.mbabali.test',
+    **APNS_SETTINGS,
+)
+class NativePushApiTests(APITestCase):
+    def setUp(self):
+        cache.clear()
+        self.user = User.objects.create_user(
+            username='native_user', email='native@security.test',
+            password='Password123!', role='MEMBER',
+        )
+        self.other = User.objects.create_user(
+            username='native_other', email='native2@security.test',
+            password='Password123!', role='MEMBER',
+        )
+        self.client.force_authenticate(user=self.user)
+
+    def _register(self, token=DEVICE_TOKEN, platform='ANDROID'):
+        return self.client.post(
+            '/api/notifications/push/device/',
+            {'token': token, 'platform': platform}, format='json',
+        )
+
+    def test_config_reports_native_push_state(self):
+        res = self.client.get('/api/notifications/push/config/')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertTrue(res.data['native']['enabled'])
+        self.assertTrue(res.data['native']['android']['enabled'])
+        self.assertTrue(res.data['native']['ios']['enabled'])
+        self.assertFalse(res.data['native']['subscribed'])
+
+        self.assertEqual(self._register().status_code, status.HTTP_201_CREATED)
+
+        res = self.client.get('/api/notifications/push/config/')
+        self.assertTrue(res.data['native']['subscribed'])
+
+    def test_config_reports_native_push_off_without_service_account(self):
+        with override_settings(FCM_SERVICE_ACCOUNT_JSON='', APNS_AUTH_KEY=''):
+            res = self.client.get('/api/notifications/push/config/')
+        self.assertFalse(res.data['native']['enabled'])
+        self.assertFalse(res.data['native']['android']['enabled'])
+        self.assertFalse(res.data['native']['ios']['enabled'])
+        self.assertIn('FCM_SERVICE_ACCOUNT_JSON', res.data['native']['message'])
+        self.assertIn('APNS_AUTH_KEY', res.data['native']['message'])
+
+    def test_config_reports_each_platform_state(self):
+        with override_settings(APNS_AUTH_KEY=''):
+            res = self.client.get('/api/notifications/push/config/')
+        self.assertTrue(res.data['native']['android']['enabled'])
+        self.assertFalse(res.data['native']['ios']['enabled'])
+        self.assertIn('APNS_AUTH_KEY', res.data['native']['ios']['message'])
+
+    def test_register_rejects_bad_payloads(self):
+        bad_payloads = [
+            {},
+            {'token': DEVICE_TOKEN, 'platform': 'WEB'},
+            {'token': DEVICE_TOKEN, 'platform': 'WINDOWS'},
+            {'token': '', 'platform': 'IOS'},
+            {'token': 'not-hex', 'platform': 'IOS'},
+            {'token': 'g' * 64, 'platform': 'IOS'},
+            {'token': 'x' * 2001, 'platform': 'ANDROID'},
+        ]
+        for payload in bad_payloads:
+            res = self.client.post(
+                '/api/notifications/push/device/', payload, format='json',
+            )
+            self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST, payload)
+        self.assertFalse(UserDeviceToken.objects.exists())
+
+    def test_register_refused_when_native_push_is_off(self):
+        with override_settings(FCM_SERVICE_ACCOUNT_JSON='', APNS_AUTH_KEY=''):
+            res = self._register()
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('not configured', res.data['detail'])
+
+    def test_register_android_refused_without_fcm_key(self):
+        with override_settings(FCM_SERVICE_ACCOUNT_JSON=''):
+            res = self._register()
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('FCM_SERVICE_ACCOUNT_JSON', res.data['detail'])
+
+    def test_register_ios_refused_without_apns_keys(self):
+        with override_settings(APNS_AUTH_KEY=''):
+            res = self._register(token=IOS_DEVICE_TOKEN, platform='IOS')
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('APNS_AUTH_KEY', res.data['detail'])
+
+    def test_register_reassigns_a_device_token_to_the_current_user(self):
+        self.assertEqual(
+            self._register(token=IOS_DEVICE_TOKEN.upper(), platform='ANDROID').status_code,
+            status.HTTP_201_CREATED,
+        )
+        self.client.force_authenticate(user=self.other)
+        self.assertEqual(
+            self._register(token=IOS_DEVICE_TOKEN.lower(), platform='IOS').status_code,
+            status.HTTP_201_CREATED,
+        )
+        row = UserDeviceToken.objects.get(token=IOS_DEVICE_TOKEN.upper())
+        self.assertEqual(row.user_id, self.other.id)
+        self.assertEqual(row.platform, UserDeviceToken.Platform.IOS)
+        self.assertEqual(UserDeviceToken.objects.count(), 1)
+
+    def test_unsubscribe_only_removes_the_callers_device(self):
+        self._register()
+        self.client.force_authenticate(user=self.other)
+        res = self.client.post(
+            '/api/notifications/push/device/unsubscribe/',
+            {'token': DEVICE_TOKEN}, format='json',
+        )
+        self.assertEqual(res.data['removed'], 0)
+        self.assertTrue(UserDeviceToken.objects.filter(token=DEVICE_TOKEN).exists())
+
+        self.client.force_authenticate(user=self.user)
+        res = self.client.post(
+            '/api/notifications/push/device/unsubscribe/',
+            {'token': DEVICE_TOKEN}, format='json',
+        )
+        self.assertEqual(res.data['removed'], 1)
+        self.assertFalse(UserDeviceToken.objects.exists())
+
+    def test_device_endpoints_require_authentication(self):
+        self.client.force_authenticate(user=None)
+        for url in [
+            '/api/notifications/push/device/',
+            '/api/notifications/push/device/unsubscribe/',
+        ]:
+            res = self.client.post(url, {}, format='json')
+            self.assertIn(
+                res.status_code,
+                (status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN),
+                url,
+            )
+
+
+@override_settings(
+    VAPID_PUBLIC_KEY='',
+    VAPID_PRIVATE_KEY='',
+    FCM_SERVICE_ACCOUNT_JSON=FCM_ACCOUNT_JSON,
+    FRONTEND_URL='https://app.mbabali.test',
+)
+class NativePushDeliveryTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.user = User.objects.create_user(
+            username='native_worker', email='worker@native.test',
+            password='Password123!', role='MEMBER',
+        )
+        self.device = UserDeviceToken.objects.create(
+            user=self.user, token=DEVICE_TOKEN,
+            platform=UserDeviceToken.Platform.ANDROID,
+        )
+
+    def _fcm_post(self, send_response):
+        def fake_post(url, data=None, headers=None, json=None, timeout=None):
+            if url.endswith('/token'):
+                return FakeFcmResponse({'access_token': 'fcm-access', 'expires_in': 3600})
+            self.assertIn('projects/mbabali-test/messages:send', url)
+            self.assertEqual(headers['Authorization'], 'Bearer fcm-access')
+            self.sent = json
+            return send_response
+        return fake_post
+
+    def test_worker_sends_pending_push_to_native_device(self):
+        notification = PushNotification.objects.create(
+            recipient=self.user, title='Task assigned', body='Please review',
+            data={'object_id': 7},
+        )
+        with mock.patch(
+            'notifications.native_push.requests.post',
+            side_effect=self._fcm_post(FakeFcmResponse({'name': 'messages/1'})),
+        ):
+            call_command('send_queued_push')
+        notification.refresh_from_db()
+        self.assertEqual(notification.status, PushNotification.Status.SENT)
+        self.assertIsNotNone(notification.sent_at)
+        message = self.sent['message']
+        self.assertEqual(message['token'], DEVICE_TOKEN)
+        self.assertEqual(message['notification']['title'], 'Task assigned')
+        self.assertEqual(message['data']['url'], 'https://app.mbabali.test/notifications')
+        self.assertEqual(message['data']['object_id'], '7')
+        self.assertEqual(message['android']['priority'], 'HIGH')
+
+    def test_unregistered_device_is_deactivated(self):
+        notification = PushNotification.objects.create(
+            recipient=self.user, title='Hi', body='Body',
+        )
+        gone = FakeFcmResponse({
+            'error': {
+                'status': 'NOT_FOUND',
+                'details': [{'errorCode': 'UNREGISTERED'}],
+            },
+        }, status_code=404)
+        with mock.patch(
+            'notifications.native_push.requests.post',
+            side_effect=self._fcm_post(gone),
+        ):
+            call_command('send_queued_push')
+        notification.refresh_from_db()
+        self.device.refresh_from_db()
+        self.assertEqual(notification.status, PushNotification.Status.FAILED)
+        self.assertFalse(self.device.is_active)
+
+    def test_default_notification_queues_push_for_native_device(self):
+        create_notification(
+            recipient=self.user, event='TASK_ASSIGNED', title='Task', body='Body',
+        )
+        self.assertTrue(PushNotification.objects.filter(recipient=self.user).exists())
+
+    def test_service_account_token_is_exchanged_and_cached(self):
+        from notifications.native_push import _access_token, service_account
+
+        with mock.patch(
+            'notifications.native_push.requests.post',
+            return_value=FakeFcmResponse({'access_token': 'fcm-access', 'expires_in': 3600}),
+        ) as post:
+            first = _access_token(service_account())
+            second = _access_token(service_account())
+        self.assertEqual(first, 'fcm-access')
+        self.assertEqual(second, 'fcm-access')
+        self.assertEqual(post.call_count, 1)
+        body = post.call_args.kwargs['data']
+        self.assertEqual(body['grant_type'], 'urn:ietf:params:oauth:grant-type:jwt-bearer')
+        self.assertEqual(len(body['assertion'].split('.')), 3)
+
+    def test_send_is_skipped_without_service_account(self):
+        from notifications.native_push import send_device_push
+
+        notification = PushNotification.objects.create(
+            recipient=self.user, title='Hi', body='Body',
+        )
+        with override_settings(FCM_SERVICE_ACCOUNT_JSON=''), mock.patch(
+            'notifications.native_push.requests.post',
+        ) as post:
+            self.assertFalse(send_device_push(self.device, notification))
+        post.assert_not_called()
+
+
+class FakeApnsResponse:
+    def __init__(self, status_code=200, data=None):
+        self.status_code = status_code
+        self.is_success = 200 <= status_code < 300
+        self._data = data or {}
+
+    def json(self):
+        return self._data
+
+
+@override_settings(
+    VAPID_PUBLIC_KEY='',
+    VAPID_PRIVATE_KEY='',
+    FCM_SERVICE_ACCOUNT_JSON='',
+    FRONTEND_URL='https://app.mbabali.test',
+    **APNS_SETTINGS,
+)
+class ApnsPushDeliveryTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.user = User.objects.create_user(
+            username='ios_worker', email='ios@native.test',
+            password='Password123!', role='MEMBER',
+        )
+        self.device = UserDeviceToken.objects.create(
+            user=self.user, token=IOS_DEVICE_TOKEN.upper(),
+            platform=UserDeviceToken.Platform.IOS,
+        )
+
+    def _fake_post(self, response):
+        def fake_post(url, headers, payload):
+            self.url = url
+            self.headers = headers
+            self.payload = payload
+            return response
+        return fake_post
+
+    def test_worker_sends_pending_push_to_ios_device(self):
+        notification = PushNotification.objects.create(
+            recipient=self.user, title='Task assigned', body='Please review',
+            data={'object_id': 7},
+        )
+        with mock.patch(
+            'notifications.apns._post',
+            side_effect=self._fake_post(FakeApnsResponse()),
+        ):
+            call_command('send_queued_push')
+        notification.refresh_from_db()
+        self.device.refresh_from_db()
+        self.assertEqual(notification.status, PushNotification.Status.SENT)
+        self.assertEqual(
+            self.url,
+            f'https://api.sandbox.push.apple.com/3/device/{IOS_DEVICE_TOKEN.upper()}',
+        )
+        self.assertEqual(self.headers['apns-topic'], 'com.mbabali.app')
+        self.assertEqual(self.headers['apns-push-type'], 'alert')
+        self.assertEqual(self.headers['apns-priority'], '10')
+        provider = self.headers['authorization'].removeprefix('bearer ')
+        header = provider.split('.')[0]
+        self.assertEqual(
+            json.loads(base64.urlsafe_b64decode(header + '==')),
+            {'alg': 'ES256', 'kid': 'ABC123DEFG'},
+        )
+        self.assertEqual(self.payload['url'], 'https://app.mbabali.test/notifications')
+        self.assertEqual(self.payload['object_id'], '7')
+        self.assertEqual(
+            self.payload['aps']['alert'],
+            {'title': 'Task assigned', 'body': 'Please review'},
+        )
+        self.assertTrue(self.device.is_active)
+
+    def test_production_endpoint_when_sandbox_is_off(self):
+        from notifications.apns import send_apns_push
+
+        notification = PushNotification.objects.create(
+            recipient=self.user, title='Hi', body='Body',
+        )
+        with override_settings(APNS_USE_SANDBOX=False), mock.patch(
+            'notifications.apns._post',
+            side_effect=self._fake_post(FakeApnsResponse()),
+        ):
+            self.assertTrue(send_apns_push(self.device, notification))
+        self.assertEqual(
+            self.url,
+            f'https://api.push.apple.com/3/device/{IOS_DEVICE_TOKEN.upper()}',
+        )
+
+    def test_unregistered_ios_device_is_deactivated(self):
+        notification = PushNotification.objects.create(
+            recipient=self.user, title='Hi', body='Body',
+        )
+        gone = FakeApnsResponse(410, {'reason': 'Unregistered'})
+        with mock.patch(
+            'notifications.apns._post',
+            side_effect=self._fake_post(gone),
+        ):
+            call_command('send_queued_push')
+        notification.refresh_from_db()
+        self.device.refresh_from_db()
+        self.assertEqual(notification.status, PushNotification.Status.FAILED)
+        self.assertFalse(self.device.is_active)
+
+    def test_bad_ios_token_is_deactivated(self):
+        from notifications.apns import send_apns_push
+
+        notification = PushNotification.objects.create(
+            recipient=self.user, title='Hi', body='Body',
+        )
+        bad = FakeApnsResponse(400, {'reason': 'BadDeviceToken'})
+        with mock.patch(
+            'notifications.apns._post',
+            side_effect=self._fake_post(bad),
+        ):
+            self.assertFalse(send_apns_push(self.device, notification))
+        self.device.refresh_from_db()
+        self.assertFalse(self.device.is_active)
+
+    def test_provider_token_is_cached(self):
+        from notifications.apns import _provider_token, apns_config
+
+        first = _provider_token(apns_config(), 1000)
+        second = _provider_token(apns_config(), 2000)
+        self.assertEqual(first, second)
+        self.assertEqual(len(first.split('.')), 3)
+
+    def test_apns_send_is_skipped_without_keys(self):
+        from notifications.apns import send_apns_push
+
+        notification = PushNotification.objects.create(
+            recipient=self.user, title='Hi', body='Body',
+        )
+        with override_settings(APNS_AUTH_KEY=''), mock.patch(
+            'notifications.apns._post',
+        ) as post:
+            self.assertFalse(send_apns_push(self.device, notification))
+        post.assert_not_called()
+
+    def test_invalid_apns_key_fails_without_a_request(self):
+        from notifications.apns import send_apns_push
+
+        notification = PushNotification.objects.create(
+            recipient=self.user, title='Hi', body='Body',
+        )
+        with override_settings(APNS_AUTH_KEY='not a key'), mock.patch(
+            'notifications.apns._post',
+        ) as post:
+            self.assertFalse(send_apns_push(self.device, notification))
+        post.assert_not_called()

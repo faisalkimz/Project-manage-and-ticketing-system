@@ -1,8 +1,8 @@
 from django.utils import timezone
 from .models import (
     ActivityAlert, EmailAlert, NotificationRule, PushNotification,
-    UserDeviceToken,
 )
+from .web_push import has_push_targets
 from django.contrib.contenttypes.models import ContentType
 
 
@@ -46,12 +46,7 @@ def create_notification(recipient, event, title, body, related_object=None, noti
     else:
         # Default behavior if no custom rule configured
         channels = ['IN_APP', 'EMAIL']
-        has_web_push = recipient.push_notifications and UserDeviceToken.objects.filter(
-            user=recipient,
-            platform=UserDeviceToken.Platform.WEB,
-            is_active=True,
-        ).exclude(p256dh='', auth='').exists()
-        if has_web_push:
+        if recipient.push_notifications and has_push_targets(recipient):
             channels.append('PUSH')
 
     content_type = None

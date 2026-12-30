@@ -51,6 +51,7 @@ import useAuthStore from './store/authStore';
 import { ToastProvider } from './components/Toast';
 import { ConfirmProvider } from './components/ConfirmModal';
 import { PresenceProvider } from './components/PresenceProvider';
+import { initNativeApp, onNativeNavigate } from './services/nativeApp';
 
 const isTypingTarget = (target) => target instanceof HTMLElement && (
   ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable
@@ -83,6 +84,8 @@ const MainLayoutInner = () => {
       window.removeEventListener('resize', syncLayout);
     };
   }, []);
+
+  useEffect(() => onNativeNavigate((path) => navigate(path)), [navigate]);
 
   useEffect(() => {
     if (!isAuthenticated) return undefined;
@@ -138,7 +141,7 @@ const MainLayoutInner = () => {
         key={to}
         to={to}
         aria-current={active ? 'page' : undefined}
-        className={`flex flex-col items-center justify-center gap-0.5 flex-1 h-full text-[10px] font-medium transition-colors ${
+        className={`flex flex-col items-center justify-center gap-0.5 flex-1 h-14 text-[10px] font-medium transition-colors ${
           active ? 'text-[#3B54D6]' : 'text-[#697180] hover:text-[#4B5563]'
         }`}
       >
@@ -168,13 +171,13 @@ const MainLayoutInner = () => {
       )}
 
       {isAuthenticated && isMobile && (
-        <nav aria-label="Main navigation" className="fixed bottom-0 left-0 right-0 h-14 bg-white border-t border-[#E3E6EB] z-[70] flex items-stretch pb-[env(safe-area-inset-bottom)]">
+        <nav aria-label="Main navigation" className="fixed bottom-0 left-0 right-0 bg-white border-t border-[#E3E6EB] z-[70] flex items-stretch pb-[env(safe-area-inset-bottom)]">
           {mobileNavItem('/', 'Home', Home)}
           {mobileNavItem('/projects', 'Projects', Briefcase)}
           <button
             type="button"
             onClick={() => setIsSearchOpen(true)}
-            className="flex flex-col items-center justify-center gap-0.5 flex-1 h-full text-[10px] font-medium text-[#697180] hover:text-[#4B5563] transition-colors"
+            className="flex flex-col items-center justify-center gap-0.5 flex-1 h-14 text-[10px] font-medium text-[#697180] hover:text-[#4B5563] transition-colors"
           >
             <Search size={18} strokeWidth={1.9} />
             <span>Search</span>
@@ -184,7 +187,7 @@ const MainLayoutInner = () => {
             type="button"
             onClick={() => setIsSidebarOpen(true)}
             aria-label="Open more navigation"
-            className="flex flex-col items-center justify-center gap-0.5 flex-1 h-full text-[10px] font-medium text-[#697180] hover:text-[#4B5563] transition-colors"
+            className="flex flex-col items-center justify-center gap-0.5 flex-1 h-14 text-[10px] font-medium text-[#697180] hover:text-[#4B5563] transition-colors"
           >
             <Menu size={18} strokeWidth={1.9} />
             <span>More</span>
@@ -200,7 +203,7 @@ const MainLayoutInner = () => {
         tabIndex={-1}
         className={`min-w-0 transition-[padding] duration-200 outline-none ${
           isAuthenticated ? 'lg:pl-[var(--sidebar-width,15rem)]' : ''
-        } ${isAuthenticated && isMobile ? 'pb-14' : ''}`}
+        } ${isAuthenticated && isMobile ? 'pb-[calc(3.5rem+env(safe-area-inset-bottom))]' : ''}`}
       >
         {isAuthenticated && !isMobile && (
           <TopBar
@@ -243,6 +246,7 @@ function App() {
 
   useEffect(() => {
     checkAuth();
+    initNativeApp();
   }, []);
 
   return (
