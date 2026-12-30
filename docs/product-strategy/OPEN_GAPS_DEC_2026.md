@@ -42,6 +42,7 @@ Priority values:
 | TK-02 | Bulk edit for more task fields | Done | Bulk bar now has an Edit fields panel for priority, assignee, due date set or clear and label add. The bulk API accepts priority, type, story points, estimated hours, due date, assignees and labels. All tasks change together or none do. People, labels and tasks stay inside the caller's company. | P1 |
 | TK-03 | Single-task archive and unarchive | Done | Task detail now has an Archive Card or Unarchive Card button and an archived banner with a restore action. The task API has single-task archive and unarchive actions with project write permission checks. Archived tasks leave the board and task lists by default. The board has an Archived tasks panel that lists archived tasks and lets users restore them. | P1 |
 | TK-04 | Cross-project task relationships | Done | Added `/api/projects/tasks/linkable/` to search tasks in all accessible projects. Task detail can link cross-project tasks, shows their project name and key, and opens them in their project. Dependency responses include project details; company isolation and cross-project loop checks still hold. | P2 |
+| TK-05 | Task dependency loop guard and Blocked / Blocking markers | Done | Task dependency saves refuse self links, direct loops, indirect loops and loops across projects. `is_blocked` is true while any dependency is open, including custom done columns. Task cards on the board, grid, list and My Tasks show a Blocked marker and a Blocks count. Task detail shows Blocked and Blocks chips with the list of blocked tasks. The dependency picker hides the task itself, its current dependencies and every task that waits on it, so a loop cannot be chosen. | P0 |
 
 ## D. Project views
 
@@ -179,6 +180,7 @@ Priority values:
 - [x] PR-03 Critical path planning
 - [x] PR-04 Baseline schedules
 - [x] TK-04 Cross-project task relationships
+- [x] TK-05 Task dependency loop guard and Blocked / Blocking markers
 - [x] CL-02 Clearer communication channels
 - [x] KN-04 Collaborative document editing
 - [x] SE-05 Breadcrumbs
@@ -251,3 +253,4 @@ Add one line for each feature when it is finished. Include the commit and the ch
 | 2026-12-29 | SQ-03 | Added Capacitor Android and iOS native apps with icons, splash, deep links and native shell behaviour, plus native push through Firebase Cloud Messaging on Android and APNs on iOS with Settings device push | acccf12 | 49 backend notification tests pass, frontend build passes, Android debug APK rebuilt and launched on emulator with deep links, login and Settings push checked, FCM local transport and Google token path checked, APNs sandbox HTTP/2 path checked |
 | 2026-12-30 | IN-01 | Added Bitbucket Cloud pull request sync into project tasks with Bearer or Basic auth, pagination, done mapping for merged, declined and superseded pull requests, one-way state, Bitbucket option in Code Sync & Import and workspace/repo validation | 5a1c695 | Backend integrations tests pass, frontend build passes |
 | 2026-12-30 | WS-04 | Added Project.workspace with a migration that assigns existing projects, workspace validation on create and update, workspace filter on the project list, workspace selector and scope label on Projects, project list and count on the workspace page | ac84b3d | Workspace scope tests, projects, users and integrations tests pass, frontend build passes |
+| 2026-12-30 | TK-05 | Added Blocked and Blocks markers on board, grid, list, My Tasks cards and task detail, and hid loop-forming tasks in the dependency picker | 5eaac77 | Task dependency tests pass, frontend build passes |
