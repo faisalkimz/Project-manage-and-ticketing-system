@@ -386,6 +386,9 @@ class ProjectSerializer(serializers.ModelSerializer):
     program_details = ProgramSerializer(source='program', read_only=True)
     portfolio_details = PortfolioSerializer(source='portfolio', read_only=True)
     parent_project_details = serializers.SerializerMethodField()
+    workspace_name = serializers.CharField(
+        source='workspace.name', read_only=True, default=None,
+    )
     child_projects_details = serializers.SerializerMethodField()
     dependencies_details = serializers.SerializerMethodField()
     risks = ProjectRiskSerializer(many=True, read_only=True)

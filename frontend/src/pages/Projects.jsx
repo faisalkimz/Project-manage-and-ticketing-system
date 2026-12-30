@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import api from '../services/api';
 import useAuthStore from '../store/authStore';
+import useWorkspaceStore from '../store/workspaceStore';
 import { useToast } from '../components/Toast';
 import Breadcrumbs from '../components/Breadcrumbs';
 
@@ -145,6 +146,11 @@ const Projects = () => {
     const [searchParams, setSearchParams] = useSearchParams();
     const { showToast } = useToast();
     const { user } = useAuthStore();
+    const {
+        workspaces, activeWorkspaceId, loaded: workspacesLoaded,
+        fetchWorkspaces, setActiveWorkspace,
+    } = useWorkspaceStore();
+    const activeWorkspace = workspaces.find(ws => ws.id === activeWorkspaceId) || null;
 
     const [projects, setProjects] = useState([]);
     const [categories, setCategories] = useState([]);
@@ -159,10 +165,14 @@ const Projects = () => {
     });
     const [selectedTemplateId, setSelectedTemplateId] = useState('');
 
+    const projectsUrl = activeWorkspaceId
+        ? `/projects/projects/?workspace=${activeWorkspaceId}`
+        : '/projects/projects/';
+
     const fetchData = async () => {
         try {
             const [projRes, catRes] = await Promise.all([
-                api.get('/projects/projects/'),
+                api.get(projectsUrl),
                 api.get('/projects/categories/')
             ]);
             setProjects(Array.isArray(projRes.data) ? projRes.data : (projRes.data?.results || []));
@@ -171,9 +181,13 @@ const Projects = () => {
     };
 
     useEffect(() => {
+        if (!workspacesLoaded) fetchWorkspaces().catch(() => {});
+    }, [workspacesLoaded, fetchWorkspaces]);
+
+    useEffect(() => {
         let active = true;
         Promise.allSettled([
-            api.get('/projects/projects/'),
+            api.get(projectsUrl),
             api.get('/projects/categories/'),
         ]).then(([projRes, catRes]) => {
             if (!active) return;
@@ -186,7 +200,7 @@ const Projects = () => {
             setCategories(unwrap(catRes));
         });
         return () => { active = false; };
-    }, []);
+    }, [projectsUrl]);
 
     const closeCreateModal = () => {
         setIsCreateModalOpen(false);
@@ -202,7 +216,8 @@ const Projects = () => {
         if (selectedTemplateId) {
             try {
                 const res = await api.post(`/projects/projects/${selectedTemplateId}/create_from_template/`, {
-                    name: newProject.name
+                    name: newProject.name,
+                    workspace: activeWorkspaceId || undefined,
                 });
                 closeCreateModal();
                 setSelectedTemplateId('');
@@ -216,7 +231,10 @@ const Projects = () => {
             }
         }
         try {
-            const res = await api.post('/projects/projects/', newProject);
+            const res = await api.post('/projects/projects/', {
+                ...newProject,
+                workspace: activeWorkspaceId || undefined,
+            });
             closeCreateModal();
             setNewProject({
                 name: '', description: '', start_date: '', end_date: '',
@@ -296,6 +314,7 @@ const Projects = () => {
                     <h1 className="page-title">Projects</h1>
                     <p className="meta mt-0.5">
                         {filteredProjects.length} active
+                        {activeWorkspace && ` · in ${activeWorkspace.name}`}
                         {templates.length > 0 && ` · ${templates.length} template${templates.length > 1 ? 's' : ''}`}
                         {archived.length > 0 && ` · ${archived.length} archived`}
                     </p>
@@ -342,6 +361,18 @@ const Projects = () => {
                 </div>
 
                 <div className="flex items-center gap-1.5 lg:ml-auto">
+                    {workspaces.length > 0 && (
+                        <select
+                            aria-label="Workspace scope"
+                            value={activeWorkspaceId || ''}
+                            onChange={e => setActiveWorkspace(Number(e.target.value))}
+                            className="h-6 pl-2 pr-6 text-[12px] font-medium text-[#4B5563] border border-[#E3E6EB] rounded bg-white focus:border-[#3B54D6]"
+                        >
+                            {workspaces.map(ws => (
+                                <option key={ws.id} value={ws.id}>{ws.name}</option>
+                            ))}
+                        </select>
+                    )}
                     <select
                         aria-label="Filter by visibility"
                         value={filterVisibility}

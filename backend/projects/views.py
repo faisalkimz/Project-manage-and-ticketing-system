@@ -51,6 +51,55 @@ def _require_project_writer(user, project):
         raise PermissionDenied('Your project role is read-only.')
 
 
+def workspaces_for_user(user):
+    """Workspaces the caller owns or belongs to, inside their company."""
+    from users.models import Workspace
+
+    company = Q(enterprise=user.enterprise) if user.enterprise_id else Q(enterprise__isnull=True)
+    return Workspace.objects.filter(company).filter(
+        Q(owner=user) | Q(members=user)
+    ).distinct()
+
+
+def default_workspace_for(user):
+    """A live workspace for new projects. Make one when the user has none."""
+    from django.utils.text import slugify
+    from users.models import Workspace
+
+    qs = workspaces_for_user(user).filter(is_archived=False)
+    workspace = qs.filter(owner=user).order_by('id').first() or qs.order_by('id').first()
+    if workspace is not None:
+        return workspace
+    name = (f'{user.enterprise.name} Workspace' if user.enterprise_id
+            else f"{user.username}'s Workspace")
+    base = slugify(name) or 'workspace'
+    candidate, suffix = base, 2
+    while Workspace.objects.filter(slug=candidate).exists():
+        candidate = f'{base}-{suffix}'
+        suffix += 1
+    workspace = Workspace.objects.create(
+        name=name, slug=candidate, owner=user,
+        enterprise_id=user.enterprise_id,
+    )
+    workspace.members.add(user)
+    return workspace
+
+def resolve_workspace(user, requested_id, fallback=None):
+    """Check the chosen workspace, or pick a default one."""
+    if requested_id not in (None, ''):
+        try:
+            workspace_id = int(requested_id)
+        except (TypeError, ValueError):
+            raise PermissionDenied('Choose a workspace you can use.')
+        workspace = workspaces_for_user(user).filter(pk=workspace_id).first()
+        if workspace is None:
+            raise PermissionDenied('You do not have access to that workspace.')
+        return workspace
+    if fallback is not None and workspaces_for_user(user).filter(pk=fallback.pk).exists():
+        return fallback
+    return default_workspace_for(user)
+
+
 def build_structure_report(scope, obj, projects, programs=None):
     """Cross-project metrics for one portfolio or program.
 
@@ -630,9 +679,23 @@ class ProjectViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         # Visibility (PRIVATE / TEAM_ONLY / PUBLIC) is enforced here, so it
         # also covers detail, update and delete lookups.
-        return projects_for(self.request.user).select_related(
-            'created_by', 'team'
+        queryset = projects_for(self.request.user).select_related(
+            'created_by', 'team', 'workspace'
         ).prefetch_related('members')
+        workspace_param = (
+            self.request.query_params.get('workspace')
+            or self.request.query_params.get('workspace_id')
+        )
+        if workspace_param:
+            try:
+                workspace_id = int(workspace_param)
+            except (TypeError, ValueError):
+                return queryset.none()
+            allowed = workspaces_for_user(self.request.user).filter(pk=workspace_id)
+            if not allowed.exists():
+                return queryset.none()
+            queryset = queryset.filter(workspace_id=workspace_id)
+        return queryset
 
     def _resolve_team(self, serializer):
         """Resolve the requested team and make sure it belongs to the user."""
@@ -688,8 +751,14 @@ class ProjectViewSet(viewsets.ModelViewSet):
         self._assert_related_scope(serializer)
 
         team = self._resolve_team(serializer)
+        workspace = resolve_workspace(
+            self.request.user,
+            self.request.data.get('workspace') or self.request.data.get('workspace_id'),
+        )
         key = self.request.data.get('key')
-        save_kwargs = {'created_by': self.request.user, 'team': team}
+        save_kwargs = {
+            'created_by': self.request.user, 'team': team, 'workspace': workspace,
+        }
         if key:
             save_kwargs['key'] = key
         # With no key, the model makes one that no deleted project used.
@@ -698,9 +767,15 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
     def perform_update(self, serializer):
         require_project_editor(self.request.user)
-        _require_project_writer(self.request.user, self.get_object())
+        project = self.get_object()
+        _require_project_writer(self.request.user, project)
         self._assert_related_scope(serializer)
         self._resolve_team(serializer)
+        if 'workspace' in serializer.validated_data or 'workspace_id' in self.request.data:
+            serializer.validated_data['workspace'] = resolve_workspace(
+                self.request.user, self.request.data.get('workspace'),
+                fallback=project.workspace,
+            )
         serializer.save()
 
     def perform_destroy(self, instance):
@@ -770,6 +845,9 @@ class ProjectViewSet(viewsets.ModelViewSet):
             status='ACTIVE',
             key=clean_key,
             team=template.team,
+            workspace=resolve_workspace(
+                request.user, request.data.get('workspace'), fallback=template.workspace,
+            ),
             visibility=template.visibility,
             background_color=template.background_color,
             start_date=timezone.now().date(),
@@ -823,6 +901,9 @@ class ProjectViewSet(viewsets.ModelViewSet):
             status='ACTIVE',
             key=next_project_key(template_name),
             team=project.team,
+            workspace=resolve_workspace(
+                request.user, request.data.get('workspace'), fallback=project.workspace,
+            ),
             visibility='PUBLIC' if (request.data.get('is_org_wide', True) and project.team_id) else 'PRIVATE',
             background_color=project.background_color,
             start_date=timezone.now().date()
@@ -885,6 +966,9 @@ class ProjectViewSet(viewsets.ModelViewSet):
                 hourly_rate=project.hourly_rate,
                 created_by=request.user,
                 team=project.team,
+                workspace=resolve_workspace(
+                    request.user, request.data.get('workspace'), fallback=project.workspace,
+                ),
                 parent_project=project.parent_project,
                 category=project.category,
                 program=project.program,

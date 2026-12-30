@@ -177,6 +177,7 @@ class WorkspaceSerializer(serializers.ModelSerializer):
     owner_details = serializers.SerializerMethodField()
     members_details = serializers.SerializerMethodField()
     member_count = serializers.SerializerMethodField()
+    project_count = serializers.SerializerMethodField()
     is_owner = serializers.SerializerMethodField()
 
     class Meta:
@@ -184,8 +185,8 @@ class WorkspaceSerializer(serializers.ModelSerializer):
         model = Workspace
         fields = [
             'id', 'name', 'slug', 'description', 'owner', 'members',
-            'owner_details', 'members_details', 'member_count', 'is_owner',
-            'is_archived', 'archived_at', 'created_at',
+            'owner_details', 'members_details', 'member_count', 'project_count',
+            'is_owner', 'is_archived', 'archived_at', 'created_at',
         ]
         read_only_fields = ['owner', 'is_archived', 'archived_at', 'created_at']
 
@@ -206,6 +207,9 @@ class WorkspaceSerializer(serializers.ModelSerializer):
 
     def get_member_count(self, obj):
         return obj.members.count()
+
+    def get_project_count(self, obj):
+        return obj.projects.count()
 
     def get_is_owner(self, obj):
         request = self.context.get('request')

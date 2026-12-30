@@ -12,6 +12,7 @@ const Workspace = () => {
     const { showToast } = useToast();
     const { activeWorkspaceId, setActiveWorkspace, fetchWorkspaces, loaded, restoreWorkspace } = useWorkspaceStore();
     const [workspace, setWorkspace] = useState(null);
+    const [projects, setProjects] = useState([]);
     const [loading, setLoading] = useState(true);
     const [activeTab, setActiveTab] = useState('Overview');
 
@@ -30,6 +31,12 @@ const Workspace = () => {
             }
         };
         fetchWorkspace();
+        api.get(`/projects/projects/?workspace=${id}`)
+            .then(res => {
+                const list = Array.isArray(res.data) ? res.data : (res.data?.results || []);
+                setProjects(list.filter(p => !p.is_template));
+            })
+            .catch(() => setProjects([]));
     }, [id, loaded, fetchWorkspaces]);
 
     const switchToWorkspace = () => {
@@ -172,11 +179,45 @@ const Workspace = () => {
                                         <p className="text-2xl font-bold text-[#1B1F27] mt-1">{workspace.member_count ?? members.length}</p>
                                     </div>
                                     <div className="bg-white border border-[#E3E6EB] rounded p-5">
+                                        <p className="text-xs font-semibold uppercase text-[#697180]">Projects</p>
+                                        <p className="text-2xl font-bold text-[#1B1F27] mt-1">{workspace.project_count ?? projects.length}</p>
+                                    </div>
+                                    <div className="bg-white border border-[#E3E6EB] rounded p-5">
                                         <p className="text-xs font-semibold uppercase text-[#697180]">Created</p>
                                         <p className="text-sm font-semibold text-[#1B1F27] mt-2">
                                             {workspace.created_at ? new Date(workspace.created_at).toLocaleDateString() : '—'}
                                         </p>
                                     </div>
+                                </div>
+                                <div className="bg-white border border-[#E3E6EB] rounded p-5 mt-4">
+                                    <div className="flex items-center justify-between gap-2 mb-3">
+                                        <h3 className="text-sm font-semibold text-[#1B1F27]">Projects in this workspace</h3>
+                                        <Link to="/projects?create=1" className="text-xs font-semibold text-[#3B54D6] hover:underline">
+                                            New project
+                                        </Link>
+                                    </div>
+                                    {projects.length === 0 ? (
+                                        <p className="text-sm text-[#697180]">No projects in this workspace yet.</p>
+                                    ) : (
+                                        <ul className="divide-y divide-[#E3E6EB] -mx-2">
+                                            {projects.map(project => (
+                                                <li key={project.id}>
+                                                    <Link
+                                                        to={`/projects/${project.id}`}
+                                                        className="flex items-center justify-between gap-3 px-2 py-2.5 rounded hover:bg-[#F6F7F9]"
+                                                    >
+                                                        <span className="min-w-0">
+                                                            <span className="text-sm font-semibold text-[#1B1F27] truncate block">{project.name}</span>
+                                                            <span className="text-xs text-[#697180]">{project.key}</span>
+                                                        </span>
+                                                        <span className="text-[11px] font-semibold uppercase text-[#697180] shrink-0">
+                                                            {project.status?.replace('_', ' ')}
+                                                        </span>
+                                                    </Link>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    )}
                                 </div>
                                 <div className="bg-white border border-[#E3E6EB] rounded p-5 mt-4">
                                     <h3 className="text-sm font-semibold text-[#1B1F27] mb-3">Next steps</h3>

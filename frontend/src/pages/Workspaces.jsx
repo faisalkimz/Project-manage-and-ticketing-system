@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Archive, Building2, Check, Plus, RotateCcw, Users, X } from 'lucide-react';
+import { Archive, Building2, Check, LayoutGrid, Plus, RotateCcw, Users, X } from 'lucide-react';
 import api from '../services/api';
 import useWorkspaceStore from '../store/workspaceStore';
 import { useToast } from '../components/Toast';
@@ -229,6 +229,9 @@ const Workspaces = () => {
                                 <div className="flex items-center gap-4 mt-4 text-xs text-[#697180]">
                                     <span className="inline-flex items-center gap-1">
                                         <Users size={13} /> {ws.member_count ?? ws.members?.length ?? 0} members
+                                    </span>
+                                    <span className="inline-flex items-center gap-1">
+                                        <LayoutGrid size={13} /> {ws.project_count ?? 0} projects
                                     </span>
                                     {ws.is_owner && (
                                         <span className="px-1.5 py-0.5 rounded bg-[#EEF0F4] text-[#4B5563] text-[10px] font-semibold uppercase">

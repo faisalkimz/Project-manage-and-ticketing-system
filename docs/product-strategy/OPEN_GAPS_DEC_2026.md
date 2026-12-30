@@ -23,6 +23,7 @@ Priority values:
 | WS-01 | Multiple workspace switcher and workspace list | Done | Workspace list page at `/workspaces`, top bar switcher, create flow, active workspace saved in the browser, and workspace page now uses the workspace API. | P0 |
 | WS-02 | Workspace creation and settings page in navigation | Done | Workspace settings page at `/workspaces/settings` is in the side navigation and top bar menu. Owners can change name, description, slug and members. Non-owners see read-only fields. | P1 |
 | WS-03 | Workspace archive and recovery | Done | Workspace owners can archive a workspace and restore it later. Archived workspaces leave the workspace list and switcher, and show in an Archived list with a restore button. Workspace settings and the workspace page show the archived state and a restore control. Only the owner can archive or restore. | P2 |
+| WS-04 | Projects belong to a workspace and the project list filters by it | Done | `Project.workspace` links each project to a workspace. A data migration puts existing projects in a workspace: one per company, or one per user when there is no company. New projects go into the chosen workspace, or the user's default workspace when none is chosen. The project API accepts `?workspace=<id>` and refuses a workspace outside the caller's company or membership. The Projects page filters by the active workspace and has a workspace selector, and the workspace page lists its projects and count. Access rules for private and team projects stay the same. | P0 |
 
 ## B. Project management
 
@@ -109,7 +110,7 @@ Priority values:
 
 | ID | Feature | Status | Evidence and gap | Priority |
 |---|---|---|---|---|
-| IN-01 | Bitbucket integration | Blocked | Bitbucket Cloud removed its native issue tracker and Issues API on 20 Aug 2026 (CHANGE-3071). The issue-sync provider was removed; Bitbucket no longer appears in the connect form or Integrations page. Use Jira for issue tracking. | P2 |
+| IN-01 | Bitbucket integration | Done | Bitbucket Cloud removed its native issue tracker and Issues API on 20 Aug 2026 (CHANGE-3071), so the issue sync cannot use it. Instead, Bitbucket Cloud pull requests now sync into project tasks from Code Sync & Import: connect a `workspace/repo` with an access token or an Atlassian username plus app password. Open pull requests become tasks, and merged, declined or superseded pull requests mark the task done. Remote title, description and state updates flow in, a second sync updates the same task, and `next` links are followed page by page. The task state does not flow back, because a task change cannot merge or reopen a pull request. The form, the connected repository list and the sync messages now include Bitbucket. Tests cover task creation, done mapping, Basic and Bearer auth, pagination, updates, local done kept, workspace/repo validation and error reporting. Use Jira for issue tracking. | P2 |
 | IN-02 | Full Slack app sync | Done | Added Slack app OAuth connect and callback, bot token refresh, channel list sync, message history sync into linked project tasks, and a Slack Events API callback with signature checks. The Integrations page has a Slack App Sync panel to connect, run sync, turn channels on and pick a project. Tests cover OAuth state and token hiding, token refresh, channel listing, task creation, failure records, channel access and event signature checks. | P2 |
 | IN-03 | Microsoft Teams integration | Done | Added a Teams incoming webhook delivery endpoint and UI form using an Adaptive Card payload. Also adds Microsoft Teams app OAuth connect and callback, token refresh, joined Teams and channel list sync, recent channel message sync into linked project tasks, and a Microsoft Graph change-notification webhook with a client state secret and validation token echo. Sync creates a Graph subscription for each enabled channel, renews it before it expires and removes it when the channel is turned off; the scheduler runs `renew_teams_subscriptions` every 5 minutes. The Integrations App Tokens tab has a Teams App Sync panel to connect, run sync, turn channels on and pick a project. Tests cover OAuth state and token hiding, token refresh, channel listing, task creation, subscription create, renew, recreate and remove, scheduler command, sync failure records, channel access, webhook state checks and shared tenant isolation. | P2 |
 | IN-04 | Google Drive integration | Done | Added Google Drive app OAuth connect and callback, token refresh, folder list sync, and file import from enabled folders into project documents. Sync downloads regular files and exports Google Docs, Sheets and Slides as text or CSV, skips files above 10 MB, validates files against allowed upload types, updates changed files as new document versions, skips files the user deleted in Knowledge, and records sync failures. The Integrations App Tokens tab has a Google Drive Sync panel to connect, run sync, turn folders on and pick a project. Sync runs on demand only. Tests cover OAuth, refresh, folders, import, updates, size and type limits, deleted documents and access. | P2 |
@@ -139,6 +140,7 @@ Priority values:
 
 ### P0 first
 - [x] WS-01 Multiple workspace switcher and workspace list
+- [x] WS-04 Projects belong to a workspace and the project list filters by it
 - [x] CL-01 Real push notification delivery
 - [x] FM-01 Form assignment and routing rules
 - [x] IN-06 Honest integration status on app cards
@@ -180,7 +182,7 @@ Priority values:
 - [x] CL-02 Clearer communication channels
 - [x] KN-04 Collaborative document editing
 - [x] SE-05 Breadcrumbs
-- [ ] IN-01 Bitbucket (blocked: Bitbucket Cloud issue tracker removed)
+- [x] IN-01 Bitbucket Cloud pull request sync (issues API removed)
 - [x] IN-02 Full Slack app sync
 - [x] IN-03 Microsoft Teams
 - [x] IN-04 Google Drive
@@ -247,3 +249,5 @@ Add one line for each feature when it is finished. Include the commit and the ch
 | 2026-12-28 | IN-04 | Added Google Drive app OAuth, token refresh, folder list sync, file import into project documents with document versions, size limit and Integrations Google Drive Sync panel | aab3e36 | Backend drive sync tests pass, frontend build passes, browser check done |
 | 2026-12-29 | IN-05 | Added Dropbox app OAuth, token refresh, folder list sync, file import into project documents with document versions, Paper Markdown export, size and type limits and Integrations Dropbox Sync panel | 10b245e | Backend Dropbox sync tests pass, frontend build passes, browser check done |
 | 2026-12-29 | SQ-03 | Added Capacitor Android and iOS native apps with icons, splash, deep links and native shell behaviour, plus native push through Firebase Cloud Messaging on Android and APNs on iOS with Settings device push | acccf12 | 49 backend notification tests pass, frontend build passes, Android debug APK rebuilt and launched on emulator with deep links, login and Settings push checked, FCM local transport and Google token path checked, APNs sandbox HTTP/2 path checked |
+| 2026-12-30 | IN-01 | Added Bitbucket Cloud pull request sync into project tasks with Bearer or Basic auth, pagination, done mapping for merged, declined and superseded pull requests, one-way state, Bitbucket option in Code Sync & Import and workspace/repo validation | 5a1c695 | Backend integrations tests pass, frontend build passes |
+| 2026-12-30 | WS-04 | Added Project.workspace with a migration that assigns existing projects, workspace validation on create and update, workspace filter on the project list, workspace selector and scope label on Projects, project list and count on the workspace page | uncommitted | Workspace scope tests, projects, users and integrations tests pass, frontend build passes |

@@ -91,6 +91,10 @@ class Project(models.Model):
     members = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name='projects', blank=True)
     watchers = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name='watched_projects', blank=True)
     team = models.ForeignKey('users.Team', on_delete=models.SET_NULL, null=True, blank=True, related_name='projects')
+    workspace = models.ForeignKey(
+        'users.Workspace', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='projects',
+    )
     
     parent_project = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True, related_name='subprojects')
     category = models.ForeignKey(ProjectCategory, on_delete=models.SET_NULL, null=True, blank=True, related_name='projects')
