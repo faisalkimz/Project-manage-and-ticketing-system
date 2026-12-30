@@ -38,9 +38,27 @@ export function GridView({ project, tasks, setSelectedTask, setIsTaskModalOpen, 
                                         })()}
 
                                         <h3 className="font-bold text-[#1B1F27] mb-4 min-h-[40px]">{task.title}</h3>
-                                        <div className="flex items-center justify-between">
-                                            <span className={`px-2 py-0.5 rounded-sm text-[10px] font-bold uppercase ${task.status === 'DONE' ? 'bg-[#E6F4EC] text-[#1F6B4A]' : 'bg-[#EAEDFB] text-[#3B54D6]'}`}>
-                                                {task.status}
+                                        <div className="flex items-center justify-between gap-2">
+                                            <span className="flex flex-wrap items-center gap-1">
+                                                <span className={`px-2 py-0.5 rounded-sm text-[10px] font-bold uppercase ${task.status === 'DONE' ? 'bg-[#E6F4EC] text-[#1F6B4A]' : 'bg-[#EAEDFB] text-[#3B54D6]'}`}>
+                                                    {task.status}
+                                                </span>
+                                                {task.is_blocked && (
+                                                    <span
+                                                        className="px-1.5 py-0.5 rounded-sm text-[10px] font-bold uppercase bg-[#FBEAE7] text-[#9E3523] border border-[#FFBDAD]"
+                                                        title="This task waits for another task"
+                                                    >
+                                                        Blocked
+                                                    </span>
+                                                )}
+                                                {task.dependents_details?.length > 0 && (
+                                                    <span
+                                                        className="px-1.5 py-0.5 rounded-sm text-[10px] font-bold uppercase bg-[#FFF4E5] text-[#8A6218] border border-[#F0D8A8]"
+                                                        title="Other tasks wait for this task"
+                                                    >
+                                                        Blocks {task.dependents_details.length}
+                                                    </span>
+                                                )}
                                             </span>
                                             {(() => {
                                                 const cardAssignees = (task.assignees_details && task.assignees_details.length > 0)

@@ -91,6 +91,22 @@ const TaskRow = ({ row }) => {
                     }`}>
                         {task.title}
                     </span>
+                    {task.is_blocked && (
+                        <span
+                            className="px-1.5 py-0.5 rounded bg-[#FBEAE7] text-[#9E3523] border border-[#FFBDAD] text-[10px] font-bold uppercase shrink-0"
+                            title="This task waits for another task"
+                        >
+                            Blocked
+                        </span>
+                    )}
+                    {task.dependents_details?.length > 0 && (
+                        <span
+                            className="px-1.5 py-0.5 rounded bg-[#FFF4E5] text-[#8A6218] border border-[#F0D8A8] text-[10px] font-bold uppercase shrink-0"
+                            title="Other tasks wait for this task"
+                        >
+                            Blocks {task.dependents_details.length}
+                        </span>
+                    )}
                 </div>
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
                     <span className="text-[11px] text-[#697180] truncate">

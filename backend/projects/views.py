@@ -1746,9 +1746,22 @@ class TaskViewSet(viewsets.ModelViewSet):
             except (TypeError, ValueError):
                 source = None
             if source is not None:
-                qs = qs.exclude(pk=source.pk).exclude(
-                    pk__in=source.dependencies.values_list('pk', flat=True),
+                # Hide the source itself, its current dependencies and every task
+                # that already waits on the source, because each one would close a loop.
+                through = Task.dependencies.through
+                blocked_ids = {source.pk} | set(
+                    source.dependencies.values_list('pk', flat=True)
                 )
+                pending = [source.pk]
+                while pending:
+                    current = pending.pop()
+                    for dependent_id in through.objects.filter(
+                        to_task_id=current,
+                    ).values_list('from_task_id', flat=True):
+                        if dependent_id not in blocked_ids:
+                            blocked_ids.add(dependent_id)
+                            pending.append(dependent_id)
+                qs = qs.exclude(pk__in=blocked_ids)
 
         if search:
             qs = qs.filter(

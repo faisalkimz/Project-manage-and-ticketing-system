@@ -75,6 +75,22 @@ export function ListView({ showToast, confirm, tasks, setSelectedTask, sprints, 
                                                     <div className="flex items-center gap-3 min-w-0">
                                                         {getIssueTypeIcon(task.issue_type)}
                                                         <span className={`text-xs truncate group-hover/item:text-[#3B54D6] transition-colors ${task.status === 'DONE' ? 'line-through text-[#697180]' : 'text-[#1B1F27]'}`}>{task.title}</span>
+                                                        {task.is_blocked && (
+                                                            <span
+                                                                className="px-1.5 py-0.5 rounded-sm text-[9px] font-bold uppercase bg-[#FBEAE7] text-[#9E3523] border border-[#FFBDAD] shrink-0"
+                                                                title="This task waits for another task"
+                                                            >
+                                                                Blocked
+                                                            </span>
+                                                        )}
+                                                        {task.dependents_details?.length > 0 && (
+                                                            <span
+                                                                className="px-1.5 py-0.5 rounded-sm text-[9px] font-bold uppercase bg-[#FFF4E5] text-[#8A6218] border border-[#F0D8A8] shrink-0"
+                                                                title="Other tasks wait for this task"
+                                                            >
+                                                                Blocks {task.dependents_details.length}
+                                                            </span>
+                                                        )}
                                                     </div>
                                                     <div className="flex items-center gap-3 shrink-0" onClick={e => e.stopPropagation()}>
                                                         <select
@@ -129,6 +145,22 @@ export function ListView({ showToast, confirm, tasks, setSelectedTask, sprints, 
                                                 <div className="flex items-center gap-3 min-w-0">
                                                     {getIssueTypeIcon(task.issue_type)}
                                                     <span className="text-xs text-[#1B1F27] truncate group-hover/item:text-[#3B54D6] transition-colors">{task.title}</span>
+                                                    {task.is_blocked && (
+                                                        <span
+                                                            className="px-1.5 py-0.5 rounded-sm text-[9px] font-bold uppercase bg-[#FBEAE7] text-[#9E3523] border border-[#FFBDAD] shrink-0"
+                                                            title="This task waits for another task"
+                                                        >
+                                                            Blocked
+                                                        </span>
+                                                    )}
+                                                    {task.dependents_details?.length > 0 && (
+                                                        <span
+                                                            className="px-1.5 py-0.5 rounded-sm text-[9px] font-bold uppercase bg-[#FFF4E5] text-[#8A6218] border border-[#F0D8A8] shrink-0"
+                                                            title="Other tasks wait for this task"
+                                                        >
+                                                            Blocks {task.dependents_details.length}
+                                                        </span>
+                                                    )}
                                                 </div>
                                                 <div className="flex items-center gap-3 text-[10px] text-[#697180] font-bold shrink-0" onClick={e => e.stopPropagation()}>
                                                     <span className="uppercase">{task.priority}</span>

@@ -168,6 +168,26 @@ class TaskDependencyTests(APITestCase):
         self.assertEqual(loop.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertFalse(external.dependencies.filter(id=self.a.id).exists())
 
+    def test_linkable_hides_tasks_that_would_close_a_loop(self):
+        # A waits on B, and B waits on C. So for C, both A and B would close a loop.
+        self.patch_task(self.a, {'dependencies': [self.b.id]})
+        self.patch_task(self.b, {'dependencies': [self.c.id]})
+
+        res = self.client.get('/api/projects/tasks/linkable/', {'task_id': self.c.id})
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        ids = {row['id'] for row in res.data}
+        self.assertNotIn(self.a.id, ids)
+        self.assertNotIn(self.b.id, ids)
+        self.assertNotIn(self.c.id, ids)
+
+        # For A, B is already a dependency and A itself is hidden. C is a valid
+        # direct link, because A already waits on C through B.
+        res = self.client.get('/api/projects/tasks/linkable/', {'task_id': self.a.id})
+        ids = {row['id'] for row in res.data}
+        self.assertNotIn(self.a.id, ids)
+        self.assertNotIn(self.b.id, ids)
+        self.assertIn(self.c.id, ids)
+
     def test_linkable_searches_all_reachable_projects_and_hides_other_company(self):
         other_project = Project.objects.create(
             name='Other Board', key='OHER', created_by=self.admin,

@@ -47,6 +47,14 @@ const TaskDetailModal = ({ BookmarkPlus, Check, CheckSquare, Clock, Copy, Flag, 
                                                     Blocked
                                                 </span>
                                             )}
+                                            {selectedTask.dependents_details?.length > 0 && (
+                                                <span
+                                                    className="px-1.5 py-0.5 bg-[#FFF4E5] text-[#8A6218] border border-[#F0D8A8] rounded text-[10px] font-bold uppercase"
+                                                    title="Other tasks wait for this task"
+                                                >
+                                                    Blocks {selectedTask.dependents_details.length}
+                                                </span>
+                                            )}
                                             <div className="h-4 w-px bg-[#E3E6EB] mx-1" />
                                             <div className="flex items-center gap-1 bg-[#EEF0F4] hover:bg-[#E3E6EB] rounded px-2 py-0.5 cursor-pointer transition-colors group" title="Story Points">
                                                 <TrendingUp size={12} className="text-[#697180]" />

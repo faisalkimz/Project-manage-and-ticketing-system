@@ -223,6 +223,27 @@ export function BoardView({ navigate, project, setSelectedTask, isAddingCard, se
 
                                                             <p className="text-sm text-[#1B1F27] leading-snug">{task.title}</p>
 
+                                                            {(task.is_blocked || task.dependents_details?.length > 0) && (
+                                                                <div className="flex flex-wrap items-center gap-1">
+                                                                    {task.is_blocked && (
+                                                                        <span
+                                                                            className="inline-flex items-center text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#FBEAE7] text-[#9E3523] border border-[#FFBDAD]"
+                                                                            title="This task waits for another task"
+                                                                        >
+                                                                            Blocked
+                                                                        </span>
+                                                                    )}
+                                                                    {task.dependents_details?.length > 0 && (
+                                                                        <span
+                                                                            className="inline-flex items-center text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#FFF4E5] text-[#8A6218] border border-[#F0D8A8]"
+                                                                            title="Other tasks wait for this task"
+                                                                        >
+                                                                            Blocks {task.dependents_details.length}
+                                                                        </span>
+                                                                    )}
+                                                                </div>
+                                                            )}
+
                                                             <div className="flex items-center justify-between mt-1">
                                                                 <div className="flex items-center gap-2">
                                                                     {getIssueTypeIcon(task.issue_type)}
