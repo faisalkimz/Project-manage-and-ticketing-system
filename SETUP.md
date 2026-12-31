@@ -126,6 +126,8 @@ cd backend
 python manage.py collectstatic --no-input
 ```
 
+With `DEBUG=False`, these security settings turn on by default: `SECURE_SSL_REDIRECT`, `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`, HSTS for one year and `SECURE_PROXY_SSL_HEADER` (`X-Forwarded-Proto`). Put the app behind an HTTPS proxy. When TLS ends at the proxy, set `TRUST_X_FORWARDED_PROTO=True` in `backend/.env` so Django reads the forwarded scheme. Set `SECURE_SSL_REDIRECT=False` or the cookie flags to `False` only when the proxy already forces HTTPS. Run `python manage.py check --deploy` to confirm there are no HTTPS warnings. The HSTS preload warning is optional; set `SECURE_HSTS_PRELOAD=True` only when you plan to submit the domain to the browser preload list. Email warnings stay until SMTP credentials are set.
+
 ### Frontend
 ```powershell
 cd frontend
