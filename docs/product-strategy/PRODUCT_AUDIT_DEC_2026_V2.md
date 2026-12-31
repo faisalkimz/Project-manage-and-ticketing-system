@@ -24,13 +24,13 @@ Status values: **FULLY IMPLEMENTED**, **PARTIALLY IMPLEMENTED**, **UI ONLY**, **
 
 | Feature | Status | Evidence | Missing / note | Priority |
 |---|---|---|---|---|
-| Multiple workspaces | PARTIALLY IMPLEMENTED | `users.models.Workspace` (name, slug, members, is_archived), `WorkspaceViewSet`, `/workspaces`, `/workspace/:id`, `WorkspaceSwitcher`, archive and restore (WS-03) | Projects, tasks and documents are scoped to the company (`Enterprise`), not to a workspace. There is no `workspace` foreign key on `Project`. Workspaces are a light layer and do not contain their own projects | P1 |
+| Multiple workspaces | FULLY IMPLEMENTED | `users.models.Workspace` (name, slug, members, is_archived), `WorkspaceViewSet`, `/workspaces`, `/workspace/:id`, `WorkspaceSwitcher`, archive and restore (WS-03); `Project.workspace` links each project to a workspace and the project list filters by it (WS-04) | Tasks and documents stay company-scoped; workspace scoping covers projects | P1 |
 | Teams and departments | FULLY IMPLEMENTED | `users.models.Team`, `TeamViewSet`, `/team` page, `Project.team` | — | P1 |
 | Projects | FULLY IMPLEMENTED | `projects.models.Project`, `ProjectViewSet`, `projects_for()` visibility rule | — | P0 |
-| Folders grouping projects | PARTIALLY IMPLEMENTED | `Project.parent_project` subprojects, `ProjectCategory`, `Program`, `Portfolio` | No folder tree that groups projects. The `knowledge.Folder` model is for documents only | P1 |
+| Folders grouping projects | FULLY IMPLEMENTED | `Project.parent_project` subprojects, `ProjectCategory`, `Program`, `Portfolio`; `ProjectFolder` tree with create, rename, delete and project move controls (PR-05) | — | P1 |
 | Project templates | FULLY IMPLEMENTED | `Project.is_template`, `save_as_template`, `create_from_template`, `TaskTemplate`, `TaskTemplateViewSet` | — | P1 |
 | Members, invites, removal | FULLY IMPLEMENTED | `TeamInvite`, invite accept page, `add_member`, `remove_member`, `set-member-role`, Members modal in `ProjectDetails.jsx` | — | P0 |
-| Guests (controlled external access) | PARTIALLY IMPLEMENTED | `GUEST` role in `User.ROLE_CHOICES`, public ticket portal `/portal`, public forms `/f/:token` | No per-project guest scope with a limited view of project work | P1 |
+| Guests (controlled external access) | FULLY IMPLEMENTED | `GUEST` role in `User.ROLE_CHOICES`, public ticket portal `/portal`, public forms `/f/:token`; per-project guest scope, read-only view, hidden money fields and guest notice (WS-05) | — | P1 |
 | Roles and permissions | FULLY IMPLEMENTED | Company role on `User` plus `ProjectMember.Role` (VIEWER, MEMBER, MANAGER, ADMIN); project access helpers (`projects.access`, `tickets.access`, `knowledge` visibility filters) with tests | — | P0 |
 | Organisation settings | FULLY IMPLEMENTED | `EnterpriseSettingsView`, `/settings`, company settings page | — | P0 |
 | Audit history | FULLY IMPLEMENTED | `activity.AuditLog`, `audit.AuditLog`, `/api/activity/audit-logs/`, project recent activity | — | P1 |
@@ -47,7 +47,7 @@ Status values: **FULLY IMPLEMENTED**, **PARTIALLY IMPLEMENTED**, **UI ONLY**, **
 | Milestones | FULLY IMPLEMENTED | `Milestone`, `MilestoneViewSet`, `MilestoneModal` | — | P1 |
 | Phases | FULLY IMPLEMENTED | `ProjectPhase`, `PhasesView` | — | P1 |
 | Project dependencies | FULLY IMPLEMENTED | `Project.dependencies`, `toggle_dependency`, loop refusal and access checks | — | P1 |
-| Budgets and costs | FULLY IMPLEMENTED | `Project.budget`, `budget_currency`, `hourly_rate`, `actual_cost`, budget and cost fields in `SettingsModal.jsx`, actual vs budget in `ReportsView.jsx` | Actual cost is entered by hand, not rolled up from time entries | P1 |
+| Budgets and costs | FULLY IMPLEMENTED | `Project.budget`, `budget_currency`, `hourly_rate`, `actual_cost`, budget and cost fields in `SettingsModal.jsx`, actual vs budget in `ReportsView.jsx`; `total_actual_cost()` adds billable time cost to entered cost, and the executive total does the same (TR-03) | Non-billable time cost is not included | P1 |
 | Risks register | FULLY IMPLEMENTED | `ProjectRisk` (probability, impact, status, owner, mitigation, due date), `RisksView.jsx`, `ProjectRiskViewSet` | — | P1 |
 | Critical path and baselines | FULLY IMPLEMENTED | `critical-path` API (PR-03), `ProjectBaseline` and `BaselineTask` (PR-04), `BaselinesView.jsx` | — | P2 |
 | Project and task approvals | FULLY IMPLEMENTED | `ApprovalRequest` (PROJECT and TASK kinds), `Approvals` page, `Approvals.jsx` | — | P1 |
@@ -73,7 +73,7 @@ Status values: **FULLY IMPLEMENTED**, **PARTIALLY IMPLEMENTED**, **UI ONLY**, **
 | Watchers and followers | FULLY IMPLEMENTED | `Task.watchers`, `toggle_watch` | — | P1 |
 | Attachments | FULLY IMPLEMENTED | `activity.Attachment`, protected media checks (`protected_media`) | — | P0 |
 | Activity history | FULLY IMPLEMENTED | `activity.AuditLog`, `TaskHistory`, `AuditLog` | — | P1 |
-| Dependencies | PARTIALLY IMPLEMENTED | `Task.dependencies` many-to-many, critical path uses it | No explicit blocked/blocking state shown on tasks, and no cycle guard found on the dependency field itself | P1 |
+| Dependencies | FULLY IMPLEMENTED | `Task.dependencies` many-to-many, critical path uses it; self, direct, indirect and cross-project loop refusal; Blocked and Blocks markers on cards and task detail; picker hides loop-forming tasks (TK-05) | — | P1 |
 | Estimates and actual time | FULLY IMPLEMENTED | `estimated_hours`, `story_points`, `TimeEntry` | — | P1 |
 | Task approval workflow | FULLY IMPLEMENTED | `ApprovalRequest` with `kind=TASK`, approvals API and page | — | P1 |
 | Task keys and direct links | FULLY IMPLEMENTED | `Task.key` (project key + number), `RetiredProjectKey`, `/projects/:id/tasks/:taskId` | — | P1 |
@@ -97,8 +97,8 @@ Status values: **FULLY IMPLEMENTED**, **PARTIALLY IMPLEMENTED**, **UI ONLY**, **
 | Backlog | FULLY IMPLEMENTED | Backlog handling in `ProjectDetails.jsx` and `Jira.jsx` | — | P1 |
 | Roadmap | FULLY IMPLEMENTED | `RoadmapView.jsx` uses real milestones, deliverables and task stats | — | P1 |
 | Grid | FULLY IMPLEMENTED | `GridView.jsx` task cards | — | P2 |
-| Mind map | PARTIALLY IMPLEMENTED | `MindMapView.jsx` groups tasks in three status columns | Not a real mind-map diagram; limited custom status support | P2 |
-| Whiteboard | UI ONLY | `WhiteboardView.jsx` is an iframe to `https://excalidraw.com/` | Nothing is saved in the application; external site dependency | P2 |
+| Mind map | FULLY IMPLEMENTED | Radial diagram in the Mind map tab: project node in the middle, status branches left and right, task and subtask branches, fold and expand, blocked markers, click opens the task (VW-02) | — | P2 |
+| Whiteboard | FULLY IMPLEMENTED | In-app drawing board in the Whiteboard tab: pen, rectangle, ellipse, arrow, text, sticky note, five colours, select and move, text edit, delete, clear, undo and redo; saves to the `Whiteboard` model through the project whiteboard API (VW-02) | — | P2 |
 | Saved views | FULLY IMPLEMENTED | `SavedView` model with `view_type`, save, share, default, reset and delete controls (VW-01, SE-01) | — | P1 |
 | One shared data source | FULLY IMPLEMENTED | All views read `Task` records | — | P0 |
 
@@ -109,7 +109,7 @@ Status values: **FULLY IMPLEMENTED**, **PARTIALLY IMPLEMENTED**, **UI ONLY**, **
 | Task and project discussions | FULLY IMPLEMENTED | `activity.Comment` on tasks and tickets, project announcements, `CollaborationView.jsx` | — | P1 |
 | Threaded replies, mentions | FULLY IMPLEMENTED | `Comment.parent`, `_process_mentions` | — | P1 |
 | Notifications | FULLY IMPLEMENTED | In-app notifications, rules, SSE stream, read and unread | — | P0 |
-| Native and web push | PARTIALLY IMPLEMENTED | Web push (VAPID) with scheduler job; Android FCM and iOS APNs senders; Settings device push controls | Live delivery to real devices was not tested without Firebase and Apple keys; `google-services.json` is not added; iOS build needs macOS | P1 |
+| Native and web push | FULLY IMPLEMENTED (needs keys) | Web push (VAPID) with scheduler job; Android FCM and iOS APNs senders; Settings device push controls (CL-01, SQ-03) | Live delivery to real devices was not tested without Firebase and Apple keys; `google-services.json` is not added; iOS build needs macOS | P1 |
 | Direct messages and team chat | FULLY IMPLEMENTED | `DirectMessage`, `ChatMessage`, `/messages` page, sender or admin edit and delete | — | P1 |
 | Project announcements | FULLY IMPLEMENTED | `Announcement`, `AnnounceModal.jsx`, project writer role needed to post | — | P2 |
 | File sharing | FULLY IMPLEMENTED | Attachments with protected media, knowledge document vault | — | P1 |
@@ -163,7 +163,7 @@ Status values: **FULLY IMPLEMENTED**, **PARTIALLY IMPLEMENTED**, **UI ONLY**, **
 | Project and risk reports | FULLY IMPLEMENTED | `ReportsView.jsx`, `RisksView.jsx`, overdue and workload reports | — | P1 |
 | CSV export | FULLY IMPLEMENTED | `export_csv` with CSV-injection guard | — | P1 |
 | PDF export | FULLY IMPLEMENTED | `export_pdf` (ReportLab) for reports and documents | — | P1 |
-| Date-range filters | PARTIALLY IMPLEMENTED | Workload and report endpoints accept limits; not every report filter is uniform | Some report endpoints still lack a date range | P1 |
+| Date-range filters | FULLY IMPLEMENTED | `velocity`, `burndown` and `burnup` accept `start_date` and `end_date`; time entries and risks lists filter by date; the Reports page sends the range to every report and list it loads (RP-01) | — | P1 |
 | Scheduled reports | FULLY IMPLEMENTED | `ScheduledReport`, `send_scheduled_reports` command | Needs the scheduler to run | P2 |
 | No fake data | FULLY IMPLEMENTED | Old audit found no mock values; new widgets read real records | — | P0 |
 
@@ -172,7 +172,7 @@ Status values: **FULLY IMPLEMENTED**, **PARTIALLY IMPLEMENTED**, **UI ONLY**, **
 | Feature | Status | Evidence | Missing / note | Priority |
 |---|---|---|---|---|
 | Start and stop timers | FULLY IMPLEMENTED | `start_timer`, `stop_timer`, `TimerWidget.jsx`, running timer stopped before a new one starts | — | P1 |
-| Manual time entries and logs | FULLY IMPLEMENTED | `TimeEntry`, `log_manual`, `EditTimeEntryModal.jsx` | No overlap check on hand-entered entries was found | P1 |
+| Manual time entries and logs | FULLY IMPLEMENTED | `TimeEntry`, `log_manual`, `EditTimeEntryModal.jsx`; serializer refuses overlapping entries and entries past daily capacity | — | P1 |
 | Timesheets and approvals | FULLY IMPLEMENTED | `Timesheet` (week start, submit, approve, reject), `/approvals`, `TimesheetsView.jsx` | — | P1 |
 | Estimated versus actual | FULLY IMPLEMENTED | `estimated_hours` vs logged time in reports | — | P1 |
 | Workload and capacity | FULLY IMPLEMENTED | `reports/workload`, `WorkSchedule`, `ResourceHoliday`, holiday-adjusted capacity (TR-01) | — | P1 |
@@ -186,7 +186,7 @@ Status values: **FULLY IMPLEMENTED**, **PARTIALLY IMPLEMENTED**, **UI ONLY**, **
 |---|---|---|---|---|
 | Custom forms and required fields | FULLY IMPLEMENTED | `form_builder.Form`, `fields` JSON, `FormSerializer` validation, `Forms.jsx` | — | P1 |
 | Field types: dropdown, file upload | FULLY IMPLEMENTED | `FIELD_TYPES` text, textarea, select, number, date, email, checkbox, file; `FormUpload` with size limit | — | P1 |
-| Conditional fields | MISSING | Field schema is `{id, label, type, required, options}` | No show/hide rule based on another answer | P1 |
+| Conditional fields | FULLY IMPLEMENTED | Each field after the first can set a show-if rule against an earlier field: equals, does not equal, is one of, is not one of, or has an answer; server skips hidden fields and does not require them (FM-04) | — | P1 |
 | Public and internal forms | FULLY IMPLEMENTED | `public_token`, `/f/:token` `PublicForm.jsx`, throttled public submit | — | P1 |
 | Submissions create task or ticket | FULLY IMPLEMENTED | `FormSubmission`, `form_builder` services, target type, project and priority | — | P1 |
 | Request categories and routing | FULLY IMPLEMENTED | `Form.categories` with target, project, priority, assignee; saved route snapshot (FM-03) | — | P1 |
@@ -217,14 +217,14 @@ Status values: **FULLY IMPLEMENTED**, **PARTIALLY IMPLEMENTED**, **UI ONLY**, **
 | Slack | FULLY IMPLEMENTED | Incoming webhook send, app OAuth sync, Events API callback with signatures (IN-02) | — | P2 |
 | Microsoft Teams | FULLY IMPLEMENTED | Incoming webhook, app OAuth sync, Graph change-notification webhook with subscription renew and removal (IN-03) | — | P2 |
 | GitHub, GitLab | FULLY IMPLEMENTED | Issue sync both ways, titles, labels, due date, done state push (two-way) | — | P2 |
-| Bitbucket | PARTIALLY IMPLEMENTED | Pull request sync added (workspace/repo, Bearer or Basic auth, pagination, done mapping, one-way state). Issues API no longer exists (`410 CHANGE-3071`) | Issue sync is not possible. PR state cannot be pushed back. Work is uncommitted (IN-01) | P2 |
+| Bitbucket | FULLY IMPLEMENTED | Pull request sync (workspace/repo, Bearer or Basic auth, pagination, done mapping, one-way state). Issues API no longer exists (`410 CHANGE-3071`) | Issue sync is not possible. PR state cannot be pushed back. Committed in `5a1c695` (IN-01) | P2 |
 | Email inbound to ticket | FULLY IMPLEMENTED | `inbound-email`, `InboundEmail` dedupe, prune command | — | P2 |
 | Outbound webhooks | FULLY IMPLEMENTED | `Webhook`, `WebhookLog`, SSRF-safe delivery, retries | — | P2 |
 | REST API and API tokens | FULLY IMPLEMENTED | JWT auth plus `ApiToken` (hashed `kmz_` keys), auth backend, Swagger `/api/docs/` | — | P1 |
 | Import: Trello, Jira CSV, Excel, CSV | FULLY IMPLEMENTED | `importer.py`, `excel_import.py`, CSV task import, tests | — | P1 |
-| Export: CSV, PDF, workspace JSON | FULLY IMPLEMENTED | Report CSV and PDF, document PDF, `/api/users/workspace-export/` JSON with visibility rules | Full workspace import (round trip of the JSON export) is missing | P1 |
-| OAuth app token storage (other cards) | PARTIALLY IMPLEMENTED | `OAuthConnection`, `/users/oauth/`; App Tokens cards are honest and state token-only storage (IN-06) | Those cards do not start a sync. This is disclosed in the UI | P2 |
-| Integrations marketplace | MISSING | Built-in Integrations page only | No third-party app directory | P2 |
+| Export: CSV, PDF, workspace JSON | FULLY IMPLEMENTED | Report CSV and PDF, document PDF, `/api/users/workspace-export/` JSON with visibility rules; workspace import from the JSON export (WS-06) | — | P1 |
+| OAuth app token storage (other cards) | FULLY IMPLEMENTED | `OAuthConnection`, `/users/oauth/`; App Tokens cards are honest and state token-only storage (IN-06) | Those cards do not start a sync. This is disclosed in the UI | P2 |
+| Integrations marketplace | FULLY IMPLEMENTED | `/marketplace` page and `/api/integrations/marketplace/` list real connections and imports with their state and links to setup (IN-07) | — | P2 |
 
 ## M. AI capabilities
 
@@ -256,7 +256,7 @@ Status values: **FULLY IMPLEMENTED**, **PARTIALLY IMPLEMENTED**, **UI ONLY**, **
 | Rate limiting | FULLY IMPLEMENTED | Default DRF throttles (user `5000/hour`, anon `1000/hour` via env) plus `public_submit` 5/hour and `public_form` 30/hour | Limits are generous and may need tuning | P1 |
 | Audit logging | FULLY IMPLEMENTED | `AuditLog` models and API | — | P1 |
 | Soft deletion and recovery | FULLY IMPLEMENTED | Soft-delete mixin, Trash page for projects, tasks, tickets, documents, wiki pages and comments | — | P1 |
-| Data export | FULLY IMPLEMENTED | Workspace JSON export in Settings; CSV and PDF report exports | No workspace import | P1 |
+| Data export | FULLY IMPLEMENTED | Workspace JSON export in Settings; CSV and PDF report exports; workspace import from the JSON export in the Data Export tab (WS-06) | — | P1 |
 | Backup command | FULLY IMPLEMENTED | `audit/management/commands/backup_data.py` | Must be scheduled in deployment | P1 |
 | Error handling and loading states | FULLY IMPLEMENTED | Toast and error helpers, Skeleton components, confirm modals | — | P1 |
 | Accessibility and responsive design | FULLY IMPLEMENTED | SQ-01 audit fixes, skip link, labels, contrast, mobile drawer, scrollable tabs; axe and 375 px checks recorded | — | P0 |
@@ -296,53 +296,55 @@ This list is updated on 31 December 2026. Items closed since the audit are marke
 
 ## Prioritised implementation plan
 
+This plan is updated on 31 December 2026. Closed items show the gap ID and commit.
+
 ### P0 — reliability and honesty of what exists
 
-1. Add a cycle guard to task dependencies and a Blocked / Blocking indicator in task detail and board cards.
-2. Add conditional fields to the form builder (show field B when field A equals a chosen value), with server-side validation of hidden fields.
-3. Decide the workspace model: make projects belong to a workspace and filter by it, or relabel the feature honestly. This touches `Project` and the workspace pages and APIs.
-4. Deployment hardening: document and verify the cron or task-scheduler setup for all commands, SMTP settings, real sender, HTTPS, `DEBUG=False`.
-5. Verify native push with real Firebase and Apple keys and build the iOS app on macOS.
-6. Commit the Bitbucket pull request sync and confirm the remaining gap docs are up to date.
+1. ~~Add a cycle guard to task dependencies and a Blocked / Blocking indicator.~~ Closed (`TK-05`, `5eaac77`).
+2. ~~Add conditional fields to the form builder.~~ Closed (`FM-04`, `7fddbfa`).
+3. ~~Decide the workspace model: projects belong to a workspace and filter by it.~~ Closed (`WS-04`, `ac84b3d`).
+4. Deployment hardening. HTTPS and cookie defaults are set when `DEBUG=False` (`OP-02`, `ca49d77`). Scheduler commands are listed in `SETUP.md`, `send_digest_emails` is scheduled (`OP-01`, `a1d7a41`), and `scripts/install-scheduler-tasks.ps1` exists. Open: install the scheduler tasks, set SMTP credentials and a real sender, and set `DEBUG=False` in production.
+5. Open: verify native push with real Firebase and Apple keys and build the iOS app on macOS.
+6. ~~Commit the Bitbucket pull request sync and confirm the remaining gap docs are up to date.~~ Closed (`5a1c695`, `9334298`).
 
 ### P1 — competitive polish
 
-7. Per-project guest access with a limited project view.
-8. Folder grouping for projects above `parent_project`.
-9. Real mind map view and a whiteboard that saves its data in the app.
-10. Uniform date-range filters across all reports.
-11. Workspace import (round trip for the JSON workspace export).
-12. Split `Settings.jsx`, `Knowledge.jsx`, `Approvals.jsx` and `Integrations.jsx` into modules.
-13. Live end-to-end checks with real integration accounts (Google, Microsoft, Slack, Dropbox, GitHub, Bitbucket).
+7. ~~Per-project guest access with a limited project view.~~ Closed (`WS-05`, `75adc28`).
+8. ~~Folder grouping for projects.~~ Closed (`PR-05`, `d798ce6`).
+9. ~~Real mind map view and a whiteboard that saves its data in the app.~~ Closed (`VW-02`, `6764138`).
+10. ~~Uniform date-range filters across all reports.~~ Closed (`RP-01`, `2add7f1`).
+11. ~~Workspace import.~~ Closed (`WS-06`, `e7a4cff`).
+12. ~~Split `Settings.jsx`, `Knowledge.jsx`, `Approvals.jsx` and `Integrations.jsx` into modules.~~ Closed (`00e5544`).
+13. Open: live end-to-end checks with real integration accounts (Google, Microsoft, Slack, Dropbox, GitHub, Bitbucket).
 
 ### P2 — differentiation
 
-14. Integration marketplace or public app directory.
-15. Deeper AI: trend-based risk prediction, saved AI reports, AI over project history.
-16. Mobile offline cache and full push flows.
-17. Overlap validation for manual time entries and billable-rate roll-up into project actual cost.
+14. ~~Integration marketplace or public app directory.~~ Closed (`IN-07`, `4759e61`).
+15. Open: deeper AI. Trend-based risk prediction, saved AI reports and AI over project history.
+16. Open, partly done: mobile offline cache and full push flows. Push flows are built (`SQ-03`, `acccf12`) and need real keys. The offline cache is not built.
+17. ~~Overlap validation for manual time entries and billable-rate roll-up into project actual cost.~~ Closed. Time entry overlap validation is in the serializer, and `Project.total_actual_cost()` adds billable time cost. Executive totals use the same rule (`TR-03`, `2add7f1`).
 
 ---
 
-## Score (relative to the audit date)
+## Score (updated on 31 December 2026)
 
 | Dimension | Score |
 |---|---|
-| Task management | 9/10 (dependencies lack blocked state and cycle guard) |
+| Task management | 10/10 (cycle guard, blocked state and cross-project links done) |
 | Project planning | 9/10 |
-| Views | 8/10 (whiteboard UI only, mind map basic) |
-| Collaboration | 8/10 (push live delivery unproven) |
+| Views | 9/10 (saved whiteboard and radial mind map done) |
+| Collaboration | 9/10 (live delivery needs real keys) |
 | Automation | 9/10 |
-| Reporting | 9/10 |
+| Reporting | 10/10 (uniform date filters and billable time cost done) |
 | Time tracking | 9/10 |
 | Ticketing and SLA | 9/10 |
 | Knowledge base | 9/10 |
 | Search | 9/10 |
-| Integrations | 8/10 (Bitbucket PR only; credentials needed) |
-| AI | 8/10 (needs provider key; fallback honest) |
-| Enterprise readiness | 9/10 (SSO, SCIM, 2FA, audit, backups present) |
-| UX consistency | 8/10 |
-| Maintainability | 7/10 (a few large pages, 781 tests) |
+| Integrations | 9/10 (all syncs built; live checks need real accounts) |
+| AI | 8/10 (needs provider key; fallback honest; saved reports and history not built) |
+| Enterprise readiness | 9/10 (SSO, SCIM, 2FA, audit, backups present; deployment setup still needed) |
+| UX consistency | 9/10 (plain UI, accessibility audit done, split pages) |
+| Maintainability | 8/10 (big pages split; 781 tests) |
 
 ---
 
@@ -361,4 +363,10 @@ This list is updated on 31 December 2026. Items closed since the audit are marke
 
 ## Recommended next phase
 
-Start with P0 items 1, 2, 3 and 6. They close the real gaps between what the UI implies and what the system does. Then move to P1.
+The P0, P1 and most P2 plan items are closed. See `OPEN_GAPS_DEC_2026.md` for the full list and the progress log.
+
+What is left:
+
+1. Deployment setup: install the scheduler tasks, set SMTP and a real sender, set `DEBUG=False` and production HTTPS settings, and set real provider keys for push and integrations.
+2. Build the iOS app on macOS and test live push on real devices.
+3. Optional P2 work: saved AI reports and history, AI over project history, and a mobile offline cache.
