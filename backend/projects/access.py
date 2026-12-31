@@ -10,7 +10,7 @@ only thing keeping it private:
 """
 from django.db.models import Q
 
-from users.permissions import TASK_WRITER_ROLES
+from users.permissions import TASK_WRITER_ROLES, is_guest
 from users.utils import user_has_role, user_role_in
 
 from .models import Portfolio, Program, Project, ProjectMember
@@ -24,6 +24,13 @@ def projects_for(user):
     """Return the projects the given user is allowed to read."""
     if user.is_superuser:
         return Project.objects.all()
+
+    if is_guest(user):
+        # A guest only sees the projects shared with them, never company-wide
+        # public or team projects.
+        return Project.objects.filter(
+            Q(members=user) | Q(created_by=user)
+        ).distinct()
 
     from users.directory import people_you_can_reach
 
@@ -132,11 +139,15 @@ def project_role(user, project):
 
 def can_manage_project_members(user, project):
     """Only a project admin or manager may change the member list."""
+    if is_guest(user):
+        return False
     return project_role(user, project) in MANAGER_ROLES
 
 
 def can_write_project_tasks(user, project):
     """A project viewer is read-only; every other role may write tasks."""
+    if is_guest(user):
+        return False
     return project_role(user, project) in WRITER_ROLES
 
 

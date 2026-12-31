@@ -421,6 +421,17 @@ class ProjectSerializer(serializers.ModelSerializer):
             instance.end_date = instance.end_date.date()
             
         rep = super().to_representation(instance)
+        request = self.context.get('request')
+        if request and getattr(request.user, 'is_authenticated', False):
+            from users.permissions import is_guest
+
+            if is_guest(request.user):
+                # Guests see project work, not money fields.
+                for key in (
+                    'budget', 'budget_currency', 'hourly_rate', 'actual_cost',
+                    'time_cost', 'total_actual_cost',
+                ):
+                    rep.pop(key, None)
         return rep
         
     def get_parent_project_details(self, obj):

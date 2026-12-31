@@ -4,6 +4,11 @@ const ProjectHeader = ({ AlertCircle, Kanban, MoreHorizontal, Plus, Share2, Spar
     <>
 <header className="px-4 md:px-6 pt-3 flex flex-col shrink-0 border-b border-[#E3E6EB] bg-white" style={{ borderTop: `3px solid ${project?.background_color || '#3B54D6'}` }}>
                 <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: 'Projects', to: '/projects' }, { label: project.name, to: `/projects/${id}` }, { label: viewMode }]} />
+                {user?.role === 'GUEST' && (
+                    <div className="mb-2 px-3 py-2 rounded border border-[#E3E6EB] bg-[#FBFBFC] text-xs text-[#697180]">
+                        Guest view. You see only projects shared with you, and you cannot change them. Cost and budget data are hidden.
+                    </div>
+                )}
 
                 <div className="flex items-center justify-between pb-4">
                     {/* Left: Project Identity */}
@@ -17,26 +22,30 @@ const ProjectHeader = ({ AlertCircle, Kanban, MoreHorizontal, Plus, Share2, Spar
                                 <button onClick={handleToggleStar} className="p-1 hover:bg-[#EEF0F4] rounded transition-colors">
                                     <Star size={18} className={project.is_starred ? 'fill-amber-400 text-amber-400' : 'text-[#697180]'} />
                                 </button>
-                                <button
-                                    onClick={() => setIsTaskModalOpen(true)}
-                                    className="ml-1 btn btn-primary btn-sm"
-                                >
-                                    <Plus size={13} /> Create
-                                </button>
-                                <button
-                                    onClick={handleOpenAiSuggest}
-                                    className="btn btn-secondary btn-sm"
-                                    title="Draft next-sprint backlog items from the current tasks"
-                                >
-                                    <Sparkles size={13} className="text-[#697180]" /> Plan sprint
-                                </button>
-                                <button
-                                    onClick={handleOpenAiPlan}
-                                    className="btn btn-secondary btn-sm"
-                                    title="Generate a full project plan from the project description"
-                                >
-                                    <Sparkles size={13} className="text-[#697180]" /> AI plan
-                                </button>
+                                {user?.role !== 'GUEST' && (
+                                    <>
+                                        <button
+                                            onClick={() => setIsTaskModalOpen(true)}
+                                            className="ml-1 btn btn-primary btn-sm"
+                                        >
+                                            <Plus size={13} /> Create
+                                        </button>
+                                        <button
+                                            onClick={handleOpenAiSuggest}
+                                            className="btn btn-secondary btn-sm"
+                                            title="Draft next-sprint backlog items from the current tasks"
+                                        >
+                                            <Sparkles size={13} className="text-[#697180]" /> Plan sprint
+                                        </button>
+                                        <button
+                                            onClick={handleOpenAiPlan}
+                                            className="btn btn-secondary btn-sm"
+                                            title="Generate a full project plan from the project description"
+                                        >
+                                            <Sparkles size={13} className="text-[#697180]" /> AI plan
+                                        </button>
+                                    </>
+                                )}
                             </div>
                             <p className="text-[11px] text-[#697180]">Software project</p>
                         </div>
@@ -79,16 +88,20 @@ const ProjectHeader = ({ AlertCircle, Kanban, MoreHorizontal, Plus, Share2, Spar
                                     </div>
                                 )}
                             </div>
-                            <button
-                                onClick={() => setShowMembersModal(true)}
-                                className="w-7 h-7 rounded-full border border-dashed border-[#E3E6EB] flex items-center justify-center text-[#697180] hover:border-[#3B54D6] hover:text-[#3B54D6] transition-colors"
-                            >
-                                <Plus size={14} />
-                            </button>
-                            <div className="h-5 w-px bg-[#E3E6EB] mx-1" />
-                            <button onClick={setShowShareModal} className="btn btn-secondary btn-sm">
-                                <Share2 size={13} /> Share
-                            </button>
+                            {user?.role !== 'GUEST' && (
+                                <>
+                                    <button
+                                        onClick={() => setShowMembersModal(true)}
+                                        className="w-7 h-7 rounded-full border border-dashed border-[#E3E6EB] flex items-center justify-center text-[#697180] hover:border-[#3B54D6] hover:text-[#3B54D6] transition-colors"
+                                    >
+                                        <Plus size={14} />
+                                    </button>
+                                    <div className="h-5 w-px bg-[#E3E6EB] mx-1" />
+                                    <button onClick={setShowShareModal} className="btn btn-secondary btn-sm">
+                                        <Share2 size={13} /> Share
+                                    </button>
+                                </>
+                            )}
                             <button
                                 onClick={handleAnalyzeProjectRisk}
                                 className="btn btn-secondary btn-sm"
@@ -124,8 +137,12 @@ const ProjectHeader = ({ AlertCircle, Kanban, MoreHorizontal, Plus, Share2, Spar
                                         )}
                                         <button onClick={printBoard} className="w-full text-left px-4 py-2 text-sm text-[#1B1F27] hover:bg-[#F6F7F9]">Print</button>
                                         <div className="border-t border-[#E3E6EB] my-1" />
-                                        <button onClick={openSettings} className="w-full text-left px-4 py-2 text-sm text-[#1B1F27] hover:bg-[#F6F7F9]">Board settings</button>
-                                        <button onClick={changeBackground} className="w-full text-left px-4 py-2 text-sm text-[#1B1F27] hover:bg-[#F6F7F9]">Customize background</button>
+                                        {user?.role !== 'GUEST' && (
+                                            <>
+                                                <button onClick={openSettings} className="w-full text-left px-4 py-2 text-sm text-[#1B1F27] hover:bg-[#F6F7F9]">Board settings</button>
+                                                <button onClick={changeBackground} className="w-full text-left px-4 py-2 text-sm text-[#1B1F27] hover:bg-[#F6F7F9]">Customize background</button>
+                                            </>
+                                        )}
                                     </div>
                                 )}
                             </div>
@@ -186,9 +203,11 @@ const ProjectHeader = ({ AlertCircle, Kanban, MoreHorizontal, Plus, Share2, Spar
                         </button>
                     </div>
 
-                    <button onClick={openSettings} className="px-2.5 h-9 flex items-center border-b-2 border-transparent text-[13px] font-medium text-[#697180] hover:text-[#1B1F27] shrink-0">
-                        Settings
-                    </button>
+                    {user?.role !== 'GUEST' && (
+                        <button onClick={openSettings} className="px-2.5 h-9 flex items-center border-b-2 border-transparent text-[13px] font-medium text-[#697180] hover:text-[#1B1F27] shrink-0">
+                            Settings
+                        </button>
+                    )}
                 </nav>
             </header>
     </>

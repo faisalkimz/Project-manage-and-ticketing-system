@@ -6,6 +6,8 @@ to a project through an optional `project_task`. Everything that lists tickets
 """
 from django.db.models import Q
 
+from users.permissions import is_guest
+
 
 def tickets_for(user, queryset=None):
     from .models import Ticket
@@ -13,6 +15,17 @@ def tickets_for(user, queryset=None):
     qs = queryset if queryset is not None else Ticket.objects.all()
     if user.is_superuser:
         return qs
+
+    if is_guest(user):
+        # A guest sees only their own tickets and tickets linked to projects
+        # shared with them, never every ticket in the company.
+        from projects.access import projects_for
+
+        return qs.filter(
+            Q(submitted_by=user) |
+            Q(assigned_to=user) |
+            Q(project_task__project__in=projects_for(user))
+        ).distinct()
 
     if getattr(user, 'enterprise', None):
         return qs.filter(

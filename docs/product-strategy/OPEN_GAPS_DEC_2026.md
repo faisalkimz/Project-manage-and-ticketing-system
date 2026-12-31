@@ -49,6 +49,8 @@ Priority values:
 | ID | Feature | Status | Evidence and gap | Priority |
 |---|---|---|---|---|
 | VW-01 | Saved view preferences for boards, lists and tables | Done | Project board, list and table views now have a saved views bar. Users can save the current view and filters, share a view with their company, set a default, reset filters and delete their own views. Saved views restore board grouping, search, priority, type and assignee filters plus table search, status, priority and sort settings, and switch to the saved tab. The saved views API accepts a `view_type` filter and keeps company isolation. | P1 |
+| VW-02 | Real project whiteboard with saved data and a real mind map | Done | The Whiteboard tab now has an in-app drawing board with pen, rectangle, ellipse, arrow, text and sticky note tools, five colours, select and move, text edit, delete, clear, undo and redo. Changes save automatically to the new `Whiteboard` model through `GET/PUT /api/projects/projects/:id/whiteboard/`. Shapes are validated on the server, project viewers get a read-only board, and other companies get 404. The Mind map tab is a radial diagram: the project node sits in the middle, status branches fan out on the left and right, and tasks and subtasks branch from them with curved connectors. Branches fold and expand, blocked tasks are marked, and a click opens the task. | P2 |
+| WS-05 | Per-project guest scope and limited guest view | Done | A guest account now sees only the projects that explicitly list them as a member, not company-wide public or team projects. Guest task lists follow the same project scope, and guest ticket lists show only tickets the guest submitted, is assigned to, or that link to a shared project. Guests stay read-only even when they hold a project role such as project admin: project edits, task writes, whiteboard saves and member changes return 403. Project responses hide budget, hourly rate and cost fields from guests. The project header shows a guest view notice and hides write, share, member and settings controls. | P1 |
 
 ## E. Collaboration
 
@@ -96,6 +98,7 @@ Priority values:
 | FM-01 | Form assignment and routing rules | Done | Forms now have a default assignee for new tasks and tickets. Request categories can route to their own assignee along with target, project and priority. The selected assignee is saved in the submission route snapshot, so pending approvals keep it after form edits. Assignees must be active users in the form owner's company. The form builder has assignee selectors, form cards show the assignee, and public form links do not reveal internal assignees. | P0 |
 | FM-02 | Approval step for form submissions | Done | Forms can require approval before creating a task or ticket. Public submissions wait as pending without creating work. Form owners, company managers and admins can approve or reject pending submissions from Approvals or the form submissions list, with a decision note. Approval creates and links the task or ticket, rejects create no work, and submitters cannot decide their own submission. | P1 |
 | FM-03 | Form request categories and routing | Done | Forms can define optional request categories. Each category sets a task or ticket target, task project and priority. Submitters pick a category on the public form, and each submission routes to that category's target, project and priority. Pending submissions save the chosen route at submit time, so later form edits do not change it. Forms without categories keep the existing route. Company project access checks apply to task categories. | P1 |
+| FM-04 | Conditional form fields | Done | Already implemented in commit `7fddbfa`. Each field after the first can set a show-if rule against an earlier field: equals, does not equal, is one of, is not one of, or has an answer. The form builder has the rule controls, the public form shows and hides fields as answers change, and the server skips hidden fields and does not require them. | P1 |
 
 ## K. Search, filtering and navigation
 
@@ -174,6 +177,8 @@ Priority values:
 - [x] SE-04 Quick task creation
 - [x] AI-04 Clear AI fallback mode
 - [x] SQ-02 Security verification
+- [x] WS-05 Per-project guest scope
+- [x] FM-04 Conditional form fields
 
 ### P2 later
 - [x] WS-03 Workspace archive and recovery
@@ -182,6 +187,7 @@ Priority values:
 - [x] TK-04 Cross-project task relationships
 - [x] TK-05 Task dependency loop guard and Blocked / Blocking markers
 - [x] CL-02 Clearer communication channels
+- [x] VW-02 Real project whiteboard with saved data and a real mind map
 - [x] KN-04 Collaborative document editing
 - [x] SE-05 Breadcrumbs
 - [x] IN-01 Bitbucket Cloud pull request sync (issues API removed)
@@ -254,3 +260,5 @@ Add one line for each feature when it is finished. Include the commit and the ch
 | 2026-12-30 | IN-01 | Added Bitbucket Cloud pull request sync into project tasks with Bearer or Basic auth, pagination, done mapping for merged, declined and superseded pull requests, one-way state, Bitbucket option in Code Sync & Import and workspace/repo validation | 5a1c695 | Backend integrations tests pass, frontend build passes |
 | 2026-12-30 | WS-04 | Added Project.workspace with a migration that assigns existing projects, workspace validation on create and update, workspace filter on the project list, workspace selector and scope label on Projects, project list and count on the workspace page | ac84b3d | Workspace scope tests, projects, users and integrations tests pass, frontend build passes |
 | 2026-12-30 | TK-05 | Added Blocked and Blocks markers on board, grid, list, My Tasks cards and task detail, and hid loop-forming tasks in the dependency picker | 5eaac77 | Task dependency tests pass, frontend build passes |
+| 2026-12-30 | VW-02 | Replaced the external whiteboard frame with an in-app drawing board that saves shapes per project, and changed the mind map into a radial status and subtask tree with fold, blocked markers and task links | 6764138 | Whiteboard tests pass, projects, tickets and form tests pass, frontend build passes |
+| 2026-12-31 | WS-05 | Scoped guest project and ticket access to shared projects, kept guests read-only with elevated project roles, hid project money fields and added a guest view notice with hidden write controls | uncommitted | Guest scope tests pass, projects, tickets and form tests pass, frontend build passes |
