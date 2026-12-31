@@ -130,6 +130,8 @@ Priority values:
 | AI-02 | AI meeting action-item extraction | Done | Added `/api/ai/meeting-action-items/` to extract action items with owner, priority and due date from a meeting note or supplied notes, using live AI when configured and built-in rules otherwise. Meeting cards have an Extract actions action that opens a preview and adds selected items to the meeting's action items. Meeting access and company isolation are checked, and tests cover fallback extraction, empty notes, hidden meetings and live AI normalization. | P2 |
 | AI-03 | AI automation rule suggestions | Done | Added `/api/ai/automation-suggestions/` to turn a plain-English workflow request into reviewable rule suggestions with target, trigger, conditions and actions, using live AI when configured and built-in rules otherwise. The Automation page has an AI rule suggestions panel that lists suggestions and opens a selected one in the rule form for review and save. Tests cover fallback suggestions, multiple actions, save compatibility, prompt checks and live AI normalization. | P2 |
 | AI-04 | Clear fallback mode when no AI key is set | Done | Added `/api/ai/status/` to report whether a live AI provider is configured. The AI assistant page shows a rule-based mode badge and an amber notice when no AI key is set. The top bar shows an `AI off · rule-based` badge that links to the assistant page. Answer labels also say when built-in rules were used. | P1 |
+| AI-05 | Saved AI reports and answer history | Done | Added the `AIReport` model and `/api/ai/reports/` endpoints. Users can save answers from the AI assistant and risk reviews from the risk modal, list their saved reports, share one with their company, or delete it. Only the owner can edit or delete a report, and a user only sees their own reports plus shared reports from their company. The AI assistant page shows Recent questions from the caller's own `AIRequestLog` rows. | P2 |
+| AI-06 | AI over project history and risk trends | Done | Added `ai_assistant/trends.py`, which builds four weekly buckets of created and completed tasks, overdue and due-soon counts, open and high risks, and a direction (IMPROVING, WORSENING, STABLE, UNKNOWN) with reasons. The risk review adds this trend to the AI prompt and to the built-in rules: a worsening trend raises the risk level and lowers the score, and an improving trend adds a note. The risk modal shows each week, the direction label and the reasons. | P2 |
 
 ## N. Security, quality and administration
 
@@ -150,6 +152,8 @@ Priority values:
 | IN-07 | App directory | Done | `/marketplace` page and `/api/integrations/marketplace/` list the real connections and imports with their state for the caller's company: connected, not connected, ready to use or needs server setup. Each card links to the real setup page. | P2 |
 | TR-03 | Billable time cost in executive totals | Done | Executive dashboard `total_actual_cost` now adds billable time cost to entered cost, using the same rule as the project total. | P2 |
 | UX-01 | Plain UI instead of AI-style visuals | Done | Removed every gradient and star AI icon from the frontend. AI panels and buttons use the normal palette and plain labels. Removed the fake Try Atlas promo card. | P2 |
+| SQ-04 | Mobile offline cache | Done | The service worker (`frontend/public/sw.js`) saves the app shell, static assets and successful GET API responses. Page loads and API reads use the network first, then the saved copy when the device is offline. Auth paths (login, register, tokens, password, 2FA, SSO, OAuth) are never cached. The worker is registered only in production builds, so the native Capacitor app gets it. An offline banner shows when the device has no network. Sign-out and a 401 session end clear the saved API data. The cache names are versioned, and old caches are removed on activate. | P2 |
+| SQ-04 | Mobile offline cache | Done | The service worker (`frontend/public/sw.js`) now saves the app shell, static assets and successful GET API responses. Page loads and API reads use the network first, then the saved copy when the device is offline. Auth paths (login, register, tokens, password, 2FA, SSO, OAuth) are never cached. The worker is registered only in production builds, so the native Capacitor app gets it. An offline banner shows when the device has no network. Sign-out and a 401 session end clear the saved API data. The worker cache name is versioned, and old caches are removed on activate. | P2 |
 
 ---
 
@@ -212,7 +216,10 @@ Priority values:
 - [x] AI-01 AI project plan generator
 - [x] AI-02 AI meeting action items
 - [x] AI-03 AI automation rule suggestions
+- [x] AI-05 Saved AI reports and answer history
+- [x] AI-06 AI over project history and risk trends
 - [x] SQ-03 Native mobile app
+- [x] SQ-04 Mobile offline cache
 
 ---
 
@@ -286,3 +293,6 @@ Add one line for each feature when it is finished. Include the commit and the ch
 | 2026-12-31 | IN-07 | Added the app directory API and page with real connection states and sidebar link | 4759e61 | Marketplace tests pass, frontend build passes |
 | 2026-12-31 | TR-03 | Added billable time cost to the executive dashboard total actual cost | 2add7f1 | Executive cost tests pass |
 | 2026-12-31 | UX-02 | Split `Settings.jsx`, `Knowledge.jsx`, `Approvals.jsx` and `Integrations.jsx` into modules and fixed runtime errors found in browser checks | 00e5544 | Frontend build passes, browser check of all split page tabs and modals done |
+| 2026-12-31 | AI-05 | Added saved AI reports with company sharing and owner-only edits, plus answer history and a save control in the AI assistant and risk modal | dbb1528 | ai_assistant tests pass (38), frontend build passes |
+| 2026-12-31 | AI-06 | Added weekly project history trends and worsening/improving risk level shifts to the risk review, shown in the risk modal | dbb1528 | ai_assistant tests pass (38), frontend build passes |
+| 2026-12-31 | SQ-04 | Added offline cache for the app shell, static assets and GET API responses in the service worker, with an offline banner and cache clear on sign-out | dbb1528 | Service worker syntax check passes, frontend build passes; live offline test not run |

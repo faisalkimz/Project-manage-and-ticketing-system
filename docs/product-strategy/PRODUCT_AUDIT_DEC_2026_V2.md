@@ -237,7 +237,9 @@ Status values: **FULLY IMPLEMENTED**, **PARTIALLY IMPLEMENTED**, **UI ONLY**, **
 | Risk, workload, automation suggestions | FULLY IMPLEMENTED | `analyze-risk/`, `balance-workload/`, `automation-suggestions/` and UI (AI-03) | — | P2 |
 | Natural-language workspace questions | FULLY IMPLEMENTED | `workspace/ask/` (`WorkspaceQuestionView`) over accessible workspace data | — | P2 |
 | Confirmation for record changes | FULLY IMPLEMENTED | `AIProposedAction` model and `actions` endpoints; UI previews before apply | — | P1 |
-| Prompt templates and logs | FULLY IMPLEMENTED | `AIPromptTemplate`, `AIRequestLog` with token counts | — | P2 |
+| Prompt templates and logs | FULLY IMPLEMENTED | `AIPromptTemplate`, `AIRequestLog` with token counts, and answer history on the AI assistant page (`mine=1`, `request_type=QA`) | — | P2 |
+| Saved AI reports | FULLY IMPLEMENTED | `AIReport` model, `/api/ai/reports/` with company sharing and owner-only edits, Save report on answers and risk reviews, Saved reports list (AI-05) | — | P2 |
+| AI over project history and risk trends | FULLY IMPLEMENTED | `ai_assistant/trends.py` builds four weekly created/completed buckets, overdue and due-soon tasks, open and high risks, and a direction (IMPROVING, WORSENING, STABLE, UNKNOWN); risk level and score shift with the trend and the risk modal shows the weeks and reasons (AI-06) | — | P2 |
 
 ## N. Security, administration and reliability
 
@@ -260,7 +262,7 @@ Status values: **FULLY IMPLEMENTED**, **PARTIALLY IMPLEMENTED**, **UI ONLY**, **
 | Backup command | FULLY IMPLEMENTED | `audit/management/commands/backup_data.py` | Must be scheduled in deployment | P1 |
 | Error handling and loading states | FULLY IMPLEMENTED | Toast and error helpers, Skeleton components, confirm modals | — | P1 |
 | Accessibility and responsive design | FULLY IMPLEMENTED | SQ-01 audit fixes, skip link, labels, contrast, mobile drawer, scrollable tabs; axe and 375 px checks recorded | — | P0 |
-| Native mobile apps | PARTIALLY IMPLEMENTED | Capacitor Android and iOS projects, deep links, native shell, FCM and APNs push | iOS not built (needs macOS and Xcode); live push to real devices not tested without keys | P2 |
+| Native mobile apps | PARTIALLY IMPLEMENTED | Capacitor Android and iOS projects, deep links, native shell, FCM and APNs push, and an offline cache in the service worker for the app shell and GET API reads (`SQ-04`) | iOS not built (needs macOS and Xcode); live push to real devices not tested without keys | P2 |
 
 ---
 
@@ -288,8 +290,8 @@ This list is updated on 31 December 2026. Items closed since the audit are marke
 6. **Live integrations and native push are wired but not proven with real credentials.** Firebase, Apple, OAuth providers and SMTP need deployment keys. iOS still needs a macOS build.
 7. **Deployment defaults.** Dev uses SQLite. The system check warns about the placeholder sender and console email backend. Scheduler commands (`run_scheduler`, `send_queued_push`, `run_automation_jobs`, `run_due_date_automations`, `run_overdue_automations`, `run_recurring_tasks`, `run_checkins`, `send_scheduled_reports`, `check_sla_breaches`, `send_digest_emails`, `send_queued_mail`, `renew_teams_subscriptions`, `backup_data`) must all be scheduled. `scripts/install-scheduler-tasks.ps1` exists for Windows and the HTTPS and cookie defaults are set when `DEBUG=False` (`OP-02`).
 8. **Closed - large frontend pages.** `Settings.jsx`, `Knowledge.jsx`, `Approvals.jsx` and `Integrations.jsx` are split into module folders beside each page and pass browser checks (`00e5544`). Remaining sizes: `Settings.jsx` 985 lines, `Knowledge.jsx` 806, `Approvals.jsx` 99, `Integrations.jsx` 483.
-9. **Open - mobile offline cache.** The native app has no offline data cache (`SQ-03`, P2).
-10. **Open - deeper AI.** Saved AI reports, answer history and AI over project history are still open (P2).
+9. **Closed - mobile offline cache.** The service worker saves the app shell, static assets and successful GET API responses, serves them when offline, and clears saved API data on sign-out (`SQ-04`).
+10. **Closed - deeper AI.** Saved AI reports with company sharing and owner-only edits, answer history on the AI assistant page (`AI-05`), and weekly project-history trends in the risk review with trend-based risk level shifts (`AI-06`).
 11. **Closed - Bitbucket change.** The Bitbucket pull request sync is committed (`5a1c695`).
 
 ---
@@ -320,8 +322,8 @@ This plan is updated on 31 December 2026. Closed items show the gap ID and commi
 ### P2 — differentiation
 
 14. ~~Integration marketplace or public app directory.~~ Closed (`IN-07`, `4759e61`).
-15. Open: deeper AI. Trend-based risk prediction, saved AI reports and AI over project history.
-16. Open, partly done: mobile offline cache and full push flows. Push flows are built (`SQ-03`, `acccf12`) and need real keys. The offline cache is not built.
+15. ~~Deeper AI: trend-based risk prediction, saved AI reports and AI over project history.~~ Closed (`AI-05`, `AI-06`).
+16. ~~Mobile offline cache.~~ Closed (`SQ-04`). Push flows are built (`SQ-03`, `acccf12`) and still need real keys.
 17. ~~Overlap validation for manual time entries and billable-rate roll-up into project actual cost.~~ Closed. Time entry overlap validation is in the serializer, and `Project.total_actual_cost()` adds billable time cost. Executive totals use the same rule (`TR-03`, `2add7f1`).
 
 ---
@@ -341,10 +343,10 @@ This plan is updated on 31 December 2026. Closed items show the gap ID and commi
 | Knowledge base | 9/10 |
 | Search | 9/10 |
 | Integrations | 9/10 (all syncs built; live checks need real accounts) |
-| AI | 8/10 (needs provider key; fallback honest; saved reports and history not built) |
+| AI | 9/10 (saved reports, history and trend-based risk done; live answers need a provider key) |
 | Enterprise readiness | 9/10 (SSO, SCIM, 2FA, audit, backups present; deployment setup still needed) |
 | UX consistency | 9/10 (plain UI, accessibility audit done, split pages) |
-| Maintainability | 8/10 (big pages split; 781 tests) |
+| Maintainability | 8/10 (big pages split; 790 tests) |
 
 ---
 
@@ -363,10 +365,10 @@ This plan is updated on 31 December 2026. Closed items show the gap ID and commi
 
 ## Recommended next phase
 
-The P0, P1 and most P2 plan items are closed. See `OPEN_GAPS_DEC_2026.md` for the full list and the progress log.
+All P0, P1 and P2 plan items are closed. See `OPEN_GAPS_DEC_2026.md` for the full list and the progress log.
 
-What is left:
+What is left is deployment work, not code:
 
-1. Deployment setup: install the scheduler tasks, set SMTP and a real sender, set `DEBUG=False` and production HTTPS settings, and set real provider keys for push and integrations.
+1. Install the scheduler tasks, set SMTP and a real sender, set `DEBUG=False` and production HTTPS settings, and set real provider keys for push and integrations.
 2. Build the iOS app on macOS and test live push on real devices.
-3. Optional P2 work: saved AI reports and history, AI over project history, and a mobile offline cache.
+3. Run one offline check on a real device: open the app online, turn off the network, and confirm saved pages and data show.
