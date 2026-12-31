@@ -671,3 +671,14 @@ class DropboxFolderViewSet(
         if connection_id:
             qs = qs.filter(connection_id=connection_id)
         return qs
+
+
+class MarketplaceView(APIView):
+    """App directory built from real connections and server settings."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        from .marketplace import build_marketplace
+
+        return Response(build_marketplace(request.user))

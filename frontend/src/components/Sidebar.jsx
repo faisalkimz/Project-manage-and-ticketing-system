@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import {
     Home, Inbox, Briefcase, Layers, MessageSquare, Activity, BarChart, Users,
     PieChart, BookOpen, MessagesSquare, Zap, Cpu, Clock, Settings, Star,
-    Menu, X, LogOut, Search, LayoutDashboard, ChevronRight, ClipboardList, Sparkles, CheckSquare,
+    Menu, X, LogOut, Search, LayoutDashboard, ChevronRight, ClipboardList, CheckSquare,
     CalendarClock, Trash2, Building2
 } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
@@ -82,13 +82,14 @@ const Sidebar = ({ isOpen, onClose, isMobile, onOpenSearch }) => {
                 { name: 'Workspaces', path: '/workspaces', icon: Building2 },
                 { name: 'Workspace settings', path: '/workspaces/settings', icon: Settings },
                 { name: 'Team', path: '/team', icon: Users, roles: ['ADMIN', 'DEVELOPER', 'PROJECT_MANAGER'] },
-                { name: 'AI Assistant', path: '/assistant', icon: Sparkles },
+                { name: 'AI Assistant', path: '/assistant', icon: MessageSquare },
                 { name: 'Meetings & Check-ins', path: '/meetings', icon: CalendarClock },
                 { name: 'Messages', path: '/messages', icon: MessagesSquare },
                 { name: 'Knowledge', path: '/knowledge', icon: BookOpen },
                 { name: 'Automation', path: '/automation', icon: Zap },
                 { name: 'Forms', path: '/forms', icon: ClipboardList },
                 { name: 'Integrations', path: '/integrations', icon: Cpu },
+                { name: 'App directory', path: '/marketplace', icon: Layers },
                 { name: 'Jira import', path: '/jira', icon: Layers },
                 { name: 'Trash', path: '/trash', icon: Trash2 },
             ],

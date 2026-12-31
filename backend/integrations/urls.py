@@ -4,7 +4,8 @@ from rest_framework.routers import DefaultRouter
 from .views import (
     CalendarConnectionViewSet, DropboxConnectionViewSet,
     DropboxFolderViewSet, GoogleDriveConnectionViewSet,
-    GoogleDriveFolderViewSet, ImportJobViewSet, RepositoryConnectionViewSet,
+    GoogleDriveFolderViewSet, ImportJobViewSet, MarketplaceView,
+    RepositoryConnectionViewSet,
     SlackChannelViewSet, SlackConnectionViewSet, SlackEventsWebhookView,
     TeamsChannelViewSet, TeamsConnectionViewSet, TeamsEventsWebhookView,
 )
@@ -23,6 +24,7 @@ router.register(r'dropbox/connections', DropboxConnectionViewSet, basename='drop
 router.register(r'dropbox/folders', DropboxFolderViewSet, basename='dropbox-folder')
 
 urlpatterns = [
+    path('marketplace/', MarketplaceView.as_view(), name='marketplace'),
     path('slack/events/', SlackEventsWebhookView.as_view(), name='slack-events'),
     path('teams/events/', TeamsEventsWebhookView.as_view(), name='teams-events'),
 ] + router.urls
