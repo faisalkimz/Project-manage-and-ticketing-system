@@ -26,6 +26,37 @@ class ProjectCategory(models.Model):
     class Meta:
         verbose_name_plural = "Project Categories"
 
+class ProjectFolder(models.Model):
+    """A named folder that groups projects inside one workspace.
+
+    A folder can hold other folders, so a workspace can show a folder tree.
+    Projects keep their own visibility rules; a folder only groups them.
+    """
+    name = models.CharField(max_length=120)
+    parent = models.ForeignKey(
+        'self', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='children',
+    )
+    workspace = models.ForeignKey(
+        'users.Workspace', on_delete=models.CASCADE, null=True, blank=True,
+        related_name='project_folders',
+    )
+    enterprise = models.ForeignKey(
+        'users.Enterprise', on_delete=models.CASCADE, null=True, blank=True,
+        related_name='project_folders',
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='project_folders',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['name', 'id']
+
+    def __str__(self):
+        return self.name
+
 class Portfolio(models.Model):
     name = models.CharField(max_length=255)
     description = models.TextField(blank=True)
@@ -98,6 +129,7 @@ class Project(models.Model):
     
     parent_project = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True, related_name='subprojects')
     category = models.ForeignKey(ProjectCategory, on_delete=models.SET_NULL, null=True, blank=True, related_name='projects')
+    folder = models.ForeignKey(ProjectFolder, on_delete=models.SET_NULL, null=True, blank=True, related_name='projects')
     program = models.ForeignKey(Program, on_delete=models.SET_NULL, null=True, blank=True, related_name='projects')
     portfolio = models.ForeignKey(Portfolio, on_delete=models.SET_NULL, null=True, blank=True, related_name='projects')
     

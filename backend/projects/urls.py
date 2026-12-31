@@ -3,7 +3,7 @@ from rest_framework.routers import DefaultRouter
 from .favourites import FavouritesView
 from .views import (
     ProjectViewSet, TaskViewSet, TaskChecklistItemViewSet, TagViewSet, MilestoneViewSet,
-    ProjectCategoryViewSet, PortfolioViewSet, ProgramViewSet,
+    ProjectCategoryViewSet, ProjectFolderViewSet, PortfolioViewSet, ProgramViewSet,
     ProjectGoalViewSet, DeliverableViewSet, ProjectStatusViewSet,
     SprintViewSet, ReleaseViewSet, SprintRetrospectiveViewSet, SprintCapacityViewSet,
     RemindersViewSet, CustomFieldDefinitionViewSet, TaskTemplateViewSet,
@@ -22,6 +22,7 @@ router.register(r'phases', ProjectPhaseViewSet)
 router.register(r'risks', ProjectRiskViewSet)
 router.register(r'approvals', ApprovalRequestViewSet, basename='project-approvals')
 router.register(r'categories', ProjectCategoryViewSet)
+router.register(r'folders', ProjectFolderViewSet)
 router.register(r'portfolios', PortfolioViewSet)
 router.register(r'programs', ProgramViewSet)
 router.register(r'goals', ProjectGoalViewSet)

@@ -33,6 +33,7 @@ Priority values:
 | PR-02 | Cross-project reporting by portfolio or program | Done | Added `/portfolio-reports` page with portfolio and program scope. Portfolio reports include direct and program projects; program reports cover one program. Added `/api/projects/programs/:id/report/` and portfolio report summary fields. Project settings now link projects to a portfolio or program. | P1 |
 | PR-03 | Critical path planning | Done | Added `/api/projects/projects/:id/critical-path/` with task durations, earliest/latest dates, slack and critical path. Timeline highlights critical tasks, critical dependency arrows and the ordered path. Done tasks in custom done columns are left out. | P2 |
 | PR-04 | Baseline schedules | Done | Added project baseline snapshots and comparison API. The Baselines tab saves a snapshot, lists saved versions, and compares baseline vs current dates, estimates, added tasks and removed tasks with day variance. | P2 |
+| PR-05 | Project folders and folder tree | Done | Added `ProjectFolder` with a parent folder, workspace and company, and a `Project.folder` link. The folders API lists folders per workspace and supports create, rename, move under a parent and delete. It refuses duplicate names, loops in the tree, parents from another workspace and changes from another company. Deleting a folder keeps its projects and moves them to no folder. The project list accepts `?folder=<id>` and `?unfiled=1` filters. The Projects page shows a folder tree with folder filters, create, rename and delete controls, a folder picker on each project card, and a folder field in the new project form. Guests see only folders that hold a project shared with them and cannot change folders. | P1 |
 
 ## C. Task management
 
@@ -179,6 +180,7 @@ Priority values:
 - [x] SQ-02 Security verification
 - [x] WS-05 Per-project guest scope
 - [x] FM-04 Conditional form fields
+- [x] PR-05 Project folders and folder tree
 
 ### P2 later
 - [x] WS-03 Workspace archive and recovery
@@ -262,3 +264,4 @@ Add one line for each feature when it is finished. Include the commit and the ch
 | 2026-12-30 | TK-05 | Added Blocked and Blocks markers on board, grid, list, My Tasks cards and task detail, and hid loop-forming tasks in the dependency picker | 5eaac77 | Task dependency tests pass, frontend build passes |
 | 2026-12-30 | VW-02 | Replaced the external whiteboard frame with an in-app drawing board that saves shapes per project, and changed the mind map into a radial status and subtask tree with fold, blocked markers and task links | 6764138 | Whiteboard tests pass, projects, tickets and form tests pass, frontend build passes |
 | 2026-12-31 | WS-05 | Scoped guest project and ticket access to shared projects, kept guests read-only with elevated project roles, hid project money fields and added a guest view notice with hidden write controls | 75adc28 | Guest scope tests pass, projects, tickets and form tests pass, frontend build passes |
+| 2026-12-31 | PR-05 | Added a project folder model and API with a parent tree, workspace and company checks, duplicate and loop refusal, project folder filters, and a folder tree with create, rename, delete and project move controls on Projects | uncommitted | Folder tests pass, all 221 projects tests pass, frontend build passes |

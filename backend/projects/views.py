@@ -3,7 +3,7 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from users.utils import user_has_role, user_role_in
-from users.permissions import require_project_creator, require_project_editor, require_task_writer
+from users.permissions import is_guest, require_project_creator, require_project_editor, require_task_writer
 from django.utils import timezone
 from django.db.models import Prefetch, Q, F
 from activity.models import AuditLog
@@ -20,7 +20,7 @@ from .access import (
     project_role, projects_for, scoped_to_visible_projects,
 )
 from .models import (
-    Project, Task, TaskChecklistItem, Tag, Milestone, ProjectCategory,
+    Project, Task, TaskChecklistItem, Tag, Milestone, ProjectCategory, ProjectFolder,
     Portfolio, Program, ProjectGoal, Deliverable, ProjectStatus, Sprint, ProjectPhase,
     Release, SprintRetrospective, SprintCapacity, TaskHistory, CustomFieldDefinition,
     Report, TaskTemplate, ScheduledReport, ProjectMember, ProjectRisk,
@@ -30,7 +30,7 @@ from .models import (
 )
 from .serializers import (
     ProjectSerializer, TaskSerializer, TaskChecklistItemSerializer, TagSerializer, MilestoneSerializer,
-    ProjectCategorySerializer, PortfolioSerializer, ProgramSerializer,
+    ProjectCategorySerializer, ProjectFolderSerializer, PortfolioSerializer, ProgramSerializer,
     ProjectGoalSerializer, DeliverableSerializer, ProjectStatusSerializer,
     SprintSerializer, ProjectPhaseSerializer, ReleaseSerializer, SprintRetrospectiveSerializer,
     SprintCapacitySerializer, ReminderSerializer, CustomFieldDefinitionSerializer,
@@ -247,6 +247,99 @@ class ProjectCategoryViewSet(viewsets.ModelViewSet):
         serializer.save()
 
     def perform_destroy(self, instance):
+        self._assert_can_manage(instance)
+        instance.delete()
+
+
+class ProjectFolderViewSet(viewsets.ModelViewSet):
+    """Folder tree that groups projects inside a workspace."""
+
+    queryset = ProjectFolder.objects.all()
+    serializer_class = ProjectFolderSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        qs = enterprise_visible(ProjectFolder.objects.all(), self.request.user)
+        if is_guest(self.request.user):
+            # Guests only see folders that hold a project they can open.
+            qs = qs.filter(projects__in=projects_for(self.request.user)).distinct()
+        workspace_param = (
+            self.request.query_params.get('workspace')
+            or self.request.query_params.get('workspace_id')
+        )
+        if workspace_param not in (None, ''):
+            try:
+                workspace_id = int(workspace_param)
+            except (TypeError, ValueError):
+                return qs.none()
+            if not is_guest(self.request.user) and not workspaces_for_user(
+                self.request.user,
+            ).filter(pk=workspace_id).exists():
+                return qs.none()
+            qs = qs.filter(workspace_id=workspace_id)
+        return qs
+
+    def _assert_can_manage(self, folder):
+        user = self.request.user
+        if not user.is_superuser and folder.enterprise_id != user.enterprise_id:
+            raise PermissionDenied("You can only change your own company's folders.")
+
+    def _validate_folder(self, serializer, workspace=None, instance=None):
+        from rest_framework.exceptions import ValidationError
+
+        user = self.request.user
+        attrs = serializer.validated_data
+        parent = attrs.get('parent', instance.parent if instance else None)
+        name = attrs.get('name', instance.name if instance else '')
+        if workspace is None and instance is not None:
+            workspace = instance.workspace
+
+        if parent is not None:
+            if not enterprise_visible(ProjectFolder.objects.all(), user).filter(
+                pk=parent.pk,
+            ).exists():
+                raise PermissionDenied('You do not have access to that folder.')
+            parent_workspace_id = parent.workspace_id
+            workspace_id = workspace.id if workspace is not None else None
+            if parent_workspace_id != workspace_id:
+                raise ValidationError({
+                    'parent': 'Choose a parent folder in the same workspace.',
+                })
+
+        company_folders = ProjectFolder.objects.filter(name__iexact=name, parent=parent)
+        if workspace is not None:
+            company_folders = company_folders.filter(workspace=workspace)
+        else:
+            company_folders = company_folders.filter(workspace__isnull=True)
+        if instance is not None:
+            company_folders = company_folders.exclude(pk=instance.pk)
+        if company_folders.exists():
+            raise ValidationError({
+                'name': 'A folder with this name already exists here.',
+            })
+
+    def perform_create(self, serializer):
+        require_project_editor(self.request.user)
+        workspace = resolve_workspace(
+            self.request.user,
+            self.request.data.get('workspace') or self.request.data.get('workspace_id'),
+        )
+        self._validate_folder(serializer, workspace=workspace)
+        serializer.save(
+            enterprise=self.request.user.enterprise,
+            workspace=workspace,
+            created_by=self.request.user,
+        )
+
+    def perform_update(self, serializer):
+        require_project_editor(self.request.user)
+        folder = self.get_object()
+        self._assert_can_manage(folder)
+        self._validate_folder(serializer, workspace=folder.workspace, instance=folder)
+        serializer.save(workspace=folder.workspace)
+
+    def perform_destroy(self, instance):
+        require_project_editor(self.request.user)
         self._assert_can_manage(instance)
         instance.delete()
 
@@ -696,6 +789,15 @@ class ProjectViewSet(viewsets.ModelViewSet):
             if not allowed.exists():
                 return queryset.none()
             queryset = queryset.filter(workspace_id=workspace_id)
+        folder_param = self.request.query_params.get('folder')
+        if folder_param not in (None, ''):
+            try:
+                folder_id = int(folder_param)
+            except (TypeError, ValueError):
+                return queryset.none()
+            queryset = queryset.filter(folder_id=folder_id)
+        if self.request.query_params.get('unfiled') in ('1', 'true', 'yes'):
+            queryset = queryset.filter(folder__isnull=True)
         return queryset
 
     def _resolve_team(self, serializer):
@@ -743,6 +845,17 @@ class ProjectViewSet(viewsets.ModelViewSet):
         if category is not None and not can_use_tenant_row(user, category):
             raise PermissionDenied('You do not have access to that category.')
 
+        folder = data.get('folder')
+        if folder is not None:
+            if not enterprise_visible(ProjectFolder.objects.all(), user).filter(
+                pk=folder.pk,
+            ).exists():
+                raise PermissionDenied('You do not have access to that folder.')
+            if folder.workspace_id and not workspaces_for_user(user).filter(
+                pk=folder.workspace_id,
+            ).exists():
+                raise PermissionDenied('You do not have access to that folder.')
+
         for dependency in data.get('dependencies') or []:
             if not can_access_project(user, dependency):
                 raise PermissionDenied('You do not have access to that project.')
@@ -756,6 +869,10 @@ class ProjectViewSet(viewsets.ModelViewSet):
             self.request.user,
             self.request.data.get('workspace') or self.request.data.get('workspace_id'),
         )
+        folder = serializer.validated_data.get('folder')
+        if folder is not None and folder.workspace_id and workspace and folder.workspace_id != workspace.id:
+            from rest_framework.exceptions import ValidationError
+            raise ValidationError({'folder': 'The folder is in another workspace.'})
         key = self.request.data.get('key')
         save_kwargs = {
             'created_by': self.request.user, 'team': team, 'workspace': workspace,
@@ -777,6 +894,16 @@ class ProjectViewSet(viewsets.ModelViewSet):
                 self.request.user, self.request.data.get('workspace'),
                 fallback=project.workspace,
             )
+        effective_workspace = serializer.validated_data.get('workspace', project.workspace)
+        effective_folder = serializer.validated_data.get('folder', project.folder)
+        if (
+            effective_folder is not None
+            and effective_folder.workspace_id
+            and effective_workspace
+            and effective_folder.workspace_id != effective_workspace.id
+        ):
+            from rest_framework.exceptions import ValidationError
+            raise ValidationError({'folder': 'The folder is in another workspace.'})
         serializer.save()
 
     def perform_destroy(self, instance):
@@ -972,6 +1099,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
                 ),
                 parent_project=project.parent_project,
                 category=project.category,
+                folder=project.folder,
                 program=project.program,
                 portfolio=project.portfolio,
                 is_template=False,

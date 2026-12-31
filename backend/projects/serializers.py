@@ -1,6 +1,6 @@
 from rest_framework import serializers
 from .models import (
-    Project, Task, TaskChecklistItem, Tag, Milestone, ProjectCategory, 
+    Project, Task, TaskChecklistItem, Tag, Milestone, ProjectCategory, ProjectFolder, 
     Portfolio, Program, ProjectGoal, Deliverable, ProjectStatus, Sprint,
     Release, SprintRetrospective, SprintCapacity, TaskHistory, CustomFieldDefinition,
     Report, TaskTemplate, ScheduledReport, ProjectMember, RetiredProjectKey,
@@ -20,6 +20,51 @@ class ProjectCategorySerializer(serializers.ModelSerializer):
         model = ProjectCategory
         fields = ['id', 'name', 'description', 'color', 'enterprise']
         read_only_fields = ['enterprise']
+
+
+class ProjectFolderSerializer(serializers.ModelSerializer):
+    parent_name = serializers.CharField(source='parent.name', read_only=True, default=None)
+    workspace_name = serializers.CharField(source='workspace.name', read_only=True, default=None)
+    project_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ProjectFolder
+        fields = [
+            'id', 'name', 'parent', 'parent_name', 'workspace', 'workspace_name',
+            'enterprise', 'created_by', 'created_at', 'project_count',
+        ]
+        read_only_fields = ['enterprise', 'created_by', 'created_at']
+
+    def get_project_count(self, obj):
+        return obj.projects.count()
+
+    def validate_name(self, value):
+        name = (value or '').strip()
+        if not name:
+            raise serializers.ValidationError('Enter a folder name.')
+        if len(name) > 120:
+            raise serializers.ValidationError('Use 120 characters or less.')
+        return name
+
+    def validate(self, attrs):
+        instance = self.instance
+        parent = attrs.get('parent', instance.parent if instance else None)
+        if parent is not None and instance is not None:
+            if parent.pk == instance.pk:
+                raise serializers.ValidationError(
+                    {'parent': 'A folder cannot be its own parent.'}
+                )
+            # Walk up from the chosen parent to block a loop in the tree.
+            seen = set()
+            node = parent
+            while node is not None and node.pk not in seen:
+                if node.pk == instance.pk:
+                    raise serializers.ValidationError(
+                        {'parent': 'This parent would create a folder loop.'}
+                    )
+                seen.add(node.pk)
+                node = node.parent
+        return attrs
 
 class PortfolioSerializer(serializers.ModelSerializer):
     owner_details = UserSerializer(source='owner', read_only=True)
@@ -383,6 +428,7 @@ class ProjectSerializer(serializers.ModelSerializer):
     created_by_details = UserSerializer(source='created_by', read_only=True)
     
     category_details = ProjectCategorySerializer(source='category', read_only=True)
+    folder_details = ProjectFolderSerializer(source='folder', read_only=True)
     program_details = ProgramSerializer(source='program', read_only=True)
     portfolio_details = PortfolioSerializer(source='portfolio', read_only=True)
     parent_project_details = serializers.SerializerMethodField()

@@ -2,12 +2,13 @@ import { useState, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
     Plus, Search, Star, Users, X, Tag, Copy, Archive, Shield, RotateCcw,
-    Bell, GitBranch, Globe, LayoutGrid
+    Bell, GitBranch, Globe, LayoutGrid, Folder, FolderPlus, Pencil, Trash2
 } from 'lucide-react';
 import api from '../services/api';
 import useAuthStore from '../store/authStore';
 import useWorkspaceStore from '../store/workspaceStore';
 import { useToast } from '../components/Toast';
+import { useConfirm } from '../components/ConfirmModal';
 import Breadcrumbs from '../components/Breadcrumbs';
 
 const VISIBILITY = {
@@ -22,7 +23,50 @@ const HEALTH = {
     OFF_TRACK: { label: 'Off track', dot: 'bg-[#CF4E42]' },
 };
 
-const ProjectCard = ({ project, muted = false, allProjects, onToggleStar, onToggleWatch, onRestore, onDuplicate, canDuplicate = true }) => {
+const collectFolderIds = (folderId, folders) => {
+    const id = Number(folderId);
+    const children = new Map();
+    folders.forEach(f => {
+        const parentId = f.parent ?? null;
+        if (!children.has(parentId)) children.set(parentId, []);
+        children.get(parentId).push(f.id);
+    });
+    const found = new Set();
+    const walk = (current) => {
+        if (found.has(current)) return;
+        found.add(current);
+        (children.get(current) || []).forEach(walk);
+    };
+    walk(id);
+    return found;
+};
+
+const buildFolderRows = (folders) => {
+    const ids = new Set(folders.map(f => f.id));
+    const byParent = new Map();
+    folders.forEach(f => {
+        const parentId = f.parent && ids.has(f.parent) ? f.parent : null;
+        if (!byParent.has(parentId)) byParent.set(parentId, []);
+        byParent.get(parentId).push(f);
+    });
+    const rows = [];
+    const seen = new Set();
+    const walk = (parentId, depth) => {
+        (byParent.get(parentId) || [])
+            .slice()
+            .sort((a, b) => a.name.localeCompare(b.name))
+            .forEach(f => {
+                if (seen.has(f.id)) return;
+                seen.add(f.id);
+                rows.push({ folder: f, depth });
+                walk(f.id, depth + 1);
+            });
+    };
+    walk(null, 0);
+    return rows;
+};
+
+const ProjectCard = ({ project, muted = false, allProjects, onToggleStar, onToggleWatch, onRestore, onDuplicate, canDuplicate = true, folders = [], canMove = false, onMoveToFolder }) => {
     const visible = VISIBILITY[project.visibility] || VISIBILITY.TEAM_ONLY;
     const VisIcon = visible.icon;
     const health = HEALTH[project.health_status] || HEALTH.HEALTHY;
@@ -34,9 +78,10 @@ const ProjectCard = ({ project, muted = false, allProjects, onToggleStar, onTogg
         : null;
 
     return (
+        <div className={`group panel p-4 flex flex-col transition-colors hover:border-[#D5D9E0] ${muted ? 'opacity-70 hover:opacity-100' : ''}`}>
         <Link
             to={`/projects/${project.id}`}
-            className={`group panel p-4 flex flex-col transition-colors hover:border-[#D5D9E0] ${muted ? 'opacity-70 hover:opacity-100' : ''}`}
+            className="flex flex-col flex-1"
         >
             <div className="flex items-start gap-2.5">
                 <span className="w-7 h-7 rounded bg-[#F6F7F9] border border-[#E3E6EB] text-[10px] font-semibold text-[#4B5563] flex items-center justify-center shrink-0">
@@ -50,6 +95,7 @@ const ProjectCard = ({ project, muted = false, allProjects, onToggleStar, onTogg
                         <VisIcon size={10} className="shrink-0" />
                         <span>{visible.label}</span>
                         {project.category_details && <><span>·</span><span className="truncate">{project.category_details.name}</span></>}
+                        {project.folder_details && <><span>·</span><span className="truncate flex items-center gap-0.5"><Folder size={9} />{project.folder_details.name}</span></>}
                         {subCount > 0 && <><span>·</span><span className="flex items-center gap-0.5"><GitBranch size={9} />{subCount}</span></>}
                     </p>
                 </div>
@@ -130,6 +176,23 @@ const ProjectCard = ({ project, muted = false, allProjects, onToggleStar, onTogg
                 </div>
             )}
         </Link>
+        {canMove && onMoveToFolder && (
+            <div className="mt-2 pt-2 border-t border-[#E3E6EB] flex items-center gap-1.5 text-[11px] text-[#697180]">
+                <Folder size={11} className="shrink-0" />
+                <select
+                    aria-label={`Folder for ${project.name}`}
+                    value={project.folder || ''}
+                    onChange={(e) => onMoveToFolder(project.id, e.target.value)}
+                    className="flex-1 min-w-0 h-6 px-1 text-[11px] border border-[#E3E6EB] rounded bg-white text-[#4B5563] focus:border-[#3B54D6]"
+                >
+                    <option value="">No folder</option>
+                    {folders.map(f => (
+                        <option key={f.id} value={f.id}>{f.name}</option>
+                    ))}
+                </select>
+            </div>
+        )}
+        </div>
     );
 };
 
@@ -145,6 +208,7 @@ const Projects = () => {
     const navigate = useNavigate();
     const [searchParams, setSearchParams] = useSearchParams();
     const { showToast } = useToast();
+    const { confirm } = useConfirm();
     const { user } = useAuthStore();
     const {
         workspaces, activeWorkspaceId, loaded: workspacesLoaded,
@@ -154,6 +218,13 @@ const Projects = () => {
 
     const [projects, setProjects] = useState([]);
     const [categories, setCategories] = useState([]);
+    const [folders, setFolders] = useState([]);
+    const [activeFolder, setActiveFolder] = useState('');
+    const [folderModalOpen, setFolderModalOpen] = useState(false);
+    const [editingFolder, setEditingFolder] = useState(null);
+    const [folderForm, setFolderForm] = useState({ name: '', parent: '' });
+    const [folderSaving, setFolderSaving] = useState(false);
+    const [folderError, setFolderError] = useState('');
     const [search, setSearch] = useState('');
     const [filterCategory, setFilterCategory] = useState('');
     const [filterVisibility, setFilterVisibility] = useState('');
@@ -161,22 +232,28 @@ const Projects = () => {
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(() => searchParams.get('create') === '1');
     const [newProject, setNewProject] = useState({
         name: '', description: '', start_date: '', end_date: '',
-        category: '', visibility: 'TEAM_ONLY', is_template: false, parent_project: ''
+        category: '', folder: '', visibility: 'TEAM_ONLY', is_template: false, parent_project: ''
     });
     const [selectedTemplateId, setSelectedTemplateId] = useState('');
 
     const projectsUrl = activeWorkspaceId
         ? `/projects/projects/?workspace=${activeWorkspaceId}`
         : '/projects/projects/';
+    const foldersUrl = activeWorkspaceId
+        ? `/projects/folders/?workspace=${activeWorkspaceId}`
+        : '/projects/folders/';
+    const canManageFolders = user?.role !== 'GUEST';
 
     const fetchData = async () => {
         try {
-            const [projRes, catRes] = await Promise.all([
+            const [projRes, catRes, folderRes] = await Promise.all([
                 api.get(projectsUrl),
-                api.get('/projects/categories/')
+                api.get('/projects/categories/'),
+                api.get(foldersUrl),
             ]);
             setProjects(Array.isArray(projRes.data) ? projRes.data : (projRes.data?.results || []));
             setCategories(Array.isArray(catRes.data) ? catRes.data : (catRes.data?.results || []));
+            setFolders(Array.isArray(folderRes.data) ? folderRes.data : (folderRes.data?.results || []));
         } catch (err) { console.error(err); }
     };
 
@@ -189,7 +266,8 @@ const Projects = () => {
         Promise.allSettled([
             api.get(projectsUrl),
             api.get('/projects/categories/'),
-        ]).then(([projRes, catRes]) => {
+            api.get(foldersUrl),
+        ]).then(([projRes, catRes, folderRes]) => {
             if (!active) return;
             const unwrap = (res) => {
                 if (res.status !== 'fulfilled') return [];
@@ -198,9 +276,15 @@ const Projects = () => {
             };
             setProjects(unwrap(projRes));
             setCategories(unwrap(catRes));
+            const nextFolders = unwrap(folderRes);
+            setFolders(nextFolders);
+            setActiveFolder(prev => {
+                if (prev === 'unfiled' || prev === '') return prev;
+                return nextFolders.some(f => String(f.id) === String(prev)) ? prev : '';
+            });
         });
         return () => { active = false; };
-    }, [projectsUrl]);
+    }, [projectsUrl, foldersUrl]);
 
     const closeCreateModal = () => {
         setIsCreateModalOpen(false);
@@ -233,12 +317,13 @@ const Projects = () => {
         try {
             const res = await api.post('/projects/projects/', {
                 ...newProject,
+                folder: newProject.folder ? Number(newProject.folder) : null,
                 workspace: activeWorkspaceId || undefined,
             });
             closeCreateModal();
             setNewProject({
                 name: '', description: '', start_date: '', end_date: '',
-                category: '', visibility: 'TEAM_ONLY', is_template: false, parent_project: ''
+                category: '', folder: '', visibility: 'TEAM_ONLY', is_template: false, parent_project: ''
             });
             showToast('Project created', 'success');
             navigate(`/projects/${res.data.id}`);
@@ -294,14 +379,102 @@ const Projects = () => {
         }
     };
 
+    const folderRows = buildFolderRows(folders);
+    const activeFolderIds = activeFolder && activeFolder !== 'unfiled'
+        ? collectFolderIds(activeFolder, folders)
+        : null;
+
     const filteredProjects = projects.filter(p => {
         if (p.is_template || p.is_archived || p.status === 'COMPLETED') return false;
         const matchSearch = !search || p.name.toLowerCase().includes(search.toLowerCase()) || (p.key && p.key.toLowerCase().includes(search.toLowerCase()));
         const matchCategory = !filterCategory || String(p.category) === filterCategory;
         const matchVisibility = !filterVisibility || p.visibility === filterVisibility;
         const matchWatched = !watchedOnly || p.is_watching;
-        return matchSearch && matchCategory && matchVisibility && matchWatched;
+        const matchFolder = !activeFolder
+            || (activeFolder === 'unfiled' ? !p.folder : Boolean(p.folder && activeFolderIds?.has(p.folder)));
+        return matchSearch && matchCategory && matchVisibility && matchWatched && matchFolder;
     });
+
+    const openCreateFolder = () => {
+        setEditingFolder(null);
+        setFolderForm({ name: '', parent: activeFolder && activeFolder !== 'unfiled' ? activeFolder : '' });
+        setFolderError('');
+        setFolderModalOpen(true);
+    };
+
+    const openEditFolder = (folder) => {
+        setEditingFolder(folder);
+        setFolderForm({ name: folder.name || '', parent: folder.parent ? String(folder.parent) : '' });
+        setFolderError('');
+        setFolderModalOpen(true);
+    };
+
+    const saveFolder = async (e) => {
+        e.preventDefault();
+        setFolderError('');
+        if (!folderForm.name.trim()) {
+            setFolderError('Enter a folder name.');
+            return;
+        }
+        setFolderSaving(true);
+        const payload = {
+            name: folderForm.name.trim(),
+            parent: folderForm.parent ? Number(folderForm.parent) : null,
+            workspace: activeWorkspaceId || undefined,
+        };
+        try {
+            if (editingFolder) {
+                await api.patch(`/projects/folders/${editingFolder.id}/`, payload);
+                showToast('Folder saved.', 'success');
+            } else {
+                await api.post('/projects/folders/', payload);
+                showToast('Folder created.', 'success');
+            }
+            setFolderModalOpen(false);
+            setEditingFolder(null);
+            await fetchData();
+        } catch (err) {
+            const data = err?.response?.data;
+            const message = data?.name?.[0] || data?.parent?.[0] || data?.detail || 'Could not save the folder.';
+            setFolderError(Array.isArray(message) ? message[0] : String(message));
+        } finally {
+            setFolderSaving(false);
+        }
+    };
+
+    const deleteFolder = async (folder) => {
+        const ok = await confirm({
+            title: 'Delete this folder?',
+            message: `"${folder.name}" will be removed. Projects stay in the workspace and move to no folder.`,
+            confirmText: 'Delete',
+            isDanger: true,
+        });
+        if (!ok) return;
+        try {
+            await api.delete(`/projects/folders/${folder.id}/`);
+            if (String(activeFolder) === String(folder.id)) setActiveFolder('');
+            showToast('Folder deleted.', 'success');
+            await fetchData();
+        } catch (err) {
+            showToast(err?.response?.data?.detail || 'Could not delete the folder.', 'error');
+        }
+    };
+
+    const handleMoveToFolder = async (projectId, folderValue) => {
+        const folderId = folderValue ? Number(folderValue) : null;
+        try {
+            await api.patch(`/projects/projects/${projectId}/`, { folder: folderId });
+            setProjects(prev => prev.map(p => (
+                p.id === projectId
+                    ? { ...p, folder: folderId, folder_details: folders.find(f => f.id === folderId) || null }
+                    : p
+            )));
+            const name = folders.find(f => f.id === folderId)?.name;
+            showToast(name ? `Filed in ${name}` : 'Removed from folder', 'success');
+        } catch (err) {
+            showToast(err?.response?.data?.detail || err?.response?.data?.folder?.[0] || 'Could not move the project.', 'error');
+        }
+    };
 
     const templates = projects.filter(p => p.is_template);
     const archived = projects.filter(p => p.is_archived || p.status === 'COMPLETED');
@@ -394,6 +567,71 @@ const Projects = () => {
                 </div>
             </div>
 
+            {(folderRows.length > 0 || canManageFolders) && (
+                <div className="flex flex-wrap items-center gap-1.5 mb-5" role="group" aria-label="Project folders">
+                    <button
+                        type="button"
+                        onClick={() => setActiveFolder('')}
+                        className="chip shrink-0"
+                        data-active={!activeFolder}
+                    >
+                        <Folder size={11} /> All folders
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setActiveFolder(activeFolder === 'unfiled' ? '' : 'unfiled')}
+                        className="chip shrink-0"
+                        data-active={activeFolder === 'unfiled'}
+                    >
+                        Unfiled
+                    </button>
+                    {folderRows.map(({ folder, depth }) => (
+                        <span key={folder.id} className="inline-flex items-center gap-0.5" style={{ marginLeft: depth * 10 }}>
+                            <button
+                                type="button"
+                                onClick={() => setActiveFolder(activeFolder === String(folder.id) ? '' : String(folder.id))}
+                                className="chip shrink-0"
+                                data-active={activeFolder === String(folder.id)}
+                                title={folder.parent_name ? `Inside ${folder.parent_name}` : 'Top-level folder'}
+                            >
+                                <Folder size={11} /> {folder.name}
+                            </button>
+                            {canManageFolders && (
+                                <>
+                                    <button
+                                        type="button"
+                                        onClick={() => openEditFolder(folder)}
+                                        className="p-1 rounded text-[#697180] hover:text-[#3B54D6] hover:bg-[#F6F7F9]"
+                                        title={`Rename ${folder.name}`}
+                                        aria-label={`Rename ${folder.name}`}
+                                    >
+                                        <Pencil size={10} />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => deleteFolder(folder)}
+                                        className="p-1 rounded text-[#697180] hover:text-[#C0442E] hover:bg-red-50"
+                                        title={`Delete ${folder.name}`}
+                                        aria-label={`Delete ${folder.name}`}
+                                    >
+                                        <Trash2 size={10} />
+                                    </button>
+                                </>
+                            )}
+                        </span>
+                    ))}
+                    {canManageFolders && (
+                        <button
+                            type="button"
+                            onClick={openCreateFolder}
+                            className="h-6 px-2 text-[12px] font-semibold text-[#3B54D6] border border-[#3B54D6]/30 rounded hover:bg-[#EAEDFB] flex items-center gap-1"
+                        >
+                            <FolderPlus size={12} /> New folder
+                        </button>
+                    )}
+                </div>
+            )}
+
             <section className="mb-8">
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
                     {filteredProjects.map(project => (
@@ -401,6 +639,9 @@ const Projects = () => {
                             key={project.id}
                             project={project}
                             allProjects={projects}
+                            folders={folders}
+                            canMove={canManageFolders}
+                            onMoveToFolder={handleMoveToFolder}
                             onToggleStar={handleToggleStar}
                             onToggleWatch={handleToggleWatch}
                             onRestore={handleUnarchiveProject}
@@ -410,10 +651,10 @@ const Projects = () => {
                     ))}
                     {filteredProjects.length === 0 && (
                         <EmptyProjects
-                            title={search || filterCategory || filterVisibility || watchedOnly
+                            title={search || filterCategory || filterVisibility || watchedOnly || activeFolder
                                 ? 'No projects match these filters'
                                 : 'No active projects yet'}
-                            hint={search || filterCategory || filterVisibility || watchedOnly
+                            hint={search || filterCategory || filterVisibility || watchedOnly || activeFolder
                                 ? 'Clear a filter to see more of the workspace.'
                                 : 'Create a project to start planning work.'}
                         />
@@ -469,6 +710,67 @@ const Projects = () => {
                 </section>
             )}
 
+            {folderModalOpen && (
+                <div className="fixed inset-0 z-50 bg-[#14181D]/40 flex items-center justify-center p-4" onClick={() => setFolderModalOpen(false)}>
+                    <div className="trello-modal w-full max-w-md" onClick={(e) => e.stopPropagation()}>
+                        <form onSubmit={saveFolder}>
+                            <div className="px-5 h-12 border-b border-[#E3E6EB] flex items-center justify-between">
+                                <h3 className="text-[14px] font-semibold">{editingFolder ? 'Edit folder' : 'New folder'}</h3>
+                                <button type="button" onClick={() => setFolderModalOpen(false)}
+                                    className="p-1 rounded hover:bg-[#F6F7F9] text-[#697180]" aria-label="Close folder dialog">
+                                    <X size={16} />
+                                </button>
+                            </div>
+                            <div className="p-5 space-y-4">
+                                {folderError && (
+                                    <div className="px-3 py-2 rounded border border-red-200 bg-red-50 text-red-700 text-xs">{folderError}</div>
+                                )}
+                                <div>
+                                    <label className="field-label" htmlFor="folder-name">Folder name</label>
+                                    <input
+                                        id="folder-name"
+                                        type="text"
+                                        required
+                                        autoFocus
+                                        className="field"
+                                        placeholder="e.g. Client work"
+                                        value={folderForm.name}
+                                        onChange={(e) => setFolderForm({ ...folderForm, name: e.target.value })}
+                                    />
+                                </div>
+                                <div>
+                                    <label className="field-label" htmlFor="folder-parent">Parent folder</label>
+                                    <select
+                                        id="folder-parent"
+                                        className="field"
+                                        value={folderForm.parent}
+                                        onChange={(e) => setFolderForm({ ...folderForm, parent: e.target.value })}
+                                    >
+                                        <option value="">No parent (top level)</option>
+                                        {folderRows
+                                            .filter(({ folder }) => {
+                                                if (!editingFolder) return true;
+                                                return !collectFolderIds(editingFolder.id, folders).has(folder.id);
+                                            })
+                                            .map(({ folder, depth }) => (
+                                                <option key={folder.id} value={folder.id}>
+                                                    {'\u00a0'.repeat(depth * 2)}{folder.name}
+                                                </option>
+                                            ))}
+                                    </select>
+                                </div>
+                            </div>
+                            <div className="px-5 h-14 border-t border-[#E3E6EB] flex items-center justify-end gap-2">
+                                <button type="button" onClick={() => setFolderModalOpen(false)} className="btn btn-ghost">Cancel</button>
+                                <button type="submit" disabled={folderSaving} className="btn btn-primary disabled:opacity-50">
+                                    {folderSaving ? 'Saving...' : editingFolder ? 'Save folder' : 'Create folder'}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+
             {isCreateModalOpen && (
                 <div className="fixed inset-0 z-50 bg-[#14181D]/40 flex items-center justify-center p-4" onClick={closeCreateModal}>
                     <div className="trello-modal w-full max-w-xl max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
@@ -517,6 +819,21 @@ const Projects = () => {
                                         >
                                             <option value="">No category</option>
                                             {categories.map(cat => <option key={cat.id} value={cat.id}>{cat.name}</option>)}
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label className="field-label" htmlFor="project-folder">Folder</label>
+                                        <select
+                                            id="project-folder" className="field"
+                                            value={newProject.folder}
+                                            onChange={e => setNewProject({ ...newProject, folder: e.target.value })}
+                                        >
+                                            <option value="">No folder</option>
+                                            {folderRows.map(({ folder, depth }) => (
+                                                <option key={folder.id} value={folder.id}>
+                                                    {'\u00a0'.repeat(depth * 2)}{folder.name}
+                                                </option>
+                                            ))}
                                         </select>
                                     </div>
                                     <div>
