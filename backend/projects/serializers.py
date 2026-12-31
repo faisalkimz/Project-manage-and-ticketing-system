@@ -24,19 +24,11 @@ class ProjectCategorySerializer(serializers.ModelSerializer):
 
 class ProjectFolderSerializer(serializers.ModelSerializer):
     parent_name = serializers.CharField(source='parent.name', read_only=True, default=None)
-    workspace_name = serializers.CharField(source='workspace.name', read_only=True, default=None)
-    project_count = serializers.SerializerMethodField()
 
     class Meta:
         model = ProjectFolder
-        fields = [
-            'id', 'name', 'parent', 'parent_name', 'workspace', 'workspace_name',
-            'enterprise', 'created_by', 'created_at', 'project_count',
-        ]
-        read_only_fields = ['enterprise', 'created_by', 'created_at']
-
-    def get_project_count(self, obj):
-        return obj.projects.count()
+        fields = ['id', 'name', 'parent', 'parent_name', 'workspace', 'enterprise']
+        read_only_fields = ['workspace', 'enterprise']
 
     def validate_name(self, value):
         name = (value or '').strip()
@@ -50,10 +42,6 @@ class ProjectFolderSerializer(serializers.ModelSerializer):
         instance = self.instance
         parent = attrs.get('parent', instance.parent if instance else None)
         if parent is not None and instance is not None:
-            if parent.pk == instance.pk:
-                raise serializers.ValidationError(
-                    {'parent': 'A folder cannot be its own parent.'}
-                )
             # Walk up from the chosen parent to block a loop in the tree.
             seen = set()
             node = parent

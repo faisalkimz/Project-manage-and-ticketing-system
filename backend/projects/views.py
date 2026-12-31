@@ -1,6 +1,6 @@
 from rest_framework import mixins, viewsets, permissions, filters, status
 from rest_framework.decorators import action
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from users.utils import user_has_role, user_role_in
 from users.permissions import is_guest, require_project_creator, require_project_editor, require_task_writer
@@ -285,35 +285,26 @@ class ProjectFolderViewSet(viewsets.ModelViewSet):
             raise PermissionDenied("You can only change your own company's folders.")
 
     def _validate_folder(self, serializer, workspace=None, instance=None):
-        from rest_framework.exceptions import ValidationError
-
-        user = self.request.user
         attrs = serializer.validated_data
         parent = attrs.get('parent', instance.parent if instance else None)
         name = attrs.get('name', instance.name if instance else '')
-        if workspace is None and instance is not None:
-            workspace = instance.workspace
 
         if parent is not None:
-            if not enterprise_visible(ProjectFolder.objects.all(), user).filter(
+            if not enterprise_visible(ProjectFolder.objects.all(), self.request.user).filter(
                 pk=parent.pk,
             ).exists():
                 raise PermissionDenied('You do not have access to that folder.')
-            parent_workspace_id = parent.workspace_id
-            workspace_id = workspace.id if workspace is not None else None
-            if parent_workspace_id != workspace_id:
+            if parent.workspace_id != (workspace.id if workspace is not None else None):
                 raise ValidationError({
                     'parent': 'Choose a parent folder in the same workspace.',
                 })
 
-        company_folders = ProjectFolder.objects.filter(name__iexact=name, parent=parent)
-        if workspace is not None:
-            company_folders = company_folders.filter(workspace=workspace)
-        else:
-            company_folders = company_folders.filter(workspace__isnull=True)
+        duplicates = ProjectFolder.objects.filter(
+            name__iexact=name, parent=parent, workspace=workspace,
+        )
         if instance is not None:
-            company_folders = company_folders.exclude(pk=instance.pk)
-        if company_folders.exists():
+            duplicates = duplicates.exclude(pk=instance.pk)
+        if duplicates.exists():
             raise ValidationError({
                 'name': 'A folder with this name already exists here.',
             })
@@ -336,7 +327,7 @@ class ProjectFolderViewSet(viewsets.ModelViewSet):
         folder = self.get_object()
         self._assert_can_manage(folder)
         self._validate_folder(serializer, workspace=folder.workspace, instance=folder)
-        serializer.save(workspace=folder.workspace)
+        serializer.save()
 
     def perform_destroy(self, instance):
         require_project_editor(self.request.user)
@@ -860,6 +851,16 @@ class ProjectViewSet(viewsets.ModelViewSet):
             if not can_access_project(user, dependency):
                 raise PermissionDenied('You do not have access to that project.')
 
+    @staticmethod
+    def _assert_folder_workspace(folder, workspace):
+        if (
+            folder is not None
+            and folder.workspace_id
+            and workspace
+            and folder.workspace_id != workspace.id
+        ):
+            raise ValidationError({'folder': 'The folder is in another workspace.'})
+
     def perform_create(self, serializer):
         require_project_creator(self.request.user)
         self._assert_related_scope(serializer)
@@ -869,10 +870,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
             self.request.user,
             self.request.data.get('workspace') or self.request.data.get('workspace_id'),
         )
-        folder = serializer.validated_data.get('folder')
-        if folder is not None and folder.workspace_id and workspace and folder.workspace_id != workspace.id:
-            from rest_framework.exceptions import ValidationError
-            raise ValidationError({'folder': 'The folder is in another workspace.'})
+        self._assert_folder_workspace(serializer.validated_data.get('folder'), workspace)
         key = self.request.data.get('key')
         save_kwargs = {
             'created_by': self.request.user, 'team': team, 'workspace': workspace,
@@ -894,16 +892,10 @@ class ProjectViewSet(viewsets.ModelViewSet):
                 self.request.user, self.request.data.get('workspace'),
                 fallback=project.workspace,
             )
-        effective_workspace = serializer.validated_data.get('workspace', project.workspace)
-        effective_folder = serializer.validated_data.get('folder', project.folder)
-        if (
-            effective_folder is not None
-            and effective_folder.workspace_id
-            and effective_workspace
-            and effective_folder.workspace_id != effective_workspace.id
-        ):
-            from rest_framework.exceptions import ValidationError
-            raise ValidationError({'folder': 'The folder is in another workspace.'})
+        self._assert_folder_workspace(
+            serializer.validated_data.get('folder', project.folder),
+            serializer.validated_data.get('workspace', project.workspace),
+        )
         serializer.save()
 
     def perform_destroy(self, instance):

@@ -383,6 +383,9 @@ const Projects = () => {
     const activeFolderIds = activeFolder && activeFolder !== 'unfiled'
         ? collectFolderIds(activeFolder, folders)
         : null;
+    const blockedFolderIds = editingFolder
+        ? collectFolderIds(editingFolder.id, folders)
+        : null;
 
     const filteredProjects = projects.filter(p => {
         if (p.is_template || p.is_archived || p.status === 'COMPLETED') return false;
@@ -748,10 +751,7 @@ const Projects = () => {
                                     >
                                         <option value="">No parent (top level)</option>
                                         {folderRows
-                                            .filter(({ folder }) => {
-                                                if (!editingFolder) return true;
-                                                return !collectFolderIds(editingFolder.id, folders).has(folder.id);
-                                            })
+                                            .filter(({ folder }) => !blockedFolderIds || !blockedFolderIds.has(folder.id))
                                             .map(({ folder, depth }) => (
                                                 <option key={folder.id} value={folder.id}>
                                                     {'\u00a0'.repeat(depth * 2)}{folder.name}
