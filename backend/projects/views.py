@@ -1,3 +1,5 @@
+from datetime import date
+
 from rest_framework import mixins, viewsets, permissions, filters, status
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -1713,11 +1715,25 @@ class ProjectRiskViewSet(ProjectContentSoftDeleteMixin, viewsets.ModelViewSet):
         return row
 
     def get_queryset(self):
-        return scoped_to_visible_projects(
+        qs = scoped_to_visible_projects(
             ProjectRisk.objects.select_related('project', 'owner'),
             self.request.user,
             project_id=self.request.query_params.get('project_id'),
         )
+        start_raw = (self.request.query_params.get('start_date') or '').strip()
+        end_raw = (self.request.query_params.get('end_date') or '').strip()
+        try:
+            start = date.fromisoformat(start_raw) if start_raw else None
+            end = date.fromisoformat(end_raw) if end_raw else None
+        except ValueError:
+            raise ValidationError('Dates must use the YYYY-MM-DD format.')
+        if start and end and start > end:
+            raise ValidationError('start_date must not be after end_date.')
+        if start:
+            qs = qs.filter(created_at__date__gte=start)
+        if end:
+            qs = qs.filter(created_at__date__lte=end)
+        return qs
 
     def _check_owner(self, owner):
         if owner is None or self.request.user.is_superuser:

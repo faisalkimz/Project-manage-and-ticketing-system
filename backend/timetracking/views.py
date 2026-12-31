@@ -10,6 +10,7 @@ from .serializers import (
     TimeEntrySerializer, WorkScheduleSerializer, ResourceHolidaySerializer,
     TimesheetSerializer,
 )
+from datetime import date
 from django.utils import timezone
 from django.db.models import Sum, Q
 from core_api.csv_safety import safe_csv_row
@@ -22,16 +23,37 @@ class TimeEntryViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         user = self.request.user
         if user.is_superuser:
-            return TimeEntry.objects.all()
-        if user_role_in(user, ['ADMIN', 'PROJECT_MANAGER']):
+            qs = TimeEntry.objects.all()
+        elif user_role_in(user, ['ADMIN', 'PROJECT_MANAGER']):
             from projects.access import projects_for
             accessible = projects_for(user)
-            return TimeEntry.objects.filter(
+            qs = TimeEntry.objects.filter(
                 Q(project__in=accessible)
                 | Q(project__isnull=True, user__enterprise_id=user.enterprise_id)
             ).distinct()
-        # Allow users to see their own entries or entries for projects they are in
-        return TimeEntry.objects.filter(Q(user=user) | Q(project__members=user)).distinct()
+        else:
+            # Allow users to see their own entries or entries for projects they are in
+            qs = TimeEntry.objects.filter(Q(user=user) | Q(project__members=user)).distinct()
+        return self._filter_start_range(qs)
+
+    def _filter_start_range(self, qs):
+        """Keep entries whose start date is inside the requested date range."""
+        from rest_framework.exceptions import ValidationError
+
+        start_raw = (self.request.query_params.get('start_date') or '').strip()
+        end_raw = (self.request.query_params.get('end_date') or '').strip()
+        try:
+            start = date.fromisoformat(start_raw) if start_raw else None
+            end = date.fromisoformat(end_raw) if end_raw else None
+        except ValueError:
+            raise ValidationError({'error': 'Dates must use the YYYY-MM-DD format.'})
+        if start and end and start > end:
+            raise ValidationError({'error': 'start_date must not be after end_date.'})
+        if start:
+            qs = qs.filter(start_time__date__gte=start)
+        if end:
+            qs = qs.filter(start_time__date__lte=end)
+        return qs
 
     def _assert_project_access(self, project):
         """Time may only be logged against projects the user can reach."""

@@ -96,7 +96,7 @@ const Reports = () => {
     const fetchTimeReports = async () => {
         try {
             const [entriesRes, statsRes] = await Promise.all([
-                api.get('/timetracking/entries/'),
+                api.get('/timetracking/entries/', { params: dateParams() }),
                 api.get('/timetracking/entries/stats/'),
             ]);
             setTimeEntries(Array.isArray(entriesRes.data) ? entriesRes.data : (entriesRes.data?.results || []));
@@ -106,7 +106,7 @@ const Reports = () => {
         }
     };
 
-    // When project changes, fetch project-specific sprints & velocity
+    // When project or date range changes, fetch project-specific sprints & velocity
     useEffect(() => {
         if (selectedProjectId) {
             fetchSprintsForProject(selectedProjectId);
@@ -119,9 +119,10 @@ const Reports = () => {
         fetchDashboardStats();
         fetchWorkload();
         fetchRisks();
+        fetchTimeReports();
     }, [selectedProjectId, dateFrom, dateTo]);
 
-    // When sprint changes, fetch burndown and burnup
+    // When sprint or date range changes, fetch burndown and burnup
     useEffect(() => {
         if (selectedSprintId) {
             fetchBurndown(selectedSprintId);
@@ -130,7 +131,7 @@ const Reports = () => {
             setBurndownData(null);
             setBurnupData([]);
         }
-    }, [selectedSprintId]);
+    }, [selectedSprintId, dateFrom, dateTo]);
 
     const fetchInitialData = async () => {
         setLoading(true);
@@ -190,15 +191,13 @@ const Reports = () => {
 
     const fetchRisks = async () => {
         try {
-            const params = selectedProjectId ? { project_id: selectedProjectId } : {};
+            const params = {
+                ...dateParams(),
+                ...(selectedProjectId ? { project_id: selectedProjectId } : {}),
+            };
             const res = await api.get('/projects/risks/', { params });
             const rows = Array.isArray(res.data) ? res.data : (res.data?.results || []);
-            setRisks(rows.filter((risk) => {
-                const day = (risk.created_at || '').slice(0, 10);
-                if (dateFrom && day < dateFrom) return false;
-                if (dateTo && day > dateTo) return false;
-                return true;
-            }));
+            setRisks(rows);
         } catch (err) {
             console.error(err);
             setRisks([]);
@@ -224,7 +223,9 @@ const Reports = () => {
 
     const fetchVelocity = async (projectId) => {
         try {
-            const res = await api.get('/reports/analytics/velocity/', { params: { project_id: projectId } });
+            const res = await api.get('/reports/analytics/velocity/', {
+                params: { project_id: projectId, ...dateParams() },
+            });
             setVelocityData(res.data || []);
         } catch (err) {
             console.error('Failed to fetch velocity:', err);
@@ -233,7 +234,9 @@ const Reports = () => {
 
     const fetchBurndown = async (sprintId) => {
         try {
-            const res = await api.get('/reports/analytics/burndown/', { params: { sprint_id: sprintId } });
+            const res = await api.get('/reports/analytics/burndown/', {
+                params: { sprint_id: sprintId, ...dateParams() },
+            });
             setBurndownData(res.data);
         } catch (err) {
             console.error('Failed to fetch burndown:', err);
@@ -242,7 +245,9 @@ const Reports = () => {
 
     const fetchBurnup = async (sprintId) => {
         try {
-            const res = await api.get('/reports/analytics/burnup/', { params: { sprint_id: sprintId } });
+            const res = await api.get('/reports/analytics/burnup/', {
+                params: { sprint_id: sprintId, ...dateParams() },
+            });
             setBurnupData(res.data || []);
         } catch (err) {
             console.error('Failed to fetch burnup:', err);
@@ -599,7 +604,7 @@ const Reports = () => {
                 <div className="bg-white p-5 rounded-lg border border-slate-200/80 shadow-sm flex flex-col justify-between">
                     <div className="flex items-center justify-between">
                         <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Active Scope</span>
-                        <div className="p-2 rounded-lg bg-purple-50 text-purple-600">
+                        <div className="p-2 rounded-lg bg-[#EEF0F4] text-[#3B54D6]">
                             <Layers className="w-4 h-4" />
                         </div>
                     </div>
@@ -900,7 +905,7 @@ const Reports = () => {
                                 return (
                                     <div key={idx} className="py-4 first:pt-0 last:pb-0 flex flex-col md:flex-row md:items-center justify-between gap-4">
                                         <div className="flex items-center gap-3 min-w-[210px]">
-                                            <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-indigo-500 to-purple-600 text-white font-bold text-xs flex items-center justify-center uppercase shadow-sm">
+                                            <div className="w-9 h-9 rounded-full bg-[#3B54D6] text-white font-bold text-xs flex items-center justify-center uppercase">
                                                 {w.assigned_to__username?.slice(0, 2) || 'U'}
                                             </div>
                                             <div>
@@ -1154,7 +1159,7 @@ const Reports = () => {
                     </div>
                     <div className="bg-white border border-slate-200 rounded-lg p-6 space-y-4">
                         <h3 className="font-bold text-slate-900">AI Executive Report Generator</h3>
-                        <p className="text-xs text-slate-500">Generate an executive summary of current KPIs using the AI assistant.</p>
+                        <p className="text-xs text-slate-500">Write a short summary of the current KPIs.</p>
                         <button
                             onClick={async () => {
                                 try {
@@ -1163,12 +1168,12 @@ const Reports = () => {
                                     });
                                     showToast(res.data?.summary || 'Report generated!', 'success');
                                 } catch (err) {
-                                    showToast('Failed to generate AI summary.', 'error');
+                                    showToast('Failed to generate report summary.', 'error');
                                 }
                             }}
-                            className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-sm font-semibold"
+                            className="px-4 py-2 bg-[#3B54D6] hover:bg-[#2E42B4] text-white rounded-lg text-sm font-semibold"
                         >
-                            Generate AI Report
+                            Generate report summary
                         </button>
                     </div>
                 </div>
