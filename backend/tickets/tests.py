@@ -11,6 +11,8 @@ from rest_framework import status
 from django.utils import timezone
 from datetime import timedelta
 from users.models import User, Enterprise
+from django.contrib.contenttypes.models import ContentType
+from collaboration.models import Notification
 from notifications.models import OutboundEmail
 from projects.models import Project, ProjectStatus, Tag, Task
 from .models import InboundEmail, Ticket, TicketCategory, TicketQueue, SLAPolicy
@@ -100,6 +102,7 @@ class SchedulerTests(TestCase):
 
         sla_times = [when for name, when in calls if name == 'check_sla_breaches']
         prune_times = [when for name, when in calls if name == 'prune_inbound_emails']
+        digest_times = [when for name, when in calls if name == 'send_digest_emails']
 
         # 0, 15, 30 ... 1440 minutes: 97 runs in one day.
         self.assertEqual(len(sla_times), 97)
@@ -108,6 +111,51 @@ class SchedulerTests(TestCase):
         # One run at the start, then one a day later.
         self.assertEqual(len(prune_times), 2)
         self.assertEqual(prune_times[1] - prune_times[0], timedelta(days=1))
+        self.assertEqual(len(digest_times), 2)
+        self.assertEqual(digest_times[1] - digest_times[0], timedelta(days=1))
+
+    def test_daily_digest_is_queued_for_enabled_users(self):
+        enterprise = Enterprise.objects.create(name='DigestOrg', domain='digest.com')
+        user = User.objects.create_user(
+            username='digest_user', email='digest@digest.com', password='Password123!',
+            role='ADMIN', enterprise=enterprise, digest_enabled=True,
+        )
+        quiet = User.objects.create_user(
+            username='no_digest', email='quiet@digest.com', password='Password123!',
+            role='ADMIN', enterprise=enterprise, digest_enabled=False,
+        )
+        for target in (user, quiet):
+            Notification.objects.create(
+                user=target, verb='commented on',
+                content_type=ContentType.objects.get_for_model(Project),
+                object_id=1, description='A task changed.',
+            )
+
+        call_command('send_digest_emails')
+
+        queued = OutboundEmail.objects.filter(status=OutboundEmail.Status.PENDING)
+        self.assertEqual(list(queued.values_list('recipient', flat=True)), [user.email])
+        self.assertIn('Daily Digest', queued.first().subject)
+        self.assertIn('commented on', queued.first().body)
+
+    def test_daily_digest_skips_read_and_old_notifications(self):
+        enterprise = Enterprise.objects.create(name='OldOrg', domain='old.com')
+        user = User.objects.create_user(
+            username='old_user', email='old@old.com', password='Password123!',
+            role='ADMIN', enterprise=enterprise, digest_enabled=True,
+        )
+        notification = Notification.objects.create(
+            user=user, verb='commented on',
+            content_type=ContentType.objects.get_for_model(Project),
+            object_id=1, description='Old news.',
+        )
+        Notification.objects.filter(pk=notification.pk).update(
+            created_at=timezone.now() - timedelta(days=2),
+        )
+
+        call_command('send_digest_emails')
+
+        self.assertFalse(OutboundEmail.objects.exists())
 
     def test_a_failing_job_is_logged_and_the_next_job_still_runs(self):
         enterprise = Enterprise.objects.create(name='FailOrg', domain='fail.com')

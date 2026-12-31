@@ -1,18 +1,21 @@
 from django.core.management.base import BaseCommand
-from django.core.mail import send_mail
 from django.utils import timezone
 from datetime import timedelta
+from notifications.mail_queue import enqueue
 from users.models import User
 from collaboration.models import Notification
 
 
 class Command(BaseCommand):
-    help = 'Send daily digest emails of unread notifications to users who enabled digest_enabled.'
+    help = (
+        'Queue daily digest emails of unread notifications to users who enabled '
+        'digest_enabled. send_queued_mail delivers them.'
+    )
 
     def handle(self, *args, **options):
         since = timezone.now() - timedelta(hours=24)
         users = User.objects.filter(is_active=True, digest_enabled=True)
-        sent_count = 0
+        queued_count = 0
         for user in users:
             if not user.email:
                 continue
@@ -26,12 +29,10 @@ class Command(BaseCommand):
                 + "\n".join(lines)
                 + "\n\nLog in to view all updates."
             )
-            send_mail(
-                subject=f"Kimz-PMS Daily Digest ({notifs.count()} unread)",
-                message=body,
-                from_email=None,
-                recipient_list=[user.email],
-                fail_silently=True,
+            enqueue(
+                user.email,
+                f"Kimz-PMS Daily Digest ({notifs.count()} unread)",
+                body,
             )
-            sent_count += 1
-        self.stdout.write(self.style.SUCCESS(f"Sent {sent_count} digest email(s)."))
+            queued_count += 1
+        self.stdout.write(self.style.SUCCESS(f"Queued {queued_count} digest email(s)."))

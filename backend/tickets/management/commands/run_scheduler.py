@@ -1,6 +1,6 @@
 """Run the small recurring jobs in one long-lived process.
 
-The project has no worker, so this loop calls the two management commands on a
+The project has no worker, so this loop calls the management commands on a
 timer. Use Windows Task Scheduler to start it at login. The ``--once`` flag
 runs both jobs one time, which suits an external scheduler.
 """
@@ -24,6 +24,7 @@ CHECKINS_EVERY = timedelta(minutes=15)
 AUTOMATION_EVERY = timedelta(seconds=30)
 RECURRING_EVERY = timedelta(minutes=15)
 TEAMS_EVERY = timedelta(minutes=5)
+DIGEST_EVERY = timedelta(days=1)
 
 
 class Command(BaseCommand):
@@ -33,8 +34,8 @@ class Command(BaseCommand):
         'run_automation_jobs every 30 seconds, run_due_date_automations and '
         'run_overdue_automations every 15 minutes, run_recurring_tasks every 15 '
         'minutes, renew_teams_subscriptions every 5 minutes, send_scheduled_reports '
-        'every 15 minutes, run_checkins every 15 minutes and prune_inbound_emails '
-        'daily.'
+        'and run_checkins every 15 minutes, send_digest_emails and '
+        'prune_inbound_emails daily.'
     )
 
     def add_arguments(self, parser):
@@ -57,6 +58,7 @@ class Command(BaseCommand):
             self.run_job('prune_inbound_emails')
             self.run_job('send_queued_mail')
             self.run_job('send_queued_push')
+            self.run_job('send_digest_emails')
             self.run_job('run_due_date_automations')
             self.run_job('run_overdue_automations')
             self.run_job('send_scheduled_reports')
@@ -76,6 +78,7 @@ class Command(BaseCommand):
         next_automation = timezone.now()
         next_recurring = timezone.now()
         next_teams = timezone.now()
+        next_digest = timezone.now()
         try:
             while True:
                 now = timezone.now()
@@ -93,6 +96,9 @@ class Command(BaseCommand):
                 if now >= next_push:
                     self.run_job('send_queued_push')
                     next_push = now + PUSH_EVERY
+                if now >= next_digest:
+                    self.run_job('send_digest_emails')
+                    next_digest = now + DIGEST_EVERY
                 if now >= next_due:
                     self.run_job('run_due_date_automations')
                     self.run_job('run_overdue_automations')

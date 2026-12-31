@@ -170,12 +170,16 @@ The app has no separate worker. A small scheduler runs the recurring jobs:
 
 - `check_sla_breaches` (every 15 minutes)
 - `prune_inbound_emails` (daily)
-- `send_queued_mail` (every minute) — drains the mail queue, including ticket alerts and agent replies
+- `send_queued_mail` (every minute) — drains the mail queue, including ticket alerts, agent replies and daily digests
 - `send_queued_push` (every minute) — sends queued web push notifications to active browser subscriptions
+- `send_digest_emails` (daily) — queues one digest mail per user who enabled Daily Digest Emails and has unread notifications from the last 24 hours
 - `run_due_date_automations` (every 15 minutes)
+- `run_overdue_automations` (every 15 minutes) — alerts on past-deadline work once per repeat window
 - `send_scheduled_reports` (every 15 minutes) — sends due scheduled reports
+- `run_checkins` (every 15 minutes)
 - `run_automation_jobs` (every 30 seconds) — runs queued automation rule events
 - `run_recurring_tasks` (every 15 minutes) — creates the next card for each recurring task whose `next_recurrence` is due
+- `renew_teams_subscriptions` (every 5 minutes) — renews Microsoft Teams change-notification subscriptions before they expire
 
 ### Run the jobs once
 
