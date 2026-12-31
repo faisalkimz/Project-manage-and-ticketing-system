@@ -53,6 +53,7 @@ import { ToastProvider } from './components/Toast';
 import { ConfirmProvider } from './components/ConfirmModal';
 import { PresenceProvider } from './components/PresenceProvider';
 import { initNativeApp, onNativeNavigate } from './services/nativeApp';
+import OfflineBanner from './components/OfflineBanner';
 
 const isTypingTarget = (target) => target instanceof HTMLElement && (
   ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable
@@ -154,6 +155,7 @@ const MainLayoutInner = () => {
 
   return (
     <div className="min-h-screen bg-[#FBFBFC]">
+      <OfflineBanner />
       {isAuthenticated && (
         <a
           href="#main-content"

@@ -16,12 +16,14 @@ from .views import (
     AIPromptTemplateViewSet,
     WorkspaceQuestionView,
     AIProposedActionViewSet,
+    AIReportViewSet,
 )
 
 router = DefaultRouter()
 router.register(r'logs', AIRequestLogViewSet, basename='ai-log')
 router.register(r'templates', AIPromptTemplateViewSet, basename='ai-template')
 router.register(r'actions', AIProposedActionViewSet, basename='ai-action')
+router.register(r'reports', AIReportViewSet, basename='ai-report')
 
 urlpatterns = [
     path('status/', AIStatusView.as_view(), name='ai-status'),

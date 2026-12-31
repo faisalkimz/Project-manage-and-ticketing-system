@@ -1153,8 +1153,9 @@ class AIService:
                         {
                             "role": "system",
                             "content": (
-                                "You are a Delivery Risk Management AI. Analyze the project metrics "
-                                "(total tasks, overdue tasks, completion rate, velocity) and return JSON: "
+                                "You are a Delivery Risk Management AI. Analyze the project metrics, "
+                                "weekly history and trend direction (IMPROVING, WORSENING, STABLE, "
+                                "UNKNOWN) and return JSON: "
                                 '{"risk_level": "LOW|MEDIUM|HIGH|CRITICAL", "score": 85, "summary": "...", "recommendations": ["..."]}'
                             )
                         },
@@ -1174,6 +1175,8 @@ class AIService:
         else:
             result = cls._fallback_project_risk(project_data)
 
+        result = cls._apply_risk_trend(result, project_data)
+
         elapsed_ms = int((time.time() - start_time) * 1000)
 
         if user and user.is_authenticated:
@@ -1187,6 +1190,55 @@ class AIService:
                 processing_time_ms=elapsed_ms
             )
 
+        return result
+
+    RISK_LEVELS = ('LOW', 'MEDIUM', 'HIGH', 'CRITICAL')
+
+    @classmethod
+    def _apply_risk_trend(cls, result, project_data):
+        """Add weekly trend data and shift the risk level when the trend changes."""
+        trend = project_data.get('trend') if isinstance(project_data, dict) else None
+        if not isinstance(result, dict):
+            result = {}
+        result.setdefault('risk_level', 'LOW')
+        result.setdefault('score', 75)
+        result.setdefault('summary', '')
+        result.setdefault('recommendations', [])
+        if not isinstance(trend, dict):
+            return result
+        try:
+            score = int(result.get('score') or 0)
+        except (TypeError, ValueError):
+            score = 75
+        level = str(result.get('risk_level') or 'LOW').upper()
+        if level not in cls.RISK_LEVELS:
+            level = 'LOW'
+        direction = trend.get('direction')
+        reasons = trend.get('reasons') or []
+        recommendations = [str(item) for item in (result.get('recommendations') or [])]
+        summary = str(result.get('summary') or '').strip()
+
+        if direction == 'WORSENING':
+            index = cls.RISK_LEVELS.index(level)
+            level = cls.RISK_LEVELS[min(index + 1, len(cls.RISK_LEVELS) - 1)]
+            score = max(5, score - 15)
+            if reasons:
+                summary = (summary + ' ' if summary else '') + f'Trend is worsening: {reasons[0]}'
+                note = f'Review the recent slowdown: {reasons[0]}'
+                if note not in recommendations:
+                    recommendations.insert(0, note)
+        elif direction == 'IMPROVING':
+            score = min(100, score + 5)
+            if reasons:
+                note = f'Recent trend is improving: {reasons[0]} Keep the current focus.'
+                if note not in recommendations:
+                    recommendations.append(note)
+
+        result['risk_level'] = level
+        result['score'] = score
+        result['summary'] = summary
+        result['recommendations'] = recommendations
+        result['trend'] = trend
         return result
 
     # Alias method to match technical assessment specification

@@ -7,11 +7,21 @@ const AiRiskModal = ({
     onClose,
     isLoading,
     riskData,
-    onRerun
+    onRerun,
+    onSave,
+    isSaving = false,
+    saved = false,
 }) => {
     if (!isOpen) return null;
 
     const riskLevel = riskData?.risk_level || 'LOW';
+    const trend = riskData?.trend;
+    const trendLabel = {
+        IMPROVING: 'Improving',
+        WORSENING: 'Worsening',
+        STABLE: 'Stable',
+        UNKNOWN: 'Not enough history',
+    }[trend?.direction] || 'Not enough history';
 
     const getRiskBadge = (level) => {
         switch (level) {
@@ -88,6 +98,38 @@ const AiRiskModal = ({
                             </div>
                         </div>
 
+                        {/* Weekly history trend from real project data */}
+                        {trend && (
+                            <div className="bg-white border border-[#E3E6EB] rounded-lg p-4 shadow-sm">
+                                <h4 className="text-xs font-bold text-[#1B1F27] uppercase tracking-wider mb-2.5">
+                                    History trend · {trendLabel}
+                                </h4>
+                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
+                                    {(trend.weeks || []).map(week => (
+                                        <div key={week.week_start} className="rounded-lg border border-[#EEF0F4] bg-[#FBFBFC] p-2">
+                                            <div className="text-[10px] font-semibold text-[#697180]">{week.week_start}</div>
+                                            <div className="text-xs text-[#1B1F27] mt-0.5">
+                                                {week.completed} done · {week.created} new
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                                {trend.reasons?.length > 0 && (
+                                    <ul className="space-y-1">
+                                        {trend.reasons.map((reason, index) => (
+                                            <li key={index} className="text-xs text-[#4B5563] flex items-start gap-2">
+                                                <span className="text-[#697180] mt-0.5">-</span>
+                                                <span>{reason}</span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                                <p className="text-[11px] text-[#697180] mt-2">
+                                    Built from task creation dates, status history and open risks in this project.
+                                </p>
+                            </div>
+                        )}
+
                         {/* Recommendations */}
                         {riskData.recommendations && riskData.recommendations.length > 0 && (
                             <div className="bg-white border border-[#E3E6EB] rounded-lg p-4 shadow-sm">
@@ -118,6 +160,15 @@ const AiRiskModal = ({
                 <div className="pt-4 border-t border-[#E3E6EB] flex items-center justify-between">
                     <span className="text-[11px] text-[#697180]">Uses live AI when a key is set, otherwise built-in rules.</span>
                     <div className="flex gap-2">
+                        {onSave && (
+                            <button
+                                onClick={onSave}
+                                disabled={isLoading || isSaving || saved}
+                                className="px-3 py-1.5 border border-[#E3E6EB] hover:bg-[#F6F7F9] text-xs font-bold text-[#4B5563] rounded-lg transition-colors disabled:opacity-50"
+                            >
+                                {saved ? 'Report saved' : isSaving ? 'Saving...' : 'Save report'}
+                            </button>
+                        )}
                         <button
                             onClick={onRerun}
                             disabled={isLoading}

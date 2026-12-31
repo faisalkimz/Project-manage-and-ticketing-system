@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import api from '../services/api';
 import { clearBrowserPush, clearNativePush } from '../services/pushNotifications';
+import { clearOfflineCache } from '../services/offlineCache';
 
 const useAuthStore = create((set) => ({
     user: null,
@@ -52,6 +53,7 @@ const useAuthStore = create((set) => ({
     logout: () => {
         clearBrowserPush();
         clearNativePush();
+        clearOfflineCache();
         localStorage.removeItem('token');
         localStorage.removeItem('refresh');
         set({ user: null, isAuthenticated: false });

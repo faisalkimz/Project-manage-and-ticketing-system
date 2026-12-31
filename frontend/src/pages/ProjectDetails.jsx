@@ -229,6 +229,8 @@ const ProjectDetails = () => {
     const [assigneeSearchQuery, setAssigneeSearchQuery] = useState('');
     const [isDuplicatingTask, setIsDuplicatingTask] = useState(false);
     const [showAiRiskModal, setShowAiRiskModal] = useState(false);
+    const [isSavingRiskReport, setIsSavingRiskReport] = useState(false);
+    const [riskReportSaved, setRiskReportSaved] = useState(false);
     const [isLoadingRisk, setIsLoadingRisk] = useState(false);
     const [projectRiskData, setProjectRiskData] = useState(null);
     const [allProjectsList, setAllProjectsList] = useState([]);
@@ -998,6 +1000,7 @@ const ProjectDetails = () => {
     const handleAnalyzeProjectRisk = async () => {
         setShowAiRiskModal(true);
         setIsLoadingRisk(true);
+        setRiskReportSaved(false);
         try {
             const res = await api.post('/ai/analyze-risk/', { project_id: id });
             setProjectRiskData(res.data);
@@ -1006,6 +1009,26 @@ const ProjectDetails = () => {
             showToast('AI Risk Analysis failed', 'error');
         } finally {
             setIsLoadingRisk(false);
+        }
+    };
+
+    const handleSaveRiskReport = async () => {
+        if (!projectRiskData || isSavingRiskReport) return;
+        setIsSavingRiskReport(true);
+        try {
+            await api.post('/ai/reports/', {
+                title: `${project?.name || 'Project'} risk review`.slice(0, 200),
+                report_type: 'RISK',
+                project: project?.id || id,
+                summary: projectRiskData.summary || '',
+                content: projectRiskData,
+            });
+            setRiskReportSaved(true);
+            showToast('Risk report saved.', 'success');
+        } catch (err) {
+            showToast('Could not save the risk report.', 'error');
+        } finally {
+            setIsSavingRiskReport(false);
         }
     };
 
@@ -2462,6 +2485,9 @@ const ProjectDetails = () => {
                 isLoading={isLoadingRisk}
                 riskData={projectRiskData}
                 onRerun={handleAnalyzeProjectRisk}
+                onSave={handleSaveRiskReport}
+                isSaving={isSavingRiskReport}
+                saved={riskReportSaved}
             />
         </div >
     );

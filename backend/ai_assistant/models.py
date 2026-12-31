@@ -79,3 +79,41 @@ class AIProposedAction(models.Model):
 
     def __str__(self):
         return f'{self.action} by {self.user} ({self.status})'
+
+
+class AIReport(models.Model):
+    """A saved AI answer or report that the user chose to keep."""
+
+    class ReportType(models.TextChoices):
+        ANSWER = 'ANSWER', 'Workspace answer'
+        RISK = 'RISK', 'Risk review'
+        RETRO = 'RETRO', 'Sprint retrospective'
+        WORKLOAD = 'WORKLOAD', 'Workload plan'
+        PROJECT_PLAN = 'PROJECT_PLAN', 'Project plan'
+        SUMMARY = 'SUMMARY', 'Summary'
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='ai_reports')
+    enterprise = models.ForeignKey(
+        'users.Enterprise', on_delete=models.CASCADE, null=True, blank=True,
+        related_name='ai_reports',
+    )
+    project = models.ForeignKey(
+        'projects.Project', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='ai_reports',
+    )
+    title = models.CharField(max_length=200)
+    report_type = models.CharField(
+        max_length=20, choices=ReportType.choices, default=ReportType.ANSWER,
+    )
+    question = models.TextField(blank=True)
+    summary = models.TextField(blank=True)
+    content = models.JSONField(default=dict, blank=True)
+    is_shared = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'{self.title} ({self.report_type})'

@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { API_BASE } from './urls';
+import { clearOfflineCache } from './offlineCache';
 
 const api = axios.create({
     baseURL: API_BASE,
@@ -18,6 +19,7 @@ api.interceptors.response.use(
     (error) => {
         if (error.response?.status === 401) {
             localStorage.removeItem('token');
+            clearOfflineCache();
             // A public form page must not jump to login when a stale token is rejected.
             if (!window.location.pathname.startsWith('/f/')) {
                 window.location.href = '/login';
