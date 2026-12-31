@@ -8,7 +8,6 @@ import {
     AlertCircle, 
     Clock, 
     ArrowRight, 
-    Sparkles, 
     RefreshCw, 
     X, 
     Check, 
@@ -413,7 +412,7 @@ const Automation = () => {
             <div className="flex border-b border-[#E3E6EB] gap-6 -mt-1">
                 {[
                     { id: 'rules', label: 'Rules', count: rules.length, icon: Sliders },
-                    { id: 'templates', label: 'Templates', count: templates.length, icon: Sparkles },
+                    { id: 'templates', label: 'Templates', count: templates.length, icon: Layers },
                     { id: 'executions', label: 'Execution log', count: executions.length, icon: Activity }
                 ].map(tab => (
                     <button
@@ -439,8 +438,7 @@ const Automation = () => {
                     {/* AI rule suggestions */}
                     <div className="p-3 border border-[#E3E6EB] bg-[#FBFBFC] rounded">
                         <div className="flex items-center gap-1.5 mb-1">
-                            <Sparkles size={13} strokeWidth={1.9} className="text-[#697180]" />
-                            <span className="text-[12px] font-medium text-[#1B1F27]">AI rule suggestions</span>
+                            <span className="text-[12px] font-medium text-[#1B1F27]">Rule suggestions</span>
                         </div>
                         <p className="meta mb-2.5">
                             Describe a rule in plain English. For example: “When a critical bug is reported, notify the team lead.”
@@ -463,7 +461,7 @@ const Automation = () => {
                             >
                                 {isGeneratingAiRule
                                     ? <><Skeleton className="w-3 h-3 rounded-full" /> Suggesting…</>
-                                    : <><Sparkles size={13} strokeWidth={1.9} /> Suggest rules</>}
+                                    : <>Suggest rules</>}
                             </button>
                         </div>
                         {aiSuggestions.length > 0 && (
@@ -621,7 +619,7 @@ const Automation = () => {
                                 onClick={() => handleUseTemplate(tmpl)}
                                 className="btn btn-secondary w-full"
                             >
-                                <Sparkles size={14} /> Activate Recipe
+                                Use template
                             </button>
                         </div>
                     ))}

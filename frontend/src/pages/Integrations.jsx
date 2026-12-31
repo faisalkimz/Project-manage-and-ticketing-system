@@ -933,7 +933,7 @@ const Integrations = () => {
                     {/* Microsoft Teams notification delivery */}
                     <div className="bg-white p-6 rounded-lg border border-[#E3E6EB] shadow-sm space-y-4">
                         <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 bg-violet-50 text-violet-600 rounded-lg flex items-center justify-center shrink-0">
+                            <div className="w-10 h-10 bg-[#EEF0F4] text-[#3B54D6] rounded-lg flex items-center justify-center shrink-0">
                                 <MessageSquare size={20} />
                             </div>
                             <div>
@@ -980,7 +980,7 @@ const Integrations = () => {
                             <button
                                 type="submit"
                                 disabled={sendingTeams}
-                                className="px-4 py-2 bg-violet-600 hover:bg-violet-700 text-white rounded-lg text-xs font-bold disabled:opacity-50"
+                                className="px-4 py-2 bg-[#3B54D6] hover:bg-[#2E42B4] text-white rounded-lg text-xs font-bold disabled:opacity-50"
                             >
                                 {sendingTeams ? 'Sending...' : 'Send Teams Notification'}
                             </button>

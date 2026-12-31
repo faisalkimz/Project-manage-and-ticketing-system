@@ -1,16 +1,18 @@
-const AiSuggestModal = ({ Loader2, SkeletonList, Sparkles, X, aiSuggestedTasks, handleAddSelectedAiTasks, handleOpenAiSuggest, isAddingAiTasks, isSuggestingTasks, selectedAiTaskIndices, setSelectedAiTaskIndices, setShowAiSuggestModal, showAiSuggestModal }) => (
+import { ListTodo } from 'lucide-react';
+
+const AiSuggestModal = ({ Loader2, SkeletonList, X, aiSuggestedTasks, handleAddSelectedAiTasks, handleOpenAiSuggest, isAddingAiTasks, isSuggestingTasks, selectedAiTaskIndices, setSelectedAiTaskIndices, setShowAiSuggestModal, showAiSuggestModal }) => (
     <>
         {showAiSuggestModal && (
                 <div className="fixed inset-0 z-[100] bg-black/50 flex items-center justify-center p-4">
-                    <div className="bg-white rounded-lg shadow-2xl w-full max-w-xl overflow-hidden animate-scale-in border border-purple-100">
-                        <div className="p-4 border-b border-[#E3E6EB] flex items-center justify-between bg-gradient-to-r from-purple-50 to-indigo-50">
+                    <div className="bg-white rounded-lg shadow-2xl w-full max-w-xl overflow-hidden animate-scale-in border border-[#E3E6EB]">
+                        <div className="p-4 border-b border-[#E3E6EB] flex items-center justify-between">
                             <div className="flex items-center gap-2">
-                                <div className="w-8 h-8 rounded-lg bg-gradient-to-r from-purple-600 to-indigo-600 flex items-center justify-center text-white shadow-sm">
-                                    <Sparkles size={18} />
+                                <div className="w-8 h-8 rounded-lg bg-[#EEF0F4] flex items-center justify-center text-[#3B54D6]">
+                                    <ListTodo size={18} />
                                 </div>
                                 <div>
-                                    <h3 className="font-bold text-[#1B1F27] text-base">AI Sprint Planner & Suggester</h3>
-                                    <p className="text-xs text-[#697180]">Intelligently recommend tasks based on your project goals</p>
+                                    <h3 className="font-bold text-[#1B1F27] text-base">Task suggestions</h3>
+                                    <p className="text-xs text-[#697180]">Suggest tasks based on your project goals</p>
                                 </div>
                             </div>
                             <button onClick={() => setShowAiSuggestModal(false)} className="p-1 hover:bg-black/5 rounded">
@@ -25,7 +27,7 @@ const AiSuggestModal = ({ Loader2, SkeletonList, Sparkles, X, aiSuggestedTasks, 
                                 <div className="py-8 text-center text-sm text-[#697180]">
                                     No suggestions generated. Click retry to generate again.
                                     <div className="mt-3">
-                                        <button onClick={handleOpenAiSuggest} className="px-3 py-1.5 bg-purple-600 text-white rounded text-xs font-bold">
+                                        <button onClick={handleOpenAiSuggest} className="px-3 py-1.5 bg-[#3B54D6] hover:bg-[#2E42B4] text-white rounded text-xs font-bold">
                                             Retry
                                         </button>
                                     </div>
@@ -43,7 +45,7 @@ const AiSuggestModal = ({ Loader2, SkeletonList, Sparkles, X, aiSuggestedTasks, 
                                                     setSelectedAiTaskIndices(aiSuggestedTasks.map((_, i) => i));
                                                 }
                                             }}
-                                            className="text-purple-600 hover:underline font-semibold"
+                                            className="text-[#3B54D6] hover:underline font-semibold"
                                         >
                                             {selectedAiTaskIndices.length === aiSuggestedTasks.length ? 'Deselect All' : 'Select All'}
                                         </button>
@@ -60,14 +62,14 @@ const AiSuggestModal = ({ Loader2, SkeletonList, Sparkles, X, aiSuggestedTasks, 
                                                     );
                                                 }}
                                                 className={`p-3 rounded-lg border text-left cursor-pointer transition-all flex items-start gap-3 ${
-                                                    isSelected ? 'bg-purple-50/60 border-purple-300 ring-1 ring-purple-400' : 'bg-white border-[#E3E6EB] hover:bg-slate-50'
+                                                    isSelected ? 'bg-[#F4F6FF] border-[#3B54D6] ring-1 ring-[#3B54D6]' : 'bg-white border-[#E3E6EB] hover:bg-[#FBFBFC]'
                                                 }`}
                                             >
                                                 <input
                                                     type="checkbox"
                                                     checked={isSelected}
                                                     onChange={() => {}}
-                                                    className="mt-1 w-4 h-4 rounded text-purple-600 focus:ring-purple-500"
+                                                    className="mt-1 w-4 h-4 rounded text-[#3B54D6] focus:ring-[#3B54D6]"
                                                 />
                                                 <div className="flex-1 min-w-0">
                                                     <div className="flex items-center justify-between gap-2 mb-1">
@@ -77,7 +79,7 @@ const AiSuggestModal = ({ Loader2, SkeletonList, Sparkles, X, aiSuggestedTasks, 
                                                                 {task.priority || 'MEDIUM'}
                                                             </span>
                                                             {task.estimated_hours && (
-                                                                <span className="text-[10px] px-2 py-0.5 rounded font-bold bg-purple-100 text-purple-800">
+                                                                <span className="text-[10px] px-2 py-0.5 rounded font-bold bg-[#EEF0F4] text-[#4B5563]">
                                                                     {task.estimated_hours} pts
                                                                 </span>
                                                             )}
@@ -95,9 +97,9 @@ const AiSuggestModal = ({ Loader2, SkeletonList, Sparkles, X, aiSuggestedTasks, 
                                 <button
                                     onClick={() => handleOpenAiSuggest()}
                                     disabled={isSuggestingTasks}
-                                    className="px-3 py-2 text-xs font-semibold text-purple-700 hover:bg-purple-50 rounded flex items-center gap-1.5"
+                                    className="px-3 py-2 text-xs font-semibold text-[#4B5563] hover:bg-[#F6F7F9] rounded"
                                 >
-                                    <Sparkles size={14} /> Re-generate
+                                    Re-generate
                                 </button>
                                 <div className="flex gap-2">
                                     <button
@@ -111,7 +113,7 @@ const AiSuggestModal = ({ Loader2, SkeletonList, Sparkles, X, aiSuggestedTasks, 
                                         type="button"
                                         onClick={handleAddSelectedAiTasks}
                                         disabled={isAddingAiTasks || selectedAiTaskIndices.length === 0}
-                                        className="px-4 py-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-sm disabled:opacity-50"
+                                        className="px-4 py-2 bg-[#3B54D6] hover:bg-[#2E42B4] text-white rounded-lg text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
                                     >
                                         {isAddingAiTasks ? (
                                             <><Loader2 size={14} className="animate-spin" /> Adding to Board...</>

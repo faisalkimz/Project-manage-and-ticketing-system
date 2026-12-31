@@ -1,5 +1,5 @@
 import React from 'react';
-import { Sparkles, X, Target, Loader2, AlertTriangle, ShieldCheck, CheckCircle2, TrendingUp, AlertCircle } from 'lucide-react';
+import { X, Target, Loader2, AlertTriangle, ShieldCheck, CheckCircle2, TrendingUp, AlertCircle } from 'lucide-react';
 import { SkeletonList } from './Skeleton';
 
 const AiRiskModal = ({
@@ -50,19 +50,16 @@ const AiRiskModal = ({
 
     return (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[120] p-4">
-            <div className="bg-white rounded-lg max-w-2xl w-full p-6 shadow-2xl border border-purple-200 animate-in zoom-in-95 duration-150">
+            <div className="bg-white rounded-lg max-w-2xl w-full p-6 shadow-2xl border border-[#E3E6EB] animate-in zoom-in-95 duration-150">
                 {/* Header */}
                 <div className="flex items-center justify-between pb-4 border-b border-[#E3E6EB]">
                     <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-lg bg-gradient-to-tr from-purple-600 to-indigo-600 flex items-center justify-center text-white shadow-md">
-                            <Sparkles size={20} />
+                        <div className="w-10 h-10 rounded-lg bg-[#EEF0F4] flex items-center justify-center text-[#3B54D6]">
+                            <AlertTriangle size={20} />
                         </div>
                         <div>
-                            <div className="flex items-center gap-2">
-                                <h3 className="text-[16px] font-semibold text-[#1B1F27]">AI Delivery Risk Radar</h3>
-                                <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-purple-100 text-purple-700">Predictive</span>
-                            </div>
-                            <p className="text-xs text-[#697180]">AI analysis of project velocity, overdue tasks, and bottleneck milestones</p>
+                            <h3 className="text-[16px] font-semibold text-[#1B1F27]">Delivery risk review</h3>
+                            <p className="text-xs text-[#697180]">Checks project velocity, overdue tasks and bottleneck milestones</p>
                         </div>
                     </div>
                     <button onClick={onClose} className="p-1 hover:bg-[#EEF0F4] rounded-full text-[#697180]">
@@ -84,7 +81,7 @@ const AiRiskModal = ({
                             </div>
 
                             <div className="md:col-span-2 p-4 bg-[#F6F7F9] rounded-lg border border-[#E3E6EB] flex flex-col justify-center">
-                                <span className="text-[10px] font-bold text-[#697180] uppercase tracking-wider mb-1">AI Executive Summary</span>
+                                <span className="text-[10px] font-bold text-[#697180] uppercase tracking-wider mb-1">Summary</span>
                                 <p className="text-xs text-[#1B1F27] leading-relaxed">
                                     {riskData.summary || 'Project backlog velocity is stable. Continue monitoring scheduled release milestones.'}
                                 </p>
@@ -95,12 +92,12 @@ const AiRiskModal = ({
                         {riskData.recommendations && riskData.recommendations.length > 0 && (
                             <div className="bg-white border border-[#E3E6EB] rounded-lg p-4 shadow-sm">
                                 <h4 className="text-xs font-bold text-[#1B1F27] uppercase tracking-wider mb-2.5 flex items-center gap-2">
-                                    <Target size={14} className="text-[#3B54D6]" /> Strategic Interventions & Action Items
+                                    <Target size={14} className="text-[#3B54D6]" /> Recommendations
                                 </h4>
                                 <ul className="space-y-2">
                                     {riskData.recommendations.map((rec, i) => (
                                         <li key={i} className="text-xs text-[#1B1F27] flex items-start gap-2.5 bg-[#FBFBFC] p-2.5 rounded-lg border border-[#E3E6EB]">
-                                            <span className="w-4 h-4 rounded-full bg-purple-100 text-purple-700 font-bold flex items-center justify-center shrink-0 text-[10px] mt-0.5">{i + 1}</span>
+                                            <span className="w-4 h-4 rounded-full bg-[#EEF0F4] text-[#4B5563] font-bold flex items-center justify-center shrink-0 text-[10px] mt-0.5">{i + 1}</span>
                                             <span className="leading-snug font-medium">{rec}</span>
                                         </li>
                                     ))}
@@ -111,15 +108,15 @@ const AiRiskModal = ({
                 ) : (
                     <div className="py-12 text-center text-sm text-[#697180]">
                         <p>No risk assessment generated yet.</p>
-                        <button onClick={onRerun} className="mt-3 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded text-xs font-bold shadow-sm">
-                            Run Risk Radar
+                        <button onClick={onRerun} className="mt-3 px-4 py-2 bg-[#3B54D6] hover:bg-[#2E42B4] text-white rounded text-xs font-bold">
+                            Run risk review
                         </button>
                     </div>
                 )}
 
                 {/* Footer */}
                 <div className="pt-4 border-t border-[#E3E6EB] flex items-center justify-between">
-                    <span className="text-[11px] text-[#697180]">Powered by OpenAI GPT-4o & Heuristic Risk Engine</span>
+                    <span className="text-[11px] text-[#697180]">Uses live AI when a key is set, otherwise built-in rules.</span>
                     <div className="flex gap-2">
                         <button
                             onClick={onRerun}

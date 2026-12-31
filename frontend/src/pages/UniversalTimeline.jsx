@@ -1,7 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import {
     Activity,
-    Sparkles,
     CheckCircle2,
     FileText,
     MessageSquare,
@@ -171,7 +170,7 @@ const UniversalTimeline = () => {
                             disabled={generatingDigest}
                             className="btn btn-primary"
                         >
-                            <Sparkles size={14} strokeWidth={1.9} />
+                            <FileText size={14} strokeWidth={1.9} />
                             {generatingDigest ? 'Writing digest…' : 'Generate digest'}
                         </button>
                     </div>

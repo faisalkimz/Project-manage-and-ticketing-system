@@ -225,7 +225,7 @@ export function ReportsView({ project, sprints, retrospectives, capacities, setS
                                                         <div key={i} className="flex-1 flex flex-col items-center gap-3 group relative h-full justify-end">
                                                             <div className="relative w-full flex flex-col items-center justify-end h-full">
                                                                 <div
-                                                                    className={`w-12 rounded-t-lg transition-all duration-700 delay-[${i * 100}ms] hover:brightness-110 shadow-sm ${isLowVelocity ? 'bg-amber-400' : 'bg-gradient-to-t from-[#2E42B4] to-[#3B54D6]'}`}
+                                                                    className={`w-12 rounded-t-lg transition-all duration-700 delay-[${i * 100}ms] hover:brightness-110 shadow-sm ${isLowVelocity ? 'bg-amber-400' : 'bg-[#3B54D6]'}`}
                                                                     style={{ height: `${height}%` }}
                                                                 />
                                                                 <div className="absolute -top-10 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-all bg-[#1B1F27] text-white text-[10px] px-2 py-1 rounded-md font-bold shadow-xl z-10 whitespace-nowrap scale-95 group-hover:scale-100">

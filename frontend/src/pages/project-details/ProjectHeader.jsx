@@ -1,6 +1,7 @@
+import { FileText, ListTodo } from 'lucide-react';
 import Breadcrumbs from '../../components/Breadcrumbs';
 
-const ProjectHeader = ({ AlertCircle, Kanban, MoreHorizontal, Plus, Share2, Sparkles, Star, changeBackground, columns, copyBoardLink, handleAnalyzeProjectRisk, handleGenerateProjectSummary, handleOpenAiSuggest, handleOpenAiPlan, handleToggleStar, id, isGeneratingProjectSummary, openSettings, printBoard, project, setImportFile, setImportResult, setIsTaskModalOpen, setShowImportModal, setShowMembersModal, setShowMoreMenu, setShowShareModal, setViewMode, showMoreMenu, tasks, user, viewMode }) => (
+const ProjectHeader = ({ AlertCircle, Kanban, MoreHorizontal, Plus, Share2, Star, changeBackground, columns, copyBoardLink, handleAnalyzeProjectRisk, handleGenerateProjectSummary, handleOpenAiSuggest, handleOpenAiPlan, handleToggleStar, id, isGeneratingProjectSummary, openSettings, printBoard, project, setImportFile, setImportResult, setIsTaskModalOpen, setShowImportModal, setShowMembersModal, setShowMoreMenu, setShowShareModal, setViewMode, showMoreMenu, tasks, user, viewMode }) => (
     <>
 <header className="px-4 md:px-6 pt-3 flex flex-col shrink-0 border-b border-[#E3E6EB] bg-white" style={{ borderTop: `3px solid ${project?.background_color || '#3B54D6'}` }}>
                 <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: 'Projects', to: '/projects' }, { label: project.name, to: `/projects/${id}` }, { label: viewMode }]} />
@@ -35,14 +36,14 @@ const ProjectHeader = ({ AlertCircle, Kanban, MoreHorizontal, Plus, Share2, Spar
                                             className="btn btn-secondary btn-sm"
                                             title="Draft next-sprint backlog items from the current tasks"
                                         >
-                                            <Sparkles size={13} className="text-[#697180]" /> Plan sprint
+                                            <ListTodo size={13} className="text-[#697180]" /> Plan sprint
                                         </button>
                                         <button
                                             onClick={handleOpenAiPlan}
                                             className="btn btn-secondary btn-sm"
                                             title="Generate a full project plan from the project description"
                                         >
-                                            <Sparkles size={13} className="text-[#697180]" /> AI plan
+                                            <FileText size={13} className="text-[#697180]" /> Plan project
                                         </button>
                                     </>
                                 )}
@@ -114,9 +115,9 @@ const ProjectHeader = ({ AlertCircle, Kanban, MoreHorizontal, Plus, Share2, Spar
                                 onClick={handleGenerateProjectSummary}
                                 disabled={isGeneratingProjectSummary}
                                 className="btn btn-secondary btn-sm"
-                                title="Generate an executive summary of this project"
+                                title="Generate a summary of this project"
                             >
-                                <Sparkles size={13} className={isGeneratingProjectSummary ? 'animate-spin text-[#697180]' : 'text-[#697180]'} />
+                                <FileText size={13} className="text-[#697180]" />
                                 <span className="hidden xl:inline">{isGeneratingProjectSummary ? 'Summarising…' : 'Summarise'}</span>
                             </button>
                             <div className="relative">

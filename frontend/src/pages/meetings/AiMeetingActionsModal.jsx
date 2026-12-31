@@ -1,4 +1,4 @@
-import { Check, ListTodo, Loader2, Sparkles, X } from 'lucide-react';
+import { Check, ListTodo, Loader2, X } from 'lucide-react';
 
 const AiMeetingActionsModal = ({
     show,
@@ -25,16 +25,16 @@ const AiMeetingActionsModal = ({
             <div
                 role="dialog"
                 aria-modal="true"
-                aria-label="AI meeting action item extractor"
-                className="bg-white rounded-lg shadow-2xl w-full max-w-2xl overflow-hidden border border-purple-100"
+                aria-label="Meeting action item extractor"
+                className="bg-white rounded-lg shadow-2xl w-full max-w-2xl overflow-hidden border border-[#E3E6EB]"
             >
-                <div className="p-4 border-b border-[#E3E6EB] flex items-center justify-between bg-gradient-to-r from-purple-50 to-indigo-50">
+                <div className="p-4 border-b border-[#E3E6EB] flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 rounded-lg bg-gradient-to-r from-purple-600 to-indigo-600 flex items-center justify-center text-white shadow-sm">
-                            <Sparkles size={18} />
+                        <div className="w-8 h-8 rounded-lg bg-[#EEF0F4] flex items-center justify-center text-[#3B54D6]">
+                            <ListTodo size={18} />
                         </div>
                         <div>
-                            <h3 className="font-bold text-[#1B1F27] text-base">AI Action Item Extractor</h3>
+                            <h3 className="font-bold text-[#1B1F27] text-base">Action items from notes</h3>
                             <p className="text-xs text-[#697180] truncate">
                                 {meetingTitle ? `From: ${meetingTitle}` : 'Extract action items from meeting notes'}
                             </p>
@@ -67,7 +67,7 @@ const AiMeetingActionsModal = ({
                                 <button
                                     type="button"
                                     onClick={() => setSelected(allSelected ? [] : items.map((_, i) => i))}
-                                    className="text-purple-600 hover:underline font-semibold"
+                                    className="text-[#3B54D6] hover:underline font-semibold"
                                 >
                                     {allSelected ? 'Deselect All' : 'Select All'}
                                 </button>
@@ -79,15 +79,15 @@ const AiMeetingActionsModal = ({
                                         key={index}
                                         className={`p-3 rounded-lg border text-left cursor-pointer transition-all flex items-start gap-3 ${
                                             isSelected
-                                                ? 'bg-purple-50/60 border-purple-300 ring-1 ring-purple-400'
-                                                : 'bg-white border-[#E3E6EB] hover:bg-slate-50'
+                                                ? 'bg-[#F4F6FF] border-[#3B54D6] ring-1 ring-[#3B54D6]'
+                                                : 'bg-white border-[#E3E6EB] hover:bg-[#FBFBFC]'
                                         }`}
                                     >
                                         <input
                                             type="checkbox"
                                             checked={isSelected}
                                             onChange={() => toggle(index)}
-                                            className="mt-1 w-4 h-4 rounded text-purple-600 focus:ring-purple-500"
+                                            className="mt-1 w-4 h-4 rounded text-[#3B54D6] focus:ring-[#3B54D6]"
                                         />
                                         <div className="flex-1 min-w-0">
                                             <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
@@ -135,7 +135,7 @@ const AiMeetingActionsModal = ({
                             type="button"
                             onClick={onSave}
                             disabled={saving || loading || selected.length === 0}
-                            className="px-4 py-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-sm disabled:opacity-50"
+                            className="px-4 py-2 bg-[#3B54D6] hover:bg-[#2E42B4] text-white rounded-lg text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
                         >
                             {saving ? (
                                 <><Loader2 size={14} className="animate-spin" /> Saving...</>

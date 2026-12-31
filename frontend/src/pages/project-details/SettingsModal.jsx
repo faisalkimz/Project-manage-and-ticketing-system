@@ -236,7 +236,7 @@ const SettingsModal = ({ Archive, Copy, Trash2, X, handleCreateStatus, handleDel
                                         type="button"
                                         onClick={handleSaveAsTemplate}
                                         disabled={isSavingTemplate}
-                                        className="px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 rounded text-xs font-semibold flex items-center gap-1.5 transition"
+                                        className="px-3 py-1.5 bg-[#F6F7F9] hover:bg-[#EEF0F4] text-[#1B1F27] border border-[#E3E6EB] rounded text-xs font-semibold flex items-center gap-1.5 transition"
                                     >
                                         <Copy size={13} />
                                         <span>{isSavingTemplate ? 'Saving...' : 'Save as Template'}</span>

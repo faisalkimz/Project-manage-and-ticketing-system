@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-    Sparkles, Send, Loader2, CheckCircle2, XCircle, FileText, ListTodo,
+    MessageSquare, Send, Loader2, CheckCircle2, XCircle, FileText, ListTodo,
     Ticket as TicketIcon, Folder, BookOpen, AlertTriangle, Link2, ShieldCheck,
 } from 'lucide-react';
 import api from '../services/api';
@@ -127,7 +127,7 @@ const AIAssistant = () => {
             <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: 'AI Assistant' }]} />
             <div className="flex items-start gap-3">
                 <div className="p-2.5 rounded-lg bg-[#EEF0FB] text-[#3B54D6]">
-                    <Sparkles size={22} />
+                    <MessageSquare size={22} />
                 </div>
                 <div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -206,7 +206,7 @@ const AIAssistant = () => {
             {result && (
                 <div className="bg-white p-5 rounded-lg border border-[#E3E6EB] shadow-sm space-y-4">
                     <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-[#697180]">
-                        <Sparkles size={14} className="text-[#3B54D6]" />
+                        <FileText size={14} className="text-[#3B54D6]" />
                         Answer {result.used_ai
                             ? `· AI model${aiStatus?.provider ? ` (${aiStatus.provider})` : ''}`
                             : fallbackMode

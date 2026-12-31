@@ -3,12 +3,12 @@ const ShareBoardModal = ({ Share2, Trash2, X, canManageProjectMembers, copyShare
         {showShareModal && (
                     <div className="fixed inset-0 z-50 bg-[#14181D]/50 backdrop-blur-sm flex items-center justify-center p-6" onClick={() => setShowShareModal(false)}>
                         <div className="bg-white rounded-lg w-full max-w-lg shadow-2xl overflow-hidden animate-scale-in" onClick={(e) => e.stopPropagation()}>
-                            <div className="bg-gradient-to-r from-[#3B54D6] to-[#026AA7] p-6 text-white">
+                            <div className="bg-[#3B54D6] p-6 text-white">
                                 <div className="flex items-center justify-between mb-2">
                                     <h3 className="text-[16px] font-semibold flex items-center gap-2"><Share2 size={20} /> Share Board</h3>
                                     <button onClick={() => setShowShareModal(false)} className="p-1 hover:bg-white/20 rounded-full transition-colors"><X size={20} /></button>
                                 </div>
-                                <p className="text-blue-100 text-sm">Collaborate with your team on <strong>{project.name}</strong></p>
+                                <p className="text-[#E6EAFB] text-sm">Collaborate with your team on <strong>{project.name}</strong></p>
                             </div>
 
                             <div className="p-6">

@@ -1,4 +1,4 @@
-const CreateTaskModal = ({ Check, PRESET_TAG_COLORS, Plus, RichTextEditor, richTextFiles = [], Sparkles, X, allUsers, availableTags, getIssueTypeIcon, handleCreateInlineTag, handleCreateTask, handleSaveAsTemplate, handleSuggestPriority, isCreatingTag, isSavingTemplate, isSuggestingPriority, isTaskModalOpen, newTagColor, newTagName, newTask, phases = [], project, selectedAssigneeIds, selectedTagIds, setIsTaskModalOpen, setNewTagColor, setNewTagName, setNewTask, setSelectedAssigneeIds, setSelectedTagIds, setShowInlineTagCreate, showInlineTagCreate, taskTemplates, tasks }) => (
+const CreateTaskModal = ({ Check, PRESET_TAG_COLORS, Plus, RichTextEditor, richTextFiles = [], X, allUsers, availableTags, getIssueTypeIcon, handleCreateInlineTag, handleCreateTask, handleSaveAsTemplate, handleSuggestPriority, isCreatingTag, isSavingTemplate, isSuggestingPriority, isTaskModalOpen, newTagColor, newTagName, newTask, phases = [], project, selectedAssigneeIds, selectedTagIds, setIsTaskModalOpen, setNewTagColor, setNewTagName, setNewTask, setSelectedAssigneeIds, setSelectedTagIds, setShowInlineTagCreate, showInlineTagCreate, taskTemplates, tasks }) => (
     <>
         {isTaskModalOpen && (
                     <div className="fixed inset-0 z-[100] bg-black/50 flex items-center justify-center p-4">
@@ -72,10 +72,9 @@ const CreateTaskModal = ({ Check, PRESET_TAG_COLORS, Plus, RichTextEditor, richT
                                                 type="button"
                                                 onClick={handleSuggestPriority}
                                                 disabled={isSuggestingPriority}
-                                                className="text-[10px] text-purple-600 hover:text-purple-800 font-bold flex items-center gap-1 hover:underline"
+                                                className="text-[10px] text-[#4B5563] hover:text-[#1B1F27] font-semibold"
                                             >
-                                                <Sparkles size={11} className={isSuggestingPriority ? 'animate-spin' : ''} />
-                                                {isSuggestingPriority ? 'Analyzing...' : 'AI Suggest'}
+                                                {isSuggestingPriority ? 'Checking...' : 'Suggest'}
                                             </button>
                                         </div>
                                         <select
@@ -248,10 +247,9 @@ const CreateTaskModal = ({ Check, PRESET_TAG_COLORS, Plus, RichTextEditor, richT
                                             type="button"
                                             onClick={handleSaveAsTemplate}
                                             disabled={isSavingTemplate}
-                                            className="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded text-xs font-bold transition flex items-center gap-1.5"
+                                            className="px-3 py-1.5 bg-[#F6F7F9] hover:bg-[#EEF0F4] text-[#1B1F27] border border-[#E3E6EB] rounded text-xs font-semibold transition"
                                         >
-                                            <Sparkles size={13} className={isSavingTemplate ? 'animate-spin' : ''} />
-                                            {isSavingTemplate ? 'Saving...' : 'Save as Template'}
+                                            {isSavingTemplate ? 'Saving...' : 'Save as template'}
                                         </button>
                                     </div>
                                 </div>

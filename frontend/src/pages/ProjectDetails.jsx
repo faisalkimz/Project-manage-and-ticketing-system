@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
-import { Plus, Star, MoreHorizontal, X, Users, Share2, Clock, Paperclip, Tag, ChevronDown, GitMerge, CheckSquare, Trash2, Flag, TrendingUp, AlertCircle, Layers, PieChart, Kanban, Check, Sparkles, Loader2, Copy, Archive, Repeat, BookmarkPlus, Upload } from 'lucide-react';
+import { Plus, Star, MoreHorizontal, X, Users, Share2, Clock, Paperclip, Tag, ChevronDown, GitMerge, CheckSquare, Trash2, Flag, TrendingUp, AlertCircle, Layers, PieChart, Kanban, Check, Loader2, Copy, Archive, Repeat, BookmarkPlus, Upload } from 'lucide-react';
 import api from '../services/api';
 import { recordRecent } from '../services/recent';
 import { SkeletonBoard, SkeletonList } from '../components/Skeleton';
@@ -1933,7 +1933,6 @@ const ProjectDetails = () => {
                 MoreHorizontal={MoreHorizontal}
                 Plus={Plus}
                 Share2={Share2}
-                Sparkles={Sparkles}
                 Star={Star}
                 changeBackground={changeBackground}
                 columns={columns}
@@ -1965,7 +1964,6 @@ const ProjectDetails = () => {
             {/* AI Executive Project Summary Banner (US-005) */}
             <ProjectSummaryBanner
                 Copy={Copy}
-                Sparkles={Sparkles}
                 X={X}
                 projectExecutiveSummary={projectExecutiveSummary}
                 setProjectExecutiveSummary={setProjectExecutiveSummary}
@@ -2042,7 +2040,6 @@ const ProjectDetails = () => {
                 Repeat={Repeat}
                 RichTextEditor={RichTextEditor}
                 richTextFiles={richTextFiles}
-                Sparkles={Sparkles}
                 Star={Star}
                 Tag={Tag}
                 Trash2={Trash2}
@@ -2326,7 +2323,6 @@ const ProjectDetails = () => {
                 Plus={Plus}
                 RichTextEditor={RichTextEditor}
                 richTextFiles={richTextFiles}
-                Sparkles={Sparkles}
                 X={X}
                 allUsers={allUsers}
                 availableTags={availableTags}
@@ -2371,7 +2367,6 @@ const ProjectDetails = () => {
             {/* Sprint Retrospective Modal */}
             <RetroModal
                 Loader2={Loader2}
-                Sparkles={Sparkles}
                 X={X}
                 activeSprintForRetro={activeSprintForRetro}
                 handleAiGenerateRetro={handleAiGenerateRetro}
@@ -2432,7 +2427,6 @@ const ProjectDetails = () => {
             <AiSuggestModal
                 Loader2={Loader2}
                 SkeletonList={SkeletonList}
-                Sparkles={Sparkles}
                 X={X}
                 aiSuggestedTasks={aiSuggestedTasks}
                 handleAddSelectedAiTasks={handleAddSelectedAiTasks}
@@ -2448,7 +2442,6 @@ const ProjectDetails = () => {
             <AiProjectPlanModal
                 Loader2={Loader2}
                 SkeletonList={SkeletonList}
-                Sparkles={Sparkles}
                 X={X}
                 aiPlanDescription={aiPlanDescription}
                 aiProjectPlan={aiProjectPlan}

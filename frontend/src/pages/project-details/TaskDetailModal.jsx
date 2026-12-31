@@ -1,5 +1,5 @@
 import { Archive, ArrowRight, RotateCcw, Sliders } from 'lucide-react';
-const TaskDetailModal = ({ BookmarkPlus, Check, CheckSquare, Clock, Copy, Flag, GitMerge, Loader2, PRESET_TAG_COLORS, Paperclip, Plus, Repeat, RichTextEditor, richTextFiles = [], Sparkles, Star, Tag, Trash2, TrendingUp, Users, X, activeTimer, aiSummary, allUsers, api, assigneeSearchQuery, auditLogs, availableTags, checklistItems, columns, comments, customFieldDefs, dependencyResults = [], dependencySearch, elapsedTime, fetchProjectDetails, formatTime, getPriorityColor, handleAddChecklistItem, handleAddDependency, handleAddSubtask, handleAiBreakdownSubtasks, handleCreateInlineTag, handleDeleteCard, handleDeleteChecklistItem, handleDependencySearchChange, handleDuplicateTask, handleGenerateTaskSummary, handleMoveCard, handleOpenDependencyLinker, handlePostComment, handleRemoveDependency, handleToggleAssignee, handleToggleChecklistItem, handleToggleSubtaskStatus, handleToggleTaskArchive, handleToggleTaskTag, handleUpdateTask, isAiBreakingDown, isCreatingTag, isDuplicatingTask, isSearchingDependencies, isSummarizingTask, navigate, newChecklistText, newComment, newSubtaskTitle, newTagColor, newTagName, phases = [], project, replyText, replyingTo, selectedTask, setAiSummary, setAssigneeSearchQuery, setNewChecklistText, setNewComment, setNewSubtaskTitle, setNewTagColor, setNewTagName, setReplyText, setReplyingTo, setSelectedTask, setShowAssigneeDropdown, setShowAttachmentModal, setShowDatesModal, setShowDependencyInput, setShowInlineTagCreate, setShowLabelsModal, setShowMembersModal, setShowSubtaskInput, setTaskTemplates, showAssigneeDropdown, showDependencyInput, showInlineTagCreate, showSubtaskInput, showToast, startTimer, stopTimer, tasks, user }) => (
+const TaskDetailModal = ({ BookmarkPlus, Check, CheckSquare, Clock, Copy, Flag, GitMerge, Loader2, PRESET_TAG_COLORS, Paperclip, Plus, Repeat, RichTextEditor, richTextFiles = [], Star, Tag, Trash2, TrendingUp, Users, X, activeTimer, aiSummary, allUsers, api, assigneeSearchQuery, auditLogs, availableTags, checklistItems, columns, comments, customFieldDefs, dependencyResults = [], dependencySearch, elapsedTime, fetchProjectDetails, formatTime, getPriorityColor, handleAddChecklistItem, handleAddDependency, handleAddSubtask, handleAiBreakdownSubtasks, handleCreateInlineTag, handleDeleteCard, handleDeleteChecklistItem, handleDependencySearchChange, handleDuplicateTask, handleGenerateTaskSummary, handleMoveCard, handleOpenDependencyLinker, handlePostComment, handleRemoveDependency, handleToggleAssignee, handleToggleChecklistItem, handleToggleSubtaskStatus, handleToggleTaskArchive, handleToggleTaskTag, handleUpdateTask, isAiBreakingDown, isCreatingTag, isDuplicatingTask, isSearchingDependencies, isSummarizingTask, navigate, newChecklistText, newComment, newSubtaskTitle, newTagColor, newTagName, phases = [], project, replyText, replyingTo, selectedTask, setAiSummary, setAssigneeSearchQuery, setNewChecklistText, setNewComment, setNewSubtaskTitle, setNewTagColor, setNewTagName, setReplyText, setReplyingTo, setSelectedTask, setShowAssigneeDropdown, setShowAttachmentModal, setShowDatesModal, setShowDependencyInput, setShowInlineTagCreate, setShowLabelsModal, setShowMembersModal, setShowSubtaskInput, setTaskTemplates, showAssigneeDropdown, showDependencyInput, showInlineTagCreate, showSubtaskInput, showToast, startTimer, stopTimer, tasks, user }) => (
     <>
         {selectedTask && (
                     <div className="fixed inset-0 z-50 bg-black/50 flex items-start justify-center pt-12 overflow-y-auto" onClick={() => setSelectedTask(null)}>
@@ -558,23 +558,22 @@ const TaskDetailModal = ({ BookmarkPlus, Check, CheckSquare, Clock, Copy, Flag, 
                                                 type="button"
                                                 onClick={handleGenerateTaskSummary}
                                                 disabled={isSummarizingTask}
-                                                className="text-xs text-purple-700 hover:text-purple-900 font-semibold flex items-center gap-1 transition-colors"
+                                                className="text-xs text-[#4B5563] hover:text-[#1B1F27] font-semibold flex items-center gap-1 transition-colors"
                                             >
                                                 {isSummarizingTask ? (
                                                     <><Loader2 size={12} className="animate-spin" /> Summarizing...</>
                                                 ) : (
-                                                    <><Sparkles size={12} /> AI Summarize</>
+                                                    <>Summarize</>
                                                 )}
                                             </button>
                                         </div>
                                         {aiSummary && (
-                                            <div className="mb-3 p-3 bg-purple-50 border border-purple-200 rounded-lg text-xs text-purple-900 flex items-start gap-2 shadow-sm animate-in fade-in">
-                                                <Sparkles size={16} className="text-purple-600 shrink-0 mt-0.5" />
+                                            <div className="mb-3 p-3 bg-[#FBFBFC] border border-[#E3E6EB] rounded-lg text-xs text-[#1B1F27] flex items-start gap-2 animate-in fade-in">
                                                 <div className="flex-1">
-                                                    <span className="font-bold block mb-0.5">AI Executive Summary</span>
-                                                    <p className="leading-relaxed">{aiSummary}</p>
+                                                    <span className="font-semibold block mb-0.5">Summary</span>
+                                                    <p className="leading-relaxed text-[#4B5563]">{aiSummary}</p>
                                                 </div>
-                                                <button onClick={() => setAiSummary(null)} className="text-purple-400 hover:text-purple-700">
+                                                <button onClick={() => setAiSummary(null)} className="text-[#697180] hover:text-[#1B1F27]">
                                                     <X size={14} />
                                                 </button>
                                             </div>
@@ -659,19 +658,16 @@ const TaskDetailModal = ({ BookmarkPlus, Check, CheckSquare, Clock, Copy, Flag, 
                                                 <button
                                                     onClick={handleAiBreakdownSubtasks}
                                                     disabled={isAiBreakingDown}
-                                                    className="px-3 py-1.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white rounded text-sm font-medium transition-all shadow-sm flex items-center gap-1.5"
-                                                    title="Automatically generate subtasks with AI"
+                                                    className="px-3 py-1.5 bg-[#EEF0F4] hover:bg-[#E3E6EB] text-[#1B1F27] rounded text-sm font-medium transition-colors flex items-center gap-1.5"
+                                                    title="Suggest subtasks for this task"
                                                 >
                                                     {isAiBreakingDown ? (
                                                         <>
                                                             <Loader2 size={14} className="animate-spin" />
-                                                            <span>Generating Subtasks...</span>
+                                                            <span>Suggesting subtasks...</span>
                                                         </>
                                                     ) : (
-                                                        <>
-                                                            <Sparkles size={14} />
-                                                            <span>AI Breakdown</span>
-                                                        </>
+                                                        <span>Suggest subtasks</span>
                                                     )}
                                                 </button>
                                             </div>

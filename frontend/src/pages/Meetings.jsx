@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
     CalendarClock, Plus, X, Edit3, Trash2, Users, CheckCircle2,
-    Clock, Play, RefreshCw, Send, AlertCircle, Sparkles,
+    Clock, Play, RefreshCw, Send, AlertCircle, ListTodo,
 } from 'lucide-react';
 import AiMeetingActionsModal from './meetings/AiMeetingActionsModal';
 import api from '../services/api';
@@ -443,10 +443,10 @@ const Meetings = () => {
                                     <div className="flex items-center gap-1 shrink-0">
                                         <button
                                             onClick={() => openAiMeetingActions(meeting)}
-                                            className="px-2.5 py-1.5 bg-purple-50 text-purple-700 hover:bg-purple-100 rounded-lg text-[11px] font-bold flex items-center gap-1"
-                                            title="Extract action items from this meeting with AI"
+                                            className="px-2.5 py-1.5 border border-[#E3E6EB] bg-white text-[#4B5563] hover:bg-[#F6F7F9] rounded-lg text-[11px] font-semibold flex items-center gap-1"
+                                            title="Extract action items from this meeting note"
                                         >
-                                            <Sparkles size={13} /> Extract actions
+                                            <ListTodo size={13} /> Extract actions
                                         </button>
                                         <button
                                             onClick={() => openEditMeeting(meeting)}

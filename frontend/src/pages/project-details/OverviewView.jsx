@@ -1,4 +1,4 @@
-import { Activity, CheckSquare, Users, Target, Plus, Check, Calendar, History, User, Edit2, GitMerge, PieChart } from 'lucide-react';
+import { Activity, CheckSquare, Users, Target, Plus, Check, Calendar, History, User, Edit2, GitMerge } from 'lucide-react';
 import api from '../../services/api';
 
 export function OverviewView({ id, navigate, showToast, project, setProject, setShowGoalModal, auditLogs, allProjectsList, showManageDeps, setShowManageDeps, selectedDepId, setSelectedDepId, showNewSubForm, setShowNewSubForm, newSubName, setNewSubName, fetchProjectDetails, openSettings, handleToggleGoal }) {
@@ -307,14 +307,6 @@ export function OverviewView({ id, navigate, showToast, project, setProject, set
                                             </div>
                                         </section>
 
-                                        <section className="bg-gradient-to-br from-[#3B54D6] to-[#2E42B4] p-4 rounded-sm text-white relative overflow-hidden group">
-                                            <div className="relative z-10">
-                                                <h4 className="font-bold text-sm mb-1">Try Atlas</h4>
-                                                <p className="text-[11px] text-blue-100 mb-3 leading-snug">Connect your project goals with team performance.</p>
-                                                <button className="text-[11px] font-bold bg-white text-[#3B54D6] px-3 py-1.5 rounded-sm hover:bg-blue-50 transition-colors">Learn more</button>
-                                            </div>
-                                            <PieChart size={80} className="absolute -right-4 -bottom-4 text-white/10 group-hover:scale-110 transition-transform duration-500" />
-                                        </section>
                                     </div>
                                 </div>
                             </div>

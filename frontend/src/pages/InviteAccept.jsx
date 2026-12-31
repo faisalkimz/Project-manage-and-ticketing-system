@@ -72,7 +72,7 @@ const InviteAccept = () => {
     };
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-[#3B54D6] via-[#4A62E0] to-[#1B1F27] flex items-center justify-center p-4">
+        <div className="min-h-screen bg-[#F4F5F8] flex items-center justify-center p-4">
             <div className="w-full max-w-md bg-white rounded-lg shadow-2xl overflow-hidden">
                 {/* Header */}
                 <div className="bg-[#3B54D6] px-8 py-6 text-center">

@@ -3,7 +3,6 @@ import { Check, ListTodo, Target } from 'lucide-react';
 const AiProjectPlanModal = ({
     Loader2,
     SkeletonList,
-    Sparkles,
     X,
     aiPlanDescription,
     aiProjectPlan,
@@ -36,16 +35,16 @@ const AiProjectPlanModal = ({
             <div
                 role="dialog"
                 aria-modal="true"
-                aria-label="AI project plan generator"
-                className="bg-white rounded-lg shadow-2xl w-full max-w-2xl overflow-hidden animate-scale-in border border-purple-100"
+                aria-label="Project plan generator"
+                className="bg-white rounded-lg shadow-2xl w-full max-w-2xl overflow-hidden animate-scale-in border border-[#E3E6EB]"
             >
-                <div className="p-4 border-b border-[#E3E6EB] flex items-center justify-between bg-gradient-to-r from-purple-50 to-indigo-50">
+                <div className="p-4 border-b border-[#E3E6EB] flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 rounded-lg bg-gradient-to-r from-purple-600 to-indigo-600 flex items-center justify-center text-white shadow-sm">
-                            <Sparkles size={18} />
+                        <div className="w-8 h-8 rounded-lg bg-[#EEF0F4] flex items-center justify-center text-[#3B54D6]">
+                            <ListTodo size={18} />
                         </div>
                         <div>
-                            <h3 className="font-bold text-[#1B1F27] text-base">AI Project Plan Generator</h3>
+                            <h3 className="font-bold text-[#1B1F27] text-base">Project plan generator</h3>
                             <p className="text-xs text-[#697180]">Turn a project description into a phased plan you can add to the board</p>
                         </div>
                     </div>
@@ -77,12 +76,12 @@ const AiProjectPlanModal = ({
                                 type="button"
                                 onClick={generateProjectPlan}
                                 disabled={isGeneratingPlan || !aiPlanDescription.trim()}
-                                className="px-3 py-1.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
+                                className="px-3 py-1.5 bg-[#3B54D6] hover:bg-[#2E42B4] text-white rounded-lg text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
                             >
                                 {isGeneratingPlan ? (
                                     <><Loader2 size={14} className="animate-spin" /> Generating plan...</>
                                 ) : (
-                                    <><Sparkles size={14} /> Generate plan</>
+                                    <>Generate plan</>
                                 )}
                             </button>
                         </div>
@@ -94,12 +93,12 @@ const AiProjectPlanModal = ({
 
                     {!isGeneratingPlan && aiProjectPlan && (
                         <div className="space-y-4">
-                            <div className="p-3 rounded-lg bg-purple-50/60 border border-purple-100">
-                                <p className="text-xs font-bold uppercase tracking-wide text-purple-800 mb-1">Plan summary</p>
+                            <div className="p-3 rounded-lg bg-[#FBFBFC] border border-[#E3E6EB]">
+                                <p className="text-xs font-bold uppercase tracking-wide text-[#1B1F27] mb-1">Plan summary</p>
                                 <p className="text-sm text-[#1B1F27] leading-relaxed">{aiProjectPlan.summary}</p>
                                 <p className="text-[11px] text-[#697180] mt-2">
                                     {aiProjectPlan.total_tasks} tasks · {aiProjectPlan.total_hours} estimated hours
-                                    {aiProjectPlan.used_ai ? ' · Live AI' : ' · Built-in rules'}
+                                    {aiProjectPlan.used_ai ? ' · Live AI' : ' · Rule-based'}
                                 </p>
                             </div>
 
@@ -126,7 +125,7 @@ const AiProjectPlanModal = ({
                                 <button
                                     type="button"
                                     onClick={() => setSelectedPlanTasks(allSelected ? [] : allKeys)}
-                                    className="text-purple-600 hover:underline font-semibold"
+                                    className="text-[#3B54D6] hover:underline font-semibold"
                                 >
                                     {allSelected ? 'Deselect All' : 'Select All'}
                                 </button>
@@ -150,15 +149,15 @@ const AiProjectPlanModal = ({
                                                         key={key}
                                                         className={`p-3 rounded-lg border text-left cursor-pointer transition-all flex items-start gap-3 ${
                                                             isSelected
-                                                                ? 'bg-purple-50/60 border-purple-300 ring-1 ring-purple-400'
-                                                                : 'bg-white border-[#E3E6EB] hover:bg-slate-50'
+                                                                ? 'bg-[#F4F6FF] border-[#3B54D6] ring-1 ring-[#3B54D6]'
+                                                                : 'bg-white border-[#E3E6EB] hover:bg-[#FBFBFC]'
                                                         }`}
                                                     >
                                                         <input
                                                             type="checkbox"
                                                             checked={isSelected}
                                                             onChange={() => toggleTask(key)}
-                                                            className="mt-1 w-4 h-4 rounded text-purple-600 focus:ring-purple-500"
+                                                            className="mt-1 w-4 h-4 rounded text-[#3B54D6] focus:ring-[#3B54D6]"
                                                         />
                                                         <div className="flex-1 min-w-0">
                                                             <div className="flex items-center justify-between gap-2 mb-1">
@@ -168,7 +167,7 @@ const AiProjectPlanModal = ({
                                                                         {task.priority || 'MEDIUM'}
                                                                     </span>
                                                                     {task.estimated_hours && (
-                                                                        <span className="text-[10px] px-2 py-0.5 rounded font-bold bg-purple-100 text-purple-800">
+                                                                        <span className="text-[10px] px-2 py-0.5 rounded font-bold bg-[#EEF0F4] text-[#4B5563]">
                                                                             {task.estimated_hours}h
                                                                         </span>
                                                                     )}
@@ -212,7 +211,7 @@ const AiProjectPlanModal = ({
                             type="button"
                             onClick={handleAddPlanTasks}
                             disabled={isAddingPlanTasks || selectedPlanTasks.length === 0}
-                            className="px-4 py-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-sm disabled:opacity-50"
+                            className="px-4 py-2 bg-[#3B54D6] hover:bg-[#2E42B4] text-white rounded-lg text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
                         >
                             {isAddingPlanTasks ? (
                                 <><Loader2 size={14} className="animate-spin" /> Adding to Board...</>

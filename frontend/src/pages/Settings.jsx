@@ -3,7 +3,7 @@ import {
     User, Bell, Shield, Lock, Save, CheckCircle, CheckCircle2, Mail, Smartphone,
     AlertTriangle, Edit2, Key, CreditCard, Activity, Zap, ExternalLink,
     ChevronRight, ZapOff, Info, Settings as SettingsIcon, X, Upload, Trash2, Camera,
-    Globe, Monitor, Tablet, Wifi, Ban, RefreshCw, Plus, Palette, Calendar, Sparkles,
+    Globe, Monitor, Tablet, Wifi, Ban, RefreshCw, Plus, Palette, Calendar,
     Users, Download
 } from 'lucide-react';
 import useAuthStore from '../store/authStore';
@@ -813,7 +813,7 @@ const Settings = () => {
         { id: 'branding', label: 'Enterprise & Branding', icon: Palette, adminOnly: true },
         { id: 'scim', label: 'SCIM Provisioning', icon: Users, adminOnly: true },
         { id: 'schedule', label: 'Schedule & Holidays', icon: Calendar },
-        { id: 'ai', label: 'AI & Prompts', icon: Sparkles },
+        { id: 'ai', label: 'AI & Prompts', icon: Zap },
     ];
 
     return (

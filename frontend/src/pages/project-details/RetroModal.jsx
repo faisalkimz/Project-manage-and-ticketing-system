@@ -1,4 +1,4 @@
-const RetroModal = ({ Loader2, Sparkles, X, activeSprintForRetro, handleAiGenerateRetro, handleCreateRetro, isGeneratingAiRetro, newRetro, setNewRetro, setShowRetroModal, showRetroModal }) => (
+const RetroModal = ({ Loader2, X, activeSprintForRetro, handleAiGenerateRetro, handleCreateRetro, isGeneratingAiRetro, newRetro, setNewRetro, setShowRetroModal, showRetroModal }) => (
     <>
         {showRetroModal && (
                     <div className="fixed inset-0 z-[100] bg-black/50 flex items-center justify-center p-4">
@@ -10,10 +10,10 @@ const RetroModal = ({ Loader2, Sparkles, X, activeSprintForRetro, handleAiGenera
                                         type="button"
                                         onClick={handleAiGenerateRetro}
                                         disabled={isGeneratingAiRetro}
-                                        className="px-2.5 py-1 bg-gradient-to-r from-purple-600 to-indigo-600 text-white rounded text-xs font-bold flex items-center gap-1 shadow-sm hover:from-purple-700 hover:to-indigo-700 transition-all disabled:opacity-50"
-                                        title="Generate retrospective based on sprint completion metrics"
+                                        className="px-2.5 py-1 bg-[#3B54D6] hover:bg-[#2E42B4] text-white rounded text-xs font-bold flex items-center gap-1 transition-colors disabled:opacity-50"
+                                        title="Fill the form from sprint completion data"
                                     >
-                                        {isGeneratingAiRetro ? <><Loader2 size={12} className="animate-spin" /> Analyzing...</> : <><Sparkles size={12} /> AI Auto-Fill</>}
+                                        {isGeneratingAiRetro ? <><Loader2 size={12} className="animate-spin" /> Filling...</> : <>Auto-fill from sprint</>}
                                     </button>
                                     <button onClick={() => setShowRetroModal(false)} className="p-1 hover:bg-[#EEF0F4] rounded"><X size={18} /></button>
                                 </div>

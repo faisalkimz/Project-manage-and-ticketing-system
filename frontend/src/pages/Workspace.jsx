@@ -72,7 +72,7 @@ const Workspace = () => {
     const style = {
         from: '#3B54D6',
         accent: 'bg-[#EAEDFB] text-[#3B54D6]',
-        banner: 'bg-gradient-to-r from-[#3B54D6] to-[#2E42B4]',
+        banner: 'bg-[#3B54D6]',
     };
     const initials = workspace.name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
     const isActive = workspace.id === activeWorkspaceId;

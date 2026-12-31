@@ -1,4 +1,4 @@
-import { Sparkles, Package, Circle, Users } from 'lucide-react';
+import { Package, Circle, Users } from 'lucide-react';
 import api from '../../services/api';
 import { SkeletonList } from '../../components/Skeleton';
 
@@ -25,9 +25,9 @@ export function WorkloadAIBalance({ id, showToast, setViewMode, reportData, isLo
                                                     setIsBalancingWorkload(false);
                                                 }
                                             }}
-                                            className="px-3.5 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded text-xs font-bold flex items-center gap-1.5 shadow-sm disabled:opacity-50"
+                                            className="px-3.5 py-1.5 bg-[#3B54D6] hover:bg-[#2E42B4] text-white rounded text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
                                         >
-                                            <Sparkles size={13} /> {isBalancingWorkload ? 'Analyzing...' : 'AI Balance Workload'}
+                                            {isBalancingWorkload ? 'Checking...' : 'Balance workload'}
                                         </button>
                                         <div className="flex items-center gap-2">
                                             <div className="w-3 h-3 bg-[#2F9E63] rounded-full" />
@@ -40,18 +40,16 @@ export function WorkloadAIBalance({ id, showToast, setViewMode, reportData, isLo
                                     </div>
                                 </div>
                                 {workloadRecs && (
-                                    <div className="bg-purple-50 border border-purple-200 rounded-lg p-5 space-y-3">
+                                    <div className="bg-white border border-[#E3E6EB] rounded-lg p-5 space-y-3">
                                         <div className="flex items-center justify-between">
-                                            <h3 className="text-sm font-bold text-purple-900 flex items-center gap-2">
-                                                <Sparkles size={15} /> Predictive Reassignment Suggestions
-                                            </h3>
-                                            <button onClick={() => setWorkloadRecs(null)} className="text-xs text-purple-600 hover:underline">Dismiss</button>
+                                            <h3 className="text-sm font-bold text-[#1B1F27]">Reassignment suggestions</h3>
+                                            <button onClick={() => setWorkloadRecs(null)} className="text-xs text-[#3B54D6] hover:underline">Dismiss</button>
                                         </div>
-                                        <p className="text-xs text-purple-800">{workloadRecs.summary}</p>
+                                        <p className="text-xs text-[#4B5563]">{workloadRecs.summary}</p>
                                         {workloadRecs.recommendations?.length > 0 && (
                                             <div className="space-y-2">
                                                 {workloadRecs.recommendations.map((rec, rIdx) => (
-                                                    <div key={rIdx} className="bg-white border border-purple-100 rounded p-3 flex items-center justify-between gap-3 text-xs">
+                                                    <div key={rIdx} className="bg-[#FBFBFC] border border-[#E3E6EB] rounded p-3 flex items-center justify-between gap-3 text-xs">
                                                         <div>
                                                             <p className="font-bold text-[#1B1F27]">{rec.task_title}</p>
                                                             <p className="text-[#697180]">Move from <strong>{rec.from_username}</strong> → <strong>{rec.to_username}</strong> ({rec.reason})</p>

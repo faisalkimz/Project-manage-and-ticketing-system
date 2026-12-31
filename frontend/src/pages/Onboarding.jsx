@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import {
-    ArrowRight, Check, Users, Layout, Briefcase, Sparkles,
+    ArrowRight, Check, Users, Layout, Briefcase,
     Kanban, Bug, Rocket, Shield, Layers, CheckCircle2, ChevronRight
 } from 'lucide-react';
 import { useToast } from '../components/Toast';
@@ -13,28 +13,28 @@ const TEMPLATES = [
         name: 'Scrum / Agile Sprint',
         desc: 'Sprints, backlog, story points, burndown tracking, and velocity analytics.',
         icon: Rocket,
-        color: 'from-blue-500 to-indigo-600'
+        color: 'bg-[#3B54D6]'
     },
     {
         id: 'kanban',
         name: 'Kanban Flow',
         desc: 'Continuous delivery board with WIP limits, Backlog, In Progress, Review, Done.',
         icon: Kanban,
-        color: 'from-emerald-500 to-teal-600'
+        color: 'bg-[#2F9E63]'
     },
     {
         id: 'bug_tracker',
         name: 'Bug Tracker & Triage',
-        desc: 'Severity classification, triage queue, AI root-cause analysis, and SLAs.',
+        desc: 'Severity classification, triage queue and response SLAs.',
         icon: Bug,
-        color: 'from-rose-500 to-amber-600'
+        color: 'bg-[#C0442E]'
     },
     {
         id: 'roadmap',
         name: 'Product Roadmap & Portfolio',
         desc: 'Milestones, high-level deliverables, Gantt timeline, and cross-team dependencies.',
         icon: Layers,
-        color: 'from-purple-500 to-violet-600'
+        color: 'bg-[#6B5285]'
     }
 ];
 
@@ -157,7 +157,7 @@ const Onboarding = () => {
                     {step === 0 && (
                         <div className="space-y-6 text-center">
                             <div className="w-14 h-14 bg-indigo-50 text-indigo-600 rounded-lg flex items-center justify-center mx-auto shadow-sm">
-                                <Sparkles className="w-7 h-7" />
+                                <Rocket className="w-7 h-7" />
                             </div>
                             <div>
                                 <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
@@ -279,7 +279,7 @@ const Onboarding = () => {
                                             }`}
                                         >
                                             <div className="flex items-start justify-between">
-                                                <div className={`p-2 rounded-lg bg-gradient-to-tr ${tpl.color} text-white shadow-sm`}>
+                                                <div className={`p-2 rounded-lg ${tpl.color} text-white`}>
                                                     <Icon size={16} />
                                                 </div>
                                                 {isSelected && (

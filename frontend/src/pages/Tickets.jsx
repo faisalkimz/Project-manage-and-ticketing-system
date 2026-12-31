@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
     Plus, Search, AlertCircle, Clock, MessageSquare, X,
-    Sparkles, Loader2, Check, Shield, TrendingUp, AlertTriangle,
+    Loader2, Check, Shield, TrendingUp, AlertTriangle,
     CheckCircle2, BarChart2, Activity, Timer, Zap, Inbox, Users, Trash2
 } from 'lucide-react';
 import api from '../services/api';
@@ -484,31 +484,31 @@ const Tickets = () => {
                         </div>
                     </div>
 
-                    {/* Cross-System SLA Intelligence & Auto-Escalation Engine (Roadmap 5.1) */}
-                    <div className="bg-gradient-to-r from-red-950 via-slate-900 to-indigo-950 border border-red-500/30 rounded-lg p-5 text-white shadow-md flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                    {/* SLA breach escalation */}
+                    <div className="bg-white border border-red-200 rounded-lg p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                         <div className="flex items-start gap-3">
-                            <div className="p-2.5 bg-red-500/20 text-red-400 rounded-lg border border-red-500/30 shrink-0">
+                            <div className="p-2.5 bg-red-50 text-red-600 rounded-lg shrink-0">
                                 <Zap size={22} />
                             </div>
                             <div>
                                 <div className="flex items-center gap-2">
-                                    <h3 className="font-bold text-white text-base">Cross-System SLA Intelligence & Auto-Escalation</h3>
-                                    <span className="text-[10px] font-bold uppercase tracking-wider bg-red-500/20 text-red-300 border border-red-500/40 px-2 py-0.5 rounded-full">
-                                        SLA Engine Live
+                                    <h3 className="font-semibold text-[#1B1F27] text-base">SLA breach escalation</h3>
+                                    <span className="text-[10px] font-semibold uppercase tracking-wider bg-red-50 text-red-700 border border-red-200 px-2 py-0.5 rounded">
+                                        Breached tickets
                                     </span>
                                 </div>
-                                <p className="text-xs text-slate-300 mt-1 max-w-2xl">
-                                    Automatically scans for tickets with breached SLA response/resolution targets, escalates priority to Critical, and provisions urgent linked Engineering Tasks across projects to accelerate triage.
+                                <p className="text-xs text-[#697180] mt-1 max-w-2xl">
+                                    Scans for tickets past their SLA response or resolution target, sets priority to Critical and links an urgent task in the project.
                                 </p>
                             </div>
                         </div>
                         <button
                             onClick={handleAutoEscalate}
                             disabled={isEscalating}
-                            className="shrink-0 px-4 py-2.5 bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white font-bold text-xs uppercase tracking-wider rounded-lg shadow-lg shadow-red-900/40 transition disabled:opacity-50 flex items-center gap-2"
+                            className="shrink-0 px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-semibold text-xs rounded-lg transition disabled:opacity-50 flex items-center gap-2"
                         >
-                            <Zap size={14} className={isEscalating ? 'animate-bounce' : ''} />
-                            {isEscalating ? 'Executing Escalation...' : 'Run SLA Auto-Escalation'}
+                            <Zap size={14} />
+                            {isEscalating ? 'Escalating...' : 'Escalate breached tickets'}
                         </button>
                     </div>
 
@@ -721,19 +721,19 @@ const Tickets = () => {
                                             type="button"
                                             onClick={handleAiTriage}
                                             disabled={isTriaging}
-                                            className="px-3 py-1.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white rounded text-xs font-bold flex items-center gap-1.5 shadow-sm"
+                                            className="px-3 py-1.5 bg-[#EEF0F4] hover:bg-[#E3E6EB] text-[#1B1F27] border border-[#E3E6EB] rounded text-xs font-semibold flex items-center gap-1.5"
                                         >
-                                            {isTriaging ? <><Skeleton className="w-3 h-3 rounded-full" /> Analyzing...</> : <><Sparkles size={13} /> AI Auto-Triage & Predict SLA</>}
+                                            {isTriaging ? <><Skeleton className="w-3 h-3 rounded-full" /> Checking...</> : <>Suggest triage</>}
                                         </button>
                                     </div>
                                 </div>
                                 {aiTriageResult && (
-                                    <div className="p-3 bg-purple-50 border border-purple-200 rounded text-xs text-purple-900 space-y-1">
-                                        <div className="flex items-center justify-between font-bold">
-                                            <span className="flex items-center gap-1.5"><Sparkles size={12} className="text-purple-600" /> AI Triage</span>
-                                            {aiTriageResult.sla_target_hours && <span className="px-2 py-0.5 bg-purple-200 rounded font-mono">SLA: {aiTriageResult.sla_target_hours}h</span>}
+                                    <div className="p-3 bg-[#FBFBFC] border border-[#E3E6EB] rounded text-xs text-[#1B1F27] space-y-1">
+                                        <div className="flex items-center justify-between font-semibold">
+                                            <span>Triage suggestion</span>
+                                            {aiTriageResult.sla_target_hours && <span className="px-2 py-0.5 bg-[#EEF0F4] text-[#4B5563] rounded font-mono">SLA: {aiTriageResult.sla_target_hours}h</span>}
                                         </div>
-                                        <p className="text-purple-800 leading-relaxed">{aiTriageResult.reasoning}</p>
+                                        <p className="text-[#4B5563] leading-relaxed">{aiTriageResult.reasoning}</p>
                                     </div>
                                 )}
                                 <div className="grid grid-cols-2 gap-4">
