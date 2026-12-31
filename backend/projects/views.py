@@ -11,6 +11,7 @@ from core_api.soft_delete import SoftDeleteRestoreMixin, deleted_by_name, soft_d
 from .csv_import import CsvImportError, import_tasks_from_csv
 from .scheduling import build_critical_path
 from .baselines import baseline_summary, compare_baseline, create_baseline
+from .whiteboard import clean_whiteboard_shapes
 from .access import (
     can_access_project, can_delete_task, can_manage_project_members,
     can_restore_project, can_restore_project_content, can_restore_task,
@@ -24,7 +25,7 @@ from .models import (
     Release, SprintRetrospective, SprintCapacity, TaskHistory, CustomFieldDefinition,
     Report, TaskTemplate, ScheduledReport, ProjectMember, ProjectRisk,
     ProjectBaseline,
-    ApprovalRequest, resolve_task_status, new_card_status, next_project_key,
+    ApprovalRequest, Whiteboard, resolve_task_status, new_card_status, next_project_key,
     done_status_values, annotate_task_done, project_dependency_cycle,
 )
 from .serializers import (
@@ -1189,6 +1190,45 @@ class ProjectViewSet(viewsets.ModelViewSet):
             )
             return Response(status=status.HTTP_204_NO_CONTENT)
         return Response(compare_baseline(project, baseline))
+
+    @action(detail=True, methods=['get', 'put'], url_path='whiteboard')
+    def whiteboard(self, request, pk=None):
+        """Return the saved project whiteboard, or save new shapes."""
+        project = self.get_object()
+        board = Whiteboard.objects.filter(project=project).first()
+        if request.method == 'GET':
+            return Response(self._whiteboard_payload(project, board, request.user))
+
+        _require_project_writer(request.user, project)
+        if 'shapes' not in request.data:
+            return Response(
+                {'shapes': 'Send the whiteboard shapes.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        shapes = clean_whiteboard_shapes(request.data.get('shapes'))
+        if board is None:
+            board = Whiteboard(project=project)
+        board.shapes = shapes
+        board.updated_by = request.user
+        board.save()
+        AuditLog.objects.create(
+            user=request.user, action='UPDATE_WHITEBOARD',
+            content_object=project,
+            details={'project': project.id, 'shapes': len(shapes)},
+        )
+        return Response(self._whiteboard_payload(project, board, request.user))
+
+    @staticmethod
+    def _whiteboard_payload(project, board, user):
+        return {
+            'shapes': board.shapes if board else [],
+            'updated_at': board.updated_at if board else None,
+            'updated_by_username': (
+                board.updated_by.username
+                if board and board.updated_by_id else ''
+            ),
+            'can_edit': can_write_project_tasks(user, project),
+        }
 
     @staticmethod
     def _member_role_value(value):

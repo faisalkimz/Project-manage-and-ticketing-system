@@ -135,8 +135,8 @@ function MindMapPanel() {
 }
 
 function WhiteboardPanel() {
-    const { WhiteboardView } = useProjectView();
-    return <WhiteboardView />;
+    const { WhiteboardView, project } = useProjectView();
+    return <WhiteboardView project={project} />;
 }
 
 function WorkloadPanel() {

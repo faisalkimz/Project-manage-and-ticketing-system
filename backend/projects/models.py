@@ -816,3 +816,20 @@ class ScheduledReport(models.Model):
 
     def __str__(self):
         return f"{self.name} ({self.frequency})"
+
+
+class Whiteboard(models.Model):
+    """One saved drawing board for a project."""
+
+    project = models.OneToOneField(
+        Project, on_delete=models.CASCADE, related_name='whiteboard',
+    )
+    shapes = models.JSONField(default=list, blank=True)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='updated_whiteboards',
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f'Whiteboard for {self.project.name}'
