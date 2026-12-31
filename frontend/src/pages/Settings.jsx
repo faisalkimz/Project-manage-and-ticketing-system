@@ -747,6 +747,7 @@ const Settings = () => {
     };
 
     const [exportingWorkspace, setExportingWorkspace] = useState(false);
+    const [importingWorkspace, setImportingWorkspace] = useState(false);
 
     const handleWorkspaceExport = async () => {
         setExportingWorkspace(true);
@@ -771,6 +772,33 @@ const Settings = () => {
             showToast('Failed to export workspace data.', 'error');
         } finally {
             setExportingWorkspace(false);
+        }
+    };
+
+    const handleWorkspaceImport = async (event) => {
+        const file = event.target.files?.[0];
+        event.target.value = '';
+        if (!file) return;
+        setImportingWorkspace(true);
+        try {
+            const text = await file.text();
+            let payload;
+            try {
+                payload = JSON.parse(text);
+            } catch {
+                showToast('The file is not valid JSON.', 'error');
+                return;
+            }
+            const res = await api.post('/users/workspace-import/', payload);
+            const created = res.data?.created || {};
+            showToast(
+                `Imported ${created.projects || 0} projects and ${created.tasks || 0} tasks.`,
+                'success',
+            );
+        } catch (err) {
+            showToast(err.response?.data?.error || 'Failed to import workspace data.', 'error');
+        } finally {
+            setImportingWorkspace(false);
         }
     };
 
@@ -1279,6 +1307,34 @@ const Settings = () => {
                                                 <Download size={15} />
                                                 {exportingWorkspace ? 'Preparing export...' : 'Download JSON export'}
                                             </button>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div className="bg-white border border-[#E3E6EB] rounded p-6 max-w-2xl mt-4">
+                                    <div className="flex items-start gap-4">
+                                        <div className="mt-1 text-[#3B54D6]">
+                                            <Upload size={20} />
+                                        </div>
+                                        <div className="flex-1">
+                                            <h3 className="text-sm font-semibold text-[#1B1F27] mb-1">Import workspace data</h3>
+                                            <p className="text-xs text-[#697180] mb-4 leading-relaxed">
+                                                Upload a JSON file from this export. Projects, tasks, tickets,
+                                                wiki pages and the other work records become new records in your
+                                                company. Existing records are not changed. Documents, comments and
+                                                time entries are not imported.
+                                            </p>
+                                            <label className="inline-flex items-center gap-2 px-4 py-2 bg-[#3B54D6] hover:bg-[#2E42B4] text-white rounded text-sm font-semibold cursor-pointer">
+                                                <Upload size={15} />
+                                                {importingWorkspace ? 'Importing...' : 'Import JSON file'}
+                                                <input
+                                                    type="file"
+                                                    accept="application/json,.json"
+                                                    className="sr-only"
+                                                    aria-label="Import workspace JSON file"
+                                                    onChange={handleWorkspaceImport}
+                                                    disabled={importingWorkspace}
+                                                />
+                                            </label>
                                         </div>
                                     </div>
                                 </div>

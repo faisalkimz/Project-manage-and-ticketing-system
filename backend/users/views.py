@@ -640,6 +640,34 @@ class WorkspaceExportView(APIView):
         return response
 
 
+class WorkspaceImportView(APIView):
+    """Import a workspace export JSON into the caller's company as new records."""
+
+    permission_classes = (permissions.IsAuthenticated,)
+
+    def post(self, request):
+        from activity.models import AuditLog
+        from .workspace_import import WorkspaceImportError, import_workspace
+
+        if is_guest(request.user):
+            raise PermissionDenied('Guests cannot import workspace data.')
+        if isinstance(request.data, list) or not isinstance(request.data, dict):
+            return Response(
+                {'error': 'Upload a workspace export JSON object.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            result = import_workspace(request.user, request.data)
+        except WorkspaceImportError as exc:
+            return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        AuditLog.objects.create(
+            user=request.user,
+            action='IMPORT_WORKSPACE',
+            details={'created': result['created'], 'skipped': result['skipped']},
+        )
+        return Response(result, status=status.HTTP_201_CREATED)
+
+
 class UserSessionView(generics.GenericAPIView):
     """List active sessions and allow revoking individual sessions or all others."""
     permission_classes = (permissions.IsAuthenticated,)
