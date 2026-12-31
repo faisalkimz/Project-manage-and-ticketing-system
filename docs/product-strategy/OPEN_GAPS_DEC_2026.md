@@ -285,3 +285,4 @@ Add one line for each feature when it is finished. Include the commit and the ch
 | 2026-12-31 | UX-01 | Replaced AI-style gradients, purple buttons and star icons with the normal palette and plain labels; removed the fake Try Atlas promo | 49faa51 | Frontend build passes |
 | 2026-12-31 | IN-07 | Added the app directory API and page with real connection states and sidebar link | 4759e61 | Marketplace tests pass, frontend build passes |
 | 2026-12-31 | TR-03 | Added billable time cost to the executive dashboard total actual cost | 2add7f1 | Executive cost tests pass |
+| 2026-12-31 | UX-02 | Split `Settings.jsx`, `Knowledge.jsx`, `Approvals.jsx` and `Integrations.jsx` into modules and fixed runtime errors found in browser checks | 00e5544 | Frontend build passes, browser check of all split page tabs and modals done |

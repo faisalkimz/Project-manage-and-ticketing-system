@@ -278,16 +278,19 @@ Status values: **FULLY IMPLEMENTED**, **PARTIALLY IMPLEMENTED**, **UI ONLY**, **
 
 ### Weaknesses and risks
 
-1. **Workspaces are not containers.** Projects belong to the company, not to a workspace. The UI shows a workspace switcher, but switching does not filter projects or tasks. This is the largest structural mismatch against the "workspace" idea.
-2. **Task dependencies have no cycle guard or blocked state.** The link table exists and the critical path uses it, but a user can create a loop and cannot see a "Blocked" marker on a task.
-3. **Whiteboard is an external iframe** to `excalidraw.com` with no saved content. **Mind map** is a status-column list. Both are weaker than they look.
-4. **Form builder has no conditional fields.**
-5. **Guest role has no project scope.**
+This list is updated on 31 December 2026. Items closed since the audit are marked Closed.
+
+1. **Closed - workspaces are now containers.** `Project.workspace` links each project to a workspace (`WS-04`). The project API accepts a workspace filter and the Projects page filters by the active workspace.
+2. **Closed - dependency cycle guard and blocked state.** Task dependency saves refuse self links and direct or indirect loops, including loops across projects. Cards and task detail show Blocked and Blocks markers (`TK-05`).
+3. **Closed - whiteboard and mind map.** The Whiteboard tab is an in-app drawing board that saves shapes per project. The Mind map tab is a radial status and subtask tree with fold and blocked markers (`VW-02`).
+4. **Closed - form conditional fields.** Forms support show-if rules, and the server skips hidden fields (`FM-04`).
+5. **Closed - guest project scope.** Guests see only projects that list them as a member, stay read-only and do not see money fields (`WS-05`).
 6. **Live integrations and native push are wired but not proven with real credentials.** Firebase, Apple, OAuth providers and SMTP need deployment keys. iOS still needs a macOS build.
-7. **Deployment defaults.** Dev uses SQLite. The system check warns about the placeholder sender and console email backend. Scheduler commands (`run_scheduler`, `send_queued_push`, `run_automation_jobs`, `run_due_date_automations`, `run_overdue_automations`, `run_recurring_tasks`, `run_checkins`, `send_scheduled_reports`, `check_sla_breaches`, `send_digest_emails`, `send_queued_mail`, `renew_teams_subscriptions`, `backup_data`) must all be scheduled.
-8. **Frontend size in a few pages:** `Settings.jsx` 2,143 lines, `Knowledge.jsx` 2,016, `Approvals.jsx` 1,486, `Integrations.jsx` 1,470. Splitting them would lower regression risk.
-9. **Dependency field has no explicit overlap or cycle validation** (same point as 2).
-10. **Bitbucket change is uncommitted** at the time of this audit.
+7. **Deployment defaults.** Dev uses SQLite. The system check warns about the placeholder sender and console email backend. Scheduler commands (`run_scheduler`, `send_queued_push`, `run_automation_jobs`, `run_due_date_automations`, `run_overdue_automations`, `run_recurring_tasks`, `run_checkins`, `send_scheduled_reports`, `check_sla_breaches`, `send_digest_emails`, `send_queued_mail`, `renew_teams_subscriptions`, `backup_data`) must all be scheduled. `scripts/install-scheduler-tasks.ps1` exists for Windows and the HTTPS and cookie defaults are set when `DEBUG=False` (`OP-02`).
+8. **Closed - large frontend pages.** `Settings.jsx`, `Knowledge.jsx`, `Approvals.jsx` and `Integrations.jsx` are split into module folders beside each page and pass browser checks (`00e5544`). Remaining sizes: `Settings.jsx` 985 lines, `Knowledge.jsx` 806, `Approvals.jsx` 99, `Integrations.jsx` 483.
+9. **Open - mobile offline cache.** The native app has no offline data cache (`SQ-03`, P2).
+10. **Open - deeper AI.** Saved AI reports, answer history and AI over project history are still open (P2).
+11. **Closed - Bitbucket change.** The Bitbucket pull request sync is committed (`5a1c695`).
 
 ---
 
