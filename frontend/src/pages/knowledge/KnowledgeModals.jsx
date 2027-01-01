@@ -525,7 +525,7 @@ const KnowledgeModals = ({ DOCUMENT_CATEGORIES, allUsers, commentDoc, commentsLo
                                                     ) : (
                                                         <span className="text-[11px] text-[#697180]">No file</span>
                                                     )}
-                                                    {!version.is_latest && version.file_url && (
+                                                    {!version.is_latest && version.file_url && historyDoc.can_manage && (
                                                         <button
                                                             onClick={() => handleRestoreDocVersion(version)}
                                                             disabled={restoringVersionId === version.id}

@@ -62,28 +62,60 @@ class WorkflowRuleViewSet(viewsets.ModelViewSet):
     
     @action(detail=True, methods=['post'])
     def test_execution(self, request, pk=None):
-        """Test workflow rule execution"""
+        """Run this rule for real on one item so the result is the real result."""
+        from activity.access import visible_ids_for_model
+        from .scheduled_scan import latest_visible_target, run_rule
+
         rule = self.get_object()
-        
-        # You would implement actual execution logic here
-        # For now, create a test execution log
-        execution = WorkflowExecution.objects.create(
-            rule=rule,
-            triggered_by_user=request.user,
-            target_content_type=rule.target_content_type,
-            target_object_id=request.data.get('test_object_id', 1),
-            status='SUCCESS',
-            actions_executed=rule.actions,
-            execution_log="Test execution completed successfully"
-        )
-        
-        rule.execution_count += 1
-        rule.last_executed = timezone.now()
-        rule.save()
-        
+        raw_id = request.data.get('test_object_id')
+        if raw_id not in (None, ''):
+            model = (
+                rule.target_content_type.model_class()
+                if rule.target_content_type else None
+            )
+            try:
+                object_id = int(raw_id)
+            except (TypeError, ValueError):
+                return Response(
+                    {'error': 'test_object_id must be a number.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            target = (
+                model.objects.filter(pk=object_id).first() if model else None
+            )
+            if target is None:
+                return Response(
+                    {'error': 'Test item not found.'},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+            allowed_ids = visible_ids_for_model(
+                request.user, rule.target_content_type.model,
+            )
+            if allowed_ids is not None and not allowed_ids.filter(
+                pk=object_id,
+            ).exists():
+                raise PermissionDenied('You do not have access to that item.')
+        else:
+            target = latest_visible_target(
+                request.user, rule.target_content_type,
+            )
+            if target is None:
+                return Response(
+                    {
+                        'error': (
+                            'This rule has no item of its target type to test '
+                            'on. Create one first.'
+                        ),
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+        execution = run_rule(rule, target, triggered_by=request.user)
         return Response({
-            'message': 'Rule executed successfully',
-            'execution': WorkflowExecutionSerializer(execution).data
+            'message': f'Test run {execution.status.lower()}.',
+            'status': execution.status,
+            'execution': WorkflowExecutionSerializer(
+                execution, context={'request': request},
+            ).data,
         })
     
     @action(detail=True, methods=['post'])
@@ -107,26 +139,34 @@ class WorkflowRuleViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['post'], url_path='run-scheduled')
     def run_scheduled(self, request):
-        """Evaluate and execute all active scheduled workflow rules."""
-        scheduled_rules = self.get_queryset().filter(
-            is_active=True
-        ).filter(Q(is_scheduled=True) | Q(trigger_type='SCHEDULED'))
-        executed = []
-        for rule in scheduled_rules:
-            execution = WorkflowExecution.objects.create(
-                rule=rule,
-                triggered_by_user=request.user,
-                target_content_type=rule.target_content_type,
-                target_object_id=1,
-                status='SUCCESS',
-                actions_executed=rule.actions,
-                execution_log=f"Scheduled run executed (cron: {rule.schedule_cron or 'manual'})"
-            )
-            rule.execution_count += 1
-            rule.last_executed = timezone.now()
-            rule.save(update_fields=['execution_count', 'last_executed'])
-            executed.append({'rule_id': rule.id, 'rule_name': rule.name, 'execution_id': execution.id})
-        return Response({'executed_count': len(executed), 'executed': executed})
+        """Run the caller's active scheduled workflow rules now, for real."""
+        from .scheduled_scan import run_scheduled_rules
+
+        scheduled_rules = list(
+            self.get_queryset().filter(is_active=True)
+            .filter(Q(is_scheduled=True) | Q(trigger_type='SCHEDULED'))
+            .select_related('target_content_type', 'created_by')
+            .order_by('id')
+        )
+        results = run_scheduled_rules(
+            rules=scheduled_rules,
+            viewer=request.user,
+            triggered_by=request.user,
+            respect_schedule=False,
+        )
+        executed = [
+            {
+                'rule_id': item['rule'].id,
+                'rule_name': item['rule'].name,
+                'execution_id': item['execution'].id,
+                'status': item['execution'].status,
+            }
+            for item in results
+        ]
+        return Response({
+            'executed_count': len(executed),
+            'executed': executed,
+        })
 
 class WorkflowExecutionViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = WorkflowExecution.objects.all()

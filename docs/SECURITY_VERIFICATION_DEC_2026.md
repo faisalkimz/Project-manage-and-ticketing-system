@@ -71,3 +71,9 @@ Code review found these permission and account loopholes. All are fixed and cove
 - The people directory no longer returns IP allowlists, failed login counts or last login IP addresses.
 
 Checks run: `manage.py check`, `manage.py test users.test_loopholes users.test_security tickets` (87 tests, pass), and `npm run build` (pass).
+
+## Document version permission fix, 1 January 2027
+
+- `POST /api/knowledge/documents/:id/create_version/` and `restore_version` now need the uploader or a company admin. Before this fix, any user who could read a shared or public document could upload a new version or restore an old one.
+- Document responses include `can_manage`, and the Knowledge page hides the new-version and restore controls when it is false.
+- Tests: `knowledge.test_document_versions` passes.

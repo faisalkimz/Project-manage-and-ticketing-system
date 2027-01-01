@@ -242,11 +242,16 @@ const Automation = () => {
         setActionLoadingId(ruleId);
         try {
             const res = await api.post(`/automation/rules/${ruleId}/test_execution/`);
-            showToast('Test execution succeeded!', 'success');
+            const execution = res.data.execution;
+            if (execution?.status === 'SUCCESS') {
+                showToast('Test run succeeded.', 'success');
+            } else {
+                showToast(res.data.message || `Test run ${execution?.status || 'finished'}.`, 'error');
+            }
             fetchRules();
             fetchExecutions();
         } catch (err) {
-            showToast('Test execution failed', 'error');
+            showToast(err.response?.data?.error || 'Test run failed', 'error');
         } finally {
             setActionLoadingId(null);
         }

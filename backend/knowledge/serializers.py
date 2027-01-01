@@ -25,6 +25,7 @@ class DocumentSerializer(serializers.ModelSerializer):
     linked_project_id = serializers.SerializerMethodField()
     linked_project_name = serializers.SerializerMethodField()
     is_latest = serializers.SerializerMethodField()
+    can_manage = serializers.SerializerMethodField()
     file = serializers.FileField(required=False, allow_null=True, validators=[validate_uploaded_file])
     
     class Meta:
@@ -68,6 +69,23 @@ class DocumentSerializer(serializers.ModelSerializer):
 
     def get_is_latest(self, obj):
         return not obj.versions.exists()
+
+    def get_can_manage(self, obj):
+        """Same rule as upload, rename and delete: uploader or company admin."""
+        request = self.context.get('request')
+        user = getattr(request, 'user', None)
+        if user is None or not getattr(user, 'is_authenticated', False):
+            return False
+        if user.is_superuser or obj.uploaded_by_id == user.id:
+            return True
+        from users.permissions import is_admin
+
+        return bool(
+            is_admin(user)
+            and user.enterprise_id is not None
+            and obj.uploaded_by is not None
+            and obj.uploaded_by.enterprise_id == user.enterprise_id
+        )
 
     def get_linked_type(self, obj):
         if self._linked_target(obj) is None:

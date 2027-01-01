@@ -38,25 +38,127 @@ class AutomationApiTests(APITestCase):
         self.task_ct = ContentType.objects.get_for_model(Task)
 
     def test_workflow_rule_execution_and_scheduled_run(self):
+        project = Project.objects.create(name='Auto Project', created_by=self.user)
+        Task.objects.create(project=project, title='Auto task')
         rule = WorkflowRule.objects.create(
             name='Daily Digest Rule',
             target_content_type=self.task_ct,
             trigger_type='SCHEDULED',
             is_scheduled=True,
             schedule_cron='0 9 * * 1-5',
-            actions=[{'type': 'notify', 'message': 'Daily check'}],
+            actions=[{
+                'type': 'notify', 'user_ids': [self.user.id],
+                'message': 'Daily check',
+            }],
             created_by=self.user,
             is_active=True,
         )
         test_res = self.client.post(f'/api/automation/rules/{rule.id}/test_execution/', {}, format='json')
-        self.assertEqual(test_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(test_res.status_code, status.HTTP_200_OK, test_res.data)
+        self.assertEqual(test_res.data['status'], 'SUCCESS')
+        self.assertEqual(
+            Notification.objects.filter(
+                user=self.user, description='Daily check',
+            ).count(),
+            1,
+        )
 
         sched_res = self.client.post('/api/automation/rules/run-scheduled/', {}, format='json')
         self.assertEqual(sched_res.status_code, status.HTTP_200_OK)
         self.assertEqual(sched_res.data['executed_count'], 1)
+        self.assertEqual(sched_res.data['executed'][0]['status'], 'SUCCESS')
+        self.assertEqual(
+            Notification.objects.filter(
+                user=self.user, description='Daily check',
+            ).count(),
+            2,
+        )
 
         rule.refresh_from_db()
         self.assertEqual(rule.execution_count, 2)
+
+    def test_test_execution_needs_an_item_and_refuses_other_company_item(self):
+        rule = WorkflowRule.objects.create(
+            name='Lonely Rule',
+            target_content_type=self.task_ct,
+            trigger_type='CREATED',
+            actions=[{'type': 'notify', 'message': 'Hi'}],
+            created_by=self.user,
+            is_active=True,
+        )
+        empty = self.client.post(
+            f'/api/automation/rules/{rule.id}/test_execution/', {}, format='json',
+        )
+        self.assertEqual(empty.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(WorkflowExecution.objects.filter(rule=rule).exists())
+
+        other = User.objects.create_user(
+            username='auto_other', email='other@auto.test',
+            password='Password123!', role='ADMIN',
+        )
+        other_project = Project.objects.create(name='Other', created_by=other)
+        foreign_task = Task.objects.create(project=other_project, title='Secret')
+        blocked = self.client.post(
+            f'/api/automation/rules/{rule.id}/test_execution/',
+            {'test_object_id': foreign_task.id}, format='json',
+        )
+        self.assertEqual(blocked.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_scheduled_command_honors_cron_and_skips_without_item(self):
+        from datetime import datetime
+
+        from .scheduled_scan import cron_matches
+
+        self.assertTrue(cron_matches('0 9 * * 1-5', datetime(2026, 1, 5, 9, 0)))
+        self.assertFalse(cron_matches('0 9 * * 1-5', datetime(2026, 1, 5, 9, 1)))
+        self.assertFalse(cron_matches('0 9 * * 1-5', datetime(2026, 1, 4, 9, 0)))
+        self.assertFalse(cron_matches('not a cron', datetime(2026, 1, 5, 9, 0)))
+        self.assertTrue(cron_matches('*/15 8-10 * * *', datetime(2026, 1, 5, 9, 30)))
+
+        rule = WorkflowRule.objects.create(
+            name='Morning rule',
+            target_content_type=self.task_ct,
+            trigger_type='SCHEDULED',
+            is_scheduled=True,
+            schedule_cron='0 9 * * 1-5',
+            actions=[{
+                'type': 'notify', 'user_ids': [self.user.id],
+                'message': 'Morning',
+            }],
+            created_by=self.user,
+            is_active=True,
+        )
+        with patch(
+            'automation.scheduled_scan.timezone.localtime',
+            return_value=datetime(2026, 1, 5, 8, 59),
+        ):
+            call_command('run_scheduled_automations', stdout=StringIO())
+        self.assertFalse(WorkflowExecution.objects.filter(rule=rule).exists())
+
+        with patch(
+            'automation.scheduled_scan.timezone.localtime',
+            return_value=datetime(2026, 1, 5, 9, 0),
+        ):
+            call_command('run_scheduled_automations', stdout=StringIO())
+        skipped = WorkflowExecution.objects.get(rule=rule)
+        self.assertEqual(skipped.status, 'SKIPPED')
+        self.assertIn('No item', skipped.execution_log)
+
+        project = Project.objects.create(name='Morning Project', created_by=self.user)
+        Task.objects.create(project=project, title='Morning task')
+        with patch(
+            'automation.scheduled_scan.timezone.localtime',
+            return_value=datetime(2026, 1, 6, 9, 0),
+        ):
+            call_command('run_scheduled_automations', stdout=StringIO())
+        ran = WorkflowExecution.objects.filter(rule=rule).order_by('-id').first()
+        self.assertEqual(ran.status, 'SUCCESS')
+        self.assertEqual(
+            Notification.objects.filter(
+                user=self.user, description='Morning',
+            ).count(),
+            1,
+        )
 
     def test_slack_webhook_requires_url(self):
         res = self.client.post('/api/automation/webhooks/send-slack/', {'message': 'Hello'}, format='json')

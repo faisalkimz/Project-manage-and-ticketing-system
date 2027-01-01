@@ -189,3 +189,32 @@ class DocumentVersionHistoryTests(APITestCase):
             {}, format='json',
         )
         self.assertEqual(restore.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_shared_reader_cannot_upload_or_restore_versions(self):
+        shared = self.client.patch(
+            f'/api/knowledge/documents/{self.v1_id}/',
+            {'is_public': False, 'allowed_users': [self.colleague.id]},
+            format='json',
+        )
+        self.assertEqual(shared.status_code, status.HTTP_200_OK, shared.data)
+        uploader_view = self.client.get(
+            f'/api/knowledge/documents/{self.v1_id}/',
+        )
+        self.assertTrue(uploader_view.data['can_manage'])
+
+        self.client.force_authenticate(user=self.colleague)
+        detail = self.client.get(f'/api/knowledge/documents/{self.v1_id}/')
+        self.assertEqual(detail.status_code, status.HTTP_200_OK)
+        self.assertFalse(detail.data['can_manage'])
+
+        upload = self._upload_version(
+            self.v1_id, 'hijack.txt', b'changed by reader', 'Reader edit',
+        )
+        self.assertEqual(upload.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertFalse(Document.objects.filter(version=2).exists())
+
+        restore = self.client.post(
+            f'/api/knowledge/documents/{self.v1_id}/restore_version/',
+            {}, format='json',
+        )
+        self.assertEqual(restore.status_code, status.HTTP_403_FORBIDDEN)

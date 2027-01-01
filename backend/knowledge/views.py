@@ -225,6 +225,10 @@ class DocumentViewSet(viewsets.ModelViewSet):
     def create_version(self, request, pk=None):
         """Upload a new version at the end of the document's version chain."""
         document = self.get_object()
+        if not self._can_manage(document):
+            raise PermissionDenied(
+                'Only the uploader or an admin can upload a new version.'
+            )
         new_file = request.FILES.get('file')
 
         if not new_file:
@@ -261,6 +265,10 @@ class DocumentViewSet(viewsets.ModelViewSet):
     def restore_version(self, request, pk=None):
         """Create a new latest version from an older version's file."""
         version = self.get_object()
+        if not self._can_manage(version):
+            raise PermissionDenied(
+                'Only the uploader or an admin can restore a version.'
+            )
         if not version.file:
             return Response(
                 {'error': 'This version has no file to restore.'},

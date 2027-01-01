@@ -135,13 +135,15 @@ const DocumentsTab = ({ activeTab, docSearch, documents, filteredDocs, folders, 
                                                 No Attachment
                                             </button>
                                         )}
-                                        <button
-                                            onClick={() => openUploadVersion(doc)}
-                                            title="Upload new version"
-                                            className="px-2.5 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg text-xs font-bold cursor-pointer flex items-center gap-1 transition-colors"
-                                        >
-                                            <Upload size={13} /> v{(doc.version || 1) + 1}
-                                        </button>
+                                        {doc.can_manage && (
+                                            <button
+                                                onClick={() => openUploadVersion(doc)}
+                                                title="Upload new version"
+                                                className="px-2.5 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg text-xs font-bold cursor-pointer flex items-center gap-1 transition-colors"
+                                            >
+                                                <Upload size={13} /> v{(doc.version || 1) + 1}
+                                            </button>
+                                        )}
                                         <button
                                             onClick={() => openDocVersions(doc)}
                                             title="Version history"

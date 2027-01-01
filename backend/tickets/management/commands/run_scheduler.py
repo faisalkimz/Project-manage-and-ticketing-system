@@ -22,6 +22,7 @@ DUE_EVERY = timedelta(minutes=15)
 REPORTS_EVERY = timedelta(minutes=15)
 CHECKINS_EVERY = timedelta(minutes=15)
 AUTOMATION_EVERY = timedelta(seconds=30)
+SCHEDULED_RULES_EVERY = timedelta(minutes=1)
 RECURRING_EVERY = timedelta(minutes=15)
 TEAMS_EVERY = timedelta(minutes=5)
 DIGEST_EVERY = timedelta(days=1)
@@ -31,7 +32,8 @@ class Command(BaseCommand):
     help = (
         'Run check_sla_breaches every 15 minutes, send_queued_mail and '
         'send_queued_push every minute, '
-        'run_automation_jobs every 30 seconds, run_due_date_automations and '
+        'run_automation_jobs every 30 seconds, run_scheduled_automations every '
+        'minute, run_due_date_automations and '
         'run_overdue_automations every 15 minutes, run_recurring_tasks every 15 '
         'minutes, renew_teams_subscriptions every 5 minutes, send_scheduled_reports '
         'and run_checkins every 15 minutes, send_digest_emails and '
@@ -64,6 +66,7 @@ class Command(BaseCommand):
             self.run_job('send_scheduled_reports')
             self.run_job('run_checkins')
             self.run_job('run_automation_jobs')
+            self.run_job('run_scheduled_automations')
             self.run_job('run_recurring_tasks')
             self.run_job('renew_teams_subscriptions')
             return
@@ -76,6 +79,7 @@ class Command(BaseCommand):
         next_reports = timezone.now()
         next_checkins = timezone.now()
         next_automation = timezone.now()
+        next_scheduled_rules = timezone.now()
         next_recurring = timezone.now()
         next_teams = timezone.now()
         next_digest = timezone.now()
@@ -112,6 +116,9 @@ class Command(BaseCommand):
                 if now >= next_automation:
                     self.run_job('run_automation_jobs')
                     next_automation = now + AUTOMATION_EVERY
+                if now >= next_scheduled_rules:
+                    self.run_job('run_scheduled_automations')
+                    next_scheduled_rules = now + SCHEDULED_RULES_EVERY
                 if now >= next_recurring:
                     self.run_job('run_recurring_tasks')
                     next_recurring = now + RECURRING_EVERY

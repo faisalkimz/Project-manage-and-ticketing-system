@@ -180,6 +180,7 @@ The app has no separate worker. A small scheduler runs the recurring jobs:
 - `send_scheduled_reports` (every 15 minutes) — sends due scheduled reports
 - `run_checkins` (every 15 minutes)
 - `run_automation_jobs` (every 30 seconds) — runs queued automation rule events
+- `run_scheduled_automations` (every minute) — runs active scheduled workflow rules whose cron time matches now
 - `run_recurring_tasks` (every 15 minutes) — creates the next card for each recurring task whose `next_recurrence` is due
 - `renew_teams_subscriptions` (every 5 minutes) — renews Microsoft Teams change-notification subscriptions before they expire
 

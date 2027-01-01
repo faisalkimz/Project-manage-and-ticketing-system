@@ -31,6 +31,13 @@ def _visible_ids(user):
     }
 
 
+def visible_ids_for_model(user, model_name):
+    """Ids of one supported target type the user can see, or None if unsupported."""
+    if not model_name:
+        return None
+    return _visible_ids(user).get(str(model_name).lower())
+
+
 def visible_content_filter(user):
     """Q object matching comments/attachments whose target the user can see."""
     condition = Q(pk__in=[])
