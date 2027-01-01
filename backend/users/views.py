@@ -9,13 +9,15 @@ from rest_framework.response import Response
 from django.db.models import Q
 from rest_framework_simplejwt.views import TokenObtainPairView
 from .serializers import (
-    UserSerializer, RegisterSerializer, TeamInviteSerializer, TeamSerializer,
+    UserSerializer, DirectoryUserSerializer, RegisterSerializer,
+    TeamInviteSerializer, TeamSerializer,
     UserUpdateSerializer, OAuthConnectionSerializer, UserSessionSerializer,
     TwoFactorTokenObtainPairSerializer, ApiTokenSerializer,
 )
 from .models import User, TeamInvite, Team, OAuthConnection, UserSession, ApiToken
 from .directory import people_you_can_reach
 from .permissions import is_admin, is_guest
+from .utils import user_role_in
 from .security import get_client_ip, ip_allowlist_allows
 from django.conf import settings
 from django.core.cache import cache
@@ -131,45 +133,87 @@ class TeamViewSet(viewsets.ModelViewSet):
             scope |= Q(enterprise_id=user.enterprise_id)
         return Team.objects.filter(scope).distinct()
 
+    def _assert_not_guest(self):
+        if is_guest(self.request.user):
+            raise PermissionDenied('Guests are read-only.')
+
+    def _assert_members_shareable(self, serializer):
+        user = self.request.user
+        if user.is_superuser:
+            return
+        members = serializer.validated_data.get('members')
+        if members is None:
+            return
+        allowed = set(
+            people_you_can_reach(user).values_list('id', flat=True)
+        )
+        if any(member.pk not in allowed for member in members):
+            raise PermissionDenied(
+                'You can only add people from your company to this team.'
+            )
+
+    def _can_manage_team(self, team):
+        user = self.request.user
+        if user.is_superuser or team.lead_id == user.id:
+            return True
+        if not (is_admin(user) or user_role_in(user, ('MANAGER', 'PROJECT_MANAGER'))):
+            return False
+        if user.enterprise_id:
+            return team.enterprise_id == user.enterprise_id
+        return not team.enterprise_id
+
+    def _visible_members(self, team):
+        """Team members the caller may see. Never crosses a company border."""
+        user = self.request.user
+        members = team.members.all()
+        if not user.is_superuser and user.enterprise_id:
+            members = members.filter(enterprise_id=user.enterprise_id)
+        return members
+
     def perform_create(self, serializer):
+        self._assert_not_guest()
+        self._assert_members_shareable(serializer)
         # New teams are created inside the creator's company.
         team = serializer.save(lead=self.request.user, enterprise=self.request.user.enterprise)
         team.members.add(self.request.user)
 
+    def perform_update(self, serializer):
+        self._assert_not_guest()
+        team = self.get_object()
+        if not self._can_manage_team(team):
+            raise PermissionDenied(
+                'Only the team lead, a manager or an admin can change this team.'
+            )
+        self._assert_members_shareable(serializer)
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        self._assert_not_guest()
+        if not self._can_manage_team(instance):
+            raise PermissionDenied(
+                'Only the team lead, a manager or an admin can delete this team.'
+            )
+        instance.delete()
+
     @action(detail=True, methods=['get'])
     def activity(self, request, pk=None):
+        from activity.models import AuditLog
+
         team = self.get_object()
-        # Ensure audit app is used if that's the intention, or activity app
-        # Assuming audit app for now since I created it. 
-        # But if activity app exists, use it. 
-        # I'll use explicit check or generic logic?
-        # The user view code referenced 'activity.models.AuditLog'.
-        # I'll check if AuditLog exists in activity later. For now, try import.
-        try:
-            from activity.models import AuditLog
-        except ImportError:
-            from audit.models import AuditLog
-            
-        members = team.members.all()
-        # AuditLog from audit app uses 'actor', not 'user'
-        # AuditLog from activity app might use 'user'
-        # I'll assume standard AuditLog structure or try to adapt
-        try:
-            logs = AuditLog.objects.filter(actor__in=members).order_by('-timestamp')[:50]
-        except:
-             # Fallback if field is named user
-             logs = AuditLog.objects.filter(user__in=members).order_by('-timestamp')[:50]
-        
-        data = []
-        for log in logs:
-            data.append({
-                'user': log.actor.username if hasattr(log, 'actor') else log.user.username,
+        members = self._visible_members(team)
+        logs = AuditLog.objects.filter(
+            user__in=members,
+        ).select_related('user').order_by('-timestamp')[:50]
+        return Response([
+            {
+                'user': log.user.username if log.user else 'System',
                 'action': log.action,
                 'timestamp': log.timestamp,
-                'details': getattr(log, 'changes', getattr(log, 'details', {})),
-                'object': str(log.target_object) if hasattr(log, 'target_object') else str(log.content_object)
-            })
-        return Response(data)
+                'details': log.details or {},
+                'object': str(log.content_object) if log.content_object else '',
+            }
+            for log in logs
+        ])
 
     @action(detail=True, methods=['get'])
     def workload(self, request, pk=None):
@@ -177,7 +221,7 @@ class TeamViewSet(viewsets.ModelViewSet):
         from projects.models import Task, annotate_task_done
         from django.db.models import Count, Sum
         
-        members = team.members.all()
+        members = self._visible_members(team)
         distribution = []
         for member in members:
             tasks = Task.objects.filter(assigned_to=member)
@@ -202,13 +246,54 @@ class TeamViewSet(viewsets.ModelViewSet):
         
         return Response(distribution)
 
+INVITE_ROLE_ALIASES = {
+    'DEVELOPER': 'MEMBER',
+    'PROJECT_MANAGER': 'MANAGER',
+}
+
+
+def _normalise_invite_role(value):
+    role = str(value or 'EMPLOYEE').strip().upper()
+    role = INVITE_ROLE_ALIASES.get(role, role)
+    valid = {choice[0] for choice in User.ROLE_CHOICES}
+    return role if role in valid else None
+
+
 class TeamInviteViewSet(viewsets.ModelViewSet):
     queryset = TeamInvite.objects.all()
     serializer_class = TeamInviteSerializer
     permission_classes = (permissions.IsAuthenticated,)
 
+    def _assert_can_invite(self, role_name):
+        user = self.request.user
+        if is_guest(user):
+            raise PermissionDenied('Guests cannot send invitations.')
+        role = _normalise_invite_role(role_name)
+        if role is None:
+            raise ValidationError({'role_name': 'Choose a valid role.'})
+        if role in ('ADMIN', 'MANAGER') and not (user.is_superuser or is_admin(user)):
+            raise PermissionDenied('Only an admin can invite an admin or manager.')
+        return role
+
+    def _assert_can_manage(self, invite):
+        user = self.request.user
+        if user.is_superuser or invite.invited_by_id == user.id:
+            return
+        if is_admin(user) or user_role_in(user, ('MANAGER', 'PROJECT_MANAGER')):
+            same_company = (
+                invite.invited_by.enterprise_id == user.enterprise_id
+                if user.enterprise_id else invite.invited_by.enterprise_id is None
+            )
+            if same_company:
+                return
+        raise PermissionDenied(
+            'You can only change invitations you sent or your company manages.'
+        )
+
     def perform_create(self, serializer):
-        role_name = self.request.data.get('role_name', 'EMPLOYEE')
+        role_name = self._assert_can_invite(
+            self.request.data.get('role_name', 'EMPLOYEE')
+        )
         email = serializer.validated_data.get('email')
         # Do not send a second pending invite to the same address.
         if TeamInvite.objects.filter(email=email, status='PENDING').exists():
@@ -234,6 +319,14 @@ class TeamInviteViewSet(viewsets.ModelViewSet):
             raise serializers.ValidationError(
                 {'detail': f'Could not send the invitation email: {exc}'}
             )
+
+    def perform_update(self, serializer):
+        self._assert_can_manage(self.get_object())
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        self._assert_can_manage(instance)
+        instance.delete()
 
     def get_queryset(self):
         user = self.request.user
@@ -279,7 +372,7 @@ class UserProfileView(generics.RetrieveUpdateAPIView):
 
 class UserListView(generics.ListAPIView):
     queryset = User.objects.all()
-    serializer_class = UserSerializer
+    serializer_class = DirectoryUserSerializer
     permission_classes = (permissions.IsAuthenticated,)
     filter_backends = [filters.SearchFilter]
     search_fields = ['username', 'email', 'first_name', 'last_name']
@@ -383,7 +476,16 @@ class ChangePasswordView(generics.UpdateAPIView):
         
         if not user.check_password(old_password):
             return Response({"old_password": ["Wrong password."]}, status=status.HTTP_400_BAD_REQUEST)
-        
+        if not new_password:
+            return Response({"new_password": ["Enter a new password."]}, status=status.HTTP_400_BAD_REQUEST)
+        from django.contrib.auth import password_validation
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        try:
+            password_validation.validate_password(new_password, user)
+        except DjangoValidationError as exc:
+            messages = list(exc.messages) if getattr(exc, 'messages', None) else [str(exc)]
+            return Response({"new_password": messages}, status=status.HTTP_400_BAD_REQUEST)
+
         user.set_password(new_password)
         user.save()
         return Response({"status": "password set"}, status=status.HTTP_200_OK)
@@ -466,6 +568,13 @@ class TwoFactorSetupView(generics.GenericAPIView):
         import base64
 
         user = request.user
+        # A live 2FA secret must not be replaced or shown again without proof
+        # of the password. Disable 2FA with the password first.
+        if user.is_2fa_enabled:
+            return Response(
+                {'error': 'Two-factor authentication is already enabled. Disable it before setting up again.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         # Generate new secret if not already set or requested
         if not user.otp_secret or request.query_params.get('regenerate') == 'true':
             user.generate_otp_secret()
@@ -972,6 +1081,11 @@ class SocialLoginView(generics.GenericAPIView):
                 )
                 r.raise_for_status()
                 data = r.json()
+                if data.get('email_verified') is not True:
+                    return Response(
+                        {'error': 'The Google account email is not verified.'},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
                 email = data.get('email')
                 provider_user_id = data.get('sub')
                 username_hint = (data.get('name') or email or '').replace(' ', '_')[:30]
@@ -985,14 +1099,19 @@ class SocialLoginView(generics.GenericAPIView):
                 data = r.json()
                 provider_user_id = str(data.get('id'))
                 username_hint = data.get('login', '')
-                # Fetch email separately if not public
-                if not data.get('email'):
-                    re = http_req.get('https://api.github.com/user/emails', headers={'Authorization': f'token {access_token}'}, timeout=10)
-                    emails = re.json() if re.ok else []
-                    primary = next((e['email'] for e in emails if e.get('primary') and e.get('verified')), None)
-                    email = primary or data.get('email')
-                else:
-                    email = data.get('email')
+                # Only a verified primary email may match or create an account.
+                re = http_req.get('https://api.github.com/user/emails', headers={'Authorization': f'token {access_token}'}, timeout=10)
+                emails = re.json() if re.ok else []
+                primary = next((
+                    e['email'] for e in emails
+                    if isinstance(e, dict) and e.get('primary') and e.get('verified')
+                ), None)
+                if not primary:
+                    return Response(
+                        {'error': 'The GitHub account has no verified primary email.'},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                email = primary
 
             elif provider == 'gitlab':
                 r = http_req.get(
@@ -1001,6 +1120,11 @@ class SocialLoginView(generics.GenericAPIView):
                 )
                 r.raise_for_status()
                 data = r.json()
+                if not (data.get('confirmed_at') or data.get('email_verified') is True):
+                    return Response(
+                        {'error': 'The GitLab account email is not verified.'},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
                 email = data.get('email')
                 provider_user_id = str(data.get('id'))
                 username_hint = data.get('username', '')
@@ -1012,6 +1136,11 @@ class SocialLoginView(generics.GenericAPIView):
                 )
                 r.raise_for_status()
                 data = r.json()
+                if data.get('email_verified') is not True:
+                    return Response(
+                        {'error': 'The Slack account email is not verified.'},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
                 email = data.get('email')
                 provider_user_id = data.get('sub')
                 username_hint = (data.get('name') or '').replace(' ', '_')[:30]
@@ -1157,6 +1286,8 @@ class SubscriptionPlanView(generics.GenericAPIView):
 
     def post(self, request):
         from .models import SubscriptionPlan, EnterpriseSubscription
+        if not is_admin(request.user):
+            raise PermissionDenied('Only an administrator can change the billing plan.')
         if not request.user.enterprise:
             return Response({'detail': 'No enterprise linked to your account.'}, status=status.HTTP_404_NOT_FOUND)
         plan_id = request.data.get('plan_id')

@@ -9,6 +9,7 @@ from rest_framework.response import Response
 from django.utils import timezone
 from activity.models import AuditLog
 from core_api.soft_delete import deleted_by_name
+from users.permissions import is_guest
 from users.utils import user_role_in
 from .models import Ticket, TicketNote, TicketQueue, TicketCategory
 from .serializers import (
@@ -36,14 +37,17 @@ class TicketCategoryViewSet(viewsets.ModelViewSet):
         return enterprise_visible(TicketCategory.objects.all(), self.request.user)
 
     def _assert_can_manage(self, category):
+        user = self.request.user
+        if not (
+            user.is_superuser
+            or user_role_in(user, ('ADMIN', 'MANAGER', 'PROJECT_MANAGER'))
+        ):
+            raise PermissionDenied('Only an admin or manager can change ticket categories.')
         if category.enterprise_id is None:
-            if not self.request.user.is_superuser:
+            if not user.is_superuser:
                 raise PermissionDenied('Shared categories are managed by the platform.')
             return
-        if (
-            not self.request.user.is_superuser
-            and category.enterprise_id != self.request.user.enterprise_id
-        ):
+        if not user.is_superuser and category.enterprise_id != user.enterprise_id:
             raise PermissionDenied("You can only change your own company's categories.")
 
     def _assert_parent_visible(self, serializer):
@@ -52,8 +56,14 @@ class TicketCategoryViewSet(viewsets.ModelViewSet):
             raise PermissionDenied('You do not have access to that parent category.')
 
     def perform_create(self, serializer):
+        user = self.request.user
+        if not (
+            user.is_superuser
+            or user_role_in(user, ('ADMIN', 'MANAGER', 'PROJECT_MANAGER'))
+        ):
+            raise PermissionDenied('Only an admin or manager can change ticket categories.')
         self._assert_parent_visible(serializer)
-        serializer.save(enterprise=self.request.user.enterprise)
+        serializer.save(enterprise=user.enterprise)
 
     def perform_update(self, serializer):
         self._assert_can_manage(self.get_object())
@@ -123,6 +133,8 @@ class TicketViewSet(viewsets.ModelViewSet):
                 )
 
     def perform_create(self, serializer):
+        if is_guest(self.request.user):
+            raise PermissionDenied('Guests are read-only.')
         self._assert_project_task_writable(serializer)
         self._assert_queue_visible(serializer)
         self._assert_assignee_visible(serializer)
@@ -158,6 +170,8 @@ class TicketViewSet(viewsets.ModelViewSet):
         serializer.save(**save_kwargs)
 
     def perform_update(self, serializer):
+        if is_guest(self.request.user):
+            raise PermissionDenied('Guests are read-only.')
         self._assert_project_task_writable(serializer)
         # Re-routing on update must respect the same queue rule as creation.
         self._assert_queue_visible(serializer)
@@ -182,6 +196,8 @@ class TicketViewSet(viewsets.ModelViewSet):
 
     def _can_delete_ticket(self, ticket):
         user = self.request.user
+        if is_guest(user):
+            return False
         if user.is_superuser:
             return True
         if ticket.submitted_by_id == user.id or ticket.assigned_to_id == user.id:
@@ -373,6 +389,8 @@ class TicketViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['post'], url_path='add-note')
     def add_note(self, request, pk=None):
+        if is_guest(request.user):
+            raise PermissionDenied('Guests are read-only.')
         ticket = self.get_object()
         note_text = request.data.get('note', '').strip()
         if not note_text:

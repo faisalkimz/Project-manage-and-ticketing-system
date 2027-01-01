@@ -236,7 +236,8 @@ class SocialLoginTwoFactorTests(APITestCase):
     def _social_login(self, **extra):
         provider_response = mock.Mock()
         provider_response.json.return_value = {
-            'email': self.user.email, 'sub': 'google-123', 'name': 'Social User',
+            'email': self.user.email, 'email_verified': True,
+            'sub': 'google-123', 'name': 'Social User',
         }
         provider_response.raise_for_status.return_value = None
         provider_response.ok = True
@@ -285,7 +286,8 @@ class SocialLoginHardeningTests(APITestCase):
     def _social_login(self, ip='203.0.113.10', forwarded_for=None, **extra):
         provider_response = mock.Mock()
         provider_response.json.return_value = {
-            'email': self.user.email, 'sub': 'google-456', 'name': 'Hardened User',
+            'email': self.user.email, 'email_verified': True,
+            'sub': 'google-456', 'name': 'Hardened User',
         }
         provider_response.raise_for_status.return_value = None
         provider_response.ok = True

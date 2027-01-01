@@ -1514,7 +1514,7 @@ const ProjectDetails = () => {
         try {
             await api.post('/users/invites/', {
                 email: shareEmail,
-                role_name: 'DEVELOPER'
+                role_name: 'MEMBER'
             });
             showToast(`Invitation sent to ${shareEmail}!`, 'success');
             setShareEmail('');

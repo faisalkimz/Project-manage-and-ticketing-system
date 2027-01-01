@@ -55,3 +55,19 @@ Result: pass. Backend data access uses Django ORM lookups and validated field/op
 - SMTP backend is selected in production but SMTP credentials are empty.
 
 Set HTTPS proxy/security settings and real email credentials for the deployment environment. These are deployment hardening items and do not change the CSRF, XSS or injection test results above.
+
+## Loophole fixes, 31 December 2026
+
+Code review found these permission and account loopholes. All are fixed and covered by tests in `users.test_loopholes` and `tickets.test_ticket_loopholes`.
+
+- Signup no longer accepts a role from the request. Only a valid pending invite for the same email can set the role, and the new account joins the inviter's company.
+- Invites hide the token from list responses. Guests cannot invite. Only an admin can invite an admin or manager. Role names match the real roles, and old names map to MEMBER and MANAGER.
+- Team edit and delete need the team lead, a manager or an admin. A team can only add people from the caller's company. Team workload and activity hide people from other companies.
+- The 2FA setup and regenerate endpoints refuse while 2FA is enabled. Disable 2FA with the password first.
+- Password change now applies the Django password validators.
+- Only an admin can change a company billing plan.
+- Social login only accepts verified email addresses. GitHub reads only a verified primary email.
+- Ticket categories can only be changed by an admin or manager, and guests are read-only for tickets and ticket notes.
+- The people directory no longer returns IP allowlists, failed login counts or last login IP addresses.
+
+Checks run: `manage.py check`, `manage.py test users.test_loopholes users.test_security tickets` (87 tests, pass), and `npm run build` (pass).

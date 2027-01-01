@@ -595,9 +595,9 @@ const Team = () => {
                                     className="w-full px-3 py-2 border-2 border-[#E3E6EB] rounded-[3px] text-sm focus:border-[#3B54D6] outline-none bg-white"
                                 >
                                     <option value="EMPLOYEE">Employee</option>
-                                    <option value="DEVELOPER">Developer</option>
-                                    <option value="PROJECT_MANAGER">Project Manager</option>
-                                    <option value="ADMIN">Admin</option>
+                                    <option value="MEMBER">Member</option>
+                                    {isAdmin && <option value="MANAGER">Manager</option>}
+                                    {isAdmin && <option value="ADMIN">Admin</option>}
                                     <option value="GUEST">Guest (External)</option>
                                 </select>
                             </div>

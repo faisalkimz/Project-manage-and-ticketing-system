@@ -27,6 +27,27 @@ class UserSerializer(serializers.ModelSerializer):
             return ['manage_projects', 'manage_team']
         return ['view_assigned']
 
+class DirectoryUserSerializer(serializers.ModelSerializer):
+    """Public teammate row. Never exposes security settings or login history."""
+
+    role = serializers.CharField()
+    permissions = serializers.SerializerMethodField()
+
+    class Meta:
+        model = User
+        fields = [
+            'id', 'username', 'email', 'role', 'permissions', 'profile_image',
+            'bio', 'is_active', 'department', 'job_title',
+        ]
+
+    def get_permissions(self, obj):
+        if obj.role == 'ADMIN':
+            return ['all_access']
+        if obj.role == 'MANAGER':
+            return ['manage_projects', 'manage_team']
+        return ['view_assigned']
+
+
 class TwoFactorTokenObtainPairSerializer(TokenObtainPairSerializer):
     """Issue tokens only after the account's TOTP code checks out."""
 
@@ -76,38 +97,44 @@ class RegisterSerializer(serializers.ModelSerializer):
         
     def create(self, validated_data):
         token = validated_data.pop('token', None)
-        role_name = validated_data.pop('role', 'EMPLOYEE')
+        # Never trust a role sent by the client. Only a valid invite can set
+        # the role; everyone else starts as EMPLOYEE.
+        validated_data.pop('role', None)
+        role_name = 'EMPLOYEE'
         input_email = validated_data['email']
-        
-        # Check for valid invite token
+        valid_roles = {choice[0] for choice in User.ROLE_CHOICES}
+
         invite = None
         if token:
             from .models import TeamInvite
-            try:
-                invite = TeamInvite.objects.get(token=token, status='PENDING')
-                if invite.email == input_email:
-                    role_name = invite.role # It is string now
-            except (TeamInvite.DoesNotExist, ValidationError):
-                pass
-            
+            invite = TeamInvite.objects.filter(
+                token=token, status='PENDING', email__iexact=input_email,
+            ).select_related('invited_by__enterprise').first()
+            if invite is not None and invite.role in valid_roles:
+                role_name = invite.role
+
         # If this is the first user, make them an ADMIN
         if not User.objects.exists():
             role_name = 'ADMIN'
+
+        enterprise = None
+        if invite is not None and invite.invited_by is not None:
+            enterprise = invite.invited_by.enterprise
 
         user = User.objects.create_user(
             username=validated_data['username'],
             email=input_email,
             password=validated_data['password'],
             role=role_name,
+            enterprise=enterprise,
             bio='',  # Provide default empty bio to satisfy DB constraint
             otp_secret=''  # Provide default empty otp_secret to satisfy DB constraint
         )
-        
-        # Update invite status
-        if invite and invite.email == input_email:
+
+        if invite is not None:
             invite.status = 'ACCEPTED'
-            invite.save()
-            
+            invite.save(update_fields=['status'])
+
         return user
 
 class TeamProjectSerializer(serializers.ModelSerializer):
@@ -131,7 +158,7 @@ class TeamProjectSerializer(serializers.ModelSerializer):
 class TeamSerializer(serializers.ModelSerializer):
     member_count = serializers.IntegerField(source='members.count', read_only=True)
     lead_name = serializers.CharField(source='lead.username', read_only=True)
-    members_details = UserSerializer(source='members', many=True, read_only=True)
+    members_details = DirectoryUserSerializer(source='members', many=True, read_only=True)
     projects_details = TeamProjectSerializer(source='projects', many=True, read_only=True)
 
     class Meta:
@@ -144,12 +171,16 @@ class TeamSerializer(serializers.ModelSerializer):
 
 class TeamInviteSerializer(serializers.ModelSerializer):
     invited_by_username = serializers.CharField(source='invited_by.username', read_only=True)
-    # Role is just 'role' field now
-    
+    role_name = serializers.CharField(source='role', read_only=True)
+
     class Meta:
         model = TeamInvite
-        fields = '__all__'
-        read_only_fields = ['invited_by', 'token', 'status', 'created_at', 'role']
+        # Never return the invite token in list responses.
+        fields = [
+            'id', 'email', 'role', 'role_name', 'invited_by',
+            'invited_by_username', 'status', 'created_at',
+        ]
+        read_only_fields = ['invited_by', 'status', 'created_at', 'role']
 
 class ApiTokenSerializer(serializers.ModelSerializer):
     token = serializers.SerializerMethodField()
