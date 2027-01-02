@@ -35,6 +35,7 @@ Status values: **FULLY IMPLEMENTED**, **PARTIALLY IMPLEMENTED**, **UI ONLY**, **
 | Organisation settings | FULLY IMPLEMENTED | `EnterpriseSettingsView`, `/settings`, company settings page | — | P0 |
 | Audit history | FULLY IMPLEMENTED | `activity.AuditLog`, `audit.AuditLog`, `/api/activity/audit-logs/`, project recent activity | — | P1 |
 | Workspace archive and recovery | FULLY IMPLEMENTED | `Workspace.is_archived`, `archived_at`, archive and restore actions, archived list in `/workspaces` | — | P2 |
+| Onboarding and first workspace setup | FULLY IMPLEMENTED | `/onboarding` has a welcome step, workspace name, first board name and four template cards. The templates create the project and set real editable columns through `/api/projects/statuses/from-defaults/` and column renames. `POST /api/users/start-organisation/` creates the company and workspace and makes the founder ADMIN. Invites use the real Employee and Manager roles. The page uses plain Mbabali colours and honest copy (WS-07) | Only fresh accounts can start a company. Accounts with teams, projects or workspaces outside a company are refused | P0 |
 
 ## B. Project management
 
@@ -362,6 +363,13 @@ This plan is updated on 31 December 2026. Closed items show the gap ID and commi
 | Browser walkthrough | Not run in this pass |
 | Live third-party push and sync | Not run (no production keys) |
 | iOS build | Not run (needs macOS) |
+
+## Follow-up fix, 2 January 2027: onboarding templates and owner role
+
+- The onboarding template cards only changed the project description. They now create the first project and set its real board columns: Scrum (Backlog, In Progress, Ready for Review, Done), Kanban (Backlog, In Progress, Review, Done), Bug Tracker (Open, In Progress, In Review, Closed) and Roadmap (Backlog, In Progress, In Review, Done).
+- A new workspace owner stayed EMPLOYEE. Signup never takes a role from the request, and only the first user in the database got ADMIN. Onboarding now calls `POST /api/users/start-organisation/`, which creates the company and workspace and makes the founder ADMIN. It refuses guests, accounts already in a company, and accounts that already have teams, projects or workspaces outside a company. It never moves or strands old work.
+- The onboarding page lost the "AI-assisted work breakdowns" claim and the indigo and purple styling. Invite role choices now show Employee and Manager.
+- Checks run: `manage.py check` (no issues), `users.test_loopholes` (22 tests, OK), `npm run build` (pass), `eslint src/pages/Onboarding.jsx` (0), browser runs of signup to onboarding with the Bug Tracker and Roadmap templates (role ADMIN and real columns shown). Commit `5f925ec`.
 
 ## Recommended next phase
 

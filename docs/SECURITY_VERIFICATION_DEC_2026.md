@@ -77,3 +77,11 @@ Checks run: `manage.py check`, `manage.py test users.test_loopholes users.test_s
 - `POST /api/knowledge/documents/:id/create_version/` and `restore_version` now need the uploader or a company admin. Before this fix, any user who could read a shared or public document could upload a new version or restore an old one.
 - Document responses include `can_manage`, and the Knowledge page hides the new-version and restore controls when it is false.
 - Tests: `knowledge.test_document_versions` passes.
+
+## Onboarding owner role, 2 January 2027
+
+- Signup still ignores any role sent by the client and starts every new account as EMPLOYEE. An invited account keeps the invite role.
+- Added `POST /api/users/start-organisation/` for onboarding. It creates a company and workspace and makes the founder ADMIN only when the account has no company and no existing work outside a company (teams, projects or workspaces).
+- Guests get 403. Accounts that already belong to a company, or that already have teams, projects or workspaces outside a company, get 400. They keep their role, company and data. This stops the endpoint from granting admin rights over existing data and from stranding old work outside the new company.
+- The check and the company creation run in one transaction with a locked user row, so one account cannot start two companies.
+- Tests: `users.test_loopholes` (22 tests, pass) covers a fresh owner becoming ADMIN, a second call being refused, a company member and a guest being refused, a team, project or workspace outside a company being refused, and domain collision handling.
