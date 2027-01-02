@@ -5,9 +5,10 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from activity.models import AuditLog
+from projects.models import Project
 from users.models import (
     Enterprise, EnterpriseSubscription, OAuthConnection, SubscriptionPlan,
-    Team, TeamInvite, User,
+    Team, TeamInvite, User, Workspace,
 )
 
 
@@ -97,6 +98,142 @@ class UserLoopholeTests(APITestCase):
         row = next(r for r in res.data if r['username'] == 'loop_admin')
         for field in ('ip_whitelist', 'enforce_ip_whitelist', 'last_login_ip', 'failed_login_attempts'):
             self.assertNotIn(field, row)
+
+    # --- organisation start (onboarding owner role) ---------------------
+
+    def _register(self, username, email):
+        res = self.client.post('/api/users/register/', {
+            'username': username, 'email': email,
+            'password': 'Password123!', 'role': 'ADMIN',
+        }, format='json')
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+        return User.objects.get(username=username)
+
+    def test_new_account_starts_an_organisation_as_admin(self):
+        owner = self._register('loop_owner', 'owner@newco.test')
+        self.assertEqual(owner.role, 'EMPLOYEE')
+        self.client.force_authenticate(user=owner)
+        res = self.client.post('/api/users/start-organisation/', {
+            'name': 'New Co',
+        }, format='json')
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+        owner.refresh_from_db()
+        self.assertEqual(owner.role, 'ADMIN')
+        self.assertIsNotNone(owner.enterprise_id)
+        self.assertEqual(owner.enterprise.name, 'New Co')
+        self.assertEqual(owner.enterprise.domain, 'newco.test')
+        self.assertEqual(res.data['workspace']['name'], 'New Co')
+        # A second call does not create another company.
+        again = self.client.post('/api/users/start-organisation/', {
+            'name': 'Second Co',
+        }, format='json')
+        self.assertEqual(again.status_code, status.HTTP_400_BAD_REQUEST)
+        owner.refresh_from_db()
+        self.assertEqual(owner.role, 'ADMIN')
+        self.assertEqual(owner.enterprise.name, 'New Co')
+
+    def test_company_member_cannot_start_an_organisation(self):
+        self.client.force_authenticate(user=self.member)
+        res = self.client.post('/api/users/start-organisation/', {
+            'name': 'Hijack Co',
+        }, format='json')
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.member.refresh_from_db()
+        self.assertEqual(self.member.role, 'MEMBER')
+        self.assertEqual(self.member.enterprise_id, self.company_a.id)
+        self.assertFalse(Enterprise.objects.filter(name='Hijack Co').exists())
+
+    def test_guest_cannot_start_an_organisation(self):
+        self.client.force_authenticate(user=self.guest)
+        res = self.client.post('/api/users/start-organisation/', {
+            'name': 'Guest Co',
+        }, format='json')
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+        self.guest.refresh_from_db()
+        self.assertEqual(self.guest.role, 'GUEST')
+        self.assertEqual(self.guest.enterprise_id, self.company_a.id)
+
+    def test_start_organisation_needs_a_name_and_a_free_domain(self):
+        owner = self._register('loop_owner2', 'founder@loop-a.test')
+        self.client.force_authenticate(user=owner)
+        empty = self.client.post('/api/users/start-organisation/', {
+            'name': '  ',
+        }, format='json')
+        self.assertEqual(empty.status_code, status.HTTP_400_BAD_REQUEST)
+        owner.refresh_from_db()
+        self.assertEqual(owner.role, 'EMPLOYEE')
+        res = self.client.post('/api/users/start-organisation/', {
+            'name': 'Another Company',
+        }, format='json')
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+        owner.refresh_from_db()
+        self.assertNotEqual(owner.enterprise.domain, 'loop-a.test')
+        self.assertEqual(owner.enterprise.domain, f'another-company-{owner.id}')
+
+    def test_account_with_a_team_outside_a_company_cannot_start_one(self):
+        owner = self._register('loop_solo_team', 'soloteam@soloteam.test')
+        self.client.force_authenticate(user=owner)
+        created = self.client.post('/api/users/teams/', {'name': 'Solo Team'}, format='json')
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED, created.data)
+        res = self.client.post('/api/users/start-organisation/', {
+            'name': 'Solo Team Co',
+        }, format='json')
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('outside a company', res.data['error'])
+        owner.refresh_from_db()
+        self.assertEqual(owner.role, 'EMPLOYEE')
+        self.assertIsNone(owner.enterprise_id)
+        self.assertFalse(Enterprise.objects.filter(name='Solo Team Co').exists())
+
+    def test_account_with_a_project_outside_a_company_cannot_start_one(self):
+        owner = self._register('loop_solo_project', 'soloproject@soloproject.test')
+        self.client.force_authenticate(user=owner)
+        created = self.client.post('/api/projects/projects/', {
+            'name': 'Solo Project',
+        }, format='json')
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED, created.data)
+        res = self.client.post('/api/users/start-organisation/', {
+            'name': 'Solo Project Co',
+        }, format='json')
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        owner.refresh_from_db()
+        self.assertEqual(owner.role, 'EMPLOYEE')
+        self.assertIsNone(owner.enterprise_id)
+        self.assertFalse(Workspace.objects.filter(owner=owner).exclude(enterprise__isnull=True).exists())
+
+    def test_account_added_to_other_work_outside_a_company_cannot_start_one(self):
+        owner = self._register('loop_solo_member', 'solomember@solomember.test')
+        joined = self._register('loop_solo_joined', 'soloyoined@soloyoined.test')
+        team = Team.objects.create(name='Solo Shared Team', lead=owner)
+        team.members.add(owner, joined)
+        project = Project.objects.create(
+            name='Solo Shared Project', created_by=owner, team=team,
+        )
+        project.members.add(owner, joined)
+        self.client.force_authenticate(user=joined)
+        res = self.client.post('/api/users/start-organisation/', {
+            'name': 'Joined New Co',
+        }, format='json')
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('outside a company', res.data['error'])
+        joined.refresh_from_db()
+        self.assertEqual(joined.role, 'EMPLOYEE')
+        self.assertIsNone(joined.enterprise_id)
+        self.assertFalse(Enterprise.objects.filter(name='Joined New Co').exists())
+
+    def test_account_with_a_workspace_outside_a_company_cannot_start_one(self):
+        owner = self._register('loop_solo_ws', 'solows@solows.test')
+        workspace = Workspace.objects.create(name='Solo WS', slug='solo-ws', owner=owner)
+        self.client.force_authenticate(user=owner)
+        res = self.client.post('/api/users/start-organisation/', {
+            'name': 'Solo WS Co',
+        }, format='json')
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        owner.refresh_from_db()
+        self.assertEqual(owner.role, 'EMPLOYEE')
+        self.assertIsNone(owner.enterprise_id)
+        workspace.refresh_from_db()
+        self.assertIsNone(workspace.enterprise_id)
 
     # --- teams -----------------------------------------------------------
 

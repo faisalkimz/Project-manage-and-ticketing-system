@@ -924,7 +924,6 @@ const ProjectDetails = () => {
         // Optimistic update
         const updatedTasks = tasks.map(t => t.status === sourceStatus ? { ...t, status: targetStatus } : t);
         setTasks(updatedTasks);
-        setActiveListMenu(null);
 
         try {
             await Promise.all(tasksToMove.map(t => api.patch(`/projects/tasks/${t.id}/`, { status: targetStatus })));
@@ -946,7 +945,6 @@ const ProjectDetails = () => {
         });
 
         setTasks([...otherTasks, ...sorted]);
-        setActiveListMenu(null);
     };
 
     const handleMoveCard = async (taskId, targetStatus) => {

@@ -46,7 +46,7 @@ const AppDirectory = () => {
                     <div>
                         <h1 className="text-[22px] font-semibold text-[#1B1F27]">App directory</h1>
                         <p className="text-[#697180] text-sm mt-0.5">
-                            Every connection and import that Kimz-PMS supports today, with its real state for your company.
+                            Every connection and import that Mbabali supports today, with its real state for your company.
                         </p>
                     </div>
                 </div>

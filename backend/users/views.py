@@ -350,6 +350,115 @@ class RegisterView(generics.CreateAPIView):
             "fields": ["username", "email", "password", "role", "token (optional)"]
         }, status=status.HTTP_200_OK)
 
+class StartOrganisationView(generics.GenericAPIView):
+    """Make a fresh account the admin of its own new company.
+
+    Signup never takes a role from the client, so a new account starts as an
+    EMPLOYEE. Onboarding then calls this endpoint once to create the company
+    and make its founder the ADMIN. An account that already belongs to a
+    company cannot use this path, so it never grants rights over existing data.
+    """
+    permission_classes = (permissions.IsAuthenticated,)
+
+    def post(self, request):
+        from django.db import transaction
+        from django.db.models import Q
+        from django.utils.text import slugify
+        from projects.models import Project
+        from .models import Enterprise, Workspace
+
+        user = request.user
+        if is_guest(user):
+            raise PermissionDenied('Guests cannot create an organisation.')
+        name = str(request.data.get('name') or '').strip()
+        if not name:
+            raise ValidationError({'name': 'Enter a workspace name.'})
+        if len(name) > 120:
+            raise ValidationError({'name': 'Keep the workspace name under 120 characters.'})
+
+        with transaction.atomic():
+            locked = User.objects.select_for_update().get(pk=user.pk)
+            if locked.enterprise_id is not None:
+                return Response(
+                    {'error': 'Your account already belongs to a company.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            # Only a fresh account can start a company. Existing company-less
+            # teams, projects and workspaces stay outside the new company, so
+            # promoting their owner would hide or strand that work.
+            has_old_work = (
+                Workspace.objects.filter(
+                    Q(owner=locked) | Q(members=locked), enterprise__isnull=True,
+                ).exists()
+                or Team.objects.filter(
+                    Q(lead=locked) | Q(members=locked), enterprise__isnull=True,
+                ).exists()
+                or Project.all_objects.filter(
+                    Q(created_by=locked) | Q(members=locked),
+                ).filter(
+                    Q(team__isnull=True) | Q(team__enterprise__isnull=True),
+                ).exists()
+            )
+            if has_old_work:
+                return Response(
+                    {
+                        'error': (
+                            'This account already has teams, projects or workspaces '
+                            'outside a company. It cannot start a new company.'
+                        ),
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            base = slugify(name) or 'org'
+            email_domain = (
+                locked.email.rsplit('@', 1)[-1].strip().lower()
+                if '@' in (locked.email or '') else ''
+            )
+            candidates = [email_domain, f'{base}-{locked.id}']
+            domain = next(
+                (
+                    candidate for candidate in candidates
+                    if candidate
+                    and not Enterprise.objects.filter(domain__iexact=candidate).exists()
+                ),
+                None,
+            )
+            if domain is None:
+                domain = f'{base}-{locked.id}.local'
+
+            enterprise = Enterprise.objects.create(name=name, domain=domain)
+            if user_role_in(locked, ('EMPLOYEE', 'MEMBER')):
+                locked.role = 'ADMIN'
+            locked.enterprise = enterprise
+            locked.save(update_fields=['role', 'enterprise'])
+
+            workspace = Workspace.objects.filter(
+                owner=locked, name=name,
+            ).order_by('id').first()
+            if workspace is None:
+                workspace = Workspace.objects.create(
+                    name=name, slug=f'{base}-{locked.id}-{enterprise.id}',
+                    owner=locked, enterprise=enterprise,
+                )
+                workspace.members.add(locked)
+
+        request.user.role = locked.role
+        request.user.enterprise = enterprise
+        return Response(
+            {
+                'role': locked.role,
+                'enterprise': {
+                    'id': enterprise.id,
+                    'name': enterprise.name,
+                    'domain': enterprise.domain,
+                },
+                'workspace': {'id': workspace.id, 'name': workspace.name},
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+
 class UserProfileView(generics.RetrieveUpdateAPIView):
     permission_classes = (permissions.IsAuthenticated,)
     parser_classes = (MultiPartParser, FormParser, JSONParser)

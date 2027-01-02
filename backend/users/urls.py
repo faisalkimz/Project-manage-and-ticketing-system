@@ -8,7 +8,7 @@ from .views import (
     WorkspaceViewSet, WorkspaceExportView, WorkspaceImportView, UserSessionView, SecuritySettingsView,
     InviteAcceptView, EnterpriseSettingsView, SocialLoginView, SubscriptionPlanView,
     EmailStatusView, SendTestEmailView, PasswordResetRequestView, PasswordResetConfirmView,
-    ApiTokenViewSet,
+    ApiTokenViewSet, StartOrganisationView,
 )
 from .scim import SCIMUsersView, SCIMUserDetailView
 from .sso_views import SsoStartView, SsoCallbackView, SsoExchangeView
@@ -22,6 +22,7 @@ router.register(r'api-tokens', ApiTokenViewSet, basename='api-tokens')
 urlpatterns = [
     path('', include(router.urls)),
     path('register/', RegisterView.as_view(), name='register'),
+    path('start-organisation/', StartOrganisationView.as_view(), name='start-organisation'),
     path('login/', LoginView.as_view(), name='login'),
     path('token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
     path('profile/', UserProfileView.as_view(), name='profile'),
